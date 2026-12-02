@@ -484,6 +484,12 @@
         .message.has-reply > .avatar { margin-top: 22px; }
         .message-meta { display: flex; align-items: baseline; gap: 6px; margin: 0 0 2px; }
         .message-author { color: var(--fg); font-size: var(--t-base); font-weight: 600; }
+        .message [data-profile] { cursor: pointer; }
+        .message-author[data-profile]:hover, .message-reply-author[data-profile]:hover { text-decoration: underline; text-underline-offset: 2px; }
+        .message .avatar[data-profile] { transition: opacity .14s ease; }
+        .message .avatar[data-profile]:hover { opacity: .85; }
+        .message [data-profile]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
+        .message .avatar[data-profile]:focus-visible { border-radius: 50%; }
         .message-time { color: var(--fg-3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
         .message-edited { color: var(--fg-3); font-size: var(--t-xs); }
         .message-text { color: var(--fg-2); font-size: var(--t-base); line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
@@ -986,7 +992,7 @@
             .message-tools { position: static; display: none; flex: 1 0 100%; flex-wrap: wrap; gap: 4px; padding: 6px 0 2px 48px; border-radius: 0; background: none; box-shadow: none; opacity: 1; pointer-events: auto; }
             .message-tools > button { width: 34px; height: 34px; background: var(--panel); }
             .message-reaction-picker { border-right: 0; }
-            .message:focus-within .message-tools, .message.tools-open .message-tools { display: flex; }
+            .message:has(:focus-visible) .message-tools, .message.tools-open .message-tools { display: flex; }
             .message.tools-open { background: var(--hover); }
             .welcome h2 { font-size: 20px; }
             .join-card { padding: 24px 20px; }
@@ -994,7 +1000,7 @@
         }
         @media (hover: none) and (min-width: 651px) {
             .message-tools { opacity: 1; pointer-events: auto; display: none; }
-            .message:focus-within .message-tools, .message.tools-open .message-tools { display: flex; }
+            .message:has(:focus-visible) .message-tools, .message.tools-open .message-tools { display: flex; }
         }
     </style>
 </head>
@@ -2065,6 +2071,26 @@
             return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(value));
         }
 
+        // Avatars and names in messages open that member's profile card.
+        function makeProfileTrigger(element, username) {
+            element.dataset.profile = username;
+            element.setAttribute('role', 'button');
+            element.tabIndex = 0;
+            element.setAttribute('aria-label', `View ${username}'s profile`);
+        }
+
+        function openProfileFromTrigger(event) {
+            const trigger = event.target.closest('.message [data-profile]');
+            if (!trigger || !appState.user) return;
+            if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (document.getElementById('profile-dialog').open) document.getElementById('profile-dialog').close();
+            openProfile(trigger.dataset.profile);
+        }
+        document.addEventListener('click', openProfileFromTrigger);
+        document.addEventListener('keydown', openProfileFromTrigger);
+
         function appendMessage(message, {
             notify = false,
             targetList = messageList,
@@ -2154,6 +2180,10 @@
             author.className = 'message-author';
             author.textContent = message.author;
             author.dataset.username = message.author.toLowerCase();
+            if (message.kind !== 'system') {
+                makeProfileTrigger(avatar, message.author);
+                makeProfileTrigger(author, message.author);
+            }
             const time = document.createElement('time');
             time.className = 'message-time';
             time.dateTime = message.createdAt;
@@ -2177,6 +2207,7 @@
                 replyPreview.className = 'message-reply-preview';
                 const replyAuthor = document.createElement('span');
                 replyAuthor.className = 'message-reply-author';
+                if (message.replyTo.author) makeProfileTrigger(replyAuthor, message.replyTo.author);
                 replyAuthor.textContent = message.replyTo.author;
                 const replyContent = document.createElement('span');
                 replyContent.className = 'message-reply-content';
@@ -3408,7 +3439,7 @@
         // Touch screens have no hover, so a tap on a message reveals its tools.
         const touchToolsQuery = window.matchMedia('(hover: none), (max-width: 650px)');
         messageList.addEventListener('click', event => {
-            if (!touchToolsQuery.matches || event.target.closest('button, a, input, textarea')) return;
+            if (!touchToolsQuery.matches || event.target.closest('button, a, input, textarea, [data-profile]')) return;
             const row = event.target.closest('.message');
             if (!row) return;
             const opening = !row.classList.contains('tools-open');
