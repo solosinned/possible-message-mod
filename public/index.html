@@ -806,26 +806,120 @@
         .announcement-alert button { display: flex; align-items: center; min-height: 34px; margin: 20px 0 0 auto; padding: 0 16px; border: 0; border-radius: var(--r-sm); color: var(--accent-fg); background: var(--accent); font-size: var(--t-md); font-weight: 600; }
         .announcement-alert button:hover { background: var(--accent-hover); }
 
-        .admin-dialog { width: min(920px, calc(100% - 32px)); max-width: 920px; max-height: min(86vh, 800px); overflow: hidden; border-radius: var(--r-lg); }
+        .admin-dialog { width: min(1040px, calc(100% - 32px)); max-width: 1040px; height: min(86vh, 820px); max-height: min(86vh, 820px); overflow: hidden; border-radius: var(--r-lg); }
         .admin-dialog[open] { animation: tool-panel-enter .22s cubic-bezier(.2,.8,.2,1) both; }
         .admin-dialog[open]::backdrop { animation: dialog-enter .2s ease both; }
-        .admin-shell { display: flex; max-height: min(86vh, 800px); flex-direction: column; }
-        .admin-list { display: grid; align-content: start; overflow-y: auto; padding: 4px 8px 8px; }
-        .admin-account { display: grid; grid-template-columns: minmax(160px, 1.1fr) minmax(180px, 1fr) minmax(200px, 1.4fr); gap: 16px; align-items: center; padding: 12px; border-bottom: 1px solid var(--line); }
-        .admin-account:last-child { border-bottom: 0; }
-        .admin-account:hover { background: var(--hover); border-radius: var(--r-md); }
-        .admin-person { display: flex; min-width: 0; align-items: center; gap: 10px; }
-        .admin-person .avatar { width: 34px; height: 34px; }
+        .admin-shell { display: flex; height: 100%; flex-direction: column; }
+        /* shared column template for the header row and every account row */
+        .admin-dialog { --admin-cols: minmax(200px, 1.6fr) 132px minmax(140px, 1fr) minmax(150px, 1.1fr) 32px; }
+        .admin-dialog.staff-view { --admin-cols: minmax(200px, 1.6fr) 132px minmax(150px, 1.4fr) 32px; }
+        .admin-dialog.staff-view .admin-col-activity, .admin-dialog.staff-view .admin-activity { display: none; }
+
+        .admin-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; padding: 16px 20px 0; }
+        .admin-stat { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); color: var(--muted); background: var(--side); text-align: left; }
+        .admin-stat strong { color: var(--fg); font-size: 20px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+        .admin-stat span { font-size: var(--t-sm); }
+        .admin-stat:hover { border-color: var(--fg-3); }
+        .admin-stat[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); color: var(--fg-2); }
+        .admin-stat-online strong::before { display: inline-block; width: 8px; height: 8px; margin: 0 7px 3px 0; border-radius: 50%; background: var(--success); vertical-align: middle; content: ""; }
+
+        .admin-toolbar { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+        .admin-toolbar select { width: auto; min-height: 36px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background-color: var(--sunken); font-size: var(--t-md); padding-left: 10px; }
+        .admin-toolbar select:focus { border-color: var(--accent); outline: 0; }
+        .admin-search { position: relative; display: flex; min-width: 220px; flex: 1 1 280px; align-items: center; }
+        .admin-search > [data-icon] { position: absolute; top: 50%; left: 11px; display: grid; color: var(--fg-3); transform: translateY(-50%); pointer-events: none; }
+        .admin-search > [data-icon]::before { width: 15px; height: 15px; }
+        .admin-search input { width: 100%; min-height: 36px; padding: 0 34px 0 34px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); outline: 0; color: var(--fg); background: var(--sunken); font-size: var(--t-md); }
+        .admin-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+        .admin-search input::-webkit-search-cancel-button { display: none; }
+        .admin-search kbd { position: absolute; right: 9px; padding: 0 5px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; color: var(--fg-3); font: inherit; font-size: 11px; line-height: 16px; pointer-events: none; }
+        .admin-search input:focus + kbd, .admin-search input:not(:placeholder-shown) + kbd { display: none; }
+
+        .admin-list-head, .admin-account-head { display: grid; grid-template-columns: var(--admin-cols); gap: 16px; align-items: center; }
+        .admin-list-head { padding: 8px 32px 8px 32px; border-bottom: 1px solid var(--line); color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+        .admin-list { display: block; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 12px 12px; }
+        .admin-list[aria-busy="true"]:empty::after { display: block; padding: 40px; color: var(--muted); text-align: center; content: "Loading accounts…"; }
+        .admin-account { border-radius: var(--r-md); }
+        .admin-account + .admin-account { margin-top: 2px; }
+        .admin-account-head { min-height: 60px; padding: 8px 8px 8px 12px; border-radius: var(--r-md); cursor: pointer; }
+        .admin-account-head:hover { background: var(--hover); }
+        .admin-account.expanded { background: var(--side); box-shadow: inset 0 0 0 1px var(--line-strong); }
+        .admin-account.expanded .admin-account-head:hover { background: transparent; }
+        .admin-account.is-banned .admin-person { opacity: .6; }
+        .admin-person { display: flex; min-width: 0; align-items: center; gap: 12px; }
+        .admin-person .avatar { width: 36px; height: 36px; }
+        .admin-presence { position: absolute; z-index: 3; right: -2px; bottom: -2px; width: 12px; height: 12px; border: 2.5px solid var(--raised); border-radius: 50%; background: var(--fg-3); }
+        .admin-presence.online { background: var(--success); }
+        .admin-account.expanded .admin-presence { border-color: var(--side); }
         .admin-person-copy { min-width: 0; }
-        .admin-username { overflow: hidden; font-size: var(--t-base); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+        .admin-username { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--t-base); font-weight: 600; }
+        .admin-username > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .admin-you { flex: 0 0 auto; padding: 0 5px; border-radius: var(--r-xs); color: var(--fg-2); background: var(--selected); font-size: 10px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
         .admin-email { overflow: hidden; color: var(--fg-3); font-size: var(--t-sm); text-overflow: ellipsis; white-space: nowrap; }
-        .admin-stats { color: var(--muted); font-size: var(--t-sm); line-height: 1.6; font-variant-numeric: tabular-nums; }
-        .admin-controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-        .admin-controls button, .admin-controls select { min-height: 28px; font-size: var(--t-sm); }
-        .admin-controls select { width: auto; padding: 0 28px 0 8px; }
-        .admin-empty { padding: 32px; color: var(--muted); text-align: center; font-size: var(--t-base); }
-        .admin-message { padding: 0 20px 12px; color: var(--danger); font-size: var(--t-md); }
+        .admin-dialog mark { border-radius: 2px; color: inherit; background: color-mix(in srgb, var(--warning) 35%, transparent); }
+        .admin-rank .profile-rank { margin: 0; }
+        .admin-rank-select { width: 100%; min-height: 30px; padding: 0 26px 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--rank, var(--fg)); background-color: color-mix(in srgb, var(--rank, var(--fg-3)) 10%, transparent); font-size: var(--t-sm); font-weight: 600; cursor: pointer; }
+        .admin-rank-select:hover { border-color: var(--fg-3); }
+        .admin-rank-select:focus { border-color: var(--accent); outline: 0; }
+        .admin-rank-select option { color: var(--fg); background: var(--raised); }
+        .admin-rank-select.rank-owner { --rank: #e7c46a; }
+        .admin-rank-select.rank-admin { --rank: #f08a8a; }
+        .admin-rank-select.rank-moderator { --rank: #7fb4f0; }
+        .admin-rank-select.rank-member { --rank: #a9a9b4; }
+        .admin-activity { display: grid; gap: 1px; min-width: 0; color: var(--fg-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+        .admin-activity span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .admin-activity span + span { color: var(--fg-3); }
+        .admin-status { display: flex; flex-wrap: wrap; gap: 4px; }
+        .admin-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: var(--t-xs); font-weight: 600; white-space: nowrap; }
+        .pill-banned { color: #fff; background: #b8384d; }
+        .pill-muted, .pill-timeout { color: var(--warning); background: var(--warning-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 30%, transparent); }
+        .pill-ghosted { color: var(--fg-2); background: var(--selected); box-shadow: inset 0 0 0 1px var(--line-strong); }
+        .pill-warned { color: var(--danger); background: var(--danger-soft); }
+        .admin-ok { color: var(--fg-3); font-size: var(--t-sm); }
+        .admin-expand { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-sm); color: var(--muted); background: transparent; }
+        .admin-expand::before { width: 16px; height: 16px; transition: transform .18s var(--ease); }
+        .admin-expand[aria-expanded="true"]::before { transform: rotate(180deg); }
+        .admin-expand:hover { color: var(--fg); background: var(--hover); }
+
+        .admin-details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px 24px; padding: 4px 16px 16px 60px; animation: editor-enter .2s var(--ease) both; }
+        .admin-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; align-content: start; margin: 0; }
+        .admin-facts dt { color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+        .admin-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; color: var(--fg); font-size: var(--t-md); }
+        .admin-action-groups { display: grid; gap: 12px; align-content: start; }
+        .admin-action-group h3, .admin-warnings h3 { margin: 0 0 6px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+        .admin-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+        .admin-controls button, .admin-controls select { min-height: 30px; font-size: var(--t-sm); }
+        .admin-warnings { grid-column: 1 / -1; padding-top: 14px; border-top: 1px solid var(--line); }
+        .admin-warnings ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+        .admin-warnings li { padding: 8px 12px; border-left: 2px solid var(--danger); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--bg); }
+        .admin-warnings li p { margin: 0; color: var(--fg); font-size: var(--t-md); line-height: 1.45; overflow-wrap: anywhere; }
+        .admin-warnings li span { display: block; margin-top: 2px; color: var(--fg-3); font-size: var(--t-sm); }
+        .admin-muted { margin: 0; color: var(--fg-3); font-size: var(--t-md); }
+        .admin-empty { display: grid; justify-items: center; gap: 12px; padding: 48px 20px; color: var(--muted); text-align: center; font-size: var(--t-base); }
+        .admin-empty strong { color: var(--fg-2); font-weight: 500; }
+        .admin-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 8px 20px; border-top: 1px solid var(--line); background: var(--side); }
+        .admin-count { color: var(--fg-3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+        .admin-message { color: var(--danger); font-size: var(--t-md); text-align: right; }
         .admin-message:empty { display: none; }
+        .moderation-target { margin: -6px 0 0; color: var(--muted); font-size: var(--t-md); line-height: 1.5; }
+        .moderation-target:empty, #moderation-duration-field[hidden] { display: none; }
+        @media (max-width: 860px) {
+            .admin-list-head { display: none; }
+            .admin-account-head { grid-template-columns: minmax(0, 1fr) auto 32px; grid-template-areas: "person rank toggle" "status status status"; row-gap: 6px; }
+            .admin-person { grid-area: person; }
+            .admin-rank { grid-area: rank; }
+            .admin-activity { display: none; }
+            .admin-status { grid-area: status; padding-left: 48px; }
+            .admin-expand { grid-area: toggle; }
+            .admin-details { grid-template-columns: minmax(0, 1fr); padding-left: 16px; }
+            .admin-summary { display: flex; gap: 6px; overflow-x: auto; padding: 12px 12px 2px; scrollbar-width: none; }
+            .admin-stat { flex: 0 0 auto; grid-auto-flow: column; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 999px; }
+            .admin-stat strong { font-size: var(--t-base); }
+            .admin-stat-online strong::before { margin-bottom: 2px; }
+            .admin-toolbar { padding: 10px 12px; }
+            .admin-list { padding: 4px 6px 8px; }
+            .admin-dialog { width: calc(100% - 16px); height: calc(100dvh - 16px); max-height: none; }
+        }
 
         .onboarding-dialog { width: min(600px, calc(100% - 32px)); max-width: 600px; max-height: 88vh; overflow-y: auto; border-radius: var(--r-lg); }
         .onboarding-dialog[open] { animation: tool-panel-enter .24s var(--ease) both; }
@@ -896,8 +990,6 @@
             .message.tools-open { background: var(--hover); }
             .welcome h2 { font-size: 20px; }
             .join-card { padding: 24px 20px; }
-            .admin-account { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-            .admin-controls { justify-content: flex-start; }
             .toast { right: 10px; left: 10px; bottom: 76px; max-width: none; }
         }
         @media (hover: none) and (min-width: 651px) {
@@ -1256,14 +1348,41 @@
                 <div><h2 id="admin-title">Staff actions</h2><p id="admin-description">Take moderation actions on community members.</p></div>
                 <button id="admin-close" type="button" aria-label="Close staff actions">×</button>
             </header>
-            <div class="admin-list" id="admin-list"></div>
-            <div class="admin-message" id="admin-message" role="status"></div>
+            <div class="admin-summary" id="admin-summary" role="group" aria-label="Filter accounts by status"></div>
+            <div class="admin-toolbar">
+                <div class="admin-search">
+                    <span data-icon="search" aria-hidden="true"></span>
+                    <label class="visually-hidden" for="admin-search">Search accounts</label>
+                    <input id="admin-search" type="search" placeholder="Search by username" autocomplete="off" spellcheck="false">
+                    <kbd aria-hidden="true">/</kbd>
+                </div>
+                <label class="visually-hidden" for="admin-rank-filter">Filter by rank</label>
+                <select id="admin-rank-filter">
+                    <option value="all">All ranks</option>
+                    <option value="developer">Developer</option>
+                    <option value="owner">Owner</option>
+                    <option value="admin">Admin</option>
+                    <option value="moderator">Moderator</option>
+                    <option value="member">Member</option>
+                </select>
+                <label class="visually-hidden" for="admin-sort">Sort accounts</label>
+                <select id="admin-sort"></select>
+            </div>
+            <div class="admin-list-head" aria-hidden="true">
+                <span>Account</span><span>Rank</span><span class="admin-col-activity">Activity</span><span>Status</span><span></span>
+            </div>
+            <div class="admin-list" id="admin-list" aria-live="polite"></div>
+            <footer class="admin-footer">
+                <span class="admin-count" id="admin-count"></span>
+                <div class="admin-message" id="admin-message" role="status"></div>
+            </footer>
         </div>
     </dialog>
     <dialog class="moderation-dialog" id="moderation-dialog" aria-labelledby="moderation-title">
         <form class="moderation-form" id="moderation-form">
             <h2 id="moderation-title">Moderation action</h2>
-            <label for="moderation-duration">Duration
+            <p class="moderation-target" id="moderation-target"></p>
+            <label for="moderation-duration" id="moderation-duration-field">Duration
                 <select id="moderation-duration" required>
                     <option value="10">10 minutes</option>
                     <option value="60">1 hour</option>
@@ -4132,155 +4251,497 @@
             return result;
         }
 
-        async function loadAdminAccounts() {
-            const list = document.getElementById('admin-list');
-            const message = document.getElementById('admin-message');
-            const isStaff = ['admin', 'moderator'].includes(appState.profile?.role);
-            message.textContent = '';
-            list.replaceChildren();
-            try {
-                const result = await request(isStaff ? '/api/staff/members' : '/api/admin/accounts');
-                if (result.accounts.length === 0) {
-                    const empty = document.createElement('div');
-                    empty.className = 'admin-empty';
-                    empty.textContent = 'No accounts yet.';
-                    list.append(empty);
-                    return;
-                }
-                result.accounts.forEach(account => list.append(renderAdminAccount(account, isStaff)));
-            } catch (error) {
-                message.textContent = error.message;
+        // ---- Staff / developer panel -------------------------------------
+        // Accounts are fetched once per open (and after each action) and then
+        // filtered, sorted and rendered client-side so search feels instant
+        // and the view survives refreshes.
+        const adminState = {
+            accounts: [],
+            staffOnly: false,
+            query: '',
+            rank: 'all',
+            status: 'all',
+            sort: 'rank',
+            expanded: new Set()
+        };
+        const adminSortOptions = {
+            rank: { label: 'Sort: Rank', compare: (a, b) => memberRoleOrder.indexOf(normalizedMemberRole(a)) - memberRoleOrder.indexOf(normalizedMemberRole(b)) },
+            name: { label: 'Sort: Name', compare: () => 0 },
+            newest: { label: 'Sort: Newest', full: true, compare: (a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0) },
+            messages: { label: 'Sort: Most messages', full: true, compare: (a, b) => (b.messageCount || 0) - (a.messageCount || 0) },
+            active: { label: 'Sort: Most active', full: true, compare: (a, b) => (b.activeSeconds || 0) - (a.activeSeconds || 0) },
+            warnings: { label: 'Sort: Most warnings', compare: (a, b) => adminWarningCount(b) - adminWarningCount(a) }
+        };
+
+        function adminWarningCount(account) {
+            return Array.isArray(account.warnings) ? account.warnings.length : account.warningCount || 0;
+        }
+
+        function adminOnlineNames() {
+            return new Set(appState.members.online.map(user => String(user.username || user.name || '').toLowerCase()));
+        }
+
+        function adminRestrictions(account, now = Date.now()) {
+            const restrictions = [];
+            if (account.banned) restrictions.push({ kind: 'banned', label: 'Banned' });
+            if (account.muteUntil > now) restrictions.push({ kind: 'muted', label: 'Muted', until: account.muteUntil });
+            else if (account.muted) restrictions.push({ kind: 'muted', label: 'Muted' });
+            if (account.mutedUntil > now) restrictions.push({ kind: 'timeout', label: 'Timed out', until: account.mutedUntil });
+            if (account.ghosted) restrictions.push({ kind: 'ghosted', label: 'Ghosted' });
+            return restrictions;
+        }
+
+        function formatRemaining(until) {
+            const minutes = Math.max(1, Math.round((until - Date.now()) / 60000));
+            if (minutes < 60) return `${minutes}m left`;
+            const hours = Math.floor(minutes / 60);
+            if (hours < 24) return `${hours}h ${minutes % 60}m left`;
+            return `${Math.floor(hours / 24)}d ${hours % 24}h left`;
+        }
+
+        function formatDate(value, style = 'medium') {
+            const time = Date.parse(value);
+            return Number.isFinite(time)
+                ? new Intl.DateTimeFormat(undefined, { dateStyle: style }).format(new Date(time))
+                : null;
+        }
+
+        const adminStatusFilters = [
+            ['all', 'All accounts', () => true],
+            ['online', 'Online now', (account, online) => online.has(account.username.toLowerCase())],
+            ['restricted', 'Restricted', account => adminRestrictions(account).some(item => item.kind !== 'banned')],
+            ['warned', 'Warned', account => adminWarningCount(account) > 0],
+            ['banned', 'Banned', account => Boolean(account.banned), true]
+        ];
+
+        function adminVisibleAccounts() {
+            const online = adminOnlineNames();
+            const query = adminState.query.trim().toLowerCase();
+            const filter = adminStatusFilters.find(([key]) => key === adminState.status) || adminStatusFilters[0];
+            const sort = adminSortOptions[adminState.sort] || adminSortOptions.rank;
+            return adminState.accounts
+                .filter(account => !query
+                    || account.username.toLowerCase().includes(query)
+                    || (!adminState.staffOnly && String(account.email || '').toLowerCase().includes(query)))
+                .filter(account => adminState.rank === 'all' || normalizedMemberRole(account) === adminState.rank)
+                .filter(account => filter[2](account, online))
+                .sort((a, b) => sort.compare(a, b) || a.username.localeCompare(b.username));
+        }
+
+        function renderAdminSummary() {
+            const summary = document.getElementById('admin-summary');
+            const online = adminOnlineNames();
+            summary.replaceChildren();
+            for (const [key, label, test, fullOnly] of adminStatusFilters) {
+                if (fullOnly && adminState.staffOnly) continue;
+                const count = adminState.accounts.filter(account => test(account, online)).length;
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = `admin-stat admin-stat-${key}`;
+                card.setAttribute('aria-pressed', String(adminState.status === key));
+                const value = document.createElement('strong');
+                value.textContent = count.toLocaleString();
+                const name = document.createElement('span');
+                name.textContent = label;
+                card.append(value, name);
+                card.addEventListener('click', () => {
+                    adminState.status = adminState.status === key && key !== 'all' ? 'all' : key;
+                    renderAdminPanel();
+                });
+                summary.append(card);
             }
         }
 
-        function renderAdminAccount(account, staffOnly = false) {
+        function highlightMatch(element, text, query) {
+            element.replaceChildren();
+            const index = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
+            if (index < 0) {
+                element.textContent = text;
+                return;
+            }
+            const mark = document.createElement('mark');
+            mark.textContent = text.slice(index, index + query.length);
+            element.append(text.slice(0, index), mark, text.slice(index + query.length));
+        }
+
+        function renderAdminPanel() {
+            const list = document.getElementById('admin-list');
+            const scrollTop = list.scrollTop;
+            renderAdminSummary();
+            const visible = adminVisibleAccounts();
+            list.replaceChildren();
+            if (visible.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'admin-empty';
+                const title = document.createElement('strong');
+                const filtered = adminState.query || adminState.rank !== 'all' || adminState.status !== 'all';
+                title.textContent = adminState.accounts.length === 0 ? 'No accounts yet.'
+                    : filtered ? 'No accounts match these filters.' : 'No accounts to show.';
+                empty.append(title);
+                if (filtered && adminState.accounts.length) {
+                    const clear = document.createElement('button');
+                    clear.type = 'button';
+                    clear.className = 'btn';
+                    clear.textContent = 'Clear filters';
+                    clear.addEventListener('click', resetAdminFilters);
+                    empty.append(clear);
+                }
+                list.append(empty);
+            } else {
+                const online = adminOnlineNames();
+                for (const account of visible) list.append(renderAdminAccount(account, online));
+            }
+            list.scrollTop = scrollTop;
+            const total = adminState.accounts.length;
+            document.getElementById('admin-count').textContent = visible.length === total
+                ? `${total.toLocaleString()} account${total === 1 ? '' : 's'}`
+                : `Showing ${visible.length.toLocaleString()} of ${total.toLocaleString()}`;
+        }
+
+        function resetAdminFilters() {
+            adminState.query = '';
+            adminState.rank = 'all';
+            adminState.status = 'all';
+            document.getElementById('admin-search').value = '';
+            document.getElementById('admin-rank-filter').value = 'all';
+            renderAdminPanel();
+            document.getElementById('admin-search').focus();
+        }
+
+        async function loadAdminAccounts() {
+            const message = document.getElementById('admin-message');
+            const list = document.getElementById('admin-list');
+            adminState.staffOnly = ['admin', 'moderator'].includes(appState.profile?.role);
+            message.textContent = '';
+            if (!adminState.accounts.length) list.setAttribute('aria-busy', 'true');
+            try {
+                const result = await request(adminState.staffOnly ? '/api/staff/members' : '/api/admin/accounts');
+                adminState.accounts = result.accounts;
+                renderAdminPanel();
+            } catch (error) {
+                message.textContent = error.message;
+            } finally {
+                list.removeAttribute('aria-busy');
+            }
+        }
+
+        function openModeration(account, action) {
+            pendingModeration = { username: account.username, action };
+            const names = { mute: 'Mute', ghost: 'Ghost', timeout: 'Time out', warn: 'Warn' };
+            const hints = {
+                mute: 'They can read but not send messages until the mute ends.',
+                ghost: 'Their messages are hidden from everyone else until it ends.',
+                timeout: 'They are blocked from chatting until the timeout ends.',
+                warn: 'The warning is saved to their record and visible to staff.'
+            };
+            document.getElementById('moderation-title').textContent = `${names[action]} ${account.username}`;
+            document.getElementById('moderation-target').textContent = hints[action];
+            document.getElementById('moderation-duration-field').hidden = action === 'warn';
+            document.getElementById('moderation-duration').value = '10';
+            document.getElementById('moderation-reason').value = '';
+            document.getElementById('moderation-error').textContent = '';
+            document.getElementById('moderation-submit').textContent = action === 'warn' ? 'Add warning' : `${names[action]}`;
+            document.getElementById('moderation-dialog').showModal();
+            document.getElementById('moderation-reason').focus();
+        }
+
+        function adminActionButton(label, onClick, className = '') {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = label;
+            if (className) button.className = className;
+            button.addEventListener('click', async event => {
+                event.stopPropagation();
+                button.disabled = true;
+                try {
+                    await onClick();
+                } catch (error) {
+                    document.getElementById('admin-message').textContent = error.message;
+                } finally {
+                    button.disabled = false;
+                }
+            });
+            return button;
+        }
+
+        function adminActionGroup(title, buttons) {
+            const group = document.createElement('div');
+            group.className = 'admin-action-group';
+            const heading = document.createElement('h3');
+            heading.textContent = title;
+            const row = document.createElement('div');
+            row.className = 'admin-controls';
+            row.append(...buttons);
+            group.append(heading, row);
+            return group;
+        }
+
+        function renderAdminAccount(account, online) {
+            const staffOnly = adminState.staffOnly;
+            const key = account.username.toLowerCase();
+            const isSelf = key === appState.user?.name.toLowerCase();
+            const isOnline = online.has(key);
+            const expanded = adminState.expanded.has(key);
+            const role = normalizedMemberRole(account);
+            const restrictions = adminRestrictions(account);
+            const warnings = adminWarningCount(account);
+            const detailsId = `admin-details-${encodeURIComponent(key).replace(/%/g, '_')}`;
+
             const row = document.createElement('article');
-            row.className = 'admin-account';
+            row.className = `admin-account${expanded ? ' expanded' : ''}${account.banned ? ' is-banned' : ''}`;
+            const head = document.createElement('div');
+            head.className = 'admin-account-head';
+
             const person = document.createElement('div');
             person.className = 'admin-person';
             const avatar = document.createElement('div');
             avatar.className = 'avatar';
             setAvatar(avatar, account.username, account.avatar);
+            const presence = document.createElement('span');
+            presence.className = `admin-presence${isOnline ? ' online' : ''}`;
+            presence.title = isOnline ? 'Online' : 'Offline';
+            avatar.append(presence);
             const copy = document.createElement('div');
             copy.className = 'admin-person-copy';
             const username = document.createElement('div');
             username.className = 'admin-username';
-            username.textContent = `${account.username}${account.ghosted ? ' · ghosted' : ''}${account.banned ? ' · banned' : ''}`;
+            const nameText = document.createElement('span');
+            highlightMatch(nameText, account.username, adminState.query.trim());
+            username.append(nameText);
+            if (isSelf) {
+                const you = document.createElement('span');
+                you.className = 'admin-you';
+                you.textContent = 'You';
+                username.append(you);
+            }
             copy.append(username);
-            if (!staffOnly) {
+            if (!staffOnly && account.email) {
                 const email = document.createElement('div');
                 email.className = 'admin-email';
-                email.textContent = account.email;
+                highlightMatch(email, account.email, adminState.query.trim());
                 copy.append(email);
             }
             person.append(avatar, copy);
 
-            const stats = document.createElement('div');
-            stats.className = 'admin-stats';
-            if (staffOnly) {
-                const state = account.muted ? account.muteUntil > Date.now()
-                    ? `Muted until ${new Date(account.muteUntil).toLocaleString()}` : 'Muted'
-                    : account.mutedUntil > Date.now()
-                        ? `Timed out until ${new Date(account.mutedUntil).toLocaleString()}`
-                        : account.ghosted ? 'Ghosted' : 'In good standing';
-                stats.textContent = `${account.role} · ${account.warningCount} warnings · ${state}`;
+            const rankCell = document.createElement('div');
+            rankCell.className = 'admin-rank';
+            const rankLocked = staffOnly || account.role === 'developer'
+                || account.role === 'owner' && appState.profile?.role !== 'developer';
+            if (rankLocked) {
+                const badge = document.createElement('span');
+                setRankIcon(badge, role, 'profile-rank', true);
+                rankCell.append(badge);
             } else {
-                const created = account.createdAt
-                    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(account.createdAt))
-                    : 'Legacy account';
-                const state = account.banned ? 'Banned'
-                    : account.muted ? account.muteUntil > Date.now() ? `Muted until ${new Date(account.muteUntil).toLocaleString()}` : 'Muted'
-                        : account.mutedUntil > Date.now() ? `Timed out until ${new Date(account.mutedUntil).toLocaleString()}`
-                            : 'In good standing';
-                stats.textContent = `Joined ${created} · ${account.messageCount} messages · active ${formatActivity(account.activeSeconds)} · ${account.warnings.length} warnings · ${state}`;
-            }
-
-            const controls = document.createElement('div');
-            controls.className = 'admin-controls';
-            if (!staffOnly) {
                 const rank = document.createElement('select');
+                rank.className = `admin-rank-select rank-${role}`;
                 rank.setAttribute('aria-label', `Rank for ${account.username}`);
                 for (const value of ['member', 'moderator', 'admin', 'owner']) {
                     const option = document.createElement('option');
                     option.value = value;
-                    option.textContent = value;
+                    option.textContent = memberRoleLabels[value];
                     option.selected = account.role === value;
                     rank.append(option);
                 }
-                rank.disabled = account.role === 'developer'
-                    || account.role === 'owner' && appState.profile?.role !== 'developer';
+                rank.addEventListener('click', event => event.stopPropagation());
                 rank.addEventListener('change', async () => {
+                    const previous = account.role;
+                    if (rank.value === 'owner' && !confirm(`Make ${account.username} an owner? Owners can manage ranks and ban accounts.`)) {
+                        rank.value = previous;
+                        return;
+                    }
+                    rank.disabled = true;
                     try {
                         await adminAction(account.username, 'role', { role: rank.value });
+                        showToast(`${account.username} is now ${memberRoleLabels[rank.value]}.`);
                     } catch (error) {
+                        rank.value = previous;
                         document.getElementById('admin-message').textContent = error.message;
+                    } finally {
+                        rank.disabled = false;
                     }
                 });
-                controls.append(rank);
-                const edit = document.createElement('button');
-                edit.type = 'button';
-                edit.textContent = 'Edit profile';
-                edit.addEventListener('click', () => {
+                rankCell.append(rank);
+            }
+
+            const activity = document.createElement('div');
+            activity.className = 'admin-activity';
+            if (!staffOnly) {
+                const primary = document.createElement('span');
+                primary.textContent = `${(account.messageCount || 0).toLocaleString()} msgs · ${formatActivity(account.activeSeconds || 0)}`;
+                const secondary = document.createElement('span');
+                secondary.textContent = formatDate(account.createdAt) ? `Joined ${formatDate(account.createdAt)}` : 'Legacy account';
+                activity.append(primary, secondary);
+            }
+
+            const status = document.createElement('div');
+            status.className = 'admin-status';
+            for (const item of restrictions) {
+                const pill = document.createElement('span');
+                pill.className = `admin-pill pill-${item.kind}`;
+                pill.textContent = item.label;
+                if (item.until) pill.title = `Until ${new Date(item.until).toLocaleString()}`;
+                status.append(pill);
+            }
+            if (warnings) {
+                const pill = document.createElement('span');
+                pill.className = 'admin-pill pill-warned';
+                pill.textContent = `${warnings} warning${warnings === 1 ? '' : 's'}`;
+                status.append(pill);
+            }
+            if (!status.children.length) {
+                const ok = document.createElement('span');
+                ok.className = 'admin-ok';
+                ok.textContent = 'Good standing';
+                status.append(ok);
+            }
+
+            const toggle = document.createElement('button');
+            toggle.type = 'button';
+            toggle.className = 'admin-expand';
+            toggle.dataset.icon = 'chevron';
+            toggle.setAttribute('aria-expanded', String(expanded));
+            toggle.setAttribute('aria-controls', detailsId);
+            toggle.setAttribute('aria-label', `${expanded ? 'Hide' : 'Show'} details for ${account.username}`);
+            const setExpanded = open => {
+                if (open) adminState.expanded.add(key); else adminState.expanded.delete(key);
+                renderAdminPanel();
+                if (open) {
+                    const details = document.getElementById(detailsId);
+                    details?.closest('.admin-account')?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion.matches ? 'auto' : 'smooth' });
+                }
+            };
+            toggle.addEventListener('click', event => {
+                event.stopPropagation();
+                setExpanded(!expanded);
+            });
+            head.addEventListener('click', event => {
+                if (event.target.closest('button, select, a')) return;
+                setExpanded(!expanded);
+            });
+
+            head.append(person, rankCell, activity, status, toggle);
+            row.append(head);
+
+            if (expanded) row.append(renderAdminDetails(account, detailsId, { isSelf, restrictions, warnings }));
+            return row;
+        }
+
+        function renderAdminDetails(account, detailsId, { isSelf, restrictions, warnings }) {
+            const staffOnly = adminState.staffOnly;
+            const myRole = appState.profile?.role;
+            const details = document.createElement('div');
+            details.className = 'admin-details';
+            details.id = detailsId;
+
+            const facts = document.createElement('dl');
+            facts.className = 'admin-facts';
+            const addFact = (term, value) => {
+                if (value === null || value === undefined || value === '') return;
+                const wrap = document.createElement('div');
+                const dt = document.createElement('dt');
+                dt.textContent = term;
+                const dd = document.createElement('dd');
+                dd.textContent = value;
+                wrap.append(dt, dd);
+                facts.append(wrap);
+            };
+            if (!staffOnly) {
+                addFact('Email', account.email);
+                addFact('Joined', formatDate(account.createdAt, 'long') || 'Legacy account');
+                addFact('Messages', (account.messageCount || 0).toLocaleString());
+                addFact('Time active', formatActivity(account.activeSeconds || 0));
+            }
+            addFact('Rank', memberRoleLabels[normalizedMemberRole(account)]);
+            for (const item of restrictions) {
+                addFact(item.label, item.until ? `${formatRemaining(item.until)} · ends ${new Date(item.until).toLocaleString()}` : 'Until lifted');
+            }
+            details.append(facts);
+
+            const canModerate = !isSelf && account.role !== 'developer'
+                && (account.role !== 'owner' || myRole === 'developer');
+            const groups = document.createElement('div');
+            groups.className = 'admin-action-groups';
+            const profileButtons = [
+                adminActionButton('View profile', () => {
+                    document.getElementById('admin-dialog').close();
+                    openProfile(account.username);
+                })
+            ];
+            if (!isSelf) {
+                profileButtons.push(adminActionButton('Message', () => {
+                    document.getElementById('admin-dialog').close();
+                    loadDirectMessage(account.username);
+                }));
+            }
+            if (!staffOnly) {
+                profileButtons.push(adminActionButton('Edit profile', () => {
                     document.getElementById('admin-dialog').close();
                     renderProfileEditor(account, true);
                     document.getElementById('profile-dialog').showModal();
-                });
-                controls.append(edit);
-            }
-            const canModerateTarget = account.role !== 'developer'
-                && (account.role !== 'owner' || appState.profile?.role === 'developer');
-            if (canModerateTarget) {
-                const actions = staffOnly
-                    ? [
-                        ...(appState.profile.role === 'admin'
-                            ? [[account.ghosted ? 'Un-ghost' : 'Ghost', account.ghosted ? 'unghost' : 'ghost']]
-                            : []),
-                        [account.muted ? 'Unmute' : 'Mute', account.muted ? 'unmute' : 'mute'],
-                        ...(appState.profile.role === 'admin'
-                            ? [[account.mutedUntil > Date.now() ? 'Remove timeout' : 'Timeout', account.mutedUntil > Date.now() ? 'untimeout' : 'timeout']]
-                            : []),
-                        ['Warn', 'warn']
-                    ]
-                    : [
-                        [account.ghosted ? 'Un-ghost' : 'Ghost', account.ghosted ? 'unghost' : 'ghost'],
-                        [account.muted ? 'Unmute' : 'Mute', account.muted ? 'unmute' : 'mute'],
-                        [account.mutedUntil > Date.now() ? 'Remove timeout' : 'Timeout', account.mutedUntil > Date.now() ? 'untimeout' : 'timeout'],
-                        ['Warn', 'warn'],
-                        [account.banned ? 'Unban' : 'Ban', account.banned ? 'unban' : 'ban']
-                    ];
-                for (const [label, action] of actions) {
-                    const button = document.createElement('button');
-                    button.type = 'button';
-                    button.textContent = label;
-                    if (action === 'ban') button.className = 'danger';
-                    button.addEventListener('click', async () => {
-                        try {
-                            if (action === 'ban' && !confirm(`Ban ${account.username}? Their active sessions will be signed out.`)) return;
-                            if (['mute', 'ghost', 'timeout'].includes(action)) {
-                                pendingModeration = { username: account.username, action };
-                                const names = { mute: 'Mute', ghost: 'Ghost', timeout: 'Timeout' };
-                                document.getElementById('moderation-title').textContent = `${names[action]} ${account.username}`;
-                                document.getElementById('moderation-duration').value = '10';
-                                document.getElementById('moderation-reason').value = '';
-                                document.getElementById('moderation-error').textContent = '';
-                                document.getElementById('moderation-dialog').showModal();
-                                document.getElementById('moderation-reason').focus();
-                            } else if (action === 'warn') {
-                                const reason = prompt(`Add a warning for ${account.username}:`);
-                                if (reason === null) return;
-                                await adminAction(account.username, action, { reason });
-                            } else {
-                                await adminAction(account.username, action);
-                            }
-                        } catch (error) {
-                            document.getElementById('admin-message').textContent = error.message;
-                        }
-                    });
-                    controls.append(button);
+                }));
+                if (account.email) {
+                    profileButtons.push(adminActionButton('Copy email', async () => {
+                        await navigator.clipboard.writeText(account.email);
+                        showToast('Email copied.');
+                    }));
                 }
             }
-            row.append(person, stats, controls);
-            return row;
+            groups.append(adminActionGroup('Profile', profileButtons));
+
+            if (canModerate) {
+                const isAdminLevel = !staffOnly || myRole === 'admin';
+                const muted = restrictions.some(item => item.kind === 'muted');
+                const timedOut = restrictions.some(item => item.kind === 'timeout');
+                const moderation = [adminActionButton('Warn', () => openModeration(account, 'warn'))];
+                moderation.push(muted
+                    ? adminActionButton('Unmute', () => adminAction(account.username, 'unmute'))
+                    : adminActionButton('Mute', () => openModeration(account, 'mute')));
+                if (isAdminLevel) {
+                    moderation.push(timedOut
+                        ? adminActionButton('Remove timeout', () => adminAction(account.username, 'untimeout'))
+                        : adminActionButton('Time out', () => openModeration(account, 'timeout')));
+                    moderation.push(account.ghosted
+                        ? adminActionButton('Un-ghost', () => adminAction(account.username, 'unghost'))
+                        : adminActionButton('Ghost', () => openModeration(account, 'ghost')));
+                }
+                groups.append(adminActionGroup('Moderation', moderation));
+                if (!staffOnly) {
+                    groups.append(adminActionGroup('Account', [account.banned
+                        ? adminActionButton('Unban', () => adminAction(account.username, 'unban'))
+                        : adminActionButton('Ban account', async () => {
+                            if (!confirm(`Ban ${account.username}? Their active sessions will be signed out.`)) return;
+                            await adminAction(account.username, 'ban');
+                        }, 'danger')]));
+                }
+            }
+            details.append(groups);
+
+            const history = document.createElement('section');
+            history.className = 'admin-warnings';
+            const heading = document.createElement('h3');
+            heading.textContent = `Warnings (${warnings})`;
+            history.append(heading);
+            if (Array.isArray(account.warnings) && account.warnings.length) {
+                const items = document.createElement('ol');
+                for (const warning of [...account.warnings].reverse()) {
+                    const item = document.createElement('li');
+                    const reason = document.createElement('p');
+                    reason.textContent = warning.reason;
+                    const meta = document.createElement('span');
+                    const when = formatDate(warning.createdAt);
+                    meta.textContent = [warning.by && `by ${warning.by}`, when].filter(Boolean).join(' · ');
+                    item.append(reason, meta);
+                    items.append(item);
+                }
+                history.append(items);
+            } else {
+                const none = document.createElement('p');
+                none.className = 'admin-muted';
+                none.textContent = warnings ? 'Warning details are visible to owners and developers.' : 'No warnings on record.';
+                history.append(none);
+            }
+            details.append(history);
+            return details;
         }
 
         async function openAdminPanel() {
@@ -4291,17 +4752,54 @@
             document.getElementById('admin-title').textContent = panelTitle;
             document.getElementById('admin-description').textContent = isStaff
                 ? staffRole === 'admin'
-                    ? 'Take moderation actions on members and moderators.'
+                    ? 'Moderate members and moderators.'
                     : 'Warn or mute community members.'
                 : staffRole === 'developer'
-                    ? 'Manage the community and send announcements to everyone.'
+                    ? 'Manage accounts, ranks, and moderation across the community.'
                     : 'Manage accounts, ranks, safety, and activity.';
             document.getElementById('admin-close').setAttribute(
                 'aria-label', `Close ${panelTitle.toLowerCase()}`
             );
-            document.getElementById('admin-dialog').showModal();
+            adminState.staffOnly = isStaff;
+            if (adminSortOptions[adminState.sort]?.full && isStaff) adminState.sort = 'rank';
+            const sort = document.getElementById('admin-sort');
+            sort.replaceChildren(...Object.entries(adminSortOptions)
+                .filter(([, option]) => !(option.full && isStaff))
+                .map(([value, option]) => new Option(option.label, value, false, value === adminState.sort)));
+            document.getElementById('admin-search').placeholder = isStaff ? 'Search by username' : 'Search by username or email';
+            const dialog = document.getElementById('admin-dialog');
+            dialog.classList.toggle('staff-view', isStaff);
+            dialog.showModal();
+            renderAdminPanel();
+            document.getElementById('admin-search').focus();
             await loadAdminAccounts();
         }
+
+        document.getElementById('admin-search').addEventListener('input', event => {
+            adminState.query = event.target.value;
+            renderAdminPanel();
+        });
+        document.getElementById('admin-rank-filter').addEventListener('change', event => {
+            adminState.rank = event.target.value;
+            renderAdminPanel();
+        });
+        document.getElementById('admin-sort').addEventListener('change', event => {
+            adminState.sort = event.target.value;
+            renderAdminPanel();
+        });
+        document.getElementById('admin-dialog').addEventListener('keydown', event => {
+            const search = document.getElementById('admin-search');
+            if (event.key === '/' && !event.target.closest('input, textarea, select')) {
+                event.preventDefault();
+                search.focus();
+                search.select();
+            } else if (event.key === 'Escape' && event.target === search && search.value) {
+                event.preventDefault();
+                search.value = '';
+                adminState.query = '';
+                renderAdminPanel();
+            }
+        });
 
         document.getElementById('staff-actions-open').addEventListener('click', openAdminPanel);
         document.getElementById('developer-tools-topbar').addEventListener('click', openAdminPanel);
@@ -4618,14 +5116,13 @@
             submit.disabled = true;
             errorElement.textContent = '';
             try {
-                const result = await adminAction(pending.username, pending.action, {
-                    reason,
-                    minutes,
-                    channel: appState.channel
-                });
-                if (!appState.activeDm && appState.channel === result.message.channelId) {
+                const result = await adminAction(pending.username, pending.action, pending.action === 'warn'
+                    ? { reason }
+                    : { reason, minutes, channel: appState.channel });
+                if (result.message && !appState.activeDm && appState.channel === result.message.channelId) {
                     appendMessage(result.message);
                 }
+                if (pending.action === 'warn') showToast(`Warning added for ${pending.username}.`);
                 pendingModeration = null;
                 document.getElementById('moderation-dialog').close();
             } catch (error) {
