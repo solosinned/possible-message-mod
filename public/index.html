@@ -112,6 +112,7 @@
             --i-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
             --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
             --i-hash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h16'/%3E%3Cpath d='M4 15h16'/%3E%3Cpath d='M10 3 8 21'/%3E%3Cpath d='M16 3l-2 18'/%3E%3C/svg%3E");
+            --i-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E");
             --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
         }
         :root[data-theme="ocean"] {
@@ -236,6 +237,7 @@
         [data-icon="wrench"] { --icon: var(--i-wrench); }
         [data-icon="hash"] { --icon: var(--i-hash); }
         [data-icon="chevron"] { --icon: var(--i-chevron); }
+        [data-icon="copy"] { --icon: var(--i-copy); }
         #channel-mute-toggle[aria-label^="Unmute"] { --icon: var(--i-bell); }
 
         /* ==========================================================
@@ -585,6 +587,77 @@
         .vortex-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--accent-line); border-radius: var(--r-md); color: var(--fg); background: var(--accent-soft); font-size: var(--t-md); line-height: 1.5; }
         .vortex-banner .join-secondary { display: inline; margin: 0; padding: 0; font-size: inherit; font-weight: 600; }
         .vortex-banner[hidden], .vortex-settings-status[hidden] { display: none; }
+
+        /* ---- grouped messages & day dividers ---- */
+        .message.grouped { padding-top: 2px; padding-bottom: 2px; }
+        .message.grouped > .avatar { height: 0; visibility: hidden; }
+        .message.grouped .message-author, .message.grouped .message-role-badge { display: none; }
+        .message.grouped .message-meta { height: 0; margin: 0; }
+        .message.grouped .message-meta:has(.message-edited) { height: auto; margin: 0 0 2px; }
+        .message.grouped .message-time { position: absolute; top: 3px; left: 4px; width: 52px; color: var(--fg-3); font-size: 10px; line-height: 22px; text-align: center; white-space: nowrap; opacity: 0; transition: opacity .12s ease; }
+        .message.grouped:hover .message-time, .message.grouped:focus-within .message-time { opacity: 1; }
+        .message-list > .message.day-start { margin-top: 30px; }
+        .message-list > .message.day-start:first-child { margin-top: 14px; }
+        .message.day-start::before { position: absolute; top: -18px; left: 12px; right: 12px; height: 1px; background: var(--line); content: ""; pointer-events: none; }
+        .message.day-start::after { position: absolute; top: -27px; left: 50%; padding: 0 10px; transform: translateX(-50%); color: var(--fg-3); background: var(--bg); font-size: var(--t-xs); font-weight: 600; letter-spacing: .02em; line-height: 18px; white-space: nowrap; content: attr(data-day); pointer-events: none; }
+        .message.day-start.mentioned::after, .message.day-start.system::after { background: var(--bg); }
+
+        /* ---- composer helpers ---- */
+        .composer-wrap { position: relative; }
+        .jump-latest { position: absolute; z-index: 3; top: -44px; left: 50%; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px 0 11px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg); background: var(--raised); box-shadow: 0 6px 20px rgb(0 0 0 / .35); font-size: var(--t-sm); font-weight: 600; transform: translateX(-50%); animation: toast-enter .18s var(--ease) both; }
+        .jump-latest::before { width: 14px; height: 14px; }
+        .jump-latest:hover { border-color: var(--fg-3); }
+        .jump-latest.has-new { border-color: transparent; color: var(--accent-fg); background: var(--accent); }
+        .jump-latest[hidden] { display: none; }
+        .mention-menu { position: absolute; z-index: 6; right: 20px; bottom: calc(100% - 2px); left: 20px; max-width: 360px; padding: 4px; border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-pop); animation: notification-enter .14s var(--ease) both; transform-origin: bottom left; }
+        .mention-menu[hidden] { display: none; }
+        .mention-option { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: var(--r-sm); color: var(--fg-2); font-size: var(--t-md); cursor: pointer; }
+        .mention-option[aria-selected="true"] { color: var(--fg); background: var(--selected); }
+        .mention-option .avatar { width: 24px; height: 24px; font-size: 11px; }
+        .mention-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+        .mention-presence { color: var(--fg-3); font-size: var(--t-xs); }
+        .composer-count { align-self: center; padding: 0 4px; color: var(--fg-3); font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
+        .composer-count.low { color: var(--danger); font-weight: 600; }
+        .composer-count[hidden] { display: none; }
+        .chat.dragging-file .composer { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+        .chat.dragging-file .message-scroll { outline: 2px dashed var(--accent-line); outline-offset: -10px; border-radius: var(--r-lg); }
+        .message-image { cursor: zoom-in; }
+
+        /* ---- quick switcher ---- */
+        .quick-switcher-open { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin: 0 0 16px; padding: 0 6px 0 9px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg-3); background: var(--sunken); text-align: left; font-size: var(--t-md); }
+        .quick-switcher-open::before { width: 14px; height: 14px; }
+        .quick-switcher-open > span { flex: 1; }
+        .quick-switcher-open:hover { color: var(--fg-2); border-color: var(--fg-3); }
+        .quick-switcher-open kbd, .quick-switcher kbd { padding: 0 5px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; color: var(--fg-3); font: inherit; font-size: 10px; line-height: 16px; }
+        .quick-switcher { width: min(560px, calc(100% - 24px)); max-width: 560px; margin-top: 12vh; overflow: hidden; border-radius: var(--r-lg); }
+        .quick-switcher[open] { animation: notification-enter .16s var(--ease) both; }
+        .quick-switcher::backdrop { background: rgb(5 5 8 / .6); }
+        .quick-switcher-search { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+        .quick-switcher-search > [data-icon] { display: grid; color: var(--fg-3); }
+        .quick-switcher-search > [data-icon]::before { width: 18px; height: 18px; }
+        .quick-switcher-search input { flex: 1; min-width: 0; height: 52px; border: 0; outline: 0; color: var(--fg); background: transparent; font-size: var(--t-lg); }
+        .quick-switcher-list { max-height: min(400px, 55vh); overflow-y: auto; padding: 6px; }
+        .quick-option { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: var(--r-sm); color: var(--fg-2); cursor: pointer; }
+        .quick-option[aria-selected="true"] { color: var(--fg); background: var(--selected); }
+        .quick-option .avatar { width: 24px; height: 24px; font-size: 11px; }
+        .quick-icon { display: grid; place-items: center; width: 24px; height: 24px; color: var(--fg-3); }
+        .quick-icon::before { width: 16px; height: 16px; }
+        .quick-label { flex: 1; min-width: 0; overflow: hidden; font-size: var(--t-base); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+        .quick-hint { color: var(--fg-3); font-size: var(--t-sm); }
+        .quick-empty { padding: 28px; color: var(--muted); font-size: var(--t-md); text-align: center; }
+        .quick-switcher-footer { display: flex; gap: 16px; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--fg-3); font-size: var(--t-xs); background: var(--side); }
+
+        /* ---- image viewer ---- */
+        .image-viewer { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+        .image-viewer::backdrop { background: rgb(0 0 0 / .86); }
+        .image-viewer[open] { display: grid; place-items: center; animation: dialog-enter .16s ease both; cursor: zoom-out; }
+        .image-viewer figure { display: grid; justify-items: center; gap: 10px; margin: 0; padding: 24px; }
+        .image-viewer img { max-width: min(92vw, 1400px); max-height: 84vh; border-radius: var(--r-md); object-fit: contain; box-shadow: 0 20px 60px rgb(0 0 0 / .6); }
+        .image-viewer figcaption { color: var(--fg-2); font-size: var(--t-md); }
+        .image-viewer figcaption:empty { display: none; }
+        .image-viewer-close { position: fixed; top: 16px; right: 16px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; color: #fff; background: rgb(255 255 255 / .1); }
+        .image-viewer-close::before { width: 20px; height: 20px; }
+        .image-viewer-close:hover { background: rgb(255 255 255 / .18); }
 
         /* ==========================================================
            Members sidebar
@@ -1014,6 +1087,9 @@
         <aside class="channels">
             <div class="workspace-name"><span>Orbit community</span><span aria-hidden="true" data-icon="chevron"></span></div>
             <div class="channel-groups">
+                <button class="quick-switcher-open" id="quick-switcher-open" type="button" data-icon="search">
+                    <span>Jump to…</span><kbd><span class="shortcut-mod">Ctrl</span> K</kbd>
+                </button>
                 <div class="group-title"><span>Text channels</span></div>
                 <div id="channel-list"></div>
                 <div class="channel-management">
@@ -1099,6 +1175,8 @@
                 <div class="message-list" id="message-list" aria-live="polite"></div>
             </div>
             <div class="composer-wrap">
+                <button class="jump-latest" id="jump-latest" type="button" data-icon="arrow-down" hidden><span>Jump to latest</span></button>
+                <div class="mention-menu" id="mention-menu" role="listbox" aria-label="Mention a member" hidden></div>
                 <div class="vortex-banner" id="vortex-channel-notice" hidden></div>
                 <div class="typing-indicator" id="typing-indicator" role="status" aria-live="polite"></div>
                 <div class="composer-context" id="reply-context" hidden>
@@ -1115,10 +1193,11 @@
                     <input class="image-file-input" id="image-file-input" type="file" accept="image/png,image/jpeg,image/webp">
                     <button class="composer-action" id="poll-open" type="button" aria-label="Create a poll" title="Create a poll" data-icon="poll" hidden>Poll</button>
                     <button class="composer-action" id="event-open" type="button" aria-label="Schedule an event" title="Schedule an event" data-icon="calendar" hidden>Event</button>
-                    <textarea id="message-input" rows="1" maxlength="1000" placeholder="Message #general" aria-label="Write a message"></textarea>
+                    <textarea id="message-input" rows="1" maxlength="1000" placeholder="Message #general" aria-label="Write a message" aria-autocomplete="list" aria-controls="mention-menu" aria-expanded="false"></textarea>
+                    <span class="composer-count" id="composer-count" aria-live="polite" hidden></span>
                     <button class="send" id="send" type="submit" aria-label="Send message" data-icon="send"></button>
                 </form>
-                <p class="composer-help"><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</p>
+                <p class="composer-help"><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> new line · <kbd>↑</kbd> edit last · <kbd>@</kbd> mention · <kbd><span class="shortcut-mod">Ctrl</span> K</kbd> jump to</p>
             </div>
         </section>
         <aside class="members">
@@ -1500,6 +1579,22 @@
             </div>
         </form>
     </dialog>
+    <dialog class="quick-switcher" id="quick-switcher" aria-label="Jump to a channel or member">
+        <div class="quick-switcher-search">
+            <span data-icon="search" aria-hidden="true"></span>
+            <input id="quick-switcher-input" type="text" placeholder="Where to? Channels, conversations, members" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="quick-switcher-list" aria-label="Search channels and members">
+            <kbd>Esc</kbd>
+        </div>
+        <div class="quick-switcher-list" id="quick-switcher-list" role="listbox"></div>
+        <footer class="quick-switcher-footer"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span></footer>
+    </dialog>
+    <dialog class="image-viewer" id="image-viewer" aria-label="Image viewer">
+        <figure>
+            <img id="image-viewer-img" alt="">
+            <figcaption id="image-viewer-caption"></figcaption>
+        </figure>
+        <button class="image-viewer-close" type="button" data-icon="x" aria-label="Close image"></button>
+    </dialog>
     <div class="toast" id="toast" role="status" hidden></div>
 
     <script>
@@ -1782,6 +1877,7 @@
                 }
                 list.append(link);
             }
+            updateDocumentTitle();
         }
 
         async function refreshChannels() {
@@ -2056,7 +2152,7 @@
 
         const messageToolIcons = {
             Reply: 'reply', React: 'smile', Thread: 'thread', Pin: 'pin', Unpin: 'pin',
-            Edit: 'edit', Delete: 'trash', Report: 'flag'
+            Edit: 'edit', Delete: 'trash', Report: 'flag', 'Copy text': 'copy'
         };
 
         function setMuteButton(muted) {
@@ -2096,6 +2192,7 @@
             targetList = messageList,
             trackCursor = targetList === messageList
         } = {}) {
+            const isNewest = message.id > appState.lastMessageId;
             if (trackCursor) {
                 appState.lastMessageId = Math.max(appState.lastMessageId, message.id);
                 appState.lastMessageRevision = Math.max(appState.lastMessageRevision, message.revision || 0);
@@ -2106,6 +2203,7 @@
             const row = document.createElement('article');
             row.className = `message message-enter${message.kind === 'system' ? ' system' : ''}${message.replyTo ? ' has-reply' : ''}`;
             row.dataset.messageId = message.id;
+            row._message = message;
             if (message.channelId) row.dataset.channelId = message.channelId;
             row.style.setProperty('--entrance-delay', `${Math.min(targetList.children.length, 7) * 35}ms`);
             const avatar = document.createElement('div');
@@ -2170,6 +2268,16 @@
                 addTool('Edit', () => openEditMessage(message), !ownMessage || message.kind !== 'user' || message.deleted);
                 addTool('Delete', () => deleteMessage(message), !canDelete || message.deleted);
             }
+            if (message.content && !message.deleted && message.kind !== 'system') {
+                addTool('Copy text', async () => {
+                    try {
+                        await navigator.clipboard.writeText(message.content);
+                        showToast('Message copied.');
+                    } catch {
+                        showToast('Could not copy that message.');
+                    }
+                });
+            }
             if (message.channelId && message.kind !== 'system'
                 && message.author.toLowerCase() !== appState.user?.name.toLowerCase()) {
                 addTool('Report', () => openReport(message), message.deleted, `Report ${message.author}'s message`);
@@ -2188,6 +2296,7 @@
             time.className = 'message-time';
             time.dateTime = message.createdAt;
             time.textContent = formatTime(message.createdAt);
+            time.title = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'short' }).format(new Date(message.createdAt));
             meta.append(author);
             const authorRole = normalizedMemberRole(authorProfile || { role: 'member' });
             if (message.kind === 'user') {
@@ -2335,6 +2444,13 @@
                 targetList.insertBefore(row, nextMessage || null);
             } else targetList.append(row);
             if (atBottom) messageScroll.scrollTop = messageScroll.scrollHeight;
+            if (targetList === messageList) {
+                scheduleRegroup();
+                if (!existing && isNewest && !atBottom && !appState.channelLoading) {
+                    unseenWhileScrolled += 1;
+                    updateJumpLatest();
+                }
+            }
         }
 
         function emptyFeatureList(list, message) {
@@ -2914,6 +3030,9 @@
             document.getElementById('welcome-title').textContent = `Welcome to #${channel.name}`;
             document.querySelector('.welcome').hidden = false;
             messageInput.placeholder = `Message #${channel.name}`;
+            restoreDraft();
+            unseenWhileScrolled = 0;
+            jumpLatest.hidden = true;
             updateVortexChannelUi();
             document.querySelectorAll('.dm-link').forEach(link => link.classList.remove('active'));
             document.querySelectorAll('.channel-link').forEach(link => {
@@ -3310,6 +3429,7 @@
             try {
                 const result = await request('/api/dms');
                 const conversations = result.conversations || [];
+                appState.dmConversations = conversations;
                 const list = document.getElementById('dm-list');
                 list.replaceChildren();
                 if (!conversations.length) {
@@ -3358,6 +3478,7 @@
                     list.append(link);
                 }
                 appState.dmsInitialized = true;
+                updateDocumentTitle();
             } catch (error) {
                 showToast(error.message);
             } finally {
@@ -3386,6 +3507,9 @@
             document.getElementById('channel-name').textContent = username;
             document.getElementById('channel-topic').textContent = 'Direct message';
             messageInput.placeholder = `Message @${username}`;
+            restoreDraft();
+            unseenWhileScrolled = 0;
+            jumpLatest.hidden = true;
             updateVortexChannelUi();
             document.querySelectorAll('.channel-link').forEach(link => link.classList.remove('active'));
             document.querySelectorAll('.dm-link').forEach(link => {
@@ -5396,35 +5520,7 @@
         document.getElementById('image-file-input').addEventListener('change', async event => {
             const file = event.target.files[0];
             if (!file) return;
-            try {
-                if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-                    throw new Error('Choose a PNG, JPEG, or WebP image.');
-                }
-                if (file.size > 12 * 1024 * 1024) throw new Error('Choose an image smaller than 12 MB.');
-                const bitmap = await createImageBitmap(file);
-                const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
-                const canvas = document.createElement('canvas');
-                canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-                canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-                const context = canvas.getContext('2d');
-                if (!context) {
-                    bitmap.close();
-                    throw new Error('Your browser could not prepare that image.');
-                }
-                context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-                bitmap.close();
-                const image = canvas.toDataURL('image/webp', 0.82);
-                if (image.length > 4 * 1024 * 1024 * 1.4) {
-                    throw new Error('That image is too large to send. Choose a smaller image.');
-                }
-                appState.selectedImage = { data: image, name: file.name };
-                document.getElementById('image-preview').src = image;
-                document.getElementById('image-preview-name').textContent = file.name;
-                document.getElementById('image-preview-wrap').hidden = false;
-            } catch (error) {
-                clearSelectedImage();
-                showToast(error.message || 'Could not prepare that image.');
-            }
+            await prepareComposerImage(file);
         });
 
         document.getElementById('image-preview-remove').addEventListener('click', clearSelectedImage);
@@ -5451,6 +5547,8 @@
                 });
                 messageInput.value = '';
                 messageInput.style.height = 'auto';
+                saveDraft();
+                updateComposerCount();
                 clearReplyTarget();
                 clearSelectedImage();
                 appendMessage(result.message);
@@ -5470,8 +5568,10 @@
         });
 
         messageInput.addEventListener('input', () => {
-            messageInput.style.height = 'auto';
-            messageInput.style.height = `${Math.min(messageInput.scrollHeight, 150)}px`;
+            resizeComposer();
+            saveDraft();
+            updateComposerCount();
+            updateMentions();
             clearTimeout(typingTimer);
             if (messageInput.value.trim() && !appState.activeDm) {
                 appState.typingChannel = appState.channel;
@@ -5482,11 +5582,472 @@
         });
         messageInput.addEventListener('blur', stopTyping);
         messageInput.addEventListener('keydown', event => {
-            if (event.key === 'Enter' && !event.shiftKey) {
+            if (handleMentionKeys(event)) return;
+            if (event.key === 'ArrowUp' && !messageInput.value && !appState.selectedImage
+                && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+                if (editLastOwnMessage()) event.preventDefault();
+                return;
+            }
+            if (event.key === 'Escape') {
+                if (appState.replyTarget) { event.preventDefault(); clearReplyTarget(); return; }
+                if (appState.selectedImage) { event.preventDefault(); clearSelectedImage(); return; }
+            }
+            if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
                 event.preventDefault();
                 document.getElementById('message-form').requestSubmit();
             }
         });
+
+        // ---- Quality-of-life helpers ---------------------------------------
+
+        // Message grouping and day dividers. Runs after renders, once per frame.
+        const GROUP_WINDOW_MS = 5 * 60 * 1000;
+        let regroupScheduled = false;
+        function scheduleRegroup() {
+            if (regroupScheduled) return;
+            regroupScheduled = true;
+            requestAnimationFrame(() => {
+                regroupScheduled = false;
+                regroupMessages();
+            });
+        }
+        function dayLabel(time) {
+            const date = new Date(time);
+            const today = new Date();
+            const startOf = value => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+            const diffDays = Math.round((startOf(today) - startOf(date)) / 86400000);
+            if (diffDays === 0) return 'Today';
+            if (diffDays === 1) return 'Yesterday';
+            return new Intl.DateTimeFormat(undefined, {
+                weekday: 'long', month: 'long', day: 'numeric',
+                ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' })
+            }).format(date);
+        }
+        function regroupMessages() {
+            let previous = null;
+            for (const row of messageList.children) {
+                const message = row._message;
+                if (!message) continue;
+                const time = Date.parse(message.createdAt);
+                const previousTime = previous ? Date.parse(previous.createdAt) : NaN;
+                const sameDay = previous && new Date(time).toDateString() === new Date(previousTime).toDateString();
+                row.classList.toggle('day-start', !sameDay);
+                if (!sameDay) row.dataset.day = dayLabel(time);
+                else delete row.dataset.day;
+                const grouped = Boolean(previous && sameDay
+                    && message.kind !== 'system' && previous.kind !== 'system'
+                    && !message.replyTo && !message.poll && !message.event
+                    && previous.author.toLowerCase() === message.author.toLowerCase()
+                    && time - previousTime < GROUP_WINDOW_MS);
+                row.classList.toggle('grouped', grouped);
+                previous = message;
+            }
+        }
+
+        // "Jump to latest" when scrolled away from the bottom.
+        const jumpLatest = document.getElementById('jump-latest');
+        let unseenWhileScrolled = 0;
+        function isNearBottom() {
+            return messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 160;
+        }
+        function updateJumpLatest() {
+            const away = !isNearBottom();
+            if (!away) unseenWhileScrolled = 0;
+            jumpLatest.hidden = !away;
+            jumpLatest.querySelector('span').textContent = unseenWhileScrolled
+                ? `${unseenWhileScrolled} new message${unseenWhileScrolled === 1 ? '' : 's'}`
+                : 'Jump to latest';
+            jumpLatest.classList.toggle('has-new', unseenWhileScrolled > 0);
+        }
+        messageScroll.addEventListener('scroll', updateJumpLatest, { passive: true });
+        jumpLatest.addEventListener('click', () => {
+            messageScroll.scrollTo({ top: messageScroll.scrollHeight, behavior: prefersReducedMotion.matches ? 'auto' : 'smooth' });
+            unseenWhileScrolled = 0;
+            updateJumpLatest();
+        });
+
+        // Per-conversation drafts, kept across channel switches and reloads.
+        const DRAFTS_KEY = 'orbit-drafts';
+        let drafts = {};
+        try { drafts = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '{}') || {}; } catch { drafts = {}; }
+        function draftKey() {
+            return appState.activeDm ? `dm:${appState.activeDm.toLowerCase()}` : `ch:${appState.channel}`;
+        }
+        function saveDraft() {
+            const value = messageInput.value;
+            if (value.trim()) drafts[draftKey()] = value;
+            else delete drafts[draftKey()];
+            try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts)); } catch {}
+        }
+        function restoreDraft() {
+            messageInput.value = drafts[draftKey()] || '';
+            resizeComposer();
+            updateComposerCount();
+            closeMentions();
+        }
+        function resizeComposer() {
+            messageInput.style.height = 'auto';
+            messageInput.style.height = `${Math.min(messageInput.scrollHeight, 150)}px`;
+        }
+
+        // Character counter near the 1000 character limit.
+        const composerCount = document.getElementById('composer-count');
+        function updateComposerCount() {
+            const remaining = Number(messageInput.maxLength) - messageInput.value.length;
+            composerCount.hidden = remaining > 200;
+            composerCount.textContent = String(remaining);
+            composerCount.classList.toggle('low', remaining <= 50);
+        }
+
+        // @mention autocomplete.
+        const mentionMenu = document.getElementById('mention-menu');
+        const mentionState = { open: false, items: [], index: 0, start: 0 };
+        function allKnownMembers() {
+            const seen = new Map();
+            for (const user of [...appState.members.online, ...appState.members.offline]) {
+                const name = String(user.username || user.name || '');
+                if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), { ...user, username: name, online: appState.members.online.includes(user) });
+            }
+            return [...seen.values()];
+        }
+        function closeMentions() {
+            mentionState.open = false;
+            mentionMenu.hidden = true;
+            messageInput.removeAttribute('aria-activedescendant');
+            messageInput.setAttribute('aria-expanded', 'false');
+        }
+        function updateMentions() {
+            const caret = messageInput.selectionStart;
+            const before = messageInput.value.slice(0, caret);
+            const match = /(^|[^A-Za-z0-9_.-])@([A-Za-z0-9_.-]{0,24})$/.exec(before);
+            if (!match) return closeMentions();
+            const query = match[2].toLowerCase();
+            const self = appState.user?.name.toLowerCase();
+            const members = allKnownMembers().filter(user => user.username.toLowerCase() !== self);
+            const ranked = members
+                .map(user => {
+                    const name = user.username.toLowerCase();
+                    const score = name.startsWith(query) ? 0 : name.includes(query) ? 1 : -1;
+                    return { user, score };
+                })
+                .filter(item => item.score >= 0)
+                .sort((a, b) => a.score - b.score || Number(b.user.online) - Number(a.user.online)
+                    || a.user.username.localeCompare(b.user.username))
+                .slice(0, 6)
+                .map(item => item.user);
+            if (!ranked.length) return closeMentions();
+            mentionState.open = true;
+            mentionState.items = ranked;
+            mentionState.index = Math.min(mentionState.index, ranked.length - 1);
+            mentionState.start = caret - match[2].length - 1;
+            renderMentions();
+        }
+        function renderMentions() {
+            mentionMenu.replaceChildren();
+            mentionState.items.forEach((user, index) => {
+                const option = document.createElement('div');
+                option.className = 'mention-option';
+                option.id = `mention-option-${index}`;
+                option.setAttribute('role', 'option');
+                option.setAttribute('aria-selected', String(index === mentionState.index));
+                const avatar = document.createElement('span');
+                avatar.className = 'avatar';
+                setAvatar(avatar, user.username, user.avatar);
+                const name = document.createElement('span');
+                name.className = 'mention-name';
+                name.textContent = user.username;
+                const presence = document.createElement('span');
+                presence.className = 'mention-presence';
+                presence.textContent = user.online ? 'Online' : 'Offline';
+                option.append(avatar, name, presence);
+                option.addEventListener('pointerdown', event => {
+                    event.preventDefault();
+                    chooseMention(index);
+                });
+                mentionMenu.append(option);
+            });
+            mentionMenu.hidden = false;
+            messageInput.setAttribute('aria-expanded', 'true');
+            messageInput.setAttribute('aria-activedescendant', `mention-option-${mentionState.index}`);
+        }
+        function chooseMention(index) {
+            const user = mentionState.items[index];
+            if (!user) return;
+            const value = messageInput.value;
+            const caret = messageInput.selectionStart;
+            const insert = `@${user.username} `;
+            messageInput.value = value.slice(0, mentionState.start) + insert + value.slice(caret);
+            const position = mentionState.start + insert.length;
+            messageInput.setSelectionRange(position, position);
+            closeMentions();
+            resizeComposer();
+            saveDraft();
+            messageInput.focus();
+        }
+        function handleMentionKeys(event) {
+            if (!mentionState.open) return false;
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const step = event.key === 'ArrowDown' ? 1 : -1;
+                mentionState.index = (mentionState.index + step + mentionState.items.length) % mentionState.items.length;
+                renderMentions();
+                return true;
+            }
+            if (event.key === 'Enter' || event.key === 'Tab') {
+                event.preventDefault();
+                chooseMention(mentionState.index);
+                return true;
+            }
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeMentions();
+                return true;
+            }
+            return false;
+        }
+        messageInput.addEventListener('click', updateMentions);
+        messageInput.addEventListener('blur', () => setTimeout(closeMentions, 100));
+
+        // ↑ in an empty composer edits your most recent message in this channel.
+        function editLastOwnMessage() {
+            if (appState.activeDm || !appState.user) return false;
+            const me = appState.user.name.toLowerCase();
+            const rows = [...messageList.children].reverse();
+            const row = rows.find(item => item._message && item._message.kind === 'user'
+                && !item._message.deleted && item._message.author.toLowerCase() === me);
+            if (!row) return false;
+            openEditMessage(row._message);
+            return true;
+        }
+
+        // Images: shared preparation for the file picker, paste, and drag-and-drop.
+        async function prepareComposerImage(file) {
+            try {
+                if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                    throw new Error('Choose a PNG, JPEG, or WebP image.');
+                }
+                if (file.size > 12 * 1024 * 1024) throw new Error('Choose an image smaller than 12 MB.');
+                const bitmap = await createImageBitmap(file);
+                const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+                canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+                const context = canvas.getContext('2d');
+                if (!context) {
+                    bitmap.close();
+                    throw new Error('Your browser could not prepare that image.');
+                }
+                context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                bitmap.close();
+                const image = canvas.toDataURL('image/webp', 0.82);
+                if (image.length > 4 * 1024 * 1024 * 1.4) {
+                    throw new Error('That image is too large to send. Choose a smaller image.');
+                }
+                const name = file.name || 'Pasted image';
+                appState.selectedImage = { data: image, name };
+                document.getElementById('image-preview').src = image;
+                document.getElementById('image-preview-name').textContent = name;
+                document.getElementById('image-preview-wrap').hidden = false;
+                messageInput.focus();
+            } catch (error) {
+                clearSelectedImage();
+                showToast(error.message || 'Could not prepare that image.');
+            }
+        }
+        messageInput.addEventListener('paste', event => {
+            const file = [...(event.clipboardData?.files || [])].find(item => item.type.startsWith('image/'));
+            if (!file) return;
+            event.preventDefault();
+            prepareComposerImage(file);
+        });
+        const chatColumn = document.querySelector('.chat');
+        let dragDepth = 0;
+        const hasDraggedFiles = event => [...(event.dataTransfer?.types || [])].includes('Files');
+        chatColumn.addEventListener('dragenter', event => {
+            if (!hasDraggedFiles(event) || document.getElementById('message-form').hidden) return;
+            event.preventDefault();
+            dragDepth += 1;
+            chatColumn.classList.add('dragging-file');
+        });
+        chatColumn.addEventListener('dragover', event => {
+            if (hasDraggedFiles(event)) event.preventDefault();
+        });
+        chatColumn.addEventListener('dragleave', () => {
+            dragDepth = Math.max(0, dragDepth - 1);
+            if (!dragDepth) chatColumn.classList.remove('dragging-file');
+        });
+        chatColumn.addEventListener('drop', event => {
+            if (!hasDraggedFiles(event)) return;
+            event.preventDefault();
+            dragDepth = 0;
+            chatColumn.classList.remove('dragging-file');
+            const file = [...event.dataTransfer.files].find(item => item.type.startsWith('image/'));
+            if (file) prepareComposerImage(file);
+            else showToast('Drop a PNG, JPEG, or WebP image.');
+        });
+
+        // Click any chat image to view it full size.
+        const imageViewer = document.getElementById('image-viewer');
+        document.addEventListener('click', event => {
+            const image = event.target.closest('.message-image');
+            if (!image) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const author = image.closest('.message')?._message?.author;
+            document.getElementById('image-viewer-img').src = image.src;
+            document.getElementById('image-viewer-img').alt = author ? `Image from ${author}` : 'Image';
+            document.getElementById('image-viewer-caption').textContent = author ? `Sent by ${author}` : '';
+            imageViewer.showModal();
+        }, true);
+        imageViewer.addEventListener('click', event => {
+            if (!event.target.closest('a')) imageViewer.close();
+        });
+
+        // Unread total in the browser tab title.
+        const baseTitle = document.title;
+        function updateDocumentTitle() {
+            let total = appState.dmUnread.size;
+            for (const channel of appState.channelUnread.values()) {
+                if (!channel.muted) total += channel.count || 0;
+            }
+            document.title = total ? `(${total > 99 ? '99+' : total}) ${baseTitle}` : baseTitle;
+        }
+
+        // Quick switcher: Ctrl/⌘ + K jumps to a channel, conversation, or member.
+        const quickSwitcher = document.getElementById('quick-switcher');
+        const quickInput = document.getElementById('quick-switcher-input');
+        const quickList = document.getElementById('quick-switcher-list');
+        const quickState = { items: [], index: 0 };
+        function quickSwitcherItems(query) {
+            const q = query.trim().toLowerCase().replace(/^[#@]/, '');
+            const items = [];
+            for (const channel of appState.channels) {
+                items.push({ kind: 'channel', label: channel.name, hint: channel.private ? 'Private channel' : 'Channel', icon: channel.private ? 'lock' : 'hash', key: channel.name.toLowerCase(), run: () => {
+                    appState.channel = channel.id;
+                    setChannelDrawer(false);
+                    loadChannel();
+                } });
+            }
+            const conversations = new Set();
+            for (const conversation of appState.dmConversations || []) {
+                conversations.add(conversation.username.toLowerCase());
+                items.push({ kind: 'dm', label: conversation.username, hint: 'Direct message', avatar: conversation, key: conversation.username.toLowerCase(), run: () => {
+                    setChannelDrawer(false);
+                    loadDirectMessage(conversation.username);
+                } });
+            }
+            const self = appState.user?.name.toLowerCase();
+            for (const user of allKnownMembers()) {
+                const key = user.username.toLowerCase();
+                if (conversations.has(key)) continue;
+                items.push({ kind: 'member', label: user.username, hint: key === self ? 'You · view profile' : user.online ? 'Online · start a DM' : 'Offline · start a DM', avatar: user, key, run: () => {
+                    if (key === self) openProfile(user.username);
+                    else loadDirectMessage(user.username);
+                } });
+            }
+            if (!q) return items.slice(0, 12);
+            return items
+                .map(item => ({ item, score: item.key.startsWith(q) ? 0 : item.key.includes(q) ? 1 : -1 }))
+                .filter(entry => entry.score >= 0)
+                .sort((a, b) => a.score - b.score)
+                .slice(0, 12)
+                .map(entry => entry.item);
+        }
+        function renderQuickSwitcher() {
+            quickState.items = quickSwitcherItems(quickInput.value);
+            quickState.index = Math.min(quickState.index, Math.max(0, quickState.items.length - 1));
+            quickList.replaceChildren();
+            if (!quickState.items.length) {
+                const empty = document.createElement('div');
+                empty.className = 'quick-empty';
+                empty.textContent = 'Nothing matches that name.';
+                quickList.append(empty);
+                return;
+            }
+            quickState.items.forEach((item, index) => {
+                const option = document.createElement('div');
+                option.className = 'quick-option';
+                option.id = `quick-option-${index}`;
+                option.setAttribute('role', 'option');
+                option.setAttribute('aria-selected', String(index === quickState.index));
+                let lead;
+                if (item.avatar) {
+                    lead = document.createElement('span');
+                    lead.className = 'avatar';
+                    setAvatar(lead, item.label, item.avatar.avatar);
+                } else {
+                    lead = document.createElement('span');
+                    lead.className = 'quick-icon';
+                    lead.dataset.icon = item.icon;
+                }
+                const label = document.createElement('span');
+                label.className = 'quick-label';
+                label.textContent = item.label;
+                const hint = document.createElement('span');
+                hint.className = 'quick-hint';
+                hint.textContent = item.hint;
+                option.append(lead, label, hint);
+                option.addEventListener('pointermove', () => {
+                    if (quickState.index === index) return;
+                    quickState.index = index;
+                    quickList.querySelectorAll('.quick-option').forEach((node, nodeIndex) => {
+                        node.setAttribute('aria-selected', String(nodeIndex === index));
+                    });
+                    quickInput.setAttribute('aria-activedescendant', option.id);
+                });
+                option.addEventListener('click', () => runQuickItem(index));
+                quickList.append(option);
+            });
+            quickInput.setAttribute('aria-activedescendant', `quick-option-${quickState.index}`);
+            quickList.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+        }
+        function runQuickItem(index) {
+            const item = quickState.items[index];
+            if (!item) return;
+            quickSwitcher.close();
+            item.run();
+        }
+        function openQuickSwitcher() {
+            if (!appState.user || quickSwitcher.open) return;
+            for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+            quickInput.value = '';
+            quickState.index = 0;
+            renderQuickSwitcher();
+            quickSwitcher.showModal();
+            quickInput.focus();
+        }
+        quickInput.addEventListener('input', () => {
+            quickState.index = 0;
+            renderQuickSwitcher();
+        });
+        quickInput.addEventListener('keydown', event => {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const count = quickState.items.length;
+                if (!count) return;
+                quickState.index = (quickState.index + (event.key === 'ArrowDown' ? 1 : -1) + count) % count;
+                renderQuickSwitcher();
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                runQuickItem(quickState.index);
+            }
+        });
+        quickSwitcher.addEventListener('click', event => {
+            if (event.target === quickSwitcher) quickSwitcher.close();
+        });
+        document.getElementById('quick-switcher-open').addEventListener('click', () => {
+            setChannelDrawer(false);
+            openQuickSwitcher();
+        });
+        document.addEventListener('keydown', event => {
+            if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                if (quickSwitcher.open) quickSwitcher.close();
+                else openQuickSwitcher();
+            }
+        });
+        const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+        document.querySelectorAll('.shortcut-mod').forEach(node => { node.textContent = isMac ? '⌘' : 'Ctrl'; });
 
         const params = new URLSearchParams(window.location.search);
         const vortexPending = params.get('vortex_pending') === '1';
