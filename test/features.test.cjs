@@ -157,13 +157,35 @@ test('trivia hides the answer until the round ends and rewards the winner', asyn
     const bobAgain = await bob.post(`/api/messages/${round.id}/trivia`, { channel: 'general', option: correct });
     assert.equal(bobAgain.status, 409, 'one answer per person');
 
-    const xpBefore = state.accounts.get('alice').xp;
-    const aliceRight = await alice.post(`/api/messages/${round.id}/trivia`, { channel: 'general', option: correct });
-    assert.equal(aliceRight.json.correct, true);
-    assert.equal(aliceRight.json.message.trivia.closed, true);
-    assert.equal(aliceRight.json.message.trivia.winner, 'Alice');
-    assert.equal(aliceRight.json.message.trivia.answer, correct, 'answer is revealed once closed');
-    assert.equal(state.accounts.get('alice').xp, xpBefore + features.TRIVIA_WIN_XP);
+    assert.equal((await alice.post(`/api/messages/${round.id}/trivia`, { channel: 'general', option: correct })).status, 403,
+        'the starter cannot answer their own round');
+    const carol = await join(baseUrl, 'Carol');
+    const xpBefore = state.accounts.get('carol').xp;
+    const carolRight = await carol.post(`/api/messages/${round.id}/trivia`, { channel: 'general', option: correct });
+    assert.equal(carolRight.json.correct, true);
+    assert.equal(carolRight.json.message.trivia.closed, true);
+    assert.equal(carolRight.json.message.trivia.winner, 'Carol');
+    assert.equal(carolRight.json.message.trivia.answer, correct, 'answer is revealed once closed');
+    assert.equal(state.accounts.get('carol').xp, xpBefore + features.TRIVIA_WIN_XP);
+    assert.equal((await say(bob, 'general', '/trivia')).status, 429, 'rounds have a cooldown');
+});
+
+test('game results and voice clips cannot be edited, and deleting removes the audio', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const roll = await say(alice, 'general', '/roll 20');
+    assert.equal((await alice.patch(`/api/messages/${roll.json.message.id}?channel=general`, { content: '🎲 rolled 1d20: 20' })).status, 400);
+    const clip = `data:audio/webm;base64,${Buffer.from('voice').toString('base64')}`;
+    const voice = await say(alice, 'general', '', { audio: clip, audioDuration: 2 });
+    assert.equal((await alice.del(`/api/messages/${voice.json.message.id}?channel=general`)).status, 200);
+    const stored = state.messages.get('general').find(message => message.id === voice.json.message.id);
+    assert.equal(stored.deleted, true);
+    assert.equal(stored.audio, null, 'deleted voice messages drop their audio');
+
+    const dev = await join(baseUrl, 'solosinned');
+    const trivia = await say(alice, 'general', '/trivia');
+    assert.equal((await dev.del(`/api/messages/${trivia.json.message.id}?channel=general`)).status, 200, 'staff can remove a trivia round');
+    assert.equal(state.messages.get('general').find(message => message.id === trivia.json.message.id).trivia.closed, true);
 });
 
 test('anonymous and hidden-result polls never reveal voters or early counts', async t => {

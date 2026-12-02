@@ -2521,6 +2521,10 @@ async function createChatServer({
                         sendJson(response, 400, { error: 'Choose one of the answers.' });
                         return;
                     }
+                    if (message.author.toLowerCase() === session.userId) {
+                        sendJson(response, 403, { error: 'You started this round, so let someone else answer.' });
+                        return;
+                    }
                     if (Object.hasOwn(trivia.answers, session.userId)) {
                         sendJson(response, 409, { error: 'You already answered this round.' });
                         return;
@@ -4387,11 +4391,18 @@ async function createChatServer({
         if (messageMatch && (request.method === 'PATCH' || request.method === 'DELETE')) {
             const channelId = new URL(request.url || '/', 'http://localhost').searchParams.get('channel') || '';
             const message = getChannelMessage(state, channelId, Number(messageMatch[1]));
+            // Polls, events and trivia can be deleted (e.g. by moderators) but only text messages can be edited.
+            const deletableKinds = ['user', 'poll', 'event', 'trivia'];
             if (!canAccessChannel(state, channelId, session.userId)
-                || !message || message.deleted || message.kind !== 'user'
+                || !message || message.deleted
+                || !(request.method === 'DELETE' ? deletableKinds.includes(message.kind) : message.kind === 'user')
                 || isBlockedByViewer(state, session.userId, message)
                 || (message.recipientUserId && message.recipientUserId !== session.userId)) {
                 sendJson(response, 404, { error: 'Message not found.' });
+                return;
+            }
+            if (request.method === 'PATCH' && (message.game || message.audio)) {
+                sendJson(response, 400, { error: 'Dice rolls, coin flips and voice messages can’t be edited.' });
                 return;
             }
             const isAuthor = message.author.toLowerCase() === session.userId;
@@ -4405,7 +4416,8 @@ async function createChatServer({
                     ...item,
                     users: Array.isArray(item.users) ? [...item.users] : []
                 })),
-                replyTo: message.replyTo ? { ...message.replyTo } : undefined
+                replyTo: message.replyTo ? { ...message.replyTo } : undefined,
+                ...(message.trivia ? { trivia: { ...message.trivia } } : {})
             };
             const previousRelated = [];
             const previousChannelRevision = state.messageRevisions.get(channelId);
@@ -4427,6 +4439,8 @@ async function createChatServer({
                     message.deleted = true;
                     message.content = '';
                     message.image = null;
+                    if (message.audio) message.audio = null;
+                    if (message.trivia) message.trivia.closed = true;
                     message.pinned = false;
                     message.reactions = [];
                     for (const related of state.messages.get(channelId) || []) {
@@ -4453,7 +4467,7 @@ async function createChatServer({
                     });
                 } catch (error) {
                     Object.assign(message, previousMessage);
-                    for (const key of ['editedAt', 'deleted', 'image', 'pinned', 'replyTo']) {
+                    for (const key of ['editedAt', 'deleted', 'image', 'audio', 'pinned', 'replyTo']) {
                         if (previousMessage[key] === undefined) delete message[key];
                     }
                     for (const related of previousRelated) {
@@ -4554,10 +4568,18 @@ async function createChatServer({
                     sendJson(response, 403, { error: 'Orbit is in maintenance mode. Chat is read-only for a few minutes.' });
                     return;
                 }
-                if (command?.trivia && state.messages.get(channel.id).some(item => item.kind === 'trivia' && item.trivia
-                    && !item.trivia.closed && Date.parse(item.trivia.endsAt) > Date.now() && !item.deleted)) {
-                    sendJson(response, 409, { error: 'A trivia round is already running in this channel.' });
-                    return;
+                if (command?.trivia) {
+                    const rounds = state.messages.get(channel.id).filter(item => item.kind === 'trivia' && item.trivia && !item.deleted);
+                    if (rounds.some(item => !item.trivia.closed && Date.parse(item.trivia.endsAt) > Date.now())) {
+                        sendJson(response, 409, { error: 'A trivia round is already running in this channel.' });
+                        return;
+                    }
+                    const lastStarted = Math.max(0, ...rounds.map(item => Date.parse(item.createdAt) || 0));
+                    if (Date.now() - lastStarted < features.TRIVIA_COOLDOWN_MS) {
+                        const seconds = Math.ceil((features.TRIVIA_COOLDOWN_MS - (Date.now() - lastStarted)) / 1000);
+                        sendJson(response, 429, { error: `The next trivia round can start in ${seconds} seconds.` });
+                        return;
+                    }
                 }
                 const now = Date.now();
                 if (now - (session.lastMessageAt || 0) < 300) {
