@@ -3,24 +3,52 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { createSupabaseClients } = require('../supabase-store.js');
+const { createSupabaseClients, SupabaseStore } = require('../supabase-store.js');
 const {
     getUserStorePath,
     createChatState,
     createChatServer
 } = require('../bot.js');
 
-function createMockSupabaseClients(initialRows = []) {
+function createMockSupabaseClients(initialRows = [], { maxRows = 1000, timeoutAboveRows = Infinity } = {}) {
     const storedRows = new Map(initialRows.map(row => [row.id, row]));
     let upsertCount = 0;
     const upsertedIdBatches = [];
+    const selectPageSizes = [];
     const user = { id: 'auth-user-1', email: 'alice@example.com' };
+    // Mirrors PostgREST: results are capped at maxRows, and a page larger than
+    // timeoutAboveRows fails like a Postgres statement timeout.
+    const selectQuery = () => {
+        let afterId = null;
+        let limit = Infinity;
+        let ordered = false;
+        const query = {
+            order(column) { assert.equal(column, 'id'); ordered = true; return query; },
+            gt(column, value) { assert.equal(column, 'id'); afterId = value; return query; },
+            limit(count) { limit = count; return query; },
+            then(resolve, reject) {
+                const requested = Math.min(limit, maxRows);
+                selectPageSizes.push(limit);
+                if (limit > timeoutAboveRows) {
+                    return Promise.resolve({
+                        data: null,
+                        error: { code: '57014', message: 'canceling statement due to statement timeout' }
+                    }).then(resolve, reject);
+                }
+                let rows = [...storedRows.values()];
+                if (ordered) rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+                if (afterId !== null) rows = rows.filter(row => row.id > afterId);
+                return Promise.resolve({ data: rows.slice(0, requested), error: null }).then(resolve, reject);
+            }
+        };
+        return query;
+    };
     const admin = {
         from(table) {
             assert.equal(table, 'orbit_state');
             return {
                 select() {
-                    return Promise.resolve({ data: [...storedRows.values()], error: null });
+                    return selectQuery();
                 },
                 upsert: async rows => {
                     upsertCount += 1;
@@ -154,7 +182,8 @@ function createMockSupabaseClients(initialRows = []) {
             return result;
         },
         getUpsertCount: () => upsertCount,
-        getUpsertedIdBatches: () => upsertedIdBatches
+        getUpsertedIdBatches: () => upsertedIdBatches,
+        getSelectPageSizes: () => selectPageSizes
     };
 }
 
@@ -295,6 +324,36 @@ test('serves the chat app with security headers and no external chat integration
     assert.doesNotMatch(page, /Upload your own avatar decoration/);
     assert.match(page, /prefers-reduced-motion: reduce/);
     assert.doesNotMatch(page, /https?:\/\/(?!www\.w3\.org\/2000\/svg)/);
+});
+
+test('loads every Supabase row in pages despite row caps and statement timeouts', async () => {
+    const rows = [];
+    for (let id = 1; id <= 2600; id += 1) {
+        rows.push({ id: `message:general:${id}`, data: { id, channelId: 'general', author: 'Alice', content: `m${id}`, createdAt: new Date(0).toISOString() } });
+    }
+    rows.push({ id: 'account:alice', data: { username: 'Alice', email: 'alice@example.com', role: 'member' } });
+    // Server caps responses at 1000 rows and times out any page larger than 20.
+    const supabase = createMockSupabaseClients(rows, { maxRows: 1000, timeoutAboveRows: 20 });
+    const store = new SupabaseStore(supabase.clients.admin);
+    const snapshot = await store.load();
+
+    assert.equal(snapshot.messages.general.length, 2600);
+    assert.equal(snapshot.accounts.length, 1);
+    assert.ok(supabase.getSelectPageSizes().every(size => Number.isFinite(size)), 'every select is bounded');
+    assert.ok(supabase.getSelectPageSizes().includes(12), 'page size shrinks after a timeout');
+});
+
+test('reports a Supabase load failure that is not a timeout', async () => {
+    const admin = {
+        from: () => ({
+            select: () => {
+                const query = { order: () => query, limit: () => query, gt: () => query,
+                    then: resolve => resolve({ data: null, error: { code: '42P01', message: 'relation does not exist' } }) };
+                return query;
+            }
+        })
+    };
+    await assert.rejects(new SupabaseStore(admin).load(), /Could not load Supabase app data: relation does not exist/);
 });
 
 test('requires an account session before reading channels or messages', async t => {

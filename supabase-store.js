@@ -7,6 +7,8 @@ const STORE_VERSION_ROW_ID = 'meta:partitioned-v1';
 const UPSERT_BATCH_SIZE = 25;
 const MAX_UPSERT_BATCH_BYTES = 512 * 1024;
 const DELETE_BATCH_SIZE = 100;
+const LOAD_PAGE_SIZE = 50;
+const LOAD_TIMEOUT_RETRIES = 3;
 const CHUNK_SIZE = 200 * 1024;
 const CHUNK_SUFFIX = '#chunk#';
 const ACCOUNT_MEDIA_FIELDS = ['avatar', 'banner', 'music'];
@@ -43,6 +45,10 @@ function createSupabaseClients(environment = process.env) {
         auth: createClient(url, publishableKey, options),
         admin: createClient(url, secretKey, options)
     };
+}
+
+function isStatementTimeout(error) {
+    return error?.code === '57014' || /statement timeout/i.test(error?.message || '');
 }
 
 function rowId(prefix, key, recordId = null) {
@@ -256,14 +262,44 @@ class SupabaseStore {
         this.legacyState = false;
     }
 
-    async load() {
-        const { data, error } = await this.adminClient
-            .from('orbit_state')
-            .select('id,data');
-        if (error) {
-            throw new Error(`Could not load Supabase app data: ${error.message}`);
+    // Reads the table in primary-key order, one page at a time. A single
+    // unbounded select hits Supabase's statement timeout once media rows add
+    // up, and PostgREST also caps each response (1000 rows by default), so
+    // pages stay small and shrink whenever one times out.
+    async fetchAllRows() {
+        const rows = [];
+        let pageSize = LOAD_PAGE_SIZE;
+        let lastId = null;
+        let timeouts = 0;
+        for (;;) {
+            let query = this.adminClient
+                .from('orbit_state')
+                .select('id,data')
+                .order('id', { ascending: true })
+                .limit(pageSize);
+            if (lastId !== null) query = query.gt('id', lastId);
+            const { data, error } = await query;
+            if (error) {
+                if (isStatementTimeout(error) && (pageSize > 1 || timeouts < LOAD_TIMEOUT_RETRIES)) {
+                    if (pageSize > 1) pageSize = Math.max(1, Math.floor(pageSize / 2));
+                    else timeouts += 1;
+                    continue;
+                }
+                throw new Error(`Could not load Supabase app data: ${error.message}`);
+            }
+            const page = data || [];
+            rows.push(...page);
+            if (page.length === 0) break;
+            lastId = page[page.length - 1].id;
+            timeouts = 0;
+            // A short page can mean the end of the table or a server-side row cap
+            // smaller than pageSize; only an empty page proves we are done.
         }
-        const rows = data || [];
+        return rows;
+    }
+
+    async load() {
+        const rows = await this.fetchAllRows();
         this.hasState = rows.length > 0;
         this.legacyState = rows.some(row => row.id === LEGACY_ROW_ID);
         this.rowCache = new Map();
