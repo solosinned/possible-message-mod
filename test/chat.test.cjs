@@ -206,6 +206,12 @@ test('requires complete Supabase configuration rather than silently falling back
     );
 });
 
+// The original profile fields; newer community fields are checked separately.
+const CORE_PROFILE_FIELDS = ['username', 'bio', 'avatar', 'music', 'status', 'role', 'banner', 'decoration', 'profileEffect'];
+function coreProfile(profile) {
+    return Object.fromEntries(CORE_PROFILE_FIELDS.map(key => [key, profile[key]]));
+}
+
 async function startServer(t, options = {}) {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-chat-test-'));
     const userStorePath = options.userStorePath || path.join(directory, 'users.json');
@@ -383,6 +389,43 @@ test('creates an account including the former Orbit bot name and prevents duplic
     assert.match((await duplicateUsername.response.json()).error, /already registered/);
     assert.equal(duplicateEmail.response.status, 409);
     assert.equal(formerBotName.response.status, 201);
+});
+
+test('stores community data and XP in Supabase and restores them after a restart', async t => {
+    const state = createChatState();
+    const supabase = createMockSupabaseClients();
+    const baseUrl = await startServer(t, { state, supabaseClients: supabase.clients });
+    const registration = await join(baseUrl, 'Alice');
+    const headers = { 'Content-Type': 'application/json', Cookie: registration.cookie };
+    const sendAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const scheduled = await fetch(`${baseUrl}/api/scheduled`, {
+        method: 'POST', headers, body: JSON.stringify({ channel: 'general', content: 'Later', sendAt })
+    });
+    assert.equal(scheduled.status, 201);
+    const message = await fetch(`${baseUrl}/api/messages`, {
+        method: 'POST', headers, body: JSON.stringify({ channel: 'general', content: 'Earn XP' })
+    });
+    assert.equal(message.status, 201);
+    const xp = state.accounts.get('alice').xp;
+    assert.ok(xp > 0);
+    const rows = supabase.getStoredRows();
+    assert.ok(rows.some(row => row.id === 'extra:scheduled'), 'community data is saved as its own rows');
+    const activity = rows.find(row => row.id === 'accountActivity:alice');
+    assert.equal(activity.data.xp, xp, 'XP lives in the small activity row');
+    assert.equal(rows.find(row => row.id === 'account:alice').data.xp, undefined);
+
+    const restartedState = createChatState();
+    const restartedServer = await createChatServer({
+        host: '127.0.0.1',
+        port: 0,
+        userStorePath: path.join(os.tmpdir(), `supabase-extras-${process.pid}.json`),
+        state: restartedState,
+        supabaseClients: supabase.clients
+    });
+    t.after(() => new Promise(resolve => restartedServer.close(() => resolve())));
+    assert.equal(restartedState.extras.scheduled.messages.length, 1);
+    assert.equal(restartedState.extras.scheduled.messages[0].content, 'Later');
+    assert.equal(restartedState.accounts.get('alice').xp, xp);
 });
 
 test('uses Supabase Auth for passwords and persists account profiles in Postgres', async t => {
@@ -1055,7 +1098,7 @@ test('saves profile pictures, bios, and status and returns public profiles', asy
     const users = await fetch(`${baseUrl}/api/users`, { headers: { Cookie: cookie } });
 
     assert.equal(update.status, 200);
-    assert.deepEqual(saved.profile, {
+    assert.deepEqual(coreProfile(saved.profile), {
         username: 'ProfileUser',
         bio: 'Hello from my profile.',
         avatar,
@@ -1325,7 +1368,7 @@ test('saves profile music and returns it on public profiles', async t => {
     const stored = JSON.parse(await fs.readFile(userStorePath, 'utf8'));
 
     assert.equal(update.status, 200);
-    assert.deepEqual(saved.profile, {
+    assert.deepEqual(coreProfile(saved.profile), {
         username: 'MusicUser',
         bio: 'I make playlists.',
         avatar: null,
@@ -1387,7 +1430,7 @@ test('keeps profile pictures, bios, and status after a server restart', async t 
     const profile = await fetch(`${secondBase}/api/profile/me`, { headers: { Cookie: newCookie } });
 
     assert.equal(login.status, 200);
-    assert.deepEqual((await profile.json()).profile, {
+    assert.deepEqual(coreProfile((await profile.json()).profile), {
         username: 'RestartUser',
         bio: 'Saved between restarts.',
         avatar,

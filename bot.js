@@ -4,6 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const { createSupabaseClients, SupabaseStore } = require('./supabase-store.js');
+const features = require('./features.js');
 const vortexSdk = require('@vortex-chat/sdk');
 const { Vortex, VortexError } = vortexSdk;
 
@@ -228,7 +229,14 @@ function createChatState() {
         activityTimer: null,
         userStorePath: null,
         supabaseClients: null,
-        supabaseStore: null
+        supabaseStore: null,
+        extras: features.createExtras(),
+        extrasStorePath: null,
+        extrasDirty: false,
+        extrasQueue: Promise.resolve(),
+        appealTokens: new Map(),
+        schedulerTimer: null,
+        schedulerRunning: false
     };
 }
 
@@ -520,12 +528,23 @@ function publicProfile(account) {
         role: account.role || 'member',
         banner: account.banner || null,
         decoration: account.decoration || 'none',
-        profileEffect: account.profileEffect || 'none'
+        profileEffect: account.profileEffect || 'none',
+        nickname: account.nickname || '',
+        timezone: account.timezone || null,
+        birthday: account.birthday || null,
+        nowListening: account.nowListening || '',
+        showcase: account.showcase || null,
+        kudos: {
+            count: account.kudos?.count || 0,
+            recent: (account.kudos?.recent || []).slice(-5).reverse()
+        },
+        progress: features.progressSummary(account),
+        createdAt: account.createdAt || null
     };
 }
 
 function memberDirectoryProfile(account) {
-    const { music, banner, ...profile } = publicProfile(account);
+    const { music, banner, showcase, kudos, birthday, ...profile } = publicProfile(account);
     return profile;
 }
 
@@ -852,6 +871,274 @@ function saveMessages(state, changes) {
     return result;
 }
 
+async function loadExtras(state, userStorePath) {
+    if (state.supabaseStore) {
+        state.extras = features.normalizeExtras(state.supabaseStore.snapshot.extras);
+        return;
+    }
+    state.extrasStorePath = `${userStorePath}.extras.json`;
+    let contents;
+    try {
+        contents = await fs.promises.readFile(state.extrasStorePath, 'utf8');
+    } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+    }
+    state.extras = features.normalizeExtras(contents === undefined ? null : JSON.parse(contents));
+}
+
+function saveExtras(state) {
+    const save = async () => {
+        state.extrasDirty = false;
+        if (state.supabaseStore) return state.supabaseStore.saveExtras(state);
+        if (!state.extrasStorePath) return;
+        const directory = path.dirname(state.extrasStorePath);
+        const temporaryPath = `${state.extrasStorePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+        try {
+            await fs.promises.mkdir(directory, { recursive: true, mode: 0o700 });
+            await fs.promises.writeFile(temporaryPath, JSON.stringify(state.extras), { encoding: 'utf8', mode: 0o600 });
+            await fs.promises.rename(temporaryPath, state.extrasStorePath);
+            await fs.promises.chmod(state.extrasStorePath, 0o600);
+        } catch (error) {
+            await fs.promises.rm(temporaryPath, { force: true }).catch(() => {});
+            state.extrasDirty = true;
+            error.statusCode ||= 500;
+            throw error;
+        }
+    };
+    const result = state.extrasQueue.then(save);
+    state.extrasQueue = result.catch(() => {});
+    return result;
+}
+
+function recordStat(state, details) {
+    features.recordStat(state.extras, details);
+    state.extrasDirty = true;
+}
+
+// Creates a channel message, saves it, and rolls back on failure. Used by the
+// scheduler and the community features; the chat routes keep their own flow.
+async function postChannelMessage(state, channelId, author, content, kind = 'user', fields = {}) {
+    const channelMessages = state.messages.get(channelId);
+    if (!channelMessages) throw new Error(`Unknown channel ${channelId}.`);
+    const previousMessages = [...channelMessages];
+    const previousNextMessageId = state.nextMessageId;
+    const previousRevision = state.messageRevisions.get(channelId);
+    const evictedMessage = channelMessages.length >= MESSAGE_HISTORY_LIMIT ? channelMessages[0] : null;
+    const message = createMessage(state, channelId, author, content, kind);
+    Object.assign(message, fields);
+    try {
+        await saveMessages(state, {
+            messages: [message],
+            removedMessages: evictedMessage ? [{ channelId, id: evictedMessage.id }] : []
+        });
+    } catch (error) {
+        channelMessages.splice(0, channelMessages.length, ...previousMessages);
+        state.nextMessageId = previousNextMessageId;
+        state.messageRevisions.set(channelId, previousRevision);
+        throw error;
+    }
+    return message;
+}
+
+async function saveTouchedMessage(state, message) {
+    touchMessage(state, message);
+    await saveMessages(state, { messages: [message] });
+}
+
+function maintenanceBlocks(state, account) {
+    const maintenance = state.extras.settings.maintenance;
+    return Boolean(maintenance.enabled && maintenance.lockChat && !STAFF_ROLES.has(account?.role));
+}
+
+function maintenanceStatus(state) {
+    const { enabled, message, lockChat, startedAt } = state.extras.settings.maintenance;
+    return enabled ? { enabled: true, message: message || 'Orbit is being updated. Back shortly.', lockChat: Boolean(lockChat), startedAt } : { enabled: false };
+}
+
+function birthdayMatches(birthday, now) {
+    if (!birthday) return false;
+    const today = features.dayKey(now, 'UTC').slice(5);
+    if (birthday === today) return true;
+    // Leap-day birthdays are celebrated on Feb 28 in other years.
+    const year = new Date(now).getUTCFullYear();
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    return birthday === '02-29' && !leap && today === '02-28';
+}
+
+function channelDisplayName(state, channelId) {
+    return getChannel(state, channelId)?.name || channelId;
+}
+
+// Runs time-based community work: scheduled messages and announcements,
+// event reminders, poll and trivia deadlines, birthdays, question of the day
+// and periodic analytics saves. Safe to call often; overlapping runs are skipped.
+async function runScheduledWork(state, now = Date.now()) {
+    if (state.schedulerRunning) return;
+    state.schedulerRunning = true;
+    let extrasChanged = false;
+    try {
+        const scheduled = state.extras.scheduled;
+
+        for (const item of [...scheduled.messages]) {
+            if (Date.parse(item.sendAt) > now) continue;
+            scheduled.messages = scheduled.messages.filter(entry => entry.id !== item.id);
+            extrasChanged = true;
+            const account = state.accounts.get(item.userId);
+            if (!account || account.banned || accountIsMuted(account, now) || maintenanceBlocks(state, account)) continue;
+            try {
+                if (item.channelId) {
+                    if (!getChannel(state, item.channelId) || !canAccessChannel(state, item.channelId, item.userId)
+                        || item.channelId === ORBIT_VORTEX_CHANNEL_ID) continue;
+                    const message = await postChannelMessage(state, item.channelId, account.username, item.content, 'user', {
+                        image: null, replyTo: null, scheduled: true
+                    });
+                    if (accountIsGhosted(account, now)) message.recipientUserId = item.userId;
+                    recordStat(state, { kind: 'message', userId: item.userId, channelId: item.channelId, now });
+                } else if (item.recipientId) {
+                    const recipient = state.accounts.get(item.recipientId);
+                    if (!recipient || recipient.banned || accountIsGhosted(recipient, now)
+                        || account.blockedUsers.includes(item.recipientId)
+                        || recipient.blockedUsers.includes(item.userId)) continue;
+                    const key = directMessageKey(item.userId, item.recipientId);
+                    const conversation = state.directMessages.get(key) || [];
+                    const message = {
+                        id: state.nextDirectMessageId++, author: account.username, content: item.content,
+                        image: null, replyTo: null, kind: 'user', scheduled: true,
+                        createdAt: new Date(now).toISOString(), senderId: item.userId, recipientId: item.recipientId
+                    };
+                    conversation.push(message);
+                    const removed = conversation.length > MESSAGE_HISTORY_LIMIT ? conversation.shift() : null;
+                    state.directMessages.set(key, conversation);
+                    await saveMessages(state, {
+                        directMessages: [{ key, message }],
+                        removedDirectMessages: removed ? [{ key, id: removed.id }] : []
+                    });
+                    recordStat(state, { kind: 'dm', userId: item.userId, now });
+                }
+                account.messageCount += 1;
+                state.activityDirty = true;
+                state.activityDirtyAccounts.add(item.userId);
+            } catch (error) {
+                console.error(`Could not send scheduled message ${item.id}: ${error.message}`);
+            }
+        }
+
+        for (const item of [...scheduled.announcements]) {
+            if (Date.parse(item.publishAt) > now) continue;
+            scheduled.announcements = scheduled.announcements.filter(entry => entry.id !== item.id);
+            extrasChanged = true;
+            try {
+                await withAuthLock(state, async () => {
+                    const id = Math.max(state.nextAnnouncementId, now * 1000);
+                    state.nextAnnouncementId = id + 1;
+                    const { id: scheduledId, publishAt, ...announcement } = item;
+                    state.announcements.push({ ...announcement, id, createdAt: new Date(now).toISOString() });
+                    if (state.announcements.length > MAX_ANNOUNCEMENTS) {
+                        state.announcements.splice(0, state.announcements.length - MAX_ANNOUNCEMENTS);
+                    }
+                    await saveAnnouncements(state);
+                });
+            } catch (error) {
+                console.error(`Could not publish scheduled announcement: ${error.message}`);
+            }
+        }
+
+        for (const [channelId, messages] of state.messages) {
+            for (const message of messages) {
+                if (message.deleted) continue;
+                try {
+                    if (message.kind === 'poll' && message.poll && !message.poll.closed
+                        && message.poll.endsAt && Date.parse(message.poll.endsAt) <= now) {
+                        message.poll.closed = true;
+                        await saveTouchedMessage(state, message);
+                    } else if (message.kind === 'trivia' && message.trivia && !message.trivia.closed
+                        && Date.parse(message.trivia.endsAt) <= now) {
+                        message.trivia.closed = true;
+                        await saveTouchedMessage(state, message);
+                    } else if (message.kind === 'event' && message.event && !message.event.reminded) {
+                        const startsAt = Date.parse(message.event.startsAt);
+                        if (startsAt - now <= 15 * 60 * 1000) {
+                            message.event.reminded = true;
+                            await saveTouchedMessage(state, message);
+                            if (startsAt > now - 5 * 60 * 1000) {
+                                const going = (message.event.going || []).filter(name => {
+                                    const account = state.accounts.get(name.toLowerCase());
+                                    return account && !account.banned;
+                                });
+                                const minutes = Math.max(1, Math.round((startsAt - now) / 60000));
+                                const mentionText = going.length ? ` ${going.map(name => `@${name}`).join(' ')}` : '';
+                                await postChannelMessage(state, channelId, 'System',
+                                    `⏰ "${message.content}" starts in ${minutes} minute${minutes === 1 ? '' : 's'}.${mentionText}`,
+                                    'system', { reminderFor: message.id });
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error(`Could not update ${message.kind} ${message.id}: ${error.message}`);
+                }
+            }
+        }
+
+        const today = features.dayKey(now, 'UTC');
+        const birthdays = state.extras.settings.birthdays;
+        if (birthdays.enabled && birthdays.postedDay !== today && getChannel(state, birthdays.channelId)) {
+            birthdays.postedDay = today;
+            extrasChanged = true;
+            const celebrating = [...state.accounts.values()]
+                .filter(account => !account.banned && !accountIsGhosted(account, now) && birthdayMatches(account.birthday, now))
+                .map(account => `@${account.username}`);
+            if (celebrating.length) {
+                const names = celebrating.length === 1 ? celebrating[0]
+                    : `${celebrating.slice(0, -1).join(', ')} and ${celebrating.at(-1)}`;
+                try {
+                    await postChannelMessage(state, birthdays.channelId, 'System', `🎂 Happy birthday ${names}! 🎉`, 'system', { birthday: true });
+                } catch (error) {
+                    console.error(`Could not post birthday message: ${error.message}`);
+                }
+            }
+        }
+
+        const qotd = state.extras.settings.qotd;
+        const qotdHour = Number.isInteger(qotd.hourUtc) ? qotd.hourUtc : 15;
+        if (qotd.enabled && qotd.lastPostedDay !== today && new Date(now).getUTCHours() >= qotdHour
+            && getChannel(state, qotd.channelId)) {
+            await postQuestionOfTheDay(state, now);
+            extrasChanged = true;
+        }
+
+        if (extrasChanged || state.extrasDirty) await saveExtras(state);
+    } catch (error) {
+        console.error(`Scheduled work failed: ${error.message}`);
+    } finally {
+        state.schedulerRunning = false;
+    }
+}
+
+async function postQuestionOfTheDay(state, now = Date.now()) {
+    const qotd = state.extras.settings.qotd;
+    let question;
+    if (qotd.queue.length) {
+        question = qotd.queue.shift();
+    } else {
+        const index = Number.isSafeInteger(qotd.index) && qotd.index >= 0 ? qotd.index : 0;
+        question = features.QUESTIONS_OF_THE_DAY[index % features.QUESTIONS_OF_THE_DAY.length];
+        qotd.index = index + 1;
+    }
+    qotd.lastPostedDay = features.dayKey(now, 'UTC');
+    if (qotd.lastMessageId) {
+        for (const messages of state.messages.values()) {
+            const previous = messages.find(message => message.id === qotd.lastMessageId);
+            if (previous?.pinned) {
+                previous.pinned = false;
+                await saveTouchedMessage(state, previous).catch(() => {});
+            }
+        }
+    }
+    const message = await postChannelMessage(state, qotd.channelId, 'System', question, 'system', { qotd: true, pinned: true });
+    qotd.lastMessageId = message.id;
+    return message;
+}
+
 function getChannel(state, channelId) {
     return CHANNELS.find(channel => channel.id === channelId) || state.privateChannels.get(channelId) || null;
 }
@@ -1171,6 +1458,20 @@ function createAccountRecord(username, email, passwordDetails = {}, authUserId =
         ghosted: false,
         ghostedUntil: null,
         warnings: [],
+        nickname: '',
+        timezone: null,
+        birthday: null,
+        nowListening: '',
+        showcase: null,
+        kudos: { count: 0, recent: [], given: {} },
+        channelNotify: {},
+        readReceipts: true,
+        dmReadIds: {},
+        xp: 0,
+        weeklyXp: 0,
+        weeklyXpWeek: null,
+        lastXpAt: 0,
+        streak: { count: 0, best: 0, lastDay: null },
         vortex: {
             linked: false,
             userId: null,
@@ -1179,6 +1480,22 @@ function createAccountRecord(username, email, passwordDetails = {}, authUserId =
             linkedAt: null,
             tokens: null
         }
+    };
+}
+
+function bannedLoginResponse(state, account) {
+    const now = Date.now();
+    for (const [token, entry] of state.appealTokens) {
+        if (entry.expiresAt <= now) state.appealTokens.delete(token);
+    }
+    const token = crypto.randomBytes(24).toString('hex');
+    state.appealTokens.set(token, { userId: account.username.toLowerCase(), expiresAt: now + 30 * 60 * 1000 });
+    const latest = state.extras.appeals.items.filter(item => item.userId === account.username.toLowerCase()).at(-1) || null;
+    return {
+        error: 'This account is banned from the chat.',
+        banned: true,
+        appealToken: token,
+        appeal: latest ? { status: latest.status, createdAt: latest.createdAt, reviewedAt: latest.reviewedAt, note: latest.note || '' } : null
     };
 }
 
@@ -1231,7 +1548,8 @@ function sendJson(response, statusCode, payload, headers = {}) {
         'X-Content-Type-Options': 'nosniff',
         ...headers
     });
-    response.end(JSON.stringify(payload));
+    // Strips anonymous poll voters, hidden results and trivia answers for this viewer.
+    response.end(JSON.stringify(payload, features.messagePrivacyReplacer(response.orbitViewer)));
 }
 
 function escapeHtml(value) {
@@ -1351,6 +1669,7 @@ async function createChatServer({
     await loadAccounts(state, userStorePath, ownerBootstrapPassword);
     await loadAnnouncements(state, userStorePath);
     await loadMessages(state, userStorePath);
+    await loadExtras(state, userStorePath);
     if (importingJson) {
         for (const account of state.accounts.values()) {
             delete account.salt;
@@ -1419,6 +1738,7 @@ async function createChatServer({
             session = null;
         }
         if (session) trackActivity(state, session);
+        response.orbitViewer = session ? state.accounts.get(session.userId)?.username || null : null;
 
         if (request.method === 'GET' && pathname === '/api/session') {
             const sessionAccount = session ? state.accounts.get(session.userId) : null;
@@ -1513,6 +1833,7 @@ async function createChatServer({
                     } else if (linkResult.linked || linkResult.error) {
                         headers['Set-Cookie'] = [headers['Set-Cookie'], clearPendingVortexLinkCookie()];
                     }
+                    recordStat(state, { kind: 'signup', userId: result.account.username.toLowerCase() });
                     sendJson(response, 201, {
                         user: { name: result.account.username, username: result.account.username },
                         vortex: safeVortexProfile(result.account),
@@ -1550,6 +1871,7 @@ async function createChatServer({
                 if (linkResult.linked || linkResult.error || getPendingVortexLinkFromRequest(state, request)) {
                     headers['Set-Cookie'] = [headers['Set-Cookie'], clearPendingVortexLinkCookie()];
                 }
+                recordStat(state, { kind: 'signup', userId: result.account.username.toLowerCase() });
                 sendJson(response, 201, {
                     user: { name: result.account.username, username: result.account.username },
                     vortex: safeVortexProfile(result.account),
@@ -1581,16 +1903,17 @@ async function createChatServer({
                         });
                         return;
                     }
-                    if (account.banned) {
-                        sendJson(response, 403, { error: 'This account is banned from the chat.' });
-                        return;
-                    }
                     const { data, error } = await state.supabaseClients.auth.auth.signInWithPassword({
                         email: account.email,
                         password
                     });
                     if (error || data.user?.id !== account.authUserId) {
                         sendJson(response, 401, { error: 'Username/email or password is incorrect.' });
+                        return;
+                    }
+                    if (account.banned) {
+                        state.authAttempts.delete(key);
+                        sendJson(response, 403, bannedLoginResponse(state, account));
                         return;
                     }
                     state.authAttempts.delete(key);
@@ -1617,7 +1940,8 @@ async function createChatServer({
                     return;
                 }
                 if (account.banned) {
-                    sendJson(response, 403, { error: 'This account is banned from the chat.' });
+                    state.authAttempts.delete(key);
+                    sendJson(response, 403, bannedLoginResponse(state, account));
                     return;
                 }
                 state.authAttempts.delete(key);
@@ -1888,6 +2212,67 @@ async function createChatServer({
             return;
         }
 
+        if (request.method === 'GET' && pathname === '/api/status') {
+            sendJson(response, 200, { maintenance: maintenanceStatus(state) });
+            return;
+        }
+
+        if (request.method === 'POST' && pathname === '/api/appeals') {
+            try {
+                const body = await readJson(request);
+                const now = Date.now();
+                for (const [token, entry] of state.appealTokens) {
+                    if (entry.expiresAt <= now) state.appealTokens.delete(token);
+                }
+                const ticket = typeof body.token === 'string' ? state.appealTokens.get(body.token) : null;
+                const message = features.cleanDisplayText(typeof body.message === 'string' ? body.message : '', features.MAX_APPEAL_LENGTH);
+                const account = ticket ? state.accounts.get(ticket.userId) : null;
+                if (!ticket || !account || !account.banned) {
+                    sendJson(response, 401, { error: 'Your appeal session expired. Sign in again to appeal.' });
+                    return;
+                }
+                if (!message || message.length < 10) {
+                    sendJson(response, 400, { error: `Explain your appeal in 10–${features.MAX_APPEAL_LENGTH} characters.` });
+                    return;
+                }
+                const appeals = state.extras.appeals;
+                if (appeals.items.some(item => item.userId === ticket.userId && item.status === 'open')) {
+                    sendJson(response, 409, { error: 'You already have an appeal waiting for review.' });
+                    return;
+                }
+                const recentDenial = appeals.items.find(item => item.userId === ticket.userId && item.status === 'denied'
+                    && now - Date.parse(item.reviewedAt) < 7 * 24 * 60 * 60 * 1000);
+                if (recentDenial) {
+                    sendJson(response, 429, { error: 'Your last appeal was denied. You can appeal again 7 days after that decision.' });
+                    return;
+                }
+                const appeal = {
+                    id: appeals.nextId++,
+                    userId: ticket.userId,
+                    username: account.username,
+                    message,
+                    status: 'open',
+                    createdAt: new Date(now).toISOString(),
+                    reviewedBy: null,
+                    reviewedAt: null,
+                    note: ''
+                };
+                appeals.items.push(appeal);
+                if (appeals.items.length > features.MAX_APPEALS) appeals.items.splice(0, appeals.items.length - features.MAX_APPEALS);
+                try {
+                    await saveExtras(state);
+                } catch (error) {
+                    appeals.items = appeals.items.filter(item => item !== appeal);
+                    throw error;
+                }
+                state.appealTokens.delete(body.token);
+                sendJson(response, 201, { appeal: { id: appeal.id, status: appeal.status, createdAt: appeal.createdAt } });
+            } catch (error) {
+                sendJson(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'Your appeal could not be sent.' });
+            }
+            return;
+        }
+
         if (!session) {
             sendJson(response, 401, { error: 'Please sign in to continue.' });
             return;
@@ -1899,6 +2284,512 @@ async function createChatServer({
             sendJson(response, 403, { error: 'This account is banned from the chat.' }, {
                 'Set-Cookie': 'chat_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'
             });
+            return;
+        }
+
+        // ---- Community features ------------------------------------------
+        const isCommunityManager = ['owner', 'developer'].includes(signedInAccount.role);
+
+        if (request.method === 'GET' && pathname === '/api/leaderboard') {
+            const now = Date.now();
+            const eligible = [...state.accounts.values()].filter(account => !account.banned && !accountIsGhosted(account, now));
+            const entry = account => {
+                const progress = features.progressSummary(account, now);
+                return {
+                    username: account.username,
+                    nickname: account.nickname || '',
+                    avatar: account.avatar || null,
+                    role: account.role || 'member',
+                    level: progress.level,
+                    xp: progress.xp,
+                    weeklyXp: progress.weeklyXp,
+                    streak: progress.streak
+                };
+            };
+            const entries = eligible.map(entry);
+            const weekly = entries.filter(item => item.weeklyXp > 0)
+                .sort((a, b) => b.weeklyXp - a.weeklyXp || a.username.localeCompare(b.username));
+            const allTime = entries.filter(item => item.xp > 0)
+                .sort((a, b) => b.xp - a.xp || a.username.localeCompare(b.username));
+            const rankOf = list => {
+                const index = list.findIndex(item => item.username.toLowerCase() === session.userId);
+                return index < 0 ? null : index + 1;
+            };
+            sendJson(response, 200, {
+                weekly: weekly.slice(0, 10),
+                allTime: allTime.slice(0, 10),
+                me: { ...entry(signedInAccount), weeklyRank: rankOf(weekly), allTimeRank: rankOf(allTime) },
+                week: features.weekKey(now)
+            });
+            return;
+        }
+
+        if (request.method === 'POST' && pathname === '/api/kudos') {
+            try {
+                const body = await readJson(request);
+                const targetId = cleanUsername(body.username).toLowerCase();
+                const target = state.accounts.get(targetId);
+                const note = features.cleanDisplayText(typeof body.note === 'string' ? body.note : '', features.MAX_KUDOS_NOTE_LENGTH);
+                if (!target || target.banned || accountIsGhosted(target)) {
+                    sendJson(response, 404, { error: 'That member could not be found.' });
+                    return;
+                }
+                if (targetId === session.userId) {
+                    sendJson(response, 400, { error: 'You can’t give kudos to yourself.' });
+                    return;
+                }
+                if (note === null) {
+                    sendJson(response, 400, { error: `Kudos notes can be up to ${features.MAX_KUDOS_NOTE_LENGTH} characters.` });
+                    return;
+                }
+                if (maintenanceBlocks(state, signedInAccount) || accountIsMuted(signedInAccount)) {
+                    sendJson(response, 403, { error: 'You can’t give kudos right now.' });
+                    return;
+                }
+                const now = Date.now();
+                const given = signedInAccount.kudos?.given || {};
+                const lastGiven = Number(given[targetId]) || 0;
+                if (now - lastGiven < features.KUDOS_COOLDOWN_MS) {
+                    const hours = Math.ceil((features.KUDOS_COOLDOWN_MS - (now - lastGiven)) / 3600000);
+                    sendJson(response, 429, { error: `You already gave ${target.username} kudos today. Try again in ${hours} hour${hours === 1 ? '' : 's'}.` });
+                    return;
+                }
+                const result = await withAuthLock(state, async () => {
+                    const previousTarget = structuredClone(target.kudos || { count: 0, recent: [], given: {} });
+                    const previousGiver = structuredClone(signedInAccount.kudos || { count: 0, recent: [], given: {} });
+                    target.kudos = { count: 0, recent: [], given: {}, ...target.kudos };
+                    target.kudos.count += 1;
+                    target.kudos.recent = [...(target.kudos.recent || []), { from: signedInAccount.username, note, at: new Date(now).toISOString() }]
+                        .slice(-features.KUDOS_LOG_LIMIT);
+                    signedInAccount.kudos = { count: 0, recent: [], given: {}, ...signedInAccount.kudos };
+                    // Drop cooldown entries that have expired so this map stays small.
+                    signedInAccount.kudos.given = Object.fromEntries(Object.entries({ ...signedInAccount.kudos.given, [targetId]: now })
+                        .filter(([, at]) => now - at < features.KUDOS_COOLDOWN_MS));
+                    try {
+                        await saveAccounts(state, userStorePath);
+                        return { kudos: { count: target.kudos.count } };
+                    } catch (error) {
+                        target.kudos = previousTarget;
+                        signedInAccount.kudos = previousGiver;
+                        console.error(`Could not save kudos: ${error.message}`);
+                        return null;
+                    }
+                });
+                if (!result) {
+                    sendJson(response, 500, { error: 'Your kudos could not be saved. Please try again.' });
+                    return;
+                }
+                sendJson(response, 201, result);
+            } catch (error) {
+                sendJson(response, error.statusCode || 400, { error: error.message });
+            }
+            return;
+        }
+
+        if (pathname === '/api/scheduled' && request.method === 'GET') {
+            const items = state.extras.scheduled.messages
+                .filter(item => item.userId === session.userId)
+                .sort((a, b) => Date.parse(a.sendAt) - Date.parse(b.sendAt))
+                .map(({ userId, ...item }) => ({
+                    ...item,
+                    channelName: item.channelId ? channelDisplayName(state, item.channelId) : null,
+                    recipient: item.recipientId ? state.accounts.get(item.recipientId)?.username || item.recipientId : null
+                }));
+            sendJson(response, 200, { scheduled: items });
+            return;
+        }
+
+        if (pathname === '/api/scheduled' && request.method === 'POST') {
+            try {
+                const body = await readJson(request);
+                const content = typeof body.content === 'string' ? body.content.trim() : '';
+                const sendAt = typeof body.sendAt === 'string' ? Date.parse(body.sendAt) : NaN;
+                const now = Date.now();
+                if (!content || content.length > MAX_MESSAGE_LENGTH) {
+                    sendJson(response, 400, { error: `Scheduled messages need text of up to ${MAX_MESSAGE_LENGTH} characters.` });
+                    return;
+                }
+                if (!Number.isFinite(sendAt) || sendAt < now + 30 * 1000 || sendAt > now + features.MAX_SCHEDULE_AHEAD_MS) {
+                    sendJson(response, 400, { error: 'Pick a time at least a minute from now and within 30 days.' });
+                    return;
+                }
+                const item = { id: 0, userId: session.userId, content, sendAt: new Date(sendAt).toISOString(), createdAt: new Date(now).toISOString() };
+                if (typeof body.channel === 'string' && body.channel) {
+                    if (!getChannel(state, body.channel) || !canAccessChannel(state, body.channel, session.userId)) {
+                        sendJson(response, 404, { error: 'Channel not found.' });
+                        return;
+                    }
+                    if (body.channel === ORBIT_VORTEX_CHANNEL_ID) {
+                        sendJson(response, 400, { error: 'Messages can’t be scheduled in #vortex-global.' });
+                        return;
+                    }
+                    item.channelId = body.channel;
+                } else if (typeof body.recipient === 'string' && body.recipient) {
+                    const recipientId = cleanUsername(body.recipient).toLowerCase();
+                    const recipient = state.accounts.get(recipientId);
+                    if (!recipient || recipient.banned || recipientId === session.userId) {
+                        sendJson(response, 404, { error: 'That direct message recipient is unavailable.' });
+                        return;
+                    }
+                    item.recipientId = recipientId;
+                } else {
+                    sendJson(response, 400, { error: 'Choose a channel or a direct message recipient.' });
+                    return;
+                }
+                const mine = state.extras.scheduled.messages.filter(entry => entry.userId === session.userId).length;
+                if (mine >= features.MAX_SCHEDULED_PER_USER || state.extras.scheduled.messages.length >= features.MAX_SCHEDULED_TOTAL) {
+                    sendJson(response, 409, { error: `You can have up to ${features.MAX_SCHEDULED_PER_USER} scheduled messages at once.` });
+                    return;
+                }
+                item.id = state.extras.scheduled.nextId++;
+                state.extras.scheduled.messages.push(item);
+                try {
+                    await saveExtras(state);
+                } catch (error) {
+                    state.extras.scheduled.messages = state.extras.scheduled.messages.filter(entry => entry.id !== item.id);
+                    throw error;
+                }
+                const { userId, ...visible } = item;
+                sendJson(response, 201, { scheduled: visible });
+            } catch (error) {
+                sendJson(response, error.statusCode || 400, { error: error.statusCode ? error.message : 'Your message could not be scheduled.' });
+            }
+            return;
+        }
+
+        const scheduledMatch = pathname.match(/^\/api\/scheduled\/(\d+)$/);
+        if (scheduledMatch && request.method === 'DELETE') {
+            const id = Number(scheduledMatch[1]);
+            const item = state.extras.scheduled.messages.find(entry => entry.id === id && entry.userId === session.userId);
+            if (!item) {
+                sendJson(response, 404, { error: 'That scheduled message could not be found.' });
+                return;
+            }
+            const previous = state.extras.scheduled.messages;
+            state.extras.scheduled.messages = previous.filter(entry => entry !== item);
+            try {
+                await saveExtras(state);
+                sendJson(response, 200, { removed: id });
+            } catch {
+                state.extras.scheduled.messages = previous;
+                sendJson(response, 500, { error: 'The scheduled message could not be removed.' });
+            }
+            return;
+        }
+
+        const interactionMatch = pathname.match(/^\/api\/messages\/(\d+)\/(rsvp|trivia)$/);
+        if (interactionMatch && request.method === 'POST') {
+            try {
+                const body = await readJson(request);
+                const channelId = typeof body.channel === 'string' ? body.channel : '';
+                const message = getChannelMessage(state, channelId, Number(interactionMatch[1]));
+                const kind = interactionMatch[2] === 'rsvp' ? 'event' : 'trivia';
+                if (!canAccessChannel(state, channelId, session.userId) || !message || message.kind !== kind
+                    || message.deleted || isBlockedByViewer(state, session.userId, message)
+                    || (message.recipientUserId && message.recipientUserId !== session.userId)) {
+                    sendJson(response, 404, { error: kind === 'event' ? 'Event not found.' : 'Trivia round not found.' });
+                    return;
+                }
+                if (maintenanceBlocks(state, signedInAccount) || accountIsMuted(signedInAccount)) {
+                    sendJson(response, 403, { error: 'You can’t do that right now.' });
+                    return;
+                }
+                const username = signedInAccount.username;
+                const before = structuredClone(message[kind]);
+                const previousRevision = message.revision;
+                const previousChannelRevision = state.messageRevisions.get(channelId);
+                let awardedXp = 0;
+                if (kind === 'event') {
+                    if (typeof body.going !== 'boolean') {
+                        sendJson(response, 400, { error: 'Choose whether you are going.' });
+                        return;
+                    }
+                    if (Date.parse(message.event.startsAt) < Date.now() - 6 * 60 * 60 * 1000) {
+                        sendJson(response, 400, { error: 'This event has already happened.' });
+                        return;
+                    }
+                    const going = (message.event.going || []).filter(name => name.toLowerCase() !== session.userId);
+                    if (body.going) going.push(username);
+                    message.event.going = going.slice(0, 500);
+                } else {
+                    const trivia = message.trivia;
+                    if (trivia.closed || Date.parse(trivia.endsAt) <= Date.now()) {
+                        sendJson(response, 400, { error: 'This trivia round has ended.' });
+                        return;
+                    }
+                    if (!Number.isSafeInteger(body.option) || body.option < 0 || body.option >= trivia.options.length) {
+                        sendJson(response, 400, { error: 'Choose one of the answers.' });
+                        return;
+                    }
+                    if (Object.hasOwn(trivia.answers, session.userId)) {
+                        sendJson(response, 409, { error: 'You already answered this round.' });
+                        return;
+                    }
+                    trivia.answers[session.userId] = body.option;
+                    if (body.option === trivia.answer) {
+                        trivia.winner = username;
+                        trivia.closed = true;
+                        awardedXp = features.TRIVIA_WIN_XP;
+                    }
+                }
+                touchMessage(state, message);
+                try {
+                    await saveMessages(state, { messages: [message] });
+                } catch (error) {
+                    message[kind] = before;
+                    message.revision = previousRevision;
+                    state.messageRevisions.set(channelId, previousChannelRevision);
+                    throw error;
+                }
+                let levelUp = null;
+                if (awardedXp) {
+                    levelUp = features.addXp(signedInAccount, awardedXp).levelUp;
+                    state.activityDirty = true;
+                    state.activityDirtyAccounts.add(session.userId);
+                    void persistActivity(state).catch(() => {});
+                }
+                sendJson(response, 200, { message, correct: kind === 'trivia' ? awardedXp > 0 : undefined, xp: awardedXp, levelUp });
+            } catch (error) {
+                sendJson(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'That could not be saved.' });
+            }
+            return;
+        }
+
+        if (pathname === '/api/developer/announcements/scheduled') {
+            if (signedInAccount.role !== 'developer') {
+                sendJson(response, 403, { error: 'Developer access is required.' });
+                return;
+            }
+            sendJson(response, 200, { scheduled: [...state.extras.scheduled.announcements].sort((a, b) => Date.parse(a.publishAt) - Date.parse(b.publishAt)) });
+            return;
+        }
+        const scheduledAnnouncementMatch = pathname.match(/^\/api\/developer\/announcements\/scheduled\/(\d+)$/);
+        if (scheduledAnnouncementMatch && request.method === 'DELETE') {
+            if (signedInAccount.role !== 'developer') {
+                sendJson(response, 403, { error: 'Developer access is required.' });
+                return;
+            }
+            const id = Number(scheduledAnnouncementMatch[1]);
+            const previous = state.extras.scheduled.announcements;
+            if (!previous.some(item => item.id === id)) {
+                sendJson(response, 404, { error: 'That scheduled announcement could not be found.' });
+                return;
+            }
+            state.extras.scheduled.announcements = previous.filter(item => item.id !== id);
+            try {
+                await saveExtras(state);
+                sendJson(response, 200, { removed: id });
+            } catch {
+                state.extras.scheduled.announcements = previous;
+                sendJson(response, 500, { error: 'The scheduled announcement could not be removed.' });
+            }
+            return;
+        }
+
+        if (pathname.startsWith('/api/community/')) {
+            if (!isCommunityManager) {
+                sendJson(response, 403, { error: 'Owner or developer access is required.' });
+                return;
+            }
+            if (request.method === 'GET' && pathname === '/api/community/analytics') {
+                const days = Number(new URL(request.url || '/', 'http://localhost').searchParams.get('days') || 14);
+                const range = [7, 14, 30, 90].includes(days) ? days : 14;
+                sendJson(response, 200, {
+                    analytics: features.analyticsSummary(state.extras, state.accounts, id => channelDisplayName(state, id), Date.now(), range),
+                    online: new Set([...state.sessions.values()].filter(current => Date.now() - current.lastSeenAt < 45000).map(current => current.userId)).size
+                });
+                return;
+            }
+            if (request.method === 'GET' && pathname === '/api/community/settings') {
+                const { qotd, birthdays, maintenance } = state.extras.settings;
+                sendJson(response, 200, {
+                    settings: {
+                        maintenance,
+                        qotd: { ...qotd, hourUtc: Number.isInteger(qotd.hourUtc) ? qotd.hourUtc : 15, queueLength: qotd.queue.length },
+                        birthdays
+                    },
+                    channels: CHANNELS.filter(channel => channel.id !== ORBIT_VORTEX_CHANNEL_ID).map(channel => ({ id: channel.id, name: channel.name }))
+                });
+                return;
+            }
+            if (request.method === 'PUT' && pathname === '/api/community/settings') {
+                try {
+                    const body = await readJson(request);
+                    const settings = state.extras.settings;
+                    const previous = structuredClone(settings);
+                    const validChannel = id => CHANNELS.some(channel => channel.id === id && channel.id !== ORBIT_VORTEX_CHANNEL_ID);
+                    if (body.maintenance !== undefined) {
+                        const message = features.cleanDisplayText(body.maintenance.message ?? '', 200);
+                        if (typeof body.maintenance.enabled !== 'boolean' || message === null) {
+                            sendJson(response, 400, { error: 'Maintenance needs an on/off value and a message of up to 200 characters.' });
+                            return;
+                        }
+                        const turningOn = body.maintenance.enabled && !settings.maintenance.enabled;
+                        Object.assign(settings.maintenance, {
+                            enabled: body.maintenance.enabled,
+                            message,
+                            lockChat: Boolean(body.maintenance.lockChat),
+                            startedAt: body.maintenance.enabled ? (turningOn ? new Date().toISOString() : settings.maintenance.startedAt) : null,
+                            by: body.maintenance.enabled ? signedInAccount.username : null
+                        });
+                    }
+                    if (body.qotd !== undefined) {
+                        const { enabled, channelId, hourUtc, addQuestion } = body.qotd;
+                        if ((enabled !== undefined && typeof enabled !== 'boolean')
+                            || (channelId !== undefined && !validChannel(channelId))
+                            || (hourUtc !== undefined && (!Number.isInteger(hourUtc) || hourUtc < 0 || hourUtc > 23))) {
+                            Object.assign(settings, previous);
+                            sendJson(response, 400, { error: 'Question of the day settings are invalid.' });
+                            return;
+                        }
+                        if (enabled !== undefined) settings.qotd.enabled = enabled;
+                        if (channelId !== undefined) settings.qotd.channelId = channelId;
+                        if (hourUtc !== undefined) settings.qotd.hourUtc = hourUtc;
+                        if (addQuestion !== undefined) {
+                            const question = features.cleanDisplayText(addQuestion, features.MAX_QOTD_LENGTH);
+                            if (!question || question.length < 5 || settings.qotd.queue.length >= features.MAX_QOTD_QUEUE) {
+                                Object.assign(settings, previous);
+                                sendJson(response, 400, { error: `Questions need 5–${features.MAX_QOTD_LENGTH} characters, and the queue holds up to ${features.MAX_QOTD_QUEUE}.` });
+                                return;
+                            }
+                            settings.qotd.queue.push(question);
+                        }
+                        if (body.qotd.clearQueue === true) settings.qotd.queue = [];
+                    }
+                    if (body.birthdays !== undefined) {
+                        const { enabled, channelId } = body.birthdays;
+                        if ((enabled !== undefined && typeof enabled !== 'boolean') || (channelId !== undefined && !validChannel(channelId))) {
+                            Object.assign(settings, previous);
+                            sendJson(response, 400, { error: 'Birthday settings are invalid.' });
+                            return;
+                        }
+                        if (enabled !== undefined) settings.birthdays.enabled = enabled;
+                        if (channelId !== undefined) settings.birthdays.channelId = channelId;
+                    }
+                    try {
+                        await saveExtras(state);
+                    } catch (error) {
+                        Object.assign(settings, previous);
+                        throw error;
+                    }
+                    sendJson(response, 200, { settings });
+                } catch (error) {
+                    sendJson(response, error.statusCode || 400, { error: error.statusCode ? error.message : 'Settings could not be saved.' });
+                }
+                return;
+            }
+            if (request.method === 'POST' && pathname === '/api/community/qotd/post') {
+                const qotd = state.extras.settings.qotd;
+                if (!getChannel(state, qotd.channelId)) {
+                    sendJson(response, 400, { error: 'Choose a channel for the question of the day first.' });
+                    return;
+                }
+                try {
+                    const message = await postQuestionOfTheDay(state);
+                    await saveExtras(state);
+                    sendJson(response, 201, { message });
+                } catch (error) {
+                    console.error(`Could not post question of the day: ${error.message}`);
+                    sendJson(response, 500, { error: 'The question could not be posted.' });
+                }
+                return;
+            }
+            if (request.method === 'GET' && pathname === '/api/community/appeals') {
+                const appeals = [...state.extras.appeals.items]
+                    .sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || b.id - a.id)
+                    .map(appeal => {
+                        const account = state.accounts.get(appeal.userId);
+                        return {
+                            ...appeal,
+                            stillBanned: Boolean(account?.banned),
+                            warnings: account?.warnings?.length || 0
+                        };
+                    });
+                sendJson(response, 200, { appeals });
+                return;
+            }
+            const appealMatch = pathname.match(/^\/api\/community\/appeals\/(\d+)$/);
+            if (request.method === 'POST' && appealMatch) {
+                try {
+                    const body = await readJson(request);
+                    const appeal = state.extras.appeals.items.find(item => item.id === Number(appealMatch[1]));
+                    const note = features.cleanDisplayText(typeof body.note === 'string' ? body.note : '', 300);
+                    if (!appeal) {
+                        sendJson(response, 404, { error: 'Appeal not found.' });
+                        return;
+                    }
+                    if (!['accepted', 'denied'].includes(body.decision) || note === null) {
+                        sendJson(response, 400, { error: 'Choose accept or deny, with an optional note of up to 300 characters.' });
+                        return;
+                    }
+                    if (appeal.status !== 'open') {
+                        sendJson(response, 409, { error: 'That appeal has already been reviewed.' });
+                        return;
+                    }
+                    const account = state.accounts.get(appeal.userId);
+                    if (body.decision === 'accepted' && account
+                        && (account.role === 'developer' || (account.role === 'owner' && signedInAccount.role !== 'developer'))) {
+                        sendJson(response, 403, { error: 'Your role cannot unban that account.' });
+                        return;
+                    }
+                    const previousAppeal = { ...appeal };
+                    Object.assign(appeal, { status: body.decision, reviewedBy: signedInAccount.username, reviewedAt: new Date().toISOString(), note });
+                    try {
+                        if (body.decision === 'accepted' && account?.banned) {
+                            await updateAccountFields(state, account, { banned: false }, userStorePath);
+                        }
+                        await saveExtras(state);
+                    } catch (error) {
+                        Object.assign(appeal, previousAppeal);
+                        throw error;
+                    }
+                    sendJson(response, 200, { appeal });
+                } catch (error) {
+                    sendJson(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'The appeal could not be updated.' });
+                }
+                return;
+            }
+            if (request.method === 'GET' && pathname === '/api/community/backup') {
+                if (signedInAccount.role !== 'developer') {
+                    sendJson(response, 403, { error: 'Only developers can download backups.' });
+                    return;
+                }
+                const includeMedia = new URL(request.url || '/', 'http://localhost').searchParams.get('media') !== '0';
+                const stripMedia = message => includeMedia ? message : { ...message, image: message.image ? '[image omitted]' : null, audio: message.audio ? '[audio omitted]' : undefined };
+                const accounts = [...state.accounts.values()].map(account => {
+                    const { salt, passwordHash, vortex, ...rest } = account;
+                    const safe = { ...rest, vortex: vortex ? { ...vortex, tokens: null } : vortex };
+                    if (!includeMedia) {
+                        for (const field of ['avatar', 'banner', 'music']) if (safe[field]) safe[field] = `[${field} omitted]`;
+                    }
+                    return safe;
+                });
+                const backup = {
+                    format: 'orbit-backup',
+                    version: 1,
+                    createdAt: new Date().toISOString(),
+                    createdBy: signedInAccount.username,
+                    includesMedia: includeMedia,
+                    accounts,
+                    announcements: state.announcements.map(item => includeMedia ? item : { ...item, image: item.image ? '[image omitted]' : null }),
+                    messages: Object.fromEntries([...state.messages].map(([id, list]) => [id, list.map(stripMedia)])),
+                    directMessages: Object.fromEntries([...state.directMessages].map(([id, list]) => [id, list.map(stripMedia)])),
+                    privateChannels: [...state.privateChannels.values()],
+                    reports: state.reports,
+                    community: state.extras
+                };
+                const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+                // Bypass the privacy replacer: a backup must keep every vote and answer.
+                response.writeHead(200, {
+                    'Content-Type': 'application/json; charset=utf-8',
+                    'Content-Disposition': `attachment; filename="orbit-backup-${stamp}.json"`,
+                    'Cache-Control': 'no-store',
+                    'X-Content-Type-Options': 'nosniff'
+                });
+                response.end(JSON.stringify(backup));
+                return;
+            }
+            sendJson(response, 404, { error: 'Community tool not found.' });
             return;
         }
 
@@ -1934,7 +2825,8 @@ async function createChatServer({
                 return;
             }
             sendJson(response, 200, {
-                notifications: state.announcements.filter(announcement => announcement.id > after),
+                notifications: state.announcements.filter(announcement => announcement.id > after
+                    && (!announcement.expiresAt || Date.parse(announcement.expiresAt) > Date.now())),
                 readId: signedInAccount.announcementReadId || 0
             });
             return;
@@ -1988,6 +2880,14 @@ async function createChatServer({
                 const content = typeof body.body === 'string' ? body.body.trim() : '';
                 const category = body.category || 'update';
                 const image = body.image === undefined || body.image === null ? null : body.image;
+                const publishAt = body.publishAt ? Date.parse(body.publishAt) : null;
+                const expiresAt = body.expiresAt ? Date.parse(body.expiresAt) : null;
+                const nowTime = Date.now();
+                if ((publishAt !== null && (!Number.isFinite(publishAt) || publishAt < nowTime + 30000 || publishAt > nowTime + features.MAX_SCHEDULE_AHEAD_MS))
+                    || (expiresAt !== null && (!Number.isFinite(expiresAt) || expiresAt <= (publishAt || nowTime) + 60000))) {
+                    sendJson(response, 400, { error: 'Schedule it at least a minute ahead and within 30 days, and make it expire after it is published.' });
+                    return;
+                }
                 if (!title || title.length > MAX_ANNOUNCEMENT_TITLE_LENGTH
                     || !content || content.length > MAX_ANNOUNCEMENT_BODY_LENGTH
                     || (image !== null && !validProfileImage(image, MAX_ANNOUNCEMENT_IMAGE_BYTES))
@@ -1995,6 +2895,26 @@ async function createChatServer({
                     sendJson(response, 400, {
                         error: 'Enter a title and message, choose a valid category, and attach a supported image up to 512 KB.'
                     });
+                    return;
+                }
+                if (publishAt !== null) {
+                    const item = {
+                        id: state.extras.scheduled.nextId++,
+                        title, body: content, image, category,
+                        author: signedInAccount.username,
+                        publishAt: new Date(publishAt).toISOString(),
+                        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null
+                    };
+                    state.extras.scheduled.announcements.push(item);
+                    try {
+                        await saveExtras(state);
+                    } catch (error) {
+                        state.extras.scheduled.announcements = state.extras.scheduled.announcements.filter(entry => entry !== item);
+                        console.error(`Could not schedule announcement: ${error.message}`);
+                        sendJson(response, 500, { error: 'The announcement could not be scheduled. Please try again.' });
+                        return;
+                    }
+                    sendJson(response, 201, { scheduled: item });
                     return;
                 }
                 let announcement;
@@ -2010,7 +2930,8 @@ async function createChatServer({
                             image,
                             category,
                             author: signedInAccount.username,
-                            createdAt: new Date().toISOString()
+                            createdAt: new Date().toISOString(),
+                            expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null
                         };
                         state.nextAnnouncementId = id + 1;
                         state.announcements.push(announcement);
@@ -2252,7 +3173,11 @@ async function createChatServer({
                 sendJson(response, 401, { error: 'Your account could not be found. Please sign in again.' });
                 return;
             }
-            sendJson(response, 200, { profile: publicProfile(account), vortex: safeVortexProfile(account) });
+            sendJson(response, 200, {
+                profile: publicProfile(account),
+                vortex: safeVortexProfile(account),
+                settings: { readReceipts: account.readReceipts !== false }
+            });
             return;
         }
 
@@ -2331,7 +3256,7 @@ async function createChatServer({
                     sendJson(response, 401, { error: 'Your account could not be found. Please sign in again.' });
                     return;
                 }
-                const bio = typeof body.bio === 'string' ? body.bio.trim() : null;
+                const bio = body.bio === undefined ? (account.bio || '') : typeof body.bio === 'string' ? body.bio.trim() : null;
                 const avatar = body.avatar === undefined ? (account.avatar ?? null) : body.avatar === null ? null : body.avatar;
                 const music = body.music === undefined ? (account.music ?? null) : body.music === null ? null : body.music;
                 const status = body.status ?? account.status;
@@ -2370,6 +3295,73 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'Choose a supported profile effect.' });
                     return;
                 }
+                const extra = {};
+                if (body.nickname !== undefined) {
+                    const nickname = features.cleanDisplayText(body.nickname ?? '', features.MAX_NICKNAME_LENGTH);
+                    if (nickname === null) {
+                        sendJson(response, 400, { error: `Nicknames can be up to ${features.MAX_NICKNAME_LENGTH} characters.` });
+                        return;
+                    }
+                    const lower = nickname.toLowerCase();
+                    const clash = lower && [...state.accounts.values()].some(other => other !== account
+                        && (other.username.toLowerCase() === lower || (other.nickname || '').toLowerCase() === lower));
+                    if (clash) {
+                        sendJson(response, 409, { error: 'That nickname matches another member’s name. Choose a different one.' });
+                        return;
+                    }
+                    extra.nickname = nickname;
+                }
+                if (body.timezone !== undefined) {
+                    if (body.timezone !== null && body.timezone !== '' && !features.validTimezone(body.timezone)) {
+                        sendJson(response, 400, { error: 'Choose a valid time zone.' });
+                        return;
+                    }
+                    extra.timezone = body.timezone || null;
+                }
+                if (body.birthday !== undefined) {
+                    if (body.birthday !== null && body.birthday !== '' && !features.validBirthday(body.birthday)) {
+                        sendJson(response, 400, { error: 'Enter your birthday as a month and day.' });
+                        return;
+                    }
+                    extra.birthday = body.birthday || null;
+                }
+                if (body.nowListening !== undefined) {
+                    const nowListening = features.cleanDisplayText(body.nowListening ?? '', features.MAX_NOW_LISTENING_LENGTH);
+                    if (nowListening === null) {
+                        sendJson(response, 400, { error: `"Now listening" can be up to ${features.MAX_NOW_LISTENING_LENGTH} characters.` });
+                        return;
+                    }
+                    extra.nowListening = nowListening;
+                }
+                if (body.readReceipts !== undefined) {
+                    if (typeof body.readReceipts !== 'boolean') {
+                        sendJson(response, 400, { error: 'Read receipts must be on or off.' });
+                        return;
+                    }
+                    extra.readReceipts = body.readReceipts;
+                }
+                if (body.showcase !== undefined) {
+                    if (body.showcase === null) {
+                        extra.showcase = null;
+                    } else {
+                        const channelId = typeof body.showcase?.channelId === 'string' ? body.showcase.channelId : '';
+                        const message = CHANNELS.some(channel => channel.id === channelId)
+                            ? getChannelMessage(state, channelId, Number(body.showcase.messageId))
+                            : null;
+                        if (!message || message.deleted || message.kind !== 'user' || !message.content
+                            || message.author.toLowerCase() !== session.userId || message.recipientUserId) {
+                            sendJson(response, 400, { error: 'You can showcase one of your own text messages from a public channel.' });
+                            return;
+                        }
+                        extra.showcase = {
+                            messageId: message.id,
+                            channelId,
+                            channelName: channelDisplayName(state, channelId),
+                            content: message.content.slice(0, features.MAX_SHOWCASE_LENGTH),
+                            createdAt: message.createdAt
+                        };
+                    }
+                }
                 const result = await withAuthLock(state, async () => {
                     const previous = {
                         bio: account.bio,
@@ -2378,7 +3370,8 @@ async function createChatServer({
                         status: account.status,
                         banner: account.banner,
                         decoration: account.decoration,
-                        profileEffect: account.profileEffect
+                        profileEffect: account.profileEffect,
+                        ...Object.fromEntries(Object.keys(extra).map(key => [key, account[key]]))
                     };
                     account.bio = bio;
                     account.avatar = avatar;
@@ -2387,9 +3380,10 @@ async function createChatServer({
                     account.banner = banner;
                     account.decoration = decoration;
                     account.profileEffect = profileEffect;
+                    Object.assign(account, extra);
                     try {
                         await saveAccounts(state, userStorePath);
-                        return { profile: publicProfile(account) };
+                        return { profile: publicProfile(account), settings: { readReceipts: account.readReceipts !== false } };
                     } catch (error) {
                         Object.assign(account, previous);
                         console.error(`Could not save profile data: ${error.message}`);
@@ -2538,6 +3532,10 @@ async function createChatServer({
                     sendJson(response, 403, { error: account.muted ? 'Your account is muted.' : 'Your account is timed out.' });
                     return;
                 }
+                if (maintenanceBlocks(state, account)) {
+                    sendJson(response, 403, { error: 'Orbit is in maintenance mode. Chat is read-only for a few minutes.' });
+                    return;
+                }
                 let message;
                 const channelMessages = state.messages.get(channel.id);
                 const previousMessages = [...channelMessages];
@@ -2560,8 +3558,24 @@ async function createChatServer({
                         });
                         return;
                     }
+                    const durationMinutes = body.durationMinutes === undefined || body.durationMinutes === null
+                        ? null : Number(body.durationMinutes);
+                    if (durationMinutes !== null && (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 10080)) {
+                        sendJson(response, 400, { error: 'Poll length must be between 5 minutes and 7 days.' });
+                        return;
+                    }
+                    if (body.hideResults === true && durationMinutes === null) {
+                        sendJson(response, 400, { error: 'Polls that hide results until the end need an end time.' });
+                        return;
+                    }
                     message = createMessage(state, channel.id, account.username, question, 'poll');
-                    message.poll = { options: options.map(text => ({ text, votes: [] })), closed: false };
+                    message.poll = {
+                        options: options.map(text => ({ text, votes: [] })),
+                        closed: false,
+                        anonymous: body.anonymous === true,
+                        hideResults: body.hideResults === true,
+                        endsAt: durationMinutes === null ? null : new Date(Date.now() + durationMinutes * 60000).toISOString()
+                    };
                 } else {
                     const title = typeof body.title === 'string' ? body.title.trim() : '';
                     const details = typeof body.details === 'string' ? body.details.trim() : '';
@@ -2575,7 +3589,7 @@ async function createChatServer({
                         return;
                     }
                     message = createMessage(state, channel.id, account.username, title, 'event');
-                    message.event = { startsAt: new Date(startsAt).toISOString(), details };
+                    message.event = { startsAt: new Date(startsAt).toISOString(), details, going: [account.username], reminded: false };
                 }
                 try {
                     await saveMessages(state, {
@@ -2611,6 +3625,10 @@ async function createChatServer({
                     || !message || message.kind !== 'poll' || !message.poll || message.deleted
                     || isBlockedByViewer(state, session.userId, message)) {
                     sendJson(response, 404, { error: 'Poll not found.' });
+                    return;
+                }
+                if (message.poll.endsAt && Date.parse(message.poll.endsAt) <= Date.now()) {
+                    sendJson(response, 400, { error: 'This poll has ended.' });
                     return;
                 }
                 if (message.poll.closed || !Number.isSafeInteger(body.option)
@@ -2803,7 +3821,9 @@ async function createChatServer({
                         firstMessageId: unread[0]?.id || 0,
                         firstMentionId: mentioned[0]?.id || 0,
                         readId: afterId,
-                        muted: signedInAccount.mutedChannels?.[channel.id] === true
+                        muted: signedInAccount.mutedChannels?.[channel.id] === true,
+                        notify: features.NOTIFY_LEVELS.has(signedInAccount.channelNotify?.[channel.id])
+                            ? signedInAccount.channelNotify[channel.id] : 'default'
                     };
                 });
             sendJson(response, 200, { channels });
@@ -2846,14 +3866,32 @@ async function createChatServer({
         if (request.method === 'PATCH' && pathname === '/api/preferences') {
             try {
                 const body = await readJson(request);
-                if (typeof body.channel !== 'string'
-                    || !canAccessChannel(state, body.channel, session.userId)
-                    || typeof body.muted !== 'boolean') {
+                if (typeof body.channel !== 'string' || !canAccessChannel(state, body.channel, session.userId)) {
+                    sendJson(response, 400, { error: 'Choose a channel and a valid mute setting.' });
+                    return;
+                }
+                if (body.notify !== undefined) {
+                    if (body.notify !== 'default' && !features.NOTIFY_LEVELS.has(body.notify)) {
+                        sendJson(response, 400, { error: 'Choose all messages, mentions only, nothing, or the default.' });
+                        return;
+                    }
+                    const channelNotify = { ...(signedInAccount.channelNotify || {}) };
+                    if (body.notify === 'default') delete channelNotify[body.channel];
+                    else channelNotify[body.channel] = body.notify;
+                    // "Nothing" also mutes the channel so its unread badge stays quiet.
+                    const mutedChannels = { ...(signedInAccount.mutedChannels || {}), [body.channel]: body.notify === 'none' };
+                    await updateAccountFields(state, signedInAccount, { channelNotify, mutedChannels }, userStorePath);
+                    sendJson(response, 200, { notify: body.notify, muted: body.notify === 'none' });
+                    return;
+                }
+                if (typeof body.muted !== 'boolean') {
                     sendJson(response, 400, { error: 'Choose a channel and a valid mute setting.' });
                     return;
                 }
                 const mutedChannels = { ...(signedInAccount.mutedChannels || {}), [body.channel]: body.muted };
-                await updateAccountFields(state, signedInAccount, { mutedChannels }, userStorePath);
+                const channelNotify = { ...(signedInAccount.channelNotify || {}) };
+                if (!body.muted && channelNotify[body.channel] === 'none') delete channelNotify[body.channel];
+                await updateAccountFields(state, signedInAccount, { mutedChannels, channelNotify }, userStorePath);
                 sendJson(response, 200, { muted: body.muted });
             } catch (error) {
                 console.error(`Could not save notification preferences: ${error.message}`);
@@ -3144,10 +4182,21 @@ async function createChatServer({
                 return;
             }
             const messages = state.directMessages.get(directMessageKey(session.userId, username)) || [];
+            // Fetching a conversation marks the other person's messages as read.
+            const latestIncomingId = messages.filter(message => message.senderId === username).at(-1)?.id || 0;
+            const previousReadId = Number(signedInAccount.dmReadIds?.[username]) || 0;
+            if (latestIncomingId > previousReadId) {
+                const dmReadIds = { ...(signedInAccount.dmReadIds || {}), [username]: latestIncomingId };
+                updateAccountFields(state, signedInAccount, { dmReadIds }, userStorePath)
+                    .catch(error => console.error(`Could not save DM read position: ${error.message}`));
+            }
+            // Receipts are shown only when both people have them turned on.
+            const receiptsOn = signedInAccount.readReceipts !== false && otherAccount.readReceipts !== false;
             sendJson(response, 200, {
                 messages: afterValue > 0
                     ? messages.filter(message => message.id > afterValue).map(({ senderId, recipientId, ...message }) => message)
-                    : messages.slice(-50).map(({ senderId, recipientId, ...message }) => message)
+                    : messages.slice(-50).map(({ senderId, recipientId, ...message }) => message),
+                seenId: receiptsOn ? Number(otherAccount.dmReadIds?.[session.userId]) || 0 : null
             });
             return;
         }
@@ -3160,23 +4209,34 @@ async function createChatServer({
                 const recipient = state.accounts.get(recipientId);
                 const content = typeof body.content === 'string' ? body.content.trim() : '';
                 const image = body.image === undefined || body.image === null ? null : body.image;
+                const audio = body.audio === undefined || body.audio === null ? null : body.audio;
                 if (!recipient || recipient.banned || accountIsGhosted(recipient) || recipientId === session.userId
                     || signedInAccount.blockedUsers.includes(recipientId)
                     || recipient.blockedUsers.includes(session.userId)) {
                     sendJson(response, 404, { error: 'That direct message recipient is unavailable.' });
                     return;
                 }
-                if ((!content && !image) || content.length > MAX_MESSAGE_LENGTH) {
-                    sendJson(response, 400, { error: `Messages must contain text or an image and no more than ${MAX_MESSAGE_LENGTH} characters.` });
+                if ((!content && !image && !audio) || content.length > MAX_MESSAGE_LENGTH) {
+                    sendJson(response, 400, { error: `Messages must contain text, an image, or a voice clip and no more than ${MAX_MESSAGE_LENGTH} characters.` });
                     return;
                 }
                 if (image !== null && !validChatImage(image)) {
                     sendJson(response, 400, { error: 'Chat images must be PNG, JPEG, or WebP files up to 4 MB.' });
                     return;
                 }
+                const audioDuration = Number(body.audioDuration);
+                if (audio !== null && (!features.validAudio(audio) || image !== null
+                    || !Number.isFinite(audioDuration) || audioDuration <= 0 || audioDuration > features.MAX_VOICE_SECONDS)) {
+                    sendJson(response, 400, { error: 'Voice messages can be up to 2 minutes and 1 MB, and can’t include an image.' });
+                    return;
+                }
                 const currentAccount = state.accounts.get(session.userId);
                 if (accountIsMuted(currentAccount)) {
                     sendJson(response, 403, { error: currentAccount.muted ? 'Your account is muted.' : 'Your account is timed out.' });
+                    return;
+                }
+                if (maintenanceBlocks(state, currentAccount)) {
+                    sendJson(response, 403, { error: 'Orbit is in maintenance mode. Chat is read-only for a few minutes.' });
                     return;
                 }
                 const now = Date.now();
@@ -3199,6 +4259,7 @@ async function createChatServer({
                     author: currentAccount.username,
                     content,
                     image,
+                    ...(audio ? { audio, audioDuration: Math.round(audioDuration * 10) / 10 } : {}),
                     replyTo,
                     kind: 'user',
                     createdAt: new Date().toISOString(),
@@ -3218,7 +4279,9 @@ async function createChatServer({
                     state.nextDirectMessageId = previousNextDirectMessageId;
                     throw error;
                 }
+                features.updateStreak(currentAccount, now);
                 await markMessageCount(state, currentAccount);
+                recordStat(state, { kind: 'dm', userId: session.userId, now });
                 const { senderId, recipientId: messageRecipientId, ...visibleMessage } = message;
                 sendJson(response, 201, { message: visibleMessage });
             } catch (error) {
@@ -3454,21 +4517,46 @@ async function createChatServer({
                 const channel = getChannel(state, body.channel);
                 const content = typeof body.content === 'string' ? body.content.trim() : '';
                 const image = body.image === undefined || body.image === null ? null : body.image;
+                const audio = body.audio === undefined || body.audio === null ? null : body.audio;
                 if (!channel || !canAccessChannel(state, body.channel, session.userId)) {
                     sendJson(response, 404, { error: 'Channel not found.' });
                     return;
                 }
-                if ((!content && !image) || content.length > MAX_MESSAGE_LENGTH) {
-                    sendJson(response, 400, { error: `Messages must contain text or an image and no more than ${MAX_MESSAGE_LENGTH} characters.` });
+                if ((!content && !image && !audio) || content.length > MAX_MESSAGE_LENGTH) {
+                    sendJson(response, 400, { error: `Messages must contain text, an image, or a voice clip and no more than ${MAX_MESSAGE_LENGTH} characters.` });
                     return;
                 }
                 if (image !== null && !validChatImage(image)) {
                     sendJson(response, 400, { error: 'Chat images must be PNG, JPEG, or WebP files up to 4 MB.' });
                     return;
                 }
+                const audioDuration = Number(body.audioDuration);
+                if (audio !== null && (!features.validAudio(audio) || image !== null
+                    || !Number.isFinite(audioDuration) || audioDuration <= 0 || audioDuration > features.MAX_VOICE_SECONDS)) {
+                    sendJson(response, 400, { error: 'Voice messages can be up to 2 minutes and 1 MB, and can’t include an image.' });
+                    return;
+                }
+                const command = content.startsWith('/') && !image && !audio ? features.runCommand(content) : null;
+                if (command?.error) {
+                    sendJson(response, 400, { error: command.error });
+                    return;
+                }
+                if ((command || audio) && channel.id === ORBIT_VORTEX_CHANNEL_ID) {
+                    sendJson(response, 400, { error: 'Commands and voice messages aren’t available in #vortex-global.' });
+                    return;
+                }
                 const currentAccount = state.accounts.get(session.userId);
                 if (accountIsMuted(currentAccount)) {
                     sendJson(response, 403, { error: currentAccount.muted ? 'Your account is muted.' : 'Your account is timed out.' });
+                    return;
+                }
+                if (maintenanceBlocks(state, currentAccount)) {
+                    sendJson(response, 403, { error: 'Orbit is in maintenance mode. Chat is read-only for a few minutes.' });
+                    return;
+                }
+                if (command?.trivia && state.messages.get(channel.id).some(item => item.kind === 'trivia' && item.trivia
+                    && !item.trivia.closed && Date.parse(item.trivia.endsAt) > Date.now() && !item.deleted)) {
+                    sendJson(response, 409, { error: 'A trivia round is already running in this channel.' });
                     return;
                 }
                 const now = Date.now();
@@ -3512,8 +4600,21 @@ async function createChatServer({
                 const evictedMessage = channelMessages.length >= MESSAGE_HISTORY_LIMIT
                     ? channelMessages[0]
                     : null;
-                const message = createMessage(state, channel.id, session.name, content);
+                let message;
+                if (command?.trivia) {
+                    const round = features.createTriviaRound(now);
+                    message = createMessage(state, channel.id, session.name, round.question, 'trivia');
+                    message.trivia = round.trivia;
+                } else {
+                    message = createMessage(state, channel.id, session.name, command?.content ?? content);
+                    if (command?.game) message.game = command.game;
+                    if (command?.action) message.action = true;
+                }
                 message.image = image;
+                if (audio) {
+                    message.audio = audio;
+                    message.audioDuration = Math.round(audioDuration * 10) / 10;
+                }
                 message.replyTo = replyTo;
                 if (channel.id === ORBIT_VORTEX_CHANNEL_ID) {
                     try {
@@ -3541,7 +4642,10 @@ async function createChatServer({
                         return;
                     }
                 }
+                const progress = features.awardMessageXp(currentAccount, now);
+                features.updateStreak(currentAccount, now);
                 await markMessageCount(state, currentAccount);
+                recordStat(state, { kind: 'message', userId: session.userId, channelId: channel.id, now });
                 if (accountIsGhosted(currentAccount)) message.recipientUserId = session.userId;
                 try {
                     await saveMessages(state, {
@@ -3556,7 +4660,7 @@ async function createChatServer({
                     state.messageRevisions.set(channel.id, previousRevision);
                     throw error;
                 }
-                sendJson(response, 201, { message });
+                sendJson(response, 201, { message, progress: { gained: progress.gained, levelUp: progress.levelUp } });
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
             }
@@ -3575,8 +4679,13 @@ async function createChatServer({
         void persistActivity(state).catch(() => {});
     }, 30000);
     state.activityTimer.unref();
+    state.schedulerTimer = setInterval(() => {
+        void runScheduledWork(state);
+    }, 20000);
+    state.schedulerTimer.unref();
     server.once('close', () => {
         clearInterval(state.activityTimer);
+        clearInterval(state.schedulerTimer);
     });
 
     return new Promise((resolve, reject) => {
@@ -3602,7 +4711,8 @@ async function main() {
             if (shuttingDown) return;
             shuttingDown = true;
             clearInterval(state.activityTimer);
-            void persistActivity(state).catch(() => {}).finally(() => {
+            clearInterval(state.schedulerTimer);
+            void Promise.allSettled([persistActivity(state), state.extrasDirty ? saveExtras(state) : null]).finally(() => {
                 server.close();
             });
         });
@@ -3622,5 +4732,6 @@ module.exports = {
     createChatState,
     createMessage,
     getMessages,
-    createChatServer
+    createChatServer,
+    runScheduledWork
 };
