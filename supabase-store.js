@@ -21,8 +21,10 @@ const PARTITION_PREFIXES = [
     'privateChannel:',
     'report:',
     'message:',
-    'directMessage:'
+    'directMessage:',
+    'extra:'
 ];
+const EXTRA_SECTIONS = ['settings', 'appeals', 'scheduled', 'stats'];
 
 function createSupabaseClients(environment = process.env) {
     const url = environment.SUPABASE_URL;
@@ -107,13 +109,20 @@ function accountRows(accounts) {
             passwordHash,
             messageCount,
             activeSeconds,
+            xp,
+            weeklyXp,
+            weeklyXpWeek,
+            lastXpAt,
+            streak,
             avatar,
             banner,
             music,
             ...profile
         } = account;
         serializedRow(rows, rowId('account', key), profile);
-        serializedRow(rows, rowId('accountActivity', key), { messageCount, activeSeconds });
+        serializedRow(rows, rowId('accountActivity', key), activityFields({
+            messageCount, activeSeconds, xp, weeklyXp, weeklyXpWeek, lastXpAt, streak
+        }));
         for (const [field, value] of Object.entries({ avatar, banner, music })) {
             if (value !== null && value !== undefined) {
                 serializedRow(rows, accountMediaId(key, field), { value });
@@ -123,13 +132,19 @@ function accountRows(accounts) {
     return rows;
 }
 
+// Fields that change on nearly every message live in a small separate row.
+function activityFields(account) {
+    const fields = { messageCount: account.messageCount, activeSeconds: account.activeSeconds };
+    for (const key of ['xp', 'weeklyXp', 'weeklyXpWeek', 'lastXpAt', 'streak']) {
+        if (account[key] !== undefined) fields[key] = account[key];
+    }
+    return fields;
+}
+
 function accountActivityRows(accounts) {
     const rows = new Map();
     for (const account of accounts) {
-        serializedRow(rows, rowId('accountActivity', account.username.toLowerCase()), {
-            messageCount: account.messageCount,
-            activeSeconds: account.activeSeconds
-        });
+        serializedRow(rows, rowId('accountActivity', account.username.toLowerCase()), activityFields(account));
     }
     return rows;
 }
@@ -157,6 +172,15 @@ function messageRows(state) {
     return rows;
 }
 
+function extraRows(extras) {
+    const rows = new Map();
+    if (!extras) return rows;
+    for (const section of EXTRA_SECTIONS) {
+        if (extras[section] !== undefined) serializedRow(rows, rowId('extra', section), extras[section]);
+    }
+    return rows;
+}
+
 function allRows(state) {
     const rows = new Map([[STORE_VERSION_ROW_ID, JSON.stringify({ version: 1 })]]);
     for (const [id, data] of accountRows(state.accounts)) rows.set(id, data);
@@ -164,6 +188,7 @@ function allRows(state) {
     for (const [id, data] of recordRows('privateChannel', state.privateChannels.values(), item => item.id)) rows.set(id, data);
     for (const [id, data] of recordRows('report', state.reports, item => item.id)) rows.set(id, data);
     for (const [id, data] of messageRows(state)) rows.set(id, data);
+    for (const [id, data] of extraRows(state.extras)) rows.set(id, data);
     return rows;
 }
 
@@ -185,7 +210,8 @@ function snapshotFromRows(rows) {
             ? { ...legacy.directMessages }
             : {},
         privateChannels: Array.isArray(legacy.privateChannels) ? [...legacy.privateChannels] : [],
-        reports: Array.isArray(legacy.reports) ? [...legacy.reports] : []
+        reports: Array.isArray(legacy.reports) ? [...legacy.reports] : [],
+        extras: {}
     };
     const accounts = new Map(snapshot.accounts.map(account => [account.username.toLowerCase(), account]));
     const accountActivity = new Map();
@@ -223,6 +249,9 @@ function snapshotFromRows(rows) {
             const channelId = decodeKey(parts[1]);
             if (!messages.has(channelId)) messages.set(channelId, new Map());
             messages.get(channelId).set(row.data.id, row.data);
+        } else if (prefix === 'extra' && parts.length === 2) {
+            const section = decodeKey(parts[1]);
+            if (EXTRA_SECTIONS.includes(section)) snapshot.extras[section] = row.data;
         } else if (prefix === 'directMessage' && parts.length === 3) {
             const key = decodeKey(parts[1]);
             if (!directMessages.has(key)) directMessages.set(key, new Map());
@@ -402,6 +431,10 @@ class SupabaseStore {
             ],
             removedIds
         }));
+    }
+
+    saveExtras(state) {
+        return this.savePrefix(extraRows(state.extras), 'extra:');
     }
 
     savePrefix(rows, prefix) {
