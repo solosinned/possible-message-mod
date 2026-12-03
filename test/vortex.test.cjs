@@ -82,13 +82,13 @@ class FakeVortex {
     }
 }
 
-async function startServer(t, fake) {
+async function startServer(t, fake, channelId = CHANNEL) {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-vortex-'));
     t.after(() => fs.rm(directory, { recursive: true, force: true }));
     const state = createChatState();
     const server = await createChatServer({
         host: '127.0.0.1', port: 0, userStorePath: path.join(directory, 'users.json'), state,
-        supabaseClients: null, vortexClient: fake, vortexBridgeChannelId: CHANNEL
+        supabaseClients: null, vortexClient: fake, vortexBridgeChannelId: channelId
     });
     t.after(() => new Promise(resolve => server.close(() => resolve())));
     await sleep(60);
@@ -262,4 +262,16 @@ test('guild cards are fetched through the server', async t => {
     assert.equal(card.status, 200);
     assert.equal(card.json.guild.tag, 'OTH');
     assert.equal((await alice.get('/api/vortex/guild-card/not-an-id')).status, 405);
+});
+
+test('finds the shared channel by itself when no channel ID is set', async t => {
+    const fake = new FakeVortex();
+    fake.history = [vortexMessage({ content: 'hello from the shared channel', author: { id: VORTEX_ZED, username: 'zed' } })];
+    const { baseUrl, state } = await startServer(t, fake, '');
+    assert.equal(state.vortexBridge.channelId, CHANNEL);
+    assert.equal(bridged(state).length, 1);
+    const alice = await join(baseUrl, 'Alice');
+    const channel = await alice.get('/api/vortex/channel');
+    assert.equal(channel.json.bridge.configured, true);
+    assert.equal(channel.json.bridge.channel.shared, true);
 });

@@ -66,7 +66,7 @@ Community data (settings, appeals, scheduled items and analytics) is stored as `
 
 Setup:
 1. In your Vortex app, set the connection to **npm SDK**, turn on a guild, give the guild a tag, and add `https://esakura.lol` under **Domains**.
-2. In Railway, set `VORTEX_CLIENT_SECRET`, `VORTEX_BRIDGE_CHANNEL_ID` (the Vortex channel ID) and `VORTEX_REDIRECT_URI` (`https://esakura.lol/auth/vortex/callback`).
+2. In Railway, set `VORTEX_CLIENT_SECRET` and `VORTEX_REDIRECT_URI` (`https://esakura.lol/auth/vortex/callback`). `VORTEX_BRIDGE_CHANNEL_ID` is optional: without it, Orbit uses the guild's shared channel (or its only channel) and logs the ID it picked.
 3. Members who linked Vortex before the guild was turned on are asked to reconnect once, so their sign-in includes chat permission.
 
 ## Configuration
