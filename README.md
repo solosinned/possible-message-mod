@@ -57,6 +57,18 @@ The latest 200 channel messages and direct-message history per conversation are 
 
 Community data (settings, appeals, scheduled items and analytics) is stored as `extra:*` rows in Supabase, or in `users.json.extras.json` beside the local account store. Analytics only count activity from when this feature was deployed.
 
+## Vortex live chat
+
+`#vortex-global` is a live, two-way bridge to one channel in your Vortex guild:
+- Messages from Vortex (and Discord-linked guilds) appear in Orbit with the sender's name, avatar, guild tag, formatting, emotes, images and GIFs.
+- Orbit members with a linked Vortex account chat through their own Vortex session. Replies, edits and deletes sync, and reports go to Vortex staff.
+- Members accept the channel rules before their first message, and the Rules button keeps them viewable. Slash commands like `/timeout` run on Vortex.
+
+Setup:
+1. In your Vortex app, set the connection to **npm SDK**, turn on a guild, give the guild a tag, and add `https://esakura.lol` under **Domains**.
+2. In Railway, set `VORTEX_CLIENT_SECRET`, `VORTEX_BRIDGE_CHANNEL_ID` (the Vortex channel ID) and `VORTEX_REDIRECT_URI` (`https://esakura.lol/auth/vortex/callback`).
+3. Members who linked Vortex before the guild was turned on are asked to reconnect once, so their sign-in includes chat permission.
+
 ## Configuration
 
 | Variable | Default | Description |

@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const { createSupabaseClients, SupabaseStore } = require('./supabase-store.js');
 const features = require('./features.js');
+const { VortexBridge } = require('./vortex-bridge.js');
 const vortexSdk = require('@vortex-chat/sdk');
 const { Vortex, VortexError } = vortexSdk;
 
@@ -126,7 +127,7 @@ const CHANNELS = [
     { id: 'general', name: 'general', topic: 'The place for everyday conversation.' },
     { id: 'ai-lab', name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
     { id: 'off-topic', name: 'off-topic', topic: 'Games, music, and everything else.' },
-    { id: ORBIT_VORTEX_CHANNEL_ID, name: 'vortex-global', topic: 'Global chat bridged with Vortex. Connect your Vortex account in Settings to send messages here.' }
+    { id: ORBIT_VORTEX_CHANNEL_ID, name: 'vortex-global', topic: 'Live chat shared with Vortex. Connect Vortex to join in.' }
 ];
 
 function getUserStorePath(environment = process.env) {
@@ -214,7 +215,7 @@ function createChatState() {
         pendingVortexLinks: new Map(),
         vortexUserIdToAccount: new Map(),
         vortexBridge: null,
-        vortexBridgeSeenIds: new Set(),
+        vortexBridgeChannelId: VORTEX_BRIDGE_CHANNEL_ID,
         privateChannels: new Map(),
         reports: [],
         voiceRooms: new Map(),
@@ -1189,8 +1190,8 @@ function rebuildVortexLookup(state) {
 }
 
 function getVortexClient(state) {
-    if (!VORTEX_CLIENT_SECRET) return null;
     if (state.vortexClient) return state.vortexClient;
+    if (!VORTEX_CLIENT_SECRET) return null;
     state.vortexClient = new Vortex({
         clientId: VORTEX_CLIENT_ID,
         clientSecret: VORTEX_CLIENT_SECRET
@@ -1296,120 +1297,6 @@ function getUserVortexSession(state, account) {
             }
         }
     });
-}
-
-function rememberVortexBridgeId(state, id) {
-    if (!id) return false;
-    const key = String(id);
-    if (state.vortexBridgeSeenIds.has(key)) return true;
-    state.vortexBridgeSeenIds.add(key);
-    if (state.vortexBridgeSeenIds.size > 2000) {
-        const oldest = state.vortexBridgeSeenIds.values().next().value;
-        state.vortexBridgeSeenIds.delete(oldest);
-    }
-    return false;
-}
-
-function normalizeVortexInboundMessage(payload) {
-    const author = payload?.author || {};
-    const content = typeof payload?.content === 'string' ? payload.content.trim() : '';
-    return {
-        id: String(payload?.id || ''),
-        channelId: String(payload?.channelId || ''),
-        content,
-        authorId: String(author.id || payload?.authorId || ''),
-        authorUsername: String(author.username || payload?.authorUsername || 'Vortex User'),
-        authorAvatar: author.avatar || null,
-        createdAt: payload?.createdAt || payload?.timestamp || new Date().toISOString()
-    };
-}
-
-async function persistBridgeMessage(state, message) {
-    const channelMessages = state.messages.get(ORBIT_VORTEX_CHANNEL_ID);
-    if (!channelMessages) return null;
-    const evictedMessage = channelMessages.length >= MESSAGE_HISTORY_LIMIT ? channelMessages[0] : null;
-    channelMessages.push(message);
-    state.messageRevisions.set(ORBIT_VORTEX_CHANNEL_ID, (state.messageRevisions.get(ORBIT_VORTEX_CHANNEL_ID) || 1) + 1);
-    if (channelMessages.length > MESSAGE_HISTORY_LIMIT) channelMessages.shift();
-    try {
-        await saveMessages(state, {
-            messages: [message],
-            removedMessages: evictedMessage ? [{ channelId: ORBIT_VORTEX_CHANNEL_ID, id: evictedMessage.id }] : []
-        });
-    } catch (error) {
-        console.error(`Could not save Vortex bridge message: ${error.message}`);
-    }
-    return message;
-}
-
-async function handleInboundVortexBridgeMessage(state, payload) {
-    if (!VORTEX_BRIDGE_CHANNEL_ID) return;
-    const msg = normalizeVortexInboundMessage(payload);
-    if (!msg.id || msg.channelId !== VORTEX_BRIDGE_CHANNEL_ID) return;
-    if (rememberVortexBridgeId(state, msg.id)) return;
-    // Avoid loops: if this Vortex user is linked to an Orbit account and we recently sent it, dedupe by id is enough.
-    const linkedAccount = msg.authorId ? getLinkedVortexAccount(state, msg.authorId) : null;
-    const author = linkedAccount ? linkedAccount.username : `Vortex:${msg.authorUsername}`;
-    const message = {
-        id: state.nextMessageId++,
-        channelId: ORBIT_VORTEX_CHANNEL_ID,
-        revision: state.messageRevisions.get(ORBIT_VORTEX_CHANNEL_ID) || 1,
-        author,
-        content: msg.content || '[Vortex attachment/message]',
-        kind: 'user',
-        reactions: [],
-        pinned: false,
-        createdAt: msg.createdAt,
-        source: 'vortex',
-        vortexMessageId: msg.id,
-        vortexAuthorId: msg.authorId || null,
-        vortexAuthorUsername: msg.authorUsername || null,
-        vortexAuthorAvatar: msg.authorAvatar || null
-    };
-    await persistBridgeMessage(state, message);
-}
-
-async function ensureVortexBridge(state) {
-    const client = getVortexClient(state);
-    if (!client || !VORTEX_BRIDGE_CHANNEL_ID || state.vortexBridge?.connecting || state.vortexBridge?.realtime) return;
-    state.vortexBridge = { connecting: true, realtime: null };
-    try {
-        const appSession = client.app();
-        const realtime = await appSession.connect({ channels: [VORTEX_BRIDGE_CHANNEL_ID] });
-        realtime.on('ready', () => console.log(`[vortex-bridge] Connected to Vortex channel ${VORTEX_BRIDGE_CHANNEL_ID}`));
-        realtime.on('message', payload => { handleInboundVortexBridgeMessage(state, payload).catch(err => console.error('[vortex-bridge] inbound error:', err.message)); });
-        realtime.on('edit', payload => {
-            const id = String(payload?.id || '');
-            if (!id) return;
-            const channelMessages = state.messages.get(ORBIT_VORTEX_CHANNEL_ID) || [];
-            const existing = channelMessages.find(m => m.vortexMessageId === id);
-            if (!existing) return;
-            existing.content = typeof payload?.content === 'string' ? payload.content : existing.content;
-            existing.revision = (state.messageRevisions.get(ORBIT_VORTEX_CHANNEL_ID) || 1);
-            state.messageRevisions.set(ORBIT_VORTEX_CHANNEL_ID, existing.revision + 1);
-            saveMessages(state, { messages: [existing] }).catch(err => console.error('[vortex-bridge] edit save error:', err.message));
-        });
-        realtime.on('delete', payload => {
-            const id = String(payload?.id || '');
-            if (!id) return;
-            const channelMessages = state.messages.get(ORBIT_VORTEX_CHANNEL_ID) || [];
-            const idx = channelMessages.findIndex(m => m.vortexMessageId === id);
-            if (idx < 0) return;
-            const [removed] = channelMessages.splice(idx, 1);
-            state.messageRevisions.set(ORBIT_VORTEX_CHANNEL_ID, (state.messageRevisions.get(ORBIT_VORTEX_CHANNEL_ID) || 1) + 1);
-            saveMessages(state, { removedMessages: [{ channelId: ORBIT_VORTEX_CHANNEL_ID, id: removed.id }] }).catch(err => console.error('[vortex-bridge] delete save error:', err.message));
-        });
-        realtime.on('error', err => console.error('[vortex-bridge] realtime error:', err?.message || err));
-        realtime.on('disconnect', reason => {
-            console.warn(`[vortex-bridge] disconnected: ${reason}`);
-            state.vortexBridge = { connecting: false, realtime: null };
-            setTimeout(() => { ensureVortexBridge(state).catch(e => console.error('[vortex-bridge] reconnect failed:', e.message)); }, 5000).unref?.();
-        });
-        state.vortexBridge = { connecting: false, realtime };
-    } catch (error) {
-        console.error(`[vortex-bridge] Could not connect: ${error.message}`);
-        state.vortexBridge = { connecting: false, realtime: null };
-    }
 }
 
 function checkAuthLimit(state, key) {
@@ -1636,9 +1523,30 @@ async function createChatServer({
     state = createChatState(),
     userStorePath = getUserStorePath(),
     ownerBootstrapPassword = process.env.OWNER_BOOTSTRAP_PASSWORD,
-    supabaseClients = createSupabaseClients()
+    supabaseClients = createSupabaseClients(),
+    vortexClient = null,
+    vortexBridgeChannelId = state.vortexBridgeChannelId
 } = {}) {
     state.supabaseClients = supabaseClients;
+    if (vortexClient) state.vortexClient = vortexClient;
+    state.vortexBridgeChannelId = vortexBridgeChannelId || '';
+    state.vortexBridge = new VortexBridge({
+        state,
+        channelId: state.vortexBridgeChannelId,
+        getClient: () => getVortexClient(state),
+        getUserSession: account => getUserVortexSession(state, account),
+        hooks: {
+            linkedAccount: vortexUserId => getLinkedVortexAccount(state, vortexUserId),
+            insert: fields => {
+                const { author, content, kind, ...rest } = fields;
+                return postChannelMessage(state, ORBIT_VORTEX_CHANNEL_ID, author, content, kind, rest);
+            },
+            update: (message, changes) => {
+                Object.assign(message, changes);
+                return saveTouchedMessage(state, message);
+            }
+        }
+    });
     let importingJson = false;
     if (state.supabaseClients) {
         state.supabaseStore = new SupabaseStore(state.supabaseClients.admin);
@@ -1689,7 +1597,7 @@ async function createChatServer({
         const pathname = new URL(request.url || '/', 'http://localhost').pathname;
         response.setHeader('X-Frame-Options', 'DENY');
         response.setHeader('Referrer-Policy', 'same-origin');
-        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data:; media-src 'self' data: blob:; base-uri 'none'; frame-ancestors 'none'");
+        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob:; base-uri 'none'; frame-ancestors 'none'");
 
         if (request.method === 'GET' && pathname === '/') {
             response.writeHead(200, {
@@ -2175,6 +2083,9 @@ async function createChatServer({
 
                 // intent === 'login'
                 if (linkedAccount && !linkedAccount.banned) {
+                    // Keep the newest tokens: older ones may predate chat scopes.
+                    linkedAccount.vortex = { ...linkedAccount.vortex, tokens: vxProfile.tokens, username: vxProfile.username, avatar: vxProfile.avatar, rulesAccepted: undefined };
+                    await saveVortexAccount(state, linkedAccount).catch(error => console.error(`Could not save Vortex tokens: ${error.message}`));
                     const headers = createSession(state, linkedAccount);
                     headers.Location = '/?vortex_login=1';
                     headers['Cache-Control'] = 'no-store';
@@ -2289,6 +2200,44 @@ async function createChatServer({
 
         // ---- Community features ------------------------------------------
         const isCommunityManager = ['owner', 'developer'].includes(signedInAccount.role);
+
+        if (request.method === 'GET' && pathname === '/api/vortex/channel') {
+            const bridge = state.vortexBridge;
+            const linked = Boolean(signedInAccount.vortex?.linked && signedInAccount.vortex.tokens);
+            const payload = { bridge: bridge.status(), linked, member: null };
+            if (bridge.configured && linked) {
+                try {
+                    payload.member = await bridge.memberStatus(signedInAccount);
+                } catch (error) {
+                    payload.memberError = error.vortex || { status: 502, error: 'Couldn’t reach Vortex.' };
+                }
+            }
+            sendJson(response, 200, payload);
+            return;
+        }
+
+        if (request.method === 'POST' && pathname === '/api/vortex/rules/accept') {
+            try {
+                await state.vortexBridge.acceptRules(signedInAccount);
+                await saveVortexAccount(state, signedInAccount).catch(() => {});
+                sendJson(response, 200, { accepted: true });
+            } catch (error) {
+                const info = error.vortex || { status: 502, error: 'Couldn’t reach Vortex. Please try again.' };
+                sendJson(response, info.status, { error: info.error, code: info.code });
+            }
+            return;
+        }
+
+        const guildCardMatch = pathname.match(/^\/api\/vortex\/guild-card\/([a-f0-9]{24})$/i);
+        if (request.method === 'GET' && guildCardMatch) {
+            try {
+                sendJson(response, 200, { guild: await state.vortexBridge.guildCard(guildCardMatch[1]) });
+            } catch (error) {
+                const info = error.vortex || { status: 502, error: 'Couldn’t load that guild.' };
+                sendJson(response, info.status, { error: info.error });
+            }
+            return;
+        }
 
         if (request.method === 'GET' && pathname === '/api/leaderboard') {
             const now = Date.now();
@@ -3528,6 +3477,10 @@ async function createChatServer({
                     return;
                 }
                 const account = state.accounts.get(session.userId);
+                if (channel.id === ORBIT_VORTEX_CHANNEL_ID) {
+                    sendJson(response, 400, { error: 'Polls and events aren’t available in #vortex-global.' });
+                    return;
+                }
                 if (!STAFF_ROLES.has(account.role) && channel.owner !== session.userId) {
                     sendJson(response, 403, { error: 'Only channel owners and staff can start polls or events.' });
                     return;
@@ -3956,6 +3909,16 @@ async function createChatServer({
                 if (duplicate) {
                     sendJson(response, 409, { error: 'You already reported this message.' });
                     return;
+                }
+                if (channelId === ORBIT_VORTEX_CHANNEL_ID && message.vortexMessageId) {
+                    try {
+                        await state.vortexBridge.report(state.accounts.get(session.userId), message.vortexMessageId,
+                            typeof body.vortexReason === 'string' ? body.vortexReason : 'other', reason);
+                    } catch (error) {
+                        const info = error.vortex || { status: 502, error: 'Couldn’t reach Vortex. Please try again.' };
+                        sendJson(response, info.status, { error: info.error, code: info.code });
+                        return;
+                    }
                 }
                 const previousReports = [...state.reports];
                 if (state.reports.length >= MAX_REPORTS) {
@@ -4433,9 +4396,29 @@ async function createChatServer({
                         sendJson(response, 400, { error: `Edited messages must contain text and no more than ${MAX_MESSAGE_LENGTH} characters.` });
                         return;
                     }
+                    if (channelId === ORBIT_VORTEX_CHANNEL_ID && message.vortexMessageId) {
+                        try {
+                            await state.vortexBridge.edit(state.accounts.get(session.userId), message.vortexMessageId, content);
+                        } catch (error) {
+                            const info = error.vortex || { status: 502, error: 'Couldn’t reach Vortex. Please try again.' };
+                            sendJson(response, info.status, { error: info.error, code: info.code });
+                            return;
+                        }
+                    }
                     message.content = content;
                     message.editedAt = new Date().toISOString();
                 } else {
+                    // Your own bridged message is removed on Vortex too; staff removing someone
+                    // else's only hides it in Orbit (Vortex moderation happens on Vortex).
+                    if (channelId === ORBIT_VORTEX_CHANNEL_ID && message.vortexMessageId && isAuthor) {
+                        try {
+                            await state.vortexBridge.remove(state.accounts.get(session.userId), message.vortexMessageId);
+                        } catch (error) {
+                            const info = error.vortex || { status: 502, error: 'Couldn’t reach Vortex. Please try again.' };
+                            sendJson(response, info.status, { error: info.error, code: info.code });
+                            return;
+                        }
+                    }
                     message.deleted = true;
                     message.content = '';
                     message.image = null;
@@ -4591,13 +4574,10 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'The message you are replying to could not be found.' });
                     return;
                 }
+                let vortexReplyId = null;
                 if (channel.id === ORBIT_VORTEX_CHANNEL_ID) {
-                    if (!VORTEX_CLIENT_SECRET) {
-                        sendJson(response, 503, { error: 'Vortex chat is not configured on this server.', code: 'VORTEX_NOT_CONFIGURED' });
-                        return;
-                    }
-                    if (!VORTEX_BRIDGE_CHANNEL_ID) {
-                        sendJson(response, 503, { error: 'Vortex global channel is not configured. Set VORTEX_BRIDGE_CHANNEL_ID.', code: 'VORTEX_NOT_CONFIGURED' });
+                    if (!state.vortexBridge.configured) {
+                        sendJson(response, 503, { error: 'Vortex chat isn’t set up on this server yet.', code: 'VORTEX_NOT_CONFIGURED' });
                         return;
                     }
                     if (!currentAccount?.vortex?.linked || !currentAccount.vortex.tokens) {
@@ -4609,7 +4589,27 @@ async function createChatServer({
                         return;
                     }
                     if (image) {
-                        sendJson(response, 400, { error: 'Images are not supported in #vortex-global yet. Send a text message instead.' });
+                        sendJson(response, 400, { error: 'Images can’t be sent to #vortex-global from Orbit yet. Send a text message instead.' });
+                        return;
+                    }
+                    if (content.length > 2000) {
+                        sendJson(response, 400, { error: 'Vortex messages can be up to 2000 characters.' });
+                        return;
+                    }
+                    if (replyTo) {
+                        const original = state.messages.get(channel.id).find(item => item.id === replyTo.id);
+                        vortexReplyId = original?.vortexMessageId || null;
+                    }
+                    // Slash text runs a Vortex command (e.g. /timeout); nothing is posted as the person.
+                    if (content.startsWith('/')) {
+                        session.lastMessageAt = now;
+                        try {
+                            const result = await state.vortexBridge.command(currentAccount, content);
+                            sendJson(response, 200, { vortexCommand: result });
+                        } catch (error) {
+                            const info = error.vortex || { status: 502, error: 'Couldn’t reach Vortex. Please try again.' };
+                            sendJson(response, info.status, { error: info.error, code: info.code });
+                        }
                         return;
                     }
                 }
@@ -4640,27 +4640,16 @@ async function createChatServer({
                 message.replyTo = replyTo;
                 if (channel.id === ORBIT_VORTEX_CHANNEL_ID) {
                     try {
-                        const userSession = getUserVortexSession(state, currentAccount);
-                        const sent = await userSession.send(VORTEX_BRIDGE_CHANNEL_ID, content, replyTo?.id ? {} : undefined);
-                        const vortexMessageId = String(sent?.id || sent?.message?.id || sent?.data?.id || '');
-                        if (vortexMessageId) {
-                            message.source = 'orbit-vortex';
-                            message.vortexMessageId = vortexMessageId;
-                            rememberVortexBridgeId(state, vortexMessageId);
-                        } else {
-                            message.source = 'orbit-vortex';
-                        }
+                        const sent = await state.vortexBridge.send(currentAccount, content, vortexReplyId);
+                        message.source = 'orbit-vortex';
+                        if (sent?.id) message.vortexMessageId = String(sent.id);
                     } catch (error) {
-                        // Roll back created local message on send failure
                         channelMessages.splice(0, channelMessages.length, ...previousMessages);
                         state.nextMessageId = previousNextMessageId;
                         state.messageRevisions.set(channel.id, previousRevision);
-                        if (error instanceof VortexError && error.status === 429) {
-                            sendJson(response, 429, { error: 'Vortex rate limit hit. Please wait a moment and try again.', code: 'VORTEX_RATE_LIMITED' });
-                            return;
-                        }
-                        console.error(`Vortex send failed for ${currentAccount.username}: ${error.message}`);
-                        sendJson(response, 502, { error: 'Could not send your message to Vortex. Please try again.', code: 'VORTEX_SEND_FAILED' });
+                        const info = error.vortex || { status: 502, code: 'VORTEX_UNAVAILABLE', error: 'Couldn’t reach Vortex. Please try again.' };
+                        if (info.status >= 500) console.error(`Vortex send failed for ${currentAccount.username}: ${error.message}`);
+                        sendJson(response, info.status, { error: info.error, code: info.code });
                         return;
                     }
                 }
@@ -4708,6 +4697,10 @@ async function createChatServer({
     server.once('close', () => {
         clearInterval(state.activityTimer);
         clearInterval(state.schedulerTimer);
+        state.vortexBridge.stop();
+    });
+    server.once('listening', () => {
+        state.vortexBridge.start().catch(error => console.error(`[vortex-bridge] startup failed: ${error.message}`));
     });
 
     return new Promise((resolve, reject) => {
@@ -4726,7 +4719,6 @@ async function main() {
     const listeningHost = address && typeof address === 'object' ? address.address : resolveHost();
     const listeningPort = address && typeof address === 'object' ? address.port : resolvePort();
     console.log(`Orbit chat is listening on ${listeningHost}:${listeningPort}`);
-    ensureVortexBridge(state).catch(err => console.error('[vortex-bridge] startup failed:', err.message));
     let shuttingDown = false;
     for (const signal of ['SIGINT', 'SIGTERM']) {
         process.once(signal, () => {
