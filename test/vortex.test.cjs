@@ -162,10 +162,12 @@ test('sending needs a linked account and accepted rules, then posts once', async
     assert.equal(unlinked.json.code, 'VORTEX_NOT_LINKED');
 
     link(state, 'alice', VORTEX_ALICE);
+    fake.failSend = Object.assign(new Error('rules'), { status: 403, body: { message: 'Accept the channel rules first.' } });
     await sleep(320);
     const beforeRules = await alice.post('/api/messages', { channel: 'vortex-global', content: 'hello' });
-    assert.equal(beforeRules.status, 428);
+    assert.equal(beforeRules.status, 428, 'Vortex refusing for rules becomes a rules prompt');
     assert.equal(beforeRules.json.code, 'VORTEX_RULES');
+    fake.failSend = null;
 
     const channel = await alice.get('/api/vortex/channel');
     assert.equal(channel.json.linked, true);
@@ -252,6 +254,26 @@ test('edits, deletes and reports on bridged messages go to Vortex', async t => {
 
     assert.equal((await alice.del(`/api/messages/${id}?channel=vortex-global`)).status, 200);
     assert.deepEqual(fake.calls.find(call => call.method === 'delete'), { method: 'delete', messageId: vortexId });
+});
+
+test('a rules status Vortex does not report is treated as unknown, not refused', async t => {
+    const fake = new FakeVortex();
+    const original = fake.forUser.bind(fake);
+    fake.forUser = tokens => {
+        const session = original(tokens);
+        const request = session.request;
+        session.request = async (method, route, body) => route === '/guild'
+            ? { channels: [{ id: CHANNEL, canSend: true, slowmodeSeconds: 0 }], standing: {} }
+            : request(method, route, body);
+        return session;
+    };
+    const { baseUrl, state } = await startServer(t, fake);
+    const alice = await join(baseUrl, 'Alice');
+    link(state, 'alice', VORTEX_ALICE);
+    const channel = await alice.get('/api/vortex/channel');
+    assert.equal(channel.json.member.rules.accepted, null);
+    await sleep(320);
+    assert.equal((await alice.post('/api/messages', { channel: 'vortex-global', content: 'hi' })).status, 201);
 });
 
 test('guild cards are fetched through the server', async t => {
