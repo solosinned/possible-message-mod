@@ -6,6 +6,7 @@ const { promisify } = require('node:util');
 const { createSupabaseClients, SupabaseStore } = require('./supabase-store.js');
 const features = require('./features.js');
 const { VortexBridge } = require('./vortex-bridge.js');
+const plus = require('./orbit-plus.js');
 const vortexSdk = require('@vortex-chat/sdk');
 const { Vortex, VortexError } = vortexSdk;
 
@@ -123,10 +124,26 @@ const LOGIN_ATTEMPT_LIMIT = 10;
 const scrypt = promisify(crypto.scrypt);
 const DUMMY_PASSWORD_HASH = crypto.scryptSync('not-a-real-password', 'orbit-dummy-salt', 64);
 const PAGE = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+const STATIC_FILES = new Map();
+
+// Small files the PWA needs (service worker and icons), read once and cached.
+function readStaticFile(pathname) {
+    if (!/^\/(sw\.js|icons\/orbit-(192|512|maskable-512)\.png)$/.test(pathname)) return null;
+    if (!STATIC_FILES.has(pathname)) {
+        try {
+            STATIC_FILES.set(pathname, fs.readFileSync(path.join(__dirname, 'public', pathname.slice(1))));
+        } catch (error) {
+            console.error(`Could not read ${pathname}: ${error.message}`);
+            return null;
+        }
+    }
+    return STATIC_FILES.get(pathname);
+}
 const CHANNELS = [
     { id: 'general', name: 'general', topic: 'The place for everyday conversation.' },
     { id: 'ai-lab', name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
     { id: 'off-topic', name: 'off-topic', topic: 'Games, music, and everything else.' },
+    { id: plus.FORUM_CHANNEL_ID, name: 'forum', topic: 'Longer posts with tags. Replies go in each post’s thread.', forum: true },
     { id: ORBIT_VORTEX_CHANNEL_ID, name: 'vortex-global', topic: 'Live chat shared with Vortex. Connect Vortex to join in.' }
 ];
 
@@ -231,13 +248,19 @@ function createChatState() {
         userStorePath: null,
         supabaseClients: null,
         supabaseStore: null,
-        extras: features.createExtras(),
+        extras: plus.normalizeExtras(features.createExtras()),
         extrasStorePath: null,
         extrasDirty: false,
         extrasQueue: Promise.resolve(),
         appealTokens: new Map(),
         schedulerTimer: null,
-        schedulerRunning: false
+        schedulerRunning: false,
+        live: { clients: new Map(), timer: null },
+        pendingTotp: new Map(),
+        watch: new Map(),
+        linkPreviewCache: new Map(),
+        previewRate: new Map(),
+        spamTracker: new Map()
     };
 }
 
@@ -409,6 +432,7 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
             account.warnings = [];
             migrated = true;
         }
+        plus.ensureAccount(account);
         state.accounts.set(account.username.toLowerCase(), account);
     }
     if (migrated && !state.supabaseStore) await saveAccounts(state, userStorePath);
@@ -540,12 +564,16 @@ function publicProfile(account) {
             recent: (account.kudos?.recent || []).slice(-5).reverse()
         },
         progress: features.progressSummary(account),
-        createdAt: account.createdAt || null
+        createdAt: account.createdAt || null,
+        ...plus.profileFields(account, currentExtras)
     };
 }
 
+// publicProfile has no state argument; the plus fields only need the role list.
+let currentExtras = null;
+
 function memberDirectoryProfile(account) {
-    const { music, banner, showcase, kudos, birthday, ...profile } = publicProfile(account);
+    const { music, banner, showcase, kudos, birthday, achievements, invitesCount, ...profile } = publicProfile(account);
     return profile;
 }
 
@@ -624,11 +652,13 @@ function persistActivity(state) {
     return state.activitySave;
 }
 
-async function markMessageCount(state, account) {
+async function markMessageCount(state, account, message = null) {
     account.messageCount += 1;
+    const unlocked = message ? plus.progressAfterMessage(state, account, message) : [];
     state.activityDirty = true;
     state.activityDirtyAccounts.add(account.username.toLowerCase());
     await persistActivity(state);
+    return unlocked;
 }
 
 async function saveAccounts(state, userStorePath) {
@@ -867,14 +897,17 @@ function saveMessages(state, changes) {
             throw error;
         }
     };
-    const result = (state.messageQueue || Promise.resolve()).then(save);
+    const result = (state.messageQueue || Promise.resolve()).then(save).then(value => {
+        plus.notifyChanges(state, changes);
+        return value;
+    });
     state.messageQueue = result.catch(() => {});
     return result;
 }
 
 async function loadExtras(state, userStorePath) {
     if (state.supabaseStore) {
-        state.extras = features.normalizeExtras(state.supabaseStore.snapshot.extras);
+        state.extras = plus.normalizeExtras(features.normalizeExtras(state.supabaseStore.snapshot.extras), state.supabaseStore.snapshot.extras);
         return;
     }
     state.extrasStorePath = `${userStorePath}.extras.json`;
@@ -884,7 +917,8 @@ async function loadExtras(state, userStorePath) {
     } catch (error) {
         if (error.code !== 'ENOENT') throw error;
     }
-    state.extras = features.normalizeExtras(contents === undefined ? null : JSON.parse(contents));
+    const raw = contents === undefined ? null : JSON.parse(contents);
+    state.extras = plus.normalizeExtras(features.normalizeExtras(raw), raw);
 }
 
 function saveExtras(state) {
@@ -949,6 +983,33 @@ async function saveTouchedMessage(state, message) {
 function maintenanceBlocks(state, account) {
     const maintenance = state.extras.settings.maintenance;
     return Boolean(maintenance.enabled && maintenance.lockChat && !STAFF_ROLES.has(account?.role));
+}
+
+// Runs auto-moderation for a message. On a spam trip it mutes the sender,
+// posts a notice where it happened and writes the audit log.
+async function applyAutomod(state, account, content, channelId = null) {
+    const verdict = plus.automodCheck(state, account, content);
+    if (!verdict) return null;
+    if (verdict.mute) {
+        const until = Date.now() + verdict.mute * 60000;
+        try {
+            await updateAccountFields(state, account, { muteUntil: until }, state.userStorePath);
+        } catch (error) {
+            console.error(`Could not save auto-mute: ${error.message}`);
+        }
+        if (channelId && state.messages.has(channelId)) {
+            await postChannelMessage(state, channelId, 'System',
+                `${account.username} was muted for ${verdict.mute} minutes for sending messages too quickly.`, 'system')
+                .catch(error => console.error(`Could not post auto-mute notice: ${error.message}`));
+        }
+    }
+    plus.recordAudit(state, {
+        actor: 'Auto-mod',
+        action: `automod.${verdict.rule}`,
+        target: account.username,
+        details: verdict.mute ? `Muted for ${verdict.mute} minutes` : String(content || '').slice(0, 120)
+    });
+    return verdict;
 }
 
 function maintenanceStatus(state) {
@@ -1156,7 +1217,13 @@ function visibleChannel(state, channel, userId) {
         topic: channel.topic,
         private: Boolean(state.privateChannels.has(channel.id))
     };
-    if (visible.private) visible.canInvite = channel.owner === userId;
+    if (visible.private) visible.canInvite = channel.owner === userId && !channel.group;
+    if (channel.forum) visible.forum = true;
+    if (channel.group) {
+        visible.group = true;
+        visible.members = channel.members.map(id => state.accounts.get(id)?.username || id);
+        visible.customName = Boolean(channel.customName);
+    }
     return visible;
 }
 
@@ -1317,7 +1384,7 @@ async function hashPassword(password, salt = crypto.randomBytes(16).toString('he
 }
 
 function createAccountRecord(username, email, passwordDetails = {}, authUserId = null) {
-    return {
+    return plus.ensureAccount({
         username,
         email,
         ...passwordDetails,
@@ -1367,7 +1434,7 @@ function createAccountRecord(username, email, passwordDetails = {}, authUserId =
             linkedAt: null,
             tokens: null
         }
-    };
+    });
 }
 
 function bannedLoginResponse(state, account) {
@@ -1386,12 +1453,39 @@ function bannedLoginResponse(state, account) {
     };
 }
 
-function createSession(state, account) {
+function createSession(state, account, request = null) {
     const id = crypto.randomBytes(24).toString('hex');
-    state.sessions.set(id, { userId: account.username.toLowerCase(), name: account.username, lastSeenAt: Date.now() });
+    const now = Date.now();
+    state.sessions.set(id, {
+        userId: account.username.toLowerCase(),
+        name: account.username,
+        lastSeenAt: now,
+        createdAt: now,
+        userAgent: String(request?.headers?.['user-agent'] || '').slice(0, 200)
+    });
     const cookie = [`chat_session=${id}`, 'HttpOnly', 'SameSite=Strict', 'Path=/', `Max-Age=${SESSION_TTL_MS / 1000}`];
     if (process.env.COOKIE_SECURE === 'true') cookie.push('Secure');
     return { 'Set-Cookie': cookie.join('; ') };
+}
+
+// Signs the account in and links a pending Vortex account, if there is one.
+async function completeLogin(state, request, account) {
+    const headers = createSession(state, account, request);
+    const linkResult = await consumePendingVortexLink(state, request, account).catch(error => {
+        console.error(`Could not consume pending Vortex link: ${error.message}`);
+        return { linked: false, error: 'Vortex account could not be linked automatically. You can connect it in Settings.' };
+    });
+    if (linkResult.linked || linkResult.error || getPendingVortexLinkFromRequest(state, request)) {
+        headers['Set-Cookie'] = [headers['Set-Cookie'], clearPendingVortexLinkCookie()];
+    }
+    return {
+        headers,
+        payload: {
+            user: { name: account.username, username: account.username },
+            vortex: safeVortexProfile(account),
+            vortexLinkError: linkResult.error || null
+        }
+    };
 }
 
 function readJson(request) {
@@ -1578,6 +1672,29 @@ async function createChatServer({
     await loadAnnouncements(state, userStorePath);
     await loadMessages(state, userStorePath);
     await loadExtras(state, userStorePath);
+    currentExtras = state.extras;
+    const plusDeps = {
+        sendJson,
+        readJson,
+        saveExtras,
+        saveMessages,
+        postChannelMessage,
+        getChannel,
+        canAccessChannel,
+        visibleChannel,
+        getVisibleChannelHistory,
+        accountIsMuted,
+        accountIsGhosted,
+        maintenanceBlocks,
+        staticFile: readStaticFile,
+        checkAuthLimit: key => checkAuthLimit(state, key),
+        bannedLoginResponse: account => bannedLoginResponse(state, account),
+        completeLogin: (request, account) => completeLogin(state, request, account),
+        updateAccountFields: (account, changes) => updateAccountFields(state, account, changes, userStorePath),
+        saveAccountsNow: () => withAuthLock(state, () => saveAccounts(state, userStorePath)),
+        saveAccounts: () => withAuthLock(state, () => saveAccounts(state, userStorePath))
+    };
+    plus.attach(state, plusDeps);
     if (importingJson) {
         for (const account of state.accounts.values()) {
             delete account.salt;
@@ -1597,7 +1714,7 @@ async function createChatServer({
         const pathname = new URL(request.url || '/', 'http://localhost').pathname;
         response.setHeader('X-Frame-Options', 'DENY');
         response.setHeader('Referrer-Policy', 'same-origin');
-        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob:; base-uri 'none'; frame-ancestors 'none'");
+        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
 
         if (request.method === 'GET' && pathname === '/') {
             response.writeHead(200, {
@@ -1638,6 +1755,8 @@ async function createChatServer({
             response.setHeader('X-Content-Type-Options', 'nosniff');
             response.setHeader('Cache-Control', 'no-store');
         }
+
+        if (await plus.handlePublic({ request, response, pathname, state, deps: plusDeps })) return;
 
         const sessionId = readSessionId(request);
         let session = state.sessions.get(sessionId);
@@ -1707,6 +1826,7 @@ async function createChatServer({
                         }
                         const previousAccount = account ? { ...account } : null;
                         const newAccount = account || createAccountRecord(username, email);
+                        if (!account) plus.applyInvite(state, newAccount, body.invite);
                         newAccount.email = email;
                         newAccount.authUserId = data.user.id;
                         delete newAccount.salt;
@@ -1731,7 +1851,7 @@ async function createChatServer({
                         return;
                     }
                     state.authAttempts.delete(`register:${request.socket.remoteAddress || 'unknown'}`);
-                    const headers = createSession(state, result.account);
+                    const headers = createSession(state, result.account, request);
                     const linkResult = await consumePendingVortexLink(state, request, result.account).catch(error => {
                         console.error(`Could not consume pending Vortex link: ${error.message}`);
                         return { linked: false, error: 'Vortex account could not be linked automatically. You can connect it in Settings.' };
@@ -1756,6 +1876,7 @@ async function createChatServer({
                         return { status: 409, error: 'That username or email is already registered.' };
                     }
                     const account = createAccountRecord(username, email, passwordDetails);
+                    plus.applyInvite(state, account, body.invite);
                     state.accounts.set(username.toLowerCase(), account);
                     try {
                         await saveAccounts(state, userStorePath);
@@ -1771,7 +1892,7 @@ async function createChatServer({
                     return;
                 }
                 state.authAttempts.delete(`register:${request.socket.remoteAddress || 'unknown'}`);
-                const headers = createSession(state, result.account);
+                const headers = createSession(state, result.account, request);
                 const linkResult = await consumePendingVortexLink(state, request, result.account).catch(error => {
                     console.error(`Could not consume pending Vortex link: ${error.message}`);
                     return { linked: false, error: 'Vortex account could not be linked automatically. You can connect it in Settings.' };
@@ -1825,19 +1946,12 @@ async function createChatServer({
                         return;
                     }
                     state.authAttempts.delete(key);
-                    const headers = createSession(state, account);
-                    const linkResult = await consumePendingVortexLink(state, request, account).catch(error => {
-                        console.error(`Could not consume pending Vortex link: ${error.message}`);
-                        return { linked: false, error: 'Vortex account could not be linked automatically. You can connect it in Settings.' };
-                    });
-                    if (linkResult.linked || linkResult.error || getPendingVortexLinkFromRequest(state, request)) {
-                        headers['Set-Cookie'] = [headers['Set-Cookie'], clearPendingVortexLinkCookie()];
+                    if (account.totp?.enabled) {
+                        sendJson(response, 200, { needsTotp: true, totpToken: plus.createPendingTotp(state, account) });
+                        return;
                     }
-                    sendJson(response, 200, {
-                        user: { name: account.username, username: account.username },
-                        vortex: safeVortexProfile(account),
-                        vortexLinkError: linkResult.error || null
-                    }, headers);
+                    const { headers, payload } = await completeLogin(state, request, account);
+                    sendJson(response, 200, payload, headers);
                     return;
                 }
                 const salt = account?.salt || 'orbit-dummy-salt';
@@ -1853,19 +1967,12 @@ async function createChatServer({
                     return;
                 }
                 state.authAttempts.delete(key);
-                const headers = createSession(state, account);
-                const linkResult = await consumePendingVortexLink(state, request, account).catch(error => {
-                    console.error(`Could not consume pending Vortex link: ${error.message}`);
-                    return { linked: false, error: 'Vortex account could not be linked automatically. You can connect it in Settings.' };
-                });
-                if (linkResult.linked || linkResult.error || getPendingVortexLinkFromRequest(state, request)) {
-                    headers['Set-Cookie'] = [headers['Set-Cookie'], clearPendingVortexLinkCookie()];
+                if (account.totp?.enabled) {
+                    sendJson(response, 200, { needsTotp: true, totpToken: plus.createPendingTotp(state, account) });
+                    return;
                 }
-                sendJson(response, 200, {
-                    user: { name: account.username, username: account.username },
-                    vortex: safeVortexProfile(account),
-                    vortexLinkError: linkResult.error || null
-                }, headers);
+                const { headers, payload } = await completeLogin(state, request, account);
+                sendJson(response, 200, payload, headers);
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
             }
@@ -2086,7 +2193,13 @@ async function createChatServer({
                     // Keep the newest tokens: older ones may predate chat scopes.
                     linkedAccount.vortex = { ...linkedAccount.vortex, tokens: vxProfile.tokens, username: vxProfile.username, avatar: vxProfile.avatar, rulesAccepted: undefined };
                     await saveVortexAccount(state, linkedAccount).catch(error => console.error(`Could not save Vortex tokens: ${error.message}`));
-                    const headers = createSession(state, linkedAccount);
+                    if (linkedAccount.totp?.enabled) {
+                        const token = plus.createPendingTotp(state, linkedAccount, 'vortex');
+                        response.writeHead(302, { Location: `/?totp=${token}`, 'Cache-Control': 'no-store' });
+                        response.end();
+                        return;
+                    }
+                    const headers = createSession(state, linkedAccount, request);
                     headers.Location = '/?vortex_login=1';
                     headers['Cache-Control'] = 'no-store';
                     response.writeHead(302, headers);
@@ -2197,6 +2310,10 @@ async function createChatServer({
             });
             return;
         }
+
+        if (await plus.handle({
+            request, response, pathname, state, session, sessionId, account: signedInAccount, deps: plusDeps
+        })) return;
 
         // ---- Community features ------------------------------------------
         const isCommunityManager = ['owner', 'developer'].includes(signedInAccount.role);
@@ -2314,6 +2431,7 @@ async function createChatServer({
                     // Drop cooldown entries that have expired so this map stays small.
                     signedInAccount.kudos.given = Object.fromEntries(Object.entries({ ...signedInAccount.kudos.given, [targetId]: now })
                         .filter(([, at]) => now - at < features.KUDOS_COOLDOWN_MS));
+                    plus.evaluateAchievements(target);
                     try {
                         await saveAccounts(state, userStorePath);
                         return { kudos: { count: target.kudos.count } };
@@ -2495,13 +2613,16 @@ async function createChatServer({
                     throw error;
                 }
                 let levelUp = null;
+                let unlocked = [];
                 if (awardedXp) {
                     levelUp = features.addXp(signedInAccount, awardedXp).levelUp;
+                    signedInAccount.triviaWins = (signedInAccount.triviaWins || 0) + 1;
+                    unlocked = plus.evaluateAchievements(signedInAccount);
                     state.activityDirty = true;
                     state.activityDirtyAccounts.add(session.userId);
                     void persistActivity(state).catch(() => {});
                 }
-                sendJson(response, 200, { message, correct: kind === 'trivia' ? awardedXp > 0 : undefined, xp: awardedXp, levelUp });
+                sendJson(response, 200, { message, correct: kind === 'trivia' ? awardedXp > 0 : undefined, xp: awardedXp, levelUp, achievements: unlocked });
             } catch (error) {
                 sendJson(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'That could not be saved.' });
             }
@@ -2625,6 +2746,11 @@ async function createChatServer({
                         Object.assign(settings, previous);
                         throw error;
                     }
+                    plus.recordAudit(state, {
+                        actor: signedInAccount.username,
+                        action: 'settings.update',
+                        details: ['maintenance', 'qotd', 'birthdays'].filter(key => body[key] !== undefined).join(', ')
+                    });
                     sendJson(response, 200, { settings });
                 } catch (error) {
                     sendJson(response, error.statusCode || 400, { error: error.statusCode ? error.message : 'Settings could not be saved.' });
@@ -2696,6 +2822,7 @@ async function createChatServer({
                         Object.assign(appeal, previousAppeal);
                         throw error;
                     }
+                    plus.recordAudit(state, { actor: signedInAccount.username, action: `appeal.${body.decision}`, target: appeal.username, details: note || '' });
                     sendJson(response, 200, { appeal });
                 } catch (error) {
                     sendJson(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'The appeal could not be updated.' });
@@ -2710,8 +2837,8 @@ async function createChatServer({
                 const includeMedia = new URL(request.url || '/', 'http://localhost').searchParams.get('media') !== '0';
                 const stripMedia = message => includeMedia ? message : { ...message, image: message.image ? '[image omitted]' : null, audio: message.audio ? '[audio omitted]' : undefined };
                 const accounts = [...state.accounts.values()].map(account => {
-                    const { salt, passwordHash, vortex, ...rest } = account;
-                    const safe = { ...rest, vortex: vortex ? { ...vortex, tokens: null } : vortex };
+                    const { salt, passwordHash, vortex, totp, pushSubscriptions, ...rest } = account;
+                    const safe = { ...rest, vortex: vortex ? { ...vortex, tokens: null } : vortex, totpEnabled: Boolean(totp?.enabled) };
                     if (!includeMedia) {
                         for (const field of ['avatar', 'banner', 'music']) if (safe[field]) safe[field] = `[${field} omitted]`;
                     }
@@ -2729,7 +2856,7 @@ async function createChatServer({
                     directMessages: Object.fromEntries([...state.directMessages].map(([id, list]) => [id, list.map(stripMedia)])),
                     privateChannels: [...state.privateChannels.values()],
                     reports: state.reports,
-                    community: state.extras
+                    community: { ...state.extras, plus: { ...state.extras.plus, vapid: null } }
                 };
                 const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
                 // Bypass the privacy replacer: a backup must keep every vote and answer.
@@ -2906,6 +3033,7 @@ async function createChatServer({
                     error.message = 'The announcement could not be saved. Please try again.';
                     throw error;
                 }
+                plus.liveSend(state, null, 'announcement', { id: announcement.id });
                 sendJson(response, 201, { announcement });
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
@@ -3062,6 +3190,16 @@ async function createChatServer({
                         sendJson(response, 500, { error: 'The change could not be saved. Please try again.' });
                         return;
                     }
+                    plus.recordAudit(state, {
+                        actor: signedInAccount.username,
+                        action: `member.${action}`,
+                        target: target.username,
+                        details: [
+                            action === 'role' ? `Now ${body.role}` : '',
+                            Number.isInteger(Number(body.minutes)) && ['mute', 'ghost', 'timeout'].includes(action) ? `${body.minutes} min` : '',
+                            typeof body.reason === 'string' ? body.reason.trim().slice(0, 200) : ''
+                        ].filter(Boolean).join(' · ')
+                    });
                     if (action === 'ban') {
                         for (const [id, activeSession] of state.sessions) {
                             if (activeSession.userId === target.username.toLowerCase()) state.sessions.delete(id);
@@ -3375,9 +3513,9 @@ async function createChatServer({
                     });
                     return;
                 }
-                const ownedChannels = [...state.privateChannels.values()]
-                    .filter(channel => channel.owner === session.userId).length;
-                if (state.privateChannels.size >= MAX_PRIVATE_CHANNELS
+                const regularChannels = [...state.privateChannels.values()].filter(channel => !channel.group);
+                const ownedChannels = regularChannels.filter(channel => channel.owner === session.userId).length;
+                if (regularChannels.length >= MAX_PRIVATE_CHANNELS
                     || ownedChannels >= MAX_PRIVATE_CHANNELS_PER_OWNER) {
                     sendJson(response, 429, { error: 'You have reached the private channel limit.' });
                     return;
@@ -3450,7 +3588,7 @@ async function createChatServer({
         const channelInviteMatch = pathname.match(/^\/api\/channels\/(private-[a-f0-9]{12})\/invite$/);
         if (request.method === 'POST' && channelInviteMatch) {
             const channel = state.privateChannels.get(channelInviteMatch[1]);
-            if (!channel || channel.owner !== session.userId) {
+            if (!channel || channel.owner !== session.userId || channel.group) {
                 sendJson(response, 404, { error: 'Channel invite management is unavailable.' });
                 return;
             }
@@ -3770,7 +3908,7 @@ async function createChatServer({
                             && (!message.recipientUserId || message.recipientUserId === session.userId)
                             && !isBlockedByViewer(state, session.userId, message));
                     const mentioned = unread.filter(message =>
-                        extractMentionNames(message.content).has(session.userId));
+                        plus.mentionsAccount(state.extras, message.content, signedInAccount));
                     return {
                         id: channel.id,
                         count: unread.length,
@@ -3992,6 +4130,12 @@ async function createChatServer({
                     Object.assign(report, previous);
                     throw error;
                 }
+                plus.recordAudit(state, {
+                    actor: signedInAccount.username,
+                    action: `report.${body.status}`,
+                    target: getChannelMessage(state, report.channelId, report.messageId)?.author || null,
+                    details: `Report #${report.id}`
+                });
                 sendJson(response, 200, { report });
             } catch (error) {
                 console.error(`Could not update message report: ${error.message}`);
@@ -4052,9 +4196,14 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'Choose a valid channel and typing state.' });
                     return;
                 }
+                const wasTyping = channelTyping.has(session.userId);
                 if (body.typing && !accountIsGhosted(state.accounts.get(session.userId))) {
                     channelTyping.set(session.userId, Date.now() + TYPING_TTL_MS);
                 } else channelTyping.delete(session.userId);
+                if (wasTyping !== channelTyping.has(session.userId)) {
+                    plus.liveSend(state, (plus.channelAudience(state, body.channel) || [...state.live.clients.keys()])
+                        .filter(id => id !== session.userId), 'typing', { channel: body.channel });
+                }
                 sendJson(response, 200, { typing: body.typing });
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
@@ -4177,13 +4326,18 @@ async function createChatServer({
                 const content = typeof body.content === 'string' ? body.content.trim() : '';
                 const image = body.image === undefined || body.image === null ? null : body.image;
                 const audio = body.audio === undefined || body.audio === null ? null : body.audio;
+                const sticker = body.sticker === undefined || body.sticker === null ? null : plus.findSticker(state, Number(body.sticker));
+                if (body.sticker !== undefined && body.sticker !== null && (!sticker || image || audio)) {
+                    sendJson(response, 400, { error: sticker ? 'Stickers can’t be combined with images or voice.' : 'That sticker no longer exists.' });
+                    return;
+                }
                 if (!recipient || recipient.banned || accountIsGhosted(recipient) || recipientId === session.userId
                     || signedInAccount.blockedUsers.includes(recipientId)
                     || recipient.blockedUsers.includes(session.userId)) {
                     sendJson(response, 404, { error: 'That direct message recipient is unavailable.' });
                     return;
                 }
-                if ((!content && !image && !audio) || content.length > MAX_MESSAGE_LENGTH) {
+                if ((!content && !image && !audio && !sticker) || content.length > MAX_MESSAGE_LENGTH) {
                     sendJson(response, 400, { error: `Messages must contain text, an image, or a voice clip and no more than ${MAX_MESSAGE_LENGTH} characters.` });
                     return;
                 }
@@ -4198,6 +4352,13 @@ async function createChatServer({
                     return;
                 }
                 const currentAccount = state.accounts.get(session.userId);
+                if (!accountIsMuted(currentAccount) && !maintenanceBlocks(state, currentAccount)) {
+                    const automod = await applyAutomod(state, currentAccount, content);
+                    if (automod) {
+                        sendJson(response, automod.status, { error: automod.error, code: 'AUTOMOD' });
+                        return;
+                    }
+                }
                 if (accountIsMuted(currentAccount)) {
                     sendJson(response, 403, { error: currentAccount.muted ? 'Your account is muted.' : 'Your account is timed out.' });
                     return;
@@ -4227,6 +4388,7 @@ async function createChatServer({
                     content,
                     image,
                     ...(audio ? { audio, audioDuration: Math.round(audioDuration * 10) / 10 } : {}),
+                    ...(sticker ? { sticker: { id: sticker.id, name: sticker.name } } : {}),
                     replyTo,
                     kind: 'user',
                     createdAt: new Date().toISOString(),
@@ -4247,10 +4409,11 @@ async function createChatServer({
                     throw error;
                 }
                 features.updateStreak(currentAccount, now);
-                await markMessageCount(state, currentAccount);
+                const unlocked = await markMessageCount(state, currentAccount, message);
                 recordStat(state, { kind: 'dm', userId: session.userId, now });
+                plus.afterDirectMessage(state, currentAccount, recipient, message);
                 const { senderId, recipientId: messageRecipientId, ...visibleMessage } = message;
-                sendJson(response, 201, { message: visibleMessage });
+                sendJson(response, 201, { message: visibleMessage, achievements: unlocked });
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
             }
@@ -4444,6 +4607,14 @@ async function createChatServer({
                     }
                 }
                 touchMessage(state, message);
+                if (request.method === 'DELETE' && !isAuthor) {
+                    plus.recordAudit(state, {
+                        actor: signedInAccount.username,
+                        action: 'message.delete',
+                        target: message.author,
+                        details: `#${channelDisplayName(state, channelId)}: ${String(previousMessage.content || (previousMessage.image ? '[image]' : '')).slice(0, 140)}`
+                    });
+                }
                 try {
                     await saveMessages(state, {
                         messages: [message, ...previousRelated.map(item => item.message)]
@@ -4515,11 +4686,17 @@ async function createChatServer({
                 const content = typeof body.content === 'string' ? body.content.trim() : '';
                 const image = body.image === undefined || body.image === null ? null : body.image;
                 const audio = body.audio === undefined || body.audio === null ? null : body.audio;
+                const sticker = body.sticker === undefined || body.sticker === null ? null : plus.findSticker(state, Number(body.sticker));
                 if (!channel || !canAccessChannel(state, body.channel, session.userId)) {
                     sendJson(response, 404, { error: 'Channel not found.' });
                     return;
                 }
-                if ((!content && !image && !audio) || content.length > MAX_MESSAGE_LENGTH) {
+                if (body.sticker !== undefined && body.sticker !== null
+                    && (!sticker || image || audio || channel.id === ORBIT_VORTEX_CHANNEL_ID)) {
+                    sendJson(response, 400, { error: sticker ? 'Stickers can’t be combined with images or voice, or sent to #vortex-global.' : 'That sticker no longer exists.' });
+                    return;
+                }
+                if ((!content && !image && !audio && !sticker) || content.length > MAX_MESSAGE_LENGTH) {
                     sendJson(response, 400, { error: `Messages must contain text, an image, or a voice clip and no more than ${MAX_MESSAGE_LENGTH} characters.` });
                     return;
                 }
@@ -4572,6 +4749,25 @@ async function createChatServer({
                 const replyTo = messageReply(state.messages.get(channel.id), body.replyToId, session.userId);
                 if (replyTo === undefined) {
                     sendJson(response, 400, { error: 'The message you are replying to could not be found.' });
+                    return;
+                }
+                let forumPost = null;
+                if (channel.forum && !replyTo && !command) {
+                    const title = features.cleanDisplayText(typeof body.forumPost?.title === 'string' ? body.forumPost.title : '', 100);
+                    const tags = Array.isArray(body.forumPost?.tags) ? [...new Set(body.forumPost.tags)] : [];
+                    if (!title || title.length < 3) {
+                        sendJson(response, 400, { error: 'Forum posts need a title of 3–100 characters.' });
+                        return;
+                    }
+                    if (tags.length > 3 || tags.some(tag => !state.extras.plus.forumTags.includes(tag))) {
+                        sendJson(response, 400, { error: 'Pick up to 3 tags from the list.' });
+                        return;
+                    }
+                    forumPost = { title, tags };
+                }
+                const automod = await applyAutomod(state, currentAccount, content, channel.id);
+                if (automod) {
+                    sendJson(response, automod.status, { error: automod.error, code: 'AUTOMOD' });
                     return;
                 }
                 let vortexReplyId = null;
@@ -4637,6 +4833,8 @@ async function createChatServer({
                     message.audio = audio;
                     message.audioDuration = Math.round(audioDuration * 10) / 10;
                 }
+                if (sticker) message.sticker = { id: sticker.id, name: sticker.name };
+                if (forumPost) message.forum = forumPost;
                 message.replyTo = replyTo;
                 if (channel.id === ORBIT_VORTEX_CHANNEL_ID) {
                     try {
@@ -4655,7 +4853,7 @@ async function createChatServer({
                 }
                 const progress = features.awardMessageXp(currentAccount, now);
                 features.updateStreak(currentAccount, now);
-                await markMessageCount(state, currentAccount);
+                const unlocked = await markMessageCount(state, currentAccount, message);
                 recordStat(state, { kind: 'message', userId: session.userId, channelId: channel.id, now });
                 if (accountIsGhosted(currentAccount)) message.recipientUserId = session.userId;
                 try {
@@ -4671,7 +4869,12 @@ async function createChatServer({
                     state.messageRevisions.set(channel.id, previousRevision);
                     throw error;
                 }
-                sendJson(response, 201, { message, progress: { gained: progress.gained, levelUp: progress.levelUp } });
+                plus.afterChannelMessage(state, currentAccount, message, channel);
+                sendJson(response, 201, {
+                    message,
+                    progress: { gained: progress.gained, levelUp: progress.levelUp },
+                    achievements: unlocked
+                });
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
             }
@@ -4694,7 +4897,14 @@ async function createChatServer({
         void runScheduledWork(state);
     }, 20000);
     state.schedulerTimer.unref();
+    // Live streams never end on their own, so close them before the server waits on them.
+    const closeServer = server.close.bind(server);
+    server.close = callback => {
+        plus.shutdown(state);
+        return closeServer(callback);
+    };
     server.once('close', () => {
+        plus.shutdown(state);
         clearInterval(state.activityTimer);
         clearInterval(state.schedulerTimer);
         state.vortexBridge.stop();

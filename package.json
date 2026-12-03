@@ -10,7 +10,9 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
     "@vortex-chat/sdk": "^1.2.0",
-    "socket.io-client": "^4.8.4"
+    "qrcode": "^1.5.4",
+    "socket.io-client": "^4.8.4",
+    "web-push": "^3.6.7"
   },
   "main": "bot.js",
   "directories": {

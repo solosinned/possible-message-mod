@@ -1899,6 +1899,7 @@ test('persists channel and DM history and secures private channels, reports, blo
 
     for (let index = 0; index < 52; index += 1) {
         state.sessions.get(alice.cookie.slice('chat_session='.length)).lastMessageAt = 0;
+        state.spamTracker.clear();
         const response = await api(base, alice.cookie, '/api/messages', 'POST', {
             channel: 'general',
             content: `History item ${index + 1}`

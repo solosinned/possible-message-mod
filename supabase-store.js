@@ -24,7 +24,7 @@ const PARTITION_PREFIXES = [
     'directMessage:',
     'extra:'
 ];
-const EXTRA_SECTIONS = ['settings', 'appeals', 'scheduled', 'stats'];
+const EXTRA_SECTIONS = ['settings', 'appeals', 'scheduled', 'stats', 'plus', 'audit', 'emoji'];
 
 function createSupabaseClients(environment = process.env) {
     const url = environment.SUPABASE_URL;
@@ -114,6 +114,13 @@ function accountRows(accounts) {
             weeklyXpWeek,
             lastXpAt,
             streak,
+            achievements,
+            triviaWins,
+            voiceMessages,
+            invitesCount,
+            inviteCredited,
+            daily,
+            spentXp,
             avatar,
             banner,
             music,
@@ -121,7 +128,8 @@ function accountRows(accounts) {
         } = account;
         serializedRow(rows, rowId('account', key), profile);
         serializedRow(rows, rowId('accountActivity', key), activityFields({
-            messageCount, activeSeconds, xp, weeklyXp, weeklyXpWeek, lastXpAt, streak
+            messageCount, activeSeconds, xp, weeklyXp, weeklyXpWeek, lastXpAt, streak,
+            achievements, triviaWins, voiceMessages, invitesCount, inviteCredited, daily, spentXp
         }));
         for (const [field, value] of Object.entries({ avatar, banner, music })) {
             if (value !== null && value !== undefined) {
@@ -135,7 +143,8 @@ function accountRows(accounts) {
 // Fields that change on nearly every message live in a small separate row.
 function activityFields(account) {
     const fields = { messageCount: account.messageCount, activeSeconds: account.activeSeconds };
-    for (const key of ['xp', 'weeklyXp', 'weeklyXpWeek', 'lastXpAt', 'streak']) {
+    for (const key of ['xp', 'weeklyXp', 'weeklyXpWeek', 'lastXpAt', 'streak',
+        'achievements', 'triviaWins', 'voiceMessages', 'invitesCount', 'inviteCredited', 'daily', 'spentXp']) {
         if (account[key] !== undefined) fields[key] = account[key];
     }
     return fields;

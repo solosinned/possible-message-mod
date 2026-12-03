@@ -30,7 +30,7 @@ const MAX_QOTD_LENGTH = 300;
 const MAX_VOICE_BYTES = 1024 * 1024;
 const MAX_VOICE_SECONDS = 120;
 const NOTIFY_LEVELS = new Set(['all', 'mentions', 'none']);
-const EXTRA_SECTIONS = ['settings', 'appeals', 'scheduled', 'stats'];
+const EXTRA_SECTIONS = ['settings', 'appeals', 'scheduled', 'stats', 'plus', 'audit', 'emoji'];
 
 const EIGHT_BALL_ANSWERS = [
     'It is certain.', 'It is decidedly so.', 'Without a doubt.', 'Yes, definitely.',
@@ -506,6 +506,7 @@ module.exports = {
     validBirthday,
     validAudio,
     dayKey,
+    previousDayKey,
     weekKey,
     xpForLevel,
     levelForXp,
