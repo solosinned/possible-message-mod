@@ -7689,7 +7689,7 @@
                 setVortexNotice([text(`You’re muted on Vortex ${formatUntil(member.standing.mutedUntil)}.`)], { hideComposer: true });
                 return;
             }
-            if (!member.rules.accepted) {
+            if (member.rules.accepted === false) {
                 setVortexNotice([text('Read and accept the channel rules before your first message.'), noticeButton('Read the rules', openVortexRules, true)], { hideComposer: true });
                 return;
             }
@@ -7737,8 +7737,10 @@
             const member = appState.vortexChannel?.member;
             list.replaceChildren();
             if (!member) {
-                list.append(el('li', '', appState.vortexChannel?.memberError?.error || 'Couldn’t load the rules right now.'));
-                accept.hidden = true;
+                // Still offer to accept: Vortex records it even when the rules list can't be shown.
+                list.append(el('li', '', 'This channel follows the Vortex Community Guidelines and the rules of the guilds in it.'));
+                accept.hidden = false;
+                document.getElementById('vortex-rules-close').textContent = 'Not now';
                 return;
             }
             for (const rule of member.rules.items) {
@@ -7755,8 +7757,8 @@
                 list.append(item);
             }
             if (!member.rules.items.length) list.append(el('li', '', 'This channel follows the Vortex Community Guidelines.'));
-            accept.hidden = member.rules.accepted;
-            document.getElementById('vortex-rules-close').textContent = member.rules.accepted ? 'Close' : 'Not now';
+            accept.hidden = member.rules.accepted === true;
+            document.getElementById('vortex-rules-close').textContent = member.rules.accepted === true ? 'Close' : 'Not now';
         }
 
         document.getElementById('vortex-rules-open').addEventListener('click', openVortexRules);

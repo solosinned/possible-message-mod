@@ -50,6 +50,8 @@ function describeVortexError(error) {
     const status = Number(error?.status) || 0;
     const detail = typeof error?.body?.message === 'string' ? error.body.message : '';
     if (status === 401) return { status: 401, code: 'VORTEX_RECONNECT', error: 'Your Vortex connection expired. Reconnect Vortex to keep chatting here.' };
+    if ((status === 403 || status === 428) && /rule/i.test(detail)) return { status: 428, code: 'VORTEX_RULES', error: detail || 'Accept the channel rules before chatting.' };
+    if (status === 428) return { status: 428, code: 'VORTEX_RULES', error: detail || 'Accept the channel rules before chatting.' };
     if (status === 403) return { status: 403, code: 'VORTEX_FORBIDDEN', error: detail || 'Vortex won’t let you send here right now. You may be muted, timed out, or missing permission.' };
     if (status === 404) return { status: 404, code: 'VORTEX_NOT_FOUND', error: 'That message no longer exists on Vortex.' };
     if (status === 429) return { status: 429, code: 'VORTEX_SLOWMODE', error: detail || 'Slow down: this channel has slowmode or you hit a rate limit. Try again in a few seconds.' };
@@ -369,14 +371,6 @@ class VortexBridge {
 
     async send(account, content, replyToVortexId) {
         const session = this.session(account);
-        if (account.vortex.rulesAccepted !== true) {
-            const status = await this.memberStatus(account);
-            if (!status.rules.accepted) {
-                const error = new Error('Accept the channel rules before chatting.');
-                error.vortex = { status: 428, code: 'VORTEX_RULES', error: error.message };
-                throw error;
-            }
-        }
         const vortexUserId = String(account.vortex.userId || '');
         const entry = { content, at: Date.now(), echo: null };
         const pending = this.bridge.inFlight.get(vortexUserId) || [];
@@ -387,8 +381,8 @@ class VortexBridge {
             if (sent?.id) remember(this.bridge, sent.id);
             return sent;
         } catch (error) {
-            if (error?.status === 403 || error?.status === 428) account.vortex.rulesAccepted = undefined;
             error.vortex = describeVortexError(error);
+            if (error.vortex.code === 'VORTEX_RULES') account.vortex.rulesAccepted = undefined;
             throw error;
         } finally {
             const remaining = (this.bridge.inFlight.get(vortexUserId) || []).filter(item => item !== entry);
@@ -465,11 +459,14 @@ class VortexBridge {
             throw error;
         }
         const channel = (data?.channels || []).find(item => item.id === this.channelId) || null;
-        const rules = data?.rules || { items: [], accepted: false };
-        if (rules.accepted) account.vortex.rulesAccepted = true;
+        const rules = data?.rules || data?.guild?.rules || {};
+        // Only an explicit false means "not accepted"; a missing value stays unknown.
+        const accepted = rules.accepted === true || account.vortex.rulesAccepted === true
+            ? true : rules.accepted === false ? false : null;
+        if (rules.accepted === true) account.vortex.rulesAccepted = true;
         return {
             rules: {
-                accepted: Boolean(rules.accepted),
+                accepted,
                 items: (rules.items || []).slice(0, 50).map(item => ({
                     id: String(item.id || ''),
                     title: String(item.title || '').slice(0, 200),
