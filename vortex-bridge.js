@@ -74,8 +74,15 @@ class VortexBridge {
         this.app = null;
     }
 
+    // With no channel ID configured, the bridge picks the guild's shared channel
+    // (or its only channel) when it starts.
     get configured() {
-        return Boolean(this.getClient() && this.channelId);
+        return Boolean(this.getClient());
+    }
+
+    pickChannel(channels) {
+        const list = channels || [];
+        return list.find(channel => channel.type === 'global') || (list.length === 1 ? list[0] : null) || list[0] || null;
     }
 
     status() {
@@ -103,10 +110,18 @@ class VortexBridge {
             try {
                 const { guild, channels } = await this.app.guild();
                 this.bridge.guild = guild || null;
+                if (!this.channelId) {
+                    const picked = this.pickChannel(channels);
+                    if (picked) {
+                        this.channelId = picked.id;
+                        console.log(`[vortex-bridge] No VORTEX_BRIDGE_CHANNEL_ID set; using "${picked.name}" (${picked.id}).`);
+                    }
+                }
                 this.bridge.channel = (channels || []).find(channel => channel.id === this.channelId) || null;
             } catch (error) {
                 console.error(`[vortex-bridge] Could not load guild: ${error.message}`);
             }
+            if (!this.channelId) throw new Error('No Vortex channel found. Turn on a guild with at least one channel, or set VORTEX_BRIDGE_CHANNEL_ID.');
             const realtime = await this.app.connect({ channels: [this.channelId] });
             this.bridge.realtime = realtime;
             realtime.on('ready', () => {
@@ -333,6 +348,11 @@ class VortexBridge {
     // ---- Actions by Orbit members, through their own Vortex session -------
 
     session(account) {
+        if (!this.channelId) {
+            const error = new Error('Vortex chat is still connecting. Try again in a few seconds.');
+            error.vortex = { status: 503, code: 'VORTEX_CONNECTING', error: error.message };
+            throw error;
+        }
         const session = this.getUserSession(account);
         if (!session) {
             const error = new Error('Connect your Vortex account in Settings to chat in #vortex-global.');
