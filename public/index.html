@@ -940,6 +940,37 @@
             .admin-panel-view { padding: 12px; }
             .trivia-options { grid-template-columns: minmax(0, 1fr); }
         }
+        /* ---- Vortex live chat ---- */
+        .vortex-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+        .vortex-notice-text { flex: 1 1 240px; }
+        .vortex-notice-action { min-height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-sm); font-weight: 600; }
+        .vortex-notice-action.primary { border-color: transparent; color: var(--accent-fg); background: var(--accent); }
+        .slowmode-note { color: var(--warning); }
+        .vortex-source { padding: 0 5px; border-radius: var(--r-xs); color: var(--fg-2); background: var(--selected); font-size: 10px; font-weight: 600; letter-spacing: .02em; }
+        .vortex-source.source-discord { color: #a5b4fc; background: rgb(88 101 242 / .18); }
+        .vortex-guild-tag { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--r-xs); color: var(--fg-2); background: var(--panel); font-size: 10px; font-weight: 700; letter-spacing: .03em; }
+        button.vortex-guild-tag:hover { color: var(--fg); border-color: var(--fg-3); }
+        .vortex-guild-tag img { width: 12px; height: 12px; border-radius: 3px; object-fit: cover; }
+        .vortex-guild-tag.static { height: 20px; }
+        .vortex-emote { height: 1.4em; vertical-align: -.3em; }
+        .vortex-inline-code { padding: 1px 5px; border-radius: var(--r-xs); color: var(--fg); background: var(--sunken); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
+        .vortex-code-block { max-width: 100%; margin: 6px 0; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); font-size: var(--t-sm); white-space: pre; }
+        .vortex-gif { max-width: min(300px, 100%); }
+        .vortex-rules-list { display: grid; gap: 10px; max-height: 50vh; margin: 0; padding: 0 0 0 20px; overflow-y: auto; }
+        .vortex-rule strong { display: block; color: var(--fg); font-size: var(--t-base); }
+        .vortex-rule p { margin: 2px 0 0; color: var(--fg-2); font-size: var(--t-md); line-height: 1.5; white-space: pre-wrap; }
+        .vortex-rule a { display: inline-block; margin-top: 4px; color: var(--accent-text); font-size: var(--t-sm); }
+        .guild-card-dialog { width: min(360px, calc(100% - 32px)); overflow: hidden; }
+        .guild-card-banner { height: 90px; }
+        .guild-card-logo { display: grid; place-items: center; width: 64px; height: 64px; margin: -32px 0 0 18px; overflow: hidden; border: 4px solid var(--raised); border-radius: 16px; color: #fff; background: var(--panel); font-size: 24px; font-weight: 700; position: relative; }
+        .guild-card-logo img { width: 100%; height: 100%; object-fit: cover; }
+        .guild-card-body { display: grid; gap: 8px; padding: 10px 18px 18px; }
+        .guild-card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .guild-card-title strong { font-size: var(--t-lg); }
+        .guild-card-stats { color: var(--muted); font-size: var(--t-sm); }
+        .guild-card-description { margin: 0; color: var(--fg-2); font-size: var(--t-md); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .guild-card-loading { padding: 28px; color: var(--muted); text-align: center; }
+
         /* ==========================================================
            Members sidebar
            ========================================================== */
@@ -1440,6 +1471,7 @@
                         </div>
                     </div>
                     <button class="topbar-tool" id="channel-invite-open" type="button" aria-label="Manage channel invite" data-icon="user-plus" data-tooltip="Invite people" hidden>Invite</button>
+                    <button class="topbar-tool" id="vortex-rules-open" type="button" aria-label="Channel rules" data-icon="shield" data-tooltip="Channel rules" hidden>Rules</button>
                     <button class="topbar-tool" id="voice-open" type="button" aria-label="Join voice chat" data-icon="headphones" data-tooltip="Voice">Voice</button>
                     <button class="topbar-tool" id="reports-open" type="button" aria-label="Review message reports" data-icon="flag" data-tooltip="Reports" hidden>Reports</button>
                 </div>
@@ -1719,6 +1751,16 @@
         <form class="announcement-form" id="report-form">
             <h2 id="report-dialog-title">Report message</h2>
             <p id="report-summary"></p>
+            <label for="report-vortex-reason" id="report-vortex-field" hidden>Category
+                <select class="announcement-category" id="report-vortex-reason">
+                    <option value="spam">Spam</option>
+                    <option value="harassment">Harassment</option>
+                    <option value="hate_speech">Hate speech</option>
+                    <option value="nsfw">NSFW content</option>
+                    <option value="self_harm">Self-harm</option>
+                    <option value="other" selected>Something else</option>
+                </select>
+            </label>
             <label for="report-reason">What’s wrong?
                 <textarea id="report-reason" minlength="3" maxlength="500" required></textarea>
             </label>
@@ -1927,6 +1969,21 @@
             </div>
         </form>
     </dialog>
+    <dialog class="announcement-dialog" id="vortex-rules-dialog" aria-labelledby="vortex-rules-title">
+        <div class="announcement-form">
+            <h2 id="vortex-rules-title">Channel rules</h2>
+            <p>This channel is shared with Vortex, so Vortex’s rules apply here.</p>
+            <ol class="vortex-rules-list" id="vortex-rules-list"></ol>
+            <div class="announcement-error" id="vortex-rules-error" role="alert"></div>
+            <div class="announcement-buttons">
+                <button type="button" data-close-dialog="vortex-rules-dialog" id="vortex-rules-close">Close</button>
+                <button class="primary" type="button" id="vortex-rules-accept">I agree</button>
+            </div>
+        </div>
+    </dialog>
+    <dialog class="announcement-dialog guild-card-dialog" id="guild-card-dialog" aria-label="Guild">
+        <div id="guild-card-content"></div>
+    </dialog>
     <dialog class="feature-dialog" id="leaderboard-dialog" aria-labelledby="leaderboard-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
@@ -2068,7 +2125,7 @@
             general: { name: 'general', topic: 'The place for everyday conversation.' },
             'ai-lab': { name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
             'off-topic': { name: 'off-topic', topic: 'Games, music, and everything else.' },
-            'vortex-global': { name: 'vortex-global', topic: 'Global chat bridged with Vortex. Connect Vortex in Settings to send messages.' }
+            'vortex-global': { name: 'vortex-global', topic: 'Live chat shared with Vortex. Connect Vortex to join in.' }
         };
         const appState = { user: null, profile: null, onboarding: { completed: false, steps: [], interests: [], notifications: 'mentions' }, onboardingQueue: Promise.resolve(), memberProfiles: new Map(), members: { online: [], offline: [] }, channel: 'general', channels: [], channelUnread: new Map(), blockedUsers: new Set(), channelCanInvite: false, hasMoreMessages: false, loadingOlder: false, activeDm: null, activeThreadId: null, threadReplyTarget: null, editingMessage: null, reportingMessage: null, typingChannel: null, replyTarget: null, selectedImage: null, dmSeen: new Map(), dmUnread: new Set(), dmsInitialized: false, dmPolling: false, pingAudioContext: null, lastMessageId: 0, lastMessageRevision: 0, polling: false, channelLoading: false, authMode: 'login', announcements: [], lastAnnouncementId: 0, readAnnouncementId: 0, announcementPolling: false, typingPolling: false, voice: { channel: null, stream: null, peers: new Map(), cursor: 0, polling: false, interval: null }, vortex: { linked: false }, vortexPending: null };
         const messageList = document.getElementById('message-list');
@@ -2652,6 +2709,7 @@
             row.style.setProperty('--entrance-delay', `${Math.min(targetList.children.length, 7) * 35}ms`);
             const avatar = document.createElement('div');
             avatar.className = 'avatar';
+            row._avatarEl = avatar;
             const authorProfile = appState.memberProfiles.get(message.author.toLowerCase());
             setAvatar(avatar, message.author, authorProfile?.avatar || null);
             setAvatarDecoration(avatar, authorProfile?.decoration);
@@ -2738,7 +2796,7 @@
             if (message.kind === 'system') author.textContent = message.author;
             else applyAuthorName(author, message.author);
             author.dataset.username = message.author.toLowerCase();
-            if (message.kind !== 'system') {
+            if (message.kind !== 'system' && !(message.source === 'vortex' && !message.vortexAuthor?.linkedUsername)) {
                 makeProfileTrigger(avatar, message.author);
                 makeProfileTrigger(author, message.author);
             }
@@ -2953,8 +3011,13 @@
 
         function openReport(message) {
             appState.reportingMessage = message;
-            document.getElementById('report-summary').textContent =
-                `Reporting ${message.author} in #${channelDetails[appState.channel]?.name || appState.channel}.`;
+            const fromVortex = message.channelId === 'vortex-global' && message.vortexMessageId;
+            const who = message.source === 'vortex' && message.vortexAuthor ? message.vortexAuthor.username : displayName(message.author);
+            document.getElementById('report-summary').textContent = fromVortex
+                ? `Reporting ${who}. Reports in #vortex-global go to Vortex staff and Orbit staff.`
+                : `Reporting ${who} in #${channelDetails[appState.channel]?.name || appState.channel}.`;
+            document.getElementById('report-vortex-field').hidden = !fromVortex;
+            document.getElementById('report-vortex-reason').value = 'other';
             document.getElementById('report-reason').value = '';
             document.getElementById('report-error').textContent = '';
             document.getElementById('report-dialog').showModal();
@@ -3399,29 +3462,14 @@
         }
 
         function updateVortexChannelUi() {
-            const notice = document.getElementById('vortex-channel-notice');
-            const form = document.getElementById('message-form');
-            const help = document.querySelector('.composer-help');
             const isVortex = appState.channel === 'vortex-global' && !appState.activeDm;
-            const linked = Boolean(appState.vortex?.linked);
-            if (isVortex && !linked) {
-                notice.hidden = false;
-                notice.textContent = '';
-                notice.append(document.createTextNode('Connect your Vortex account in Settings to send messages in #vortex-global. '));
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'join-secondary';
-                btn.textContent = 'Open settings';
-                btn.addEventListener('click', () => { if (appState.user) openProfile(appState.user.name); });
-                notice.append(btn);
-                form.hidden = true;
-                if (help) help.hidden = true;
-            } else {
-                notice.hidden = true;
-                notice.textContent = '';
-                form.hidden = false;
-                if (help) help.hidden = false;
+            document.getElementById('vortex-rules-open').hidden = !isVortex;
+            if (!isVortex) {
+                setVortexNotice(null);
+                return;
             }
+            renderVortexState();
+            refreshVortexChannel();
         }
 
         async function loadChannel() {
@@ -5508,7 +5556,8 @@
                     body: JSON.stringify({
                         channel: message.channelId,
                         messageId: message.id,
-                        reason: document.getElementById('report-reason').value
+                        reason: document.getElementById('report-reason').value,
+                        ...(message.vortexMessageId ? { vortexReason: document.getElementById('report-vortex-reason').value } : {})
                     })
                 });
                 document.getElementById('report-dialog').close();
@@ -6017,6 +6066,14 @@
                         ? { recipient: directMessageUser, content, image, replyToId }
                         : { channel: appState.channel, content, image, replyToId })
                 });
+                if (result.vortexCommand) {
+                    messageInput.value = '';
+                    messageInput.style.height = 'auto';
+                    saveDraft();
+                    updateComposerCount();
+                    showToast(result.vortexCommand.message || (result.vortexCommand.ok ? 'Done.' : 'That command didn’t work.'));
+                    return;
+                }
                 messageInput.value = '';
                 messageInput.style.height = 'auto';
                 saveDraft();
@@ -6033,6 +6090,8 @@
                     refreshDirectMessages();
                 }
             } catch (error) {
+                if (error.data?.code === 'VORTEX_RULES') openVortexRules();
+                else if (['VORTEX_RECONNECT', 'VORTEX_NOT_LINKED', 'VORTEX_FORBIDDEN'].includes(error.data?.code)) refreshVortexChannel();
                 showToast(error.message);
             } finally {
                 button.disabled = false;
@@ -6564,7 +6623,9 @@
         function refreshMessageNames() {
             for (const author of document.querySelectorAll('.message-author[data-username]')) {
                 const message = author.closest('.message')?._message;
-                if (message && message.kind !== 'system') applyAuthorName(author, message.author);
+                if (message && message.kind !== 'system' && !(message.source === 'vortex' && !message.vortexAuthor?.linkedUsername)) {
+                    applyAuthorName(author, message.author);
+                }
             }
         }
 
@@ -6806,6 +6867,7 @@
 
         // Adds the pieces of a message that come from community features.
         function decorateMessage(message, row, content, text) {
+            if (message.source === 'vortex') decorateVortexMessage(message, row, content, text);
             if (message.deleted) return;
             if (message.action) {
                 row.classList.add('is-action');
@@ -7557,6 +7619,319 @@
             } finally {
                 button.disabled = false;
             }
+        });
+
+        // ---- Vortex live chat (#vortex-global) --------------------------------
+
+        appState.vortexChannel = null;
+        let vortexRefreshing = null;
+
+        function setVortexNotice(content, { hideComposer = false } = {}) {
+            const notice = document.getElementById('vortex-channel-notice');
+            const form = document.getElementById('message-form');
+            const help = document.querySelector('.composer-help');
+            help?.querySelector('.slowmode-note')?.remove();
+            notice.replaceChildren();
+            if (!content) {
+                notice.hidden = true;
+                form.hidden = false;
+                if (help) help.hidden = false;
+                return;
+            }
+            notice.hidden = false;
+            notice.append(...content);
+            form.hidden = hideComposer;
+            if (help) help.hidden = hideComposer;
+        }
+
+        function noticeButton(label, onClick, primary = false) {
+            const button = el('button', primary ? 'vortex-notice-action primary' : 'vortex-notice-action', label);
+            button.type = 'button';
+            button.addEventListener('click', onClick);
+            return button;
+        }
+
+        const reconnectVortex = () => { window.location.href = '/auth/vortex?intent=link'; };
+
+        function formatUntil(value) {
+            if (!value) return 'until a moderator lifts it';
+            return `until ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))}`;
+        }
+
+        function renderVortexState() {
+            if (appState.channel !== 'vortex-global' || appState.activeDm) return;
+            const info = appState.vortexChannel;
+            const text = value => el('span', 'vortex-notice-text', value);
+            if (!appState.vortex?.linked) {
+                setVortexNotice([text('Connect your Vortex account to chat here. You can read along without it.'), noticeButton('Connect Vortex', reconnectVortex, true)], { hideComposer: true });
+                return;
+            }
+            if (!info) return;
+            if (!info.bridge?.configured) {
+                setVortexNotice([text('Vortex chat isn’t connected on this server yet.')], { hideComposer: true });
+                return;
+            }
+            const memberError = info.memberError;
+            if (memberError && ['VORTEX_RECONNECT', 'VORTEX_NOT_LINKED'].includes(memberError.code)) {
+                setVortexNotice([text(memberError.error), noticeButton('Reconnect Vortex', reconnectVortex, true)], { hideComposer: true });
+                return;
+            }
+            const member = info.member;
+            if (!member) {
+                setVortexNotice([text(memberError?.error || 'Couldn’t check your Vortex status. You can still try sending.')]);
+                return;
+            }
+            if (member.standing.timedOut) {
+                setVortexNotice([text(`You’re timed out on Vortex ${formatUntil(member.standing.timeoutUntil)}.`)], { hideComposer: true });
+                return;
+            }
+            if (member.standing.muted) {
+                setVortexNotice([text(`You’re muted on Vortex ${formatUntil(member.standing.mutedUntil)}.`)], { hideComposer: true });
+                return;
+            }
+            if (!member.rules.accepted) {
+                setVortexNotice([text('Read and accept the channel rules before your first message.'), noticeButton('Read the rules', openVortexRules, true)], { hideComposer: true });
+                return;
+            }
+            if (!member.canSend) {
+                setVortexNotice([text('You can read this channel, but you don’t have permission to send messages here.')], { hideComposer: true });
+                return;
+            }
+            setVortexNotice(null);
+            if (member.slowmodeSeconds) {
+                const help = document.querySelector('.composer-help');
+                if (help && !help.querySelector('.slowmode-note')) {
+                    help.append(el('span', 'slowmode-note', ` · Slowmode: one message every ${member.slowmodeSeconds}s`));
+                }
+            }
+        }
+
+        async function refreshVortexChannel() {
+            if (vortexRefreshing) return vortexRefreshing;
+            vortexRefreshing = (async () => {
+                try {
+                    appState.vortexChannel = await request('/api/vortex/channel');
+                } catch {
+                    appState.vortexChannel = null;
+                } finally {
+                    vortexRefreshing = null;
+                }
+                renderVortexState();
+            })();
+            return vortexRefreshing;
+        }
+
+        async function openVortexRules() {
+            const dialog = document.getElementById('vortex-rules-dialog');
+            const list = document.getElementById('vortex-rules-list');
+            const accept = document.getElementById('vortex-rules-accept');
+            document.getElementById('vortex-rules-error').textContent = '';
+            if (!dialog.open) dialog.showModal();
+            list.replaceChildren(el('li', 'vortex-rules-loading', 'Loading rules…'));
+            if (!appState.vortex?.linked) {
+                list.replaceChildren(el('li', '', 'Connect your Vortex account to see and accept the rules.'));
+                accept.hidden = true;
+                return;
+            }
+            await refreshVortexChannel();
+            const member = appState.vortexChannel?.member;
+            list.replaceChildren();
+            if (!member) {
+                list.append(el('li', '', appState.vortexChannel?.memberError?.error || 'Couldn’t load the rules right now.'));
+                accept.hidden = true;
+                return;
+            }
+            for (const rule of member.rules.items) {
+                const item = el('li', 'vortex-rule');
+                item.append(el('strong', '', rule.title));
+                if (rule.description) item.append(el('p', '', rule.description));
+                for (const link of rule.links || []) {
+                    const anchor = el('a', '', link.label);
+                    anchor.href = link.url;
+                    anchor.target = '_blank';
+                    anchor.rel = 'noopener noreferrer';
+                    item.append(anchor);
+                }
+                list.append(item);
+            }
+            if (!member.rules.items.length) list.append(el('li', '', 'This channel follows the Vortex Community Guidelines.'));
+            accept.hidden = member.rules.accepted;
+            document.getElementById('vortex-rules-close').textContent = member.rules.accepted ? 'Close' : 'Not now';
+        }
+
+        document.getElementById('vortex-rules-open').addEventListener('click', openVortexRules);
+        document.getElementById('vortex-rules-accept').addEventListener('click', async () => {
+            const button = document.getElementById('vortex-rules-accept');
+            button.disabled = true;
+            try {
+                await request('/api/vortex/rules/accept', { method: 'POST', body: '{}' });
+                document.getElementById('vortex-rules-dialog').close();
+                await refreshVortexChannel();
+                showToast('Thanks! You can chat in #vortex-global now.');
+                messageInput.focus();
+            } catch (error) {
+                document.getElementById('vortex-rules-error').textContent = error.message;
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        // Vortex formatting -> DOM nodes (never innerHTML): **bold**, *italic*,
+        // __underline__, ~~strike~~, `code`, ```blocks```, :emotes:, @mentions.
+        function appendFormatted(target, content, emotes = {}) {
+            const text = String(content || '');
+            const blocks = text.split(/```([\s\S]*?)```/g);
+            blocks.forEach((part, index) => {
+                if (index % 2 === 1) {
+                    const pre = el('pre', 'vortex-code-block');
+                    pre.append(el('code', '', part.replace(/^\w*\n/, '')));
+                    target.append(pre);
+                    return;
+                }
+                appendInline(target, part, emotes);
+            });
+        }
+        function appendInline(target, text, emotes) {
+            const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|:[A-Za-z0-9_]+:|(?<![A-Za-z0-9_.-])@[A-Za-z0-9_.:-]+)/g;
+            let last = 0;
+            for (const match of text.matchAll(pattern)) {
+                if (match.index > last) target.append(text.slice(last, match.index));
+                const token = match[0];
+                let node;
+                if (token.startsWith('`')) node = el('code', 'vortex-inline-code', token.slice(1, -1));
+                else if (token.startsWith('**')) { node = el('strong'); appendInline(node, token.slice(2, -2), emotes); }
+                else if (token.startsWith('__')) { node = el('u'); appendInline(node, token.slice(2, -2), emotes); }
+                else if (token.startsWith('~~')) { node = el('s'); appendInline(node, token.slice(2, -2), emotes); }
+                else if (token.startsWith('*')) { node = el('em'); appendInline(node, token.slice(1, -1), emotes); }
+                else if (token.startsWith(':')) {
+                    const src = emotes[token.slice(1, -1)];
+                    if (src) {
+                        node = el('img', 'vortex-emote');
+                        node.src = src;
+                        node.alt = token;
+                        node.title = token;
+                        node.loading = 'lazy';
+                    } else node = document.createTextNode(token);
+                } else {
+                    node = el('span', 'message-mention', token);
+                    if (appState.user && token.slice(1).toLowerCase() === appState.user.name.toLowerCase()) node.classList.add('is-self');
+                }
+                target.append(node);
+                last = match.index + token.length;
+            }
+            if (last < text.length) target.append(text.slice(last));
+        }
+
+        function decorateVortexMessage(message, row, content, text) {
+            const author = message.vortexAuthor;
+            if (!author) return;
+            const linked = Boolean(author.linkedUsername);
+            const avatar = row._avatarEl || row.querySelector(':scope > .avatar');
+            const name = content.querySelector('.message-author');
+            if (!linked && message.kind !== 'system') {
+                if (avatar) {
+                    setAvatar(avatar, author.username, author.avatar || null);
+                    for (const attribute of ['data-profile', 'role', 'tabindex', 'aria-label']) avatar.removeAttribute(attribute);
+                }
+                if (name) {
+                    name.textContent = author.username;
+                    for (const attribute of ['data-profile', 'role', 'tabindex', 'aria-label']) name.removeAttribute(attribute);
+                    if (author.color) name.style.color = author.color;
+                    name.title = `${author.username} on ${message.vortexSource === 'discord' ? 'Discord' : 'Vortex'}`;
+                }
+                content.querySelector('.message-role-badge')?.remove();
+            }
+            const meta = content.querySelector('.message-meta');
+            if (meta && message.kind !== 'system') {
+                const anchor = meta.querySelector('.message-time');
+                if (message.vortexGuild?.tag) {
+                    const tag = el('button', 'vortex-guild-tag');
+                    tag.type = 'button';
+                    if (message.vortexGuild.icon) {
+                        const icon = el('img');
+                        icon.src = message.vortexGuild.icon;
+                        icon.alt = '';
+                        tag.append(icon);
+                    }
+                    tag.append(message.vortexGuild.tag);
+                    tag.title = message.vortexGuild.name || message.vortexGuild.tag;
+                    tag.setAttribute('aria-label', `From ${message.vortexGuild.name || message.vortexGuild.tag}. Show guild`);
+                    tag.addEventListener('click', event => {
+                        event.stopPropagation();
+                        openGuildCard(message.vortexGuild.id);
+                    });
+                    meta.insertBefore(tag, anchor);
+                }
+                const source = el('span', `vortex-source source-${message.vortexSource || 'vortex'}`, message.vortexSource === 'discord' ? 'Discord' : 'Vortex');
+                meta.insertBefore(source, anchor);
+            }
+            if (!message.deleted && message.content && message.content.trim()) {
+                text.replaceChildren();
+                appendFormatted(text, message.content, message.vortexEmotes || {});
+            } else if (!message.deleted && !message.content.trim()) {
+                text.hidden = true;
+            }
+            if (!message.deleted) {
+                for (const url of message.vortexAttachments || []) {
+                    const image = el('img', 'message-image');
+                    image.src = url;
+                    image.alt = `Image from ${author.username}`;
+                    image.loading = 'lazy';
+                    image.referrerPolicy = 'no-referrer';
+                    image.addEventListener('error', () => image.remove(), { once: true });
+                    content.append(image);
+                }
+                if (message.vortexGif?.url) {
+                    const gif = el('img', 'message-image vortex-gif');
+                    gif.src = message.vortexGif.url;
+                    gif.alt = `GIF from ${author.username}`;
+                    gif.loading = 'lazy';
+                    gif.referrerPolicy = 'no-referrer';
+                    gif.addEventListener('error', () => gif.remove(), { once: true });
+                    content.append(gif);
+                }
+            }
+        }
+
+        async function openGuildCard(guildId) {
+            if (!guildId) return;
+            const dialog = document.getElementById('guild-card-dialog');
+            const box = document.getElementById('guild-card-content');
+            box.replaceChildren(el('div', 'guild-card-loading', 'Loading…'));
+            if (!dialog.open) dialog.showModal();
+            try {
+                const { guild } = await request(`/api/vortex/guild-card/${encodeURIComponent(guildId)}`);
+                const valid = color => /^#[0-9a-f]{6}$/i.test(color || '') ? color : null;
+                const banner = el('div', 'guild-card-banner');
+                const from = valid(guild.themeColor) || '#8b7cf6';
+                banner.style.background = `linear-gradient(135deg, ${from}, ${valid(guild.themeColorSecondary) || '#131316'})`;
+                const logo = el('div', 'guild-card-logo');
+                if (guild.logo) {
+                    const image = el('img');
+                    image.src = guild.logo;
+                    image.alt = '';
+                    logo.append(image);
+                } else logo.textContent = (guild.name || '?').slice(0, 1).toUpperCase();
+                const body = el('div', 'guild-card-body');
+                const title = el('div', 'guild-card-title');
+                title.append(el('strong', '', guild.name));
+                if (guild.tag) title.append(el('span', 'vortex-guild-tag static', guild.tag));
+                if (guild.official) title.append(el('span', 'vortex-source', 'Official'));
+                body.append(title, el('div', 'guild-card-stats', `${(guild.members || 0).toLocaleString()} members · ${(guild.online || 0).toLocaleString()} online`));
+                if (guild.description) body.append(el('p', 'guild-card-description', guild.description));
+                const close = el('button', 'btn', 'Close');
+                close.type = 'button';
+                close.addEventListener('click', () => dialog.close());
+                const actions = el('div', 'announcement-buttons');
+                actions.append(close);
+                body.append(actions);
+                box.replaceChildren(banner, logo, body);
+            } catch (error) {
+                box.replaceChildren(el('div', 'guild-card-loading', error.message));
+            }
+        }
+        document.getElementById('guild-card-dialog').addEventListener('click', event => {
+            if (event.target === event.currentTarget) event.currentTarget.close();
         });
 
         // ---- Developer panel tabs ---------------------------------------------
