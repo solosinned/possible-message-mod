@@ -1438,26 +1438,28 @@
         .plus-note { margin: 0; color: var(--muted); font-size: var(--t-md); line-height: 1.5; }
         .plus-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
         .plus-row-main { min-width: 0; flex: 1; }
-        .plus-row-title { overflow: hidden; color: var(--fg); font-size: var(--t-md); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-        .plus-row-sub { color: var(--fg-3); font-size: var(--t-sm); }
-        .plus-list { display: grid; gap: 6px; }
+        .plus-row-title { display: block; overflow: hidden; color: var(--fg); font-size: var(--t-md); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+        .plus-row-sub { display: block; color: var(--fg-3); font-size: var(--t-sm); }
+        .plus-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
         .plus-empty { padding: 14px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); color: var(--fg-3); font-size: var(--t-md); text-align: center; }
         .plus-section-title { margin: 4px 0 0; color: var(--fg-2); font-size: var(--t-sm); font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
         .plus-copy-field { display: flex; gap: 8px; }
-        .plus-copy-field input { flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--t-sm) !important; }
+        .plus-copy-field input { flex: 1; min-width: 0; min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); outline: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--t-sm) !important; }
         .plus-stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
         .plus-stat { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); }
         .plus-stat strong { display: block; color: var(--fg); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
         .plus-stat span { color: var(--fg-3); font-size: var(--t-sm); }
 
         /* Daily reward */
-        .daily-track { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+        .daily-track { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
         .daily-day { display: grid; place-items: center; gap: 2px; padding: 10px 0 8px; border: 1px solid var(--line); border-radius: var(--r-md); color: var(--fg-3); background: var(--sunken); font-size: var(--t-xs); }
         .daily-day strong { color: var(--fg-2); font-size: var(--t-md); font-variant-numeric: tabular-nums; }
         .daily-day.is-done { border-color: var(--accent-line); color: var(--accent-text); background: var(--accent-soft); }
         .daily-day.is-done strong { color: var(--accent-text); }
         .daily-day.is-next { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-        .daily-claim { justify-self: start; }
+        .daily-claim { display: inline-flex; align-items: center; justify-self: start; gap: 8px; min-height: 38px; padding: 0 18px; border: 0; border-radius: var(--r-md); color: var(--accent-fg); background: var(--accent); font-size: var(--t-md); font-weight: 600; }
+        .daily-claim:hover:not(:disabled) { background: var(--accent-hover); }
+        .daily-claim::before { width: 15px; height: 15px; }
         .daily-burst { animation: daily-pop .5s var(--ease) both; }
         @keyframes daily-pop { 0% { transform: scale(.94); } 55% { transform: scale(1.03); } 100% { transform: none; } }
 
@@ -1618,10 +1620,10 @@
         .status-pill.is-on { color: #0c2a1c; background: var(--success); }
         .session-current { color: var(--success); font-size: var(--t-xs); font-weight: 600; }
         .plus-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-        .plus-actions button, .plus-row button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-md); font-weight: 500; white-space: nowrap; }
-        .plus-actions button:hover:not(:disabled), .plus-row button:hover:not(:disabled) { border-color: var(--fg-3); background: var(--selected); }
-        .plus-actions button.primary { border-color: transparent; color: var(--accent-fg); background: var(--accent); font-weight: 600; }
-        .plus-actions button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+        .plus-actions button, .plus-row button, .plus-copy-field > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-md); font-weight: 500; white-space: nowrap; }
+        .plus-actions button:hover:not(:disabled), .plus-row button:hover:not(:disabled), .plus-copy-field > button:hover:not(:disabled) { border-color: var(--fg-3); background: var(--selected); }
+        .plus-actions button.primary, .plus-copy-field > button.primary { border-color: transparent; color: var(--accent-fg); background: var(--accent); font-weight: 600; }
+        .plus-actions button.primary:hover:not(:disabled), .plus-copy-field > button.primary:hover:not(:disabled) { background: var(--accent-hover); }
         .plus-actions button.danger, .plus-row button.danger { border-color: rgb(240 106 106 / .35); color: var(--danger); }
         .plus-error { min-height: 0; margin: 0; color: var(--danger); font-size: var(--t-md); }
         .plus-error:empty { display: none; }
@@ -1648,6 +1650,12 @@
         .emoji-admin-item button:hover { color: var(--danger); background: var(--danger-soft); }
         .role-editor-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
         .role-editor-row input[type="color"] { width: 36px; height: 34px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); }
+        .role-editor-rows { display: grid; gap: 8px; }
+        .role-editor-remove { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-sm); color: var(--fg-3); background: transparent; }
+        .role-editor-remove:hover { color: var(--danger); background: var(--selected); }
+        .role-editor-remove::before { width: 14px; height: 14px; }
+        .emoji-admin-grid > p { grid-column: 1 / -1; margin: 0; }
+        @media (max-width: 480px) { #poll-open, #event-open, #gallery-open { display: none !important; } }
         .role-editor-row label { display: flex; align-items: center; gap: 6px; color: var(--fg-2); font-size: var(--t-sm); white-space: nowrap; }
 
         /* Connection status */
@@ -10070,7 +10078,7 @@
             if (channel?.group) {
                 document.querySelector('.topbar-hash').textContent = '';
                 document.querySelector('.topbar-hash').dataset.icon = 'users';
-                document.getElementById('channel-topic').textContent = channel.members.map(displayName).join(', ');
+                document.getElementById('channel-topic').textContent = channel.customName ? channel.members.map(displayName).join(', ') : `Group DM · ${channel.members.length} people`;
                 document.getElementById('welcome-title').textContent = channel.name;
                 messageInput.placeholder = `Message ${channel.name}`;
             } else {
@@ -10527,7 +10535,7 @@
             // Interest roles
             const rolesCard = el('section', 'settings-card');
             rolesCard.append(el('h3', '', 'Interest roles'), el('p', 'analytics-note', 'Members pick these. Mentionable roles can be pinged with @id.'));
-            const rows = el('div');
+            const rows = el('div', 'role-editor-rows');
             const addRow = role => {
                 const row = el('div', 'role-editor-row');
                 const name = el('input', 'field');
@@ -10544,11 +10552,13 @@
                 mentionInput.type = 'checkbox';
                 mentionInput.checked = role?.mentionable !== false;
                 mention.append(mentionInput, el('span', '', 'Pingable'));
-                const remove = el('button', '', 'Remove');
+                const remove = el('button', 'role-editor-remove');
                 remove.type = 'button';
+                remove.dataset.icon = 'x';
+                remove.setAttribute('aria-label', `Remove ${role?.name || 'this role'}`);
                 remove.addEventListener('click', () => row.remove());
                 row._read = () => ({ ...(role?.id ? { id: role.id } : {}), name: name.value.trim(), color: color.value, mentionable: mentionInput.checked });
-                row.append(name, color, mention, remove);
+                row.append(color, name, mention, remove);
                 rows.append(row);
             };
             plusState.roles.forEach(addRow);
