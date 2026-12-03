@@ -740,10 +740,11 @@ function youtubeId(value) {
     if (/^[A-Za-z0-9_-]{11}$/.test(text)) return text;
     let url;
     try {
-        url = new URL(text);
+        url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`);
     } catch {
         return null;
     }
+    if (!['http:', 'https:'].includes(url.protocol)) return null;
     const host = url.hostname.replace(/^(www|m|music)\./, '');
     let id = null;
     if (host === 'youtu.be') id = url.pathname.slice(1).split('/')[0];
