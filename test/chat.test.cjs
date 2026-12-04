@@ -329,7 +329,7 @@ test('serves the chat app with security headers and no external chat integration
     assert.match(page, /profile-rank-label/);
     assert.doesNotMatch(page, /Upload your own avatar decoration/);
     assert.match(page, /prefers-reduced-motion: reduce/);
-    assert.doesNotMatch(page, /https?:\/\/(?!www\.w3\.org\/2000\/svg)/);
+    assert.doesNotMatch(page, /https?:\/\/(?!www\.w3\.org\/2000\/svg|www\.youtube-nocookie\.com['/])/);
 });
 
 test('loads every Supabase row in pages despite row caps and statement timeouts', async () => {
@@ -1898,7 +1898,8 @@ test('persists channel and DM history and secures private channels, reports, blo
     assert.equal((await api(base, moderator.cookie, '/api/events', 'POST', eventBody)).status, 201);
 
     for (let index = 0; index < 52; index += 1) {
-        state.sessions.get(alice.cookie.slice('chat_session='.length)).lastMessageAt = 0;
+        [...state.sessions.values()].find(session => session.userId === 'featurealice').lastMessageAt = 0;
+        state.spamTracker.clear();
         const response = await api(base, alice.cookie, '/api/messages', 'POST', {
             channel: 'general',
             content: `History item ${index + 1}`
@@ -1939,7 +1940,7 @@ test('persists channel and DM history and secures private channels, reports, blo
         channel: channel.id
     })).status, 403);
 
-    state.sessions.get(alice.cookie.slice('chat_session='.length)).lastMessageAt = 0;
+    [...state.sessions.values()].find(session => session.userId === 'featurealice').lastMessageAt = 0;
     const posted = await api(base, alice.cookie, '/api/messages', 'POST', {
         channel: channel.id,
         content: 'Planning with @FeatureBob'

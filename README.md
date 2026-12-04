@@ -43,7 +43,7 @@ To create the `solosinned` developer account automatically when the account stor
 
 Railway containers do not keep files between deployments unless the service has a persistent volume. In the Railway service settings, add a volume and mount it at `/data`. Orbit automatically saves `users.json` in the mounted volume using Railway's `RAILWAY_VOLUME_MOUNT_PATH`. You can instead set `USER_STORE_PATH` to an absolute file path inside your mounted volume.
 
-The latest 200 channel messages and direct-message history per conversation are saved in `users.json.messages.json` beside the account store. On Railway, keep this file on the same `/data` volume as the account file. The chat can load older messages from the channel history control. Active login sessions, typing indicators, and voice rooms are temporary and reset when the server restarts.
+The latest 200 channel messages and direct-message history per conversation are saved in `users.json.messages.json` beside the account store. On Railway, keep this file on the same `/data` volume as the account file. The chat can load older messages from the channel history control. Sign-ins are saved too (as `session:*` rows in Supabase, or `users.json.sessions.json` beside the account store), so a restart or deploy doesn't sign anyone out. Only a hash of each sign-in token is stored. Typing indicators and voice rooms are temporary and reset when the server restarts.
 
 ## Community features
 
@@ -54,6 +54,15 @@ The latest 200 channel messages and direct-message history per conversation are 
 - **Messaging:** voice messages (up to 2 minutes), scheduled messages, DM read receipts (shown only when both people allow them), and per-channel notification levels.
 - **Appearance:** an accent color, compact mode, and text size, saved per device.
 - **Owner and developer tools** (Developer tools panel): analytics, ban appeals (banned members appeal from the sign-in screen after entering their password), maintenance mode with an optional read-only chat, question of the day, birthday settings, scheduled and expiring announcements, and a developer-only backup download without passwords or Vortex tokens.
+- **Invites:** every member gets an invite link. When someone joins with it and sends 3 messages, the inviter gets 100 XP and counts toward the Recruiter and Ambassador badges.
+- **Rewards:** a daily reward (25 XP, growing to 50 over six days in a row), 15 achievement badges shown on profiles, and an XP shop with name colors, avatar rings and a name shimmer. Spending XP never lowers your level.
+- **Interest roles:** members pick roles like Gamers or Artists in **Interest roles**, and `@gamers` pings everyone in that role. Owners edit the list in Developer tools → Community.
+- **Group DMs:** 3–10 people, started from the **+** next to Direct messages. Anyone in the group can add people, rename it or leave.
+- **Chat:** `**bold**`, `*italic*`, `__underline__`, `~~strike~~`, `` `code` ``, ```` ```blocks``` ````, and `||spoilers||` everywhere. Links get previews, and **Copy link** on a message makes a link that jumps straight to it. Admins upload custom `:emoji:` and stickers.
+- **#forum:** posts with a title and up to 3 tags, filterable by tag, with replies in each post's thread.
+- **Media and watch together:** the grid button shows every image and sticker shared in a channel. The TV button starts a synced YouTube watch party for everyone in the channel.
+- **Safety:** auto-moderation (blocked words, holding back links from accounts under 24 hours old, and a spam auto-mute) in Developer tools → Safety, plus an audit log of staff actions. Members can turn on two-factor sign-in with an authenticator app, see where they're signed in, and sign out other devices.
+- **Live and installable:** chat updates arrive instantly over a live connection, with polling as a fallback. Orbit can be installed as an app and sends push notifications for DMs and mentions.
 
 Community data (settings, appeals, scheduled items and analytics) is stored as `extra:*` rows in Supabase, or in `users.json.extras.json` beside the local account store. Analytics only count activity from when this feature was deployed.
 
@@ -85,6 +94,8 @@ Setup:
 | `SUPABASE_IMPORT_JSON` | `false` | Import local JSON data into Supabase on the first startup only |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving the site over HTTPS |
 | `VOICE_ICE_SERVERS` | Cloudflare STUN | Optional JSON array of WebRTC ICE server objects; configure TURN credentials as deployment secrets for networks that need a relay |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | generated | Optional Web Push keys. If unset, Orbit generates a pair once and stores it with the community data, so push keeps working across deploys |
+| `VAPID_SUBJECT` | `https://esakura.lol` | Contact URL or `mailto:` sent to push services |
 
 For example, set `VOICE_ICE_SERVERS` to a JSON value like `[{"urls":"turn:turn.example.com:3478","username":"...","credential":"..."}]` using your TURN provider's values. Keep relay credentials in deployment secrets, not in source control, and prefer short-lived credentials because signed-in clients receive the ICE configuration.
 

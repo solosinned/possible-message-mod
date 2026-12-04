@@ -1,0 +1,580 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const { createChatState, createChatServer } = require('../bot.js');
+const plus = require('../orbit-plus.js');
+const features = require('../features.js');
+
+const PASSWORD = 'safe-password-123';
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function startServer(t, setup = () => {}) {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-plus-'));
+    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    const state = createChatState();
+    setup(state);
+    const server = await createChatServer({
+        host: '127.0.0.1', port: 0, userStorePath: path.join(directory, 'users.json'), state, supabaseClients: null
+    });
+    t.after(() => new Promise(resolve => server.close(() => resolve())));
+    return { baseUrl: `http://127.0.0.1:${server.address().port}`, state };
+}
+
+function client(baseUrl, cookie = null) {
+    const call = async (method, url, body, headers = {}) => {
+        const response = await fetch(`${baseUrl}${url}`, {
+            method,
+            headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...headers },
+            body: body === undefined ? undefined : JSON.stringify(body)
+        });
+        const text = await response.text();
+        let json = null;
+        try { json = text ? JSON.parse(text) : null; } catch { json = text; }
+        return { status: response.status, json, headers: response.headers };
+    };
+    return {
+        cookie,
+        get: url => call('GET', url),
+        post: (url, body = {}) => call('POST', url, body),
+        put: (url, body = {}) => call('PUT', url, body),
+        del: url => call('DELETE', url)
+    };
+}
+
+async function join(baseUrl, username, extra = {}) {
+    const response = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email: `${username.toLowerCase()}@example.com`, password: PASSWORD, ...extra })
+    });
+    assert.equal(response.status, 201, `register ${username}`);
+    return client(baseUrl, response.headers.get('set-cookie').split(';')[0]);
+}
+
+async function say(api, channel, content, extra = {}) {
+    await sleep(320);
+    return api.post('/api/messages', { channel, content, ...extra });
+}
+
+// Accounts made in tests are brand new, which trips the new-account link rule.
+function age(state, username, hours = 48) {
+    state.accounts.get(username).createdAt = new Date(Date.now() - hours * 3600000).toISOString();
+}
+
+test('invite links credit the inviter once the new member has talked', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const invite = await alice.get('/api/invites');
+    assert.equal(invite.status, 200);
+    assert.match(invite.json.code, /^[a-f0-9]{10}$/);
+    assert.equal(invite.json.path, `/?invite=${invite.json.code}`);
+
+    const bob = await join(baseUrl, 'Bob', { invite: invite.json.code });
+    assert.equal(state.accounts.get('bob').invitedBy, 'alice');
+    const xpBefore = state.accounts.get('alice').xp || 0;
+    await say(bob, 'general', 'one');
+    await say(bob, 'general', 'two');
+    assert.equal(state.accounts.get('alice').invitesCount, 0, 'not credited before the third message');
+    await say(bob, 'general', 'three');
+    assert.equal(state.accounts.get('alice').invitesCount, 1);
+    assert.equal(state.accounts.get('alice').xp, xpBefore + plus.INVITE_XP);
+    assert.ok(state.accounts.get('alice').achievements.recruiter, 'Recruiter badge unlocked');
+    await say(bob, 'general', 'four');
+    assert.equal(state.accounts.get('alice').invitesCount, 1, 'credited only once');
+
+    const joined = await alice.get('/api/invites');
+    assert.deepEqual(joined.json.joined.map(item => item.username), ['Bob']);
+    const profile = await bob.get('/api/profile/alice');
+    assert.ok(profile.json.profile.achievements.some(item => item.id === 'recruiter'));
+
+    const nobody = await join(baseUrl, 'Carol', { invite: 'zzzzzzzzzz' });
+    assert.ok(nobody, 'an unknown invite code does not block sign-up');
+    assert.equal(state.accounts.get('carol').invitedBy, null);
+});
+
+test('daily reward, achievements and the XP shop', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const first = await say(alice, 'general', 'hello');
+    assert.ok(first.json.achievements.some(item => item.id === 'first-words'));
+
+    const claim = await alice.post('/api/daily');
+    assert.equal(claim.status, 200);
+    assert.equal(claim.json.reward, 25);
+    assert.equal(claim.json.streak, 1);
+    assert.equal(claim.json.daily.available, false);
+    assert.equal((await alice.post('/api/daily')).status, 409);
+
+    const account = state.accounts.get('alice');
+    account.daily.lastDay = features.previousDayKey(features.dayKey(Date.now(), 'UTC'));
+    const second = await alice.post('/api/daily');
+    assert.equal(second.json.streak, 2);
+    assert.equal(second.json.reward, 30);
+
+    const tooPoor = await alice.post('/api/shop/buy', { item: 'ring-neon' });
+    assert.equal(tooPoor.status, 400);
+    account.xp = 2000;
+    const bought = await alice.post('/api/shop/buy', { item: 'name-rose' });
+    assert.equal(bought.status, 200);
+    assert.equal(bought.json.balance, 2000 - 300);
+    assert.equal(bought.json.equipped.nameColor, 'name-rose');
+    assert.ok(bought.json.achievements.some(item => item.id === 'collector'));
+    assert.equal((await alice.post('/api/shop/buy', { item: 'name-rose' })).status, 409);
+    assert.equal(features.levelForXp(account.xp), features.levelForXp(2000), 'spending does not lower your level');
+
+    assert.equal((await alice.post('/api/shop/equip', { slot: 'ring', item: 'ring-frost' })).status, 400, 'must own it');
+    assert.equal((await alice.post('/api/shop/equip', { slot: 'nameColor', item: null })).json.equipped.nameColor, undefined);
+    await alice.post('/api/shop/equip', { slot: 'nameColor', item: 'name-rose' });
+    const users = await alice.get('/api/users');
+    assert.equal(users.json.users[0].equipped.nameColor, 'name-rose');
+    assert.equal(users.json.users[0].achievements, undefined, 'directory stays small');
+});
+
+test('interest roles can be @mentioned and managed by owners', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'solosinned');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    const roles = await bob.get('/api/roles');
+    assert.deepEqual(roles.json.roles.map(role => role.id), ['gamers', 'artists', 'music', 'coders']);
+    assert.equal((await bob.put('/api/roles/me', { roles: ['gamers', 'nope'] })).status, 400);
+    assert.equal((await bob.put('/api/roles/me', { roles: ['gamers'] })).status, 200);
+
+    await say(alice, 'general', 'anyone up for a match @gamers?');
+    const unread = await bob.get('/api/unread');
+    assert.equal(unread.json.channels.find(channel => channel.id === 'general').mentions, 1);
+
+    assert.equal((await alice.put('/api/community/roles', { roles: [] })).status, 403);
+    const clash = await dev.put('/api/community/roles', { roles: [{ name: 'alice' }] });
+    assert.equal(clash.status, 400, 'role names cannot shadow a username');
+    const saved = await dev.put('/api/community/roles', { roles: [{ name: 'Gamers', color: '#112233' }, { name: 'Night owls' }] });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.json.roles.map(role => role.id), ['gamers', 'night-owls']);
+    assert.equal(state.extras.audit.items.at(-1).action, 'roles.update');
+});
+
+test('group DMs are private to their members and capped at ten people', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    const carol = await join(baseUrl, 'Carol');
+    const dave = await join(baseUrl, 'Dave');
+    assert.equal((await alice.post('/api/groups', { members: ['Bob'] })).status, 400, 'two people is a DM');
+    const created = await alice.post('/api/groups', { members: ['Bob', 'Carol'] });
+    assert.equal(created.status, 201);
+    const group = created.json.channel;
+    assert.equal(group.group, true);
+    assert.deepEqual(group.members, ['Alice', 'Bob', 'Carol']);
+    assert.equal(group.name, 'Alice, Bob, Carol');
+    assert.equal(group.canInvite, false);
+
+    assert.equal((await say(bob, group.id, 'hi group')).status, 201);
+    assert.equal((await dave.get(`/api/messages?channel=${group.id}`)).status, 404);
+    assert.ok((await bob.get('/api/channels')).json.channels.some(channel => channel.id === group.id));
+
+    const added = await bob.post(`/api/groups/${group.id}/members`, { username: 'Dave' });
+    assert.equal(added.status, 200);
+    assert.equal((await dave.get(`/api/messages?channel=${group.id}`)).status, 200);
+    const renamed = await carol.post(`/api/groups/${group.id}/rename`, { name: 'Weekend plans' });
+    assert.equal(renamed.json.channel.name, 'Weekend plans');
+    const left = await alice.post(`/api/groups/${group.id}/leave`);
+    assert.equal(left.json.channel, null);
+    assert.equal(state.privateChannels.get(group.id).owner, 'bob', 'ownership passes on');
+    assert.equal((await alice.get(`/api/messages?channel=${group.id}`)).status, 404);
+    assert.equal((await alice.post(`/api/channels/${group.id}/invite`)).status, 404);
+
+    for (let index = 0; index < 7; index += 1) await join(baseUrl, `Extra${index}`);
+    const big = await alice.post('/api/groups', { members: ['Bob', 'Carol', 'Dave', ...Array.from({ length: 7 }, (_, i) => `Extra${i}`)] });
+    assert.equal(big.status, 400);
+});
+
+test('two-factor sign-in, recovery codes and signed-in sessions', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const setup = await alice.post('/api/security/totp/setup');
+    assert.equal(setup.status, 200);
+    assert.match(setup.json.uri, /^otpauth:\/\/totp\/Orbit%3AAlice\?secret=/);
+    assert.match(setup.json.qr, /^data:image\/svg\+xml;base64,/);
+    const secret = setup.json.secret.replace(/\s/g, '');
+    assert.equal((await alice.post('/api/security/totp/enable', { code: '000000' })).status, 400);
+    const enabled = await alice.post('/api/security/totp/enable', { code: plus.totpCode(secret) });
+    assert.equal(enabled.status, 200);
+    assert.equal(enabled.json.recoveryCodes.length, 8);
+    assert.equal(state.accounts.get('alice').totp.secret, secret);
+    assert.equal((await alice.get('/api/profile/alice')).json.profile.totp, undefined, 'secret never leaves the server');
+
+    const login = async () => (await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1' },
+        body: JSON.stringify({ identifier: 'alice', password: PASSWORD })
+    }));
+    const first = await login();
+    const firstBody = await first.json();
+    assert.equal(first.headers.get('set-cookie'), null, 'no session before the second step');
+    assert.equal(firstBody.needsTotp, true);
+    const step = (token, code) => fetch(`${baseUrl}/api/auth/totp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1' },
+        body: JSON.stringify({ token, code })
+    });
+    assert.equal((await step(firstBody.totpToken, '123456')).status, 401);
+    // Enabling consumed the current step, so the next login needs a later code.
+    const nextCode = plus.totpCode(secret, Date.now() + 30000);
+    const ok = await step(firstBody.totpToken, nextCode);
+    assert.equal(ok.status, 200);
+    const phone = client(baseUrl, ok.headers.get('set-cookie').split(';')[0]);
+    assert.equal((await phone.get('/api/profile/me')).status, 200);
+    assert.equal((await step(firstBody.totpToken, nextCode)).status, 401, 'the token is single use');
+
+    const second = await (await login()).json();
+    assert.equal((await step(second.totpToken, nextCode)).status, 401, 'a used code cannot be replayed');
+    const recovery = await step(second.totpToken, enabled.json.recoveryCodes[0]);
+    assert.equal(recovery.status, 200);
+    assert.equal((await recovery.json()).recoveryCodesLeft, 7);
+
+    const sessions = await alice.get('/api/security/sessions');
+    assert.equal(sessions.json.sessions.length, 3);
+    assert.equal(sessions.json.sessions[0].current, true);
+    assert.ok(sessions.json.sessions.some(item => item.device === 'Safari on iOS'));
+    const other = sessions.json.sessions.find(item => !item.current);
+    assert.equal((await alice.del(`/api/security/sessions/${other.id}`)).status, 200);
+    const revoked = await alice.post('/api/security/sessions/revoke-others');
+    assert.equal(revoked.json.revoked, 1);
+    assert.equal((await phone.get('/api/profile/me')).status, 401);
+
+    assert.equal((await alice.post('/api/security/totp/disable', { code: 'bad' })).status, 400);
+    assert.equal((await alice.post('/api/security/totp/disable', { code: enabled.json.recoveryCodes[1] })).status, 200);
+    assert.equal(state.accounts.get('alice').totp, null);
+    const plain = await login();
+    assert.ok(plain.headers.get('set-cookie'), 'normal sign-in again');
+});
+
+test('TOTP matches the RFC 6238 test vector', () => {
+    const secret = plus.base32Encode(Buffer.from('12345678901234567890'));
+    assert.equal(plus.totpCode(secret, 59 * 1000), '287082');
+    assert.equal(plus.totpCode(secret, 1111111109 * 1000), '081804');
+    assert.equal(plus.verifyTotp(secret, '081804', 1111111109 * 1000), Math.floor(1111111109 / 30));
+    assert.equal(plus.verifyTotp(secret, '081804', 1111111109 * 1000, Math.floor(1111111109 / 30)), null);
+    assert.deepEqual(plus.base32Decode(secret), Buffer.from('12345678901234567890'));
+});
+
+test('auto-moderation blocks words, new-account links and spam, and logs it', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'solosinned');
+    const alice = await join(baseUrl, 'Alice');
+    assert.equal((await alice.get('/api/community/automod')).status, 403);
+    const saved = await dev.put('/api/community/automod', { blockedWords: ['Badword'], spamMessages: 3, spamWindowSeconds: 10 });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.json.automod.blockedWords, ['badword']);
+    assert.equal((await dev.put('/api/community/automod', { spamMessages: 1 })).status, 400);
+
+    const blocked = await say(alice, 'general', 'this has a BADWORD in it');
+    assert.equal(blocked.status, 400);
+    assert.equal(blocked.json.code, 'AUTOMOD');
+    assert.equal((await say(alice, 'general', 'badwordish is fine')).status, 201, 'whole words only');
+    assert.equal((await alice.post('/api/dms', { recipient: 'solosinned', content: 'badword' })).status, 400, 'DMs are checked too');
+
+    const link = await say(alice, 'general', 'see https://example.com');
+    assert.equal(link.status, 403);
+    age(state, 'alice');
+    assert.equal((await say(alice, 'general', 'see https://example.com')).status, 201);
+    assert.equal((await say(dev, 'general', 'staff can say badword')).status, 201, 'staff are exempt');
+
+    state.spamTracker.clear();
+    let last;
+    for (let index = 0; index < 4; index += 1) last = await say(alice, 'general', `spam ${index}`);
+    assert.equal(last.status, 429);
+    assert.ok(state.accounts.get('alice').muteUntil > Date.now());
+    assert.equal((await say(alice, 'general', 'still here?')).status, 403);
+    assert.ok(state.messages.get('general').some(message => message.kind === 'system' && /muted for 10 minutes/.test(message.content)));
+
+    const audit = await dev.get('/api/community/audit');
+    assert.equal(audit.status, 200);
+    const actions = audit.json.items.map(item => item.action);
+    assert.ok(actions.includes('automod.spam'));
+    assert.ok(actions.includes('automod.blocked-word'));
+    assert.ok(actions.includes('automod.update'));
+    assert.equal((await dev.get('/api/community/audit?action=automod.spam')).json.items.length, 1);
+});
+
+test('staff actions and moderator deletes land in the audit log', async t => {
+    const { baseUrl } = await startServer(t);
+    const dev = await join(baseUrl, 'solosinned');
+    const alice = await join(baseUrl, 'Alice');
+    const posted = await say(alice, 'general', 'delete me');
+    assert.equal((await dev.post('/api/admin/accounts/alice', { action: 'warn', reason: 'Be nice' })).status, 200);
+    assert.equal((await dev.del(`/api/messages/${posted.json.message.id}?channel=general`)).status, 200);
+    const audit = await dev.get('/api/community/audit');
+    const [deleted, warned] = audit.json.items;
+    assert.equal(deleted.action, 'message.delete');
+    assert.equal(deleted.target, 'Alice');
+    assert.match(deleted.details, /delete me/);
+    assert.equal(warned.action, 'member.warn');
+    assert.equal(warned.details, 'Be nice');
+});
+
+test('custom emoji and stickers are uploaded by staff and served as images', async t => {
+    const { baseUrl } = await startServer(t);
+    const dev = await join(baseUrl, 'solosinned');
+    const alice = await join(baseUrl, 'Alice');
+    assert.equal((await alice.post('/api/community/emoji', { name: 'wave', image: PNG })).status, 403);
+    assert.equal((await dev.post('/api/community/emoji', { name: 'Bad Name', image: PNG })).status, 400);
+    assert.equal((await dev.post('/api/community/emoji', { name: 'wave', image: 'data:image/png;base64,AAAA' })).status, 400);
+    const added = await dev.post('/api/community/emoji', { name: 'wave', image: PNG });
+    assert.equal(added.status, 201);
+    assert.match(added.json.emoji[0].url, /^\/emoji\/wave\?v=\d+$/);
+    assert.equal((await dev.post('/api/community/emoji', { name: 'wave', image: PNG })).status, 409);
+
+    const image = await fetch(`${baseUrl}/emoji/wave`);
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get('content-type'), 'image/png');
+    assert.equal((await fetch(`${baseUrl}/emoji/missing`)).status, 404);
+
+    const sticker = await dev.post('/api/community/stickers', { name: 'Party cat', image: PNG });
+    const stickerId = sticker.json.stickers[0].id;
+    const sent = await alice.post('/api/messages', { channel: 'general', content: '', sticker: stickerId });
+    assert.equal(sent.status, 201);
+    assert.deepEqual(sent.json.message.sticker, { id: stickerId, name: 'Party cat' });
+    assert.equal((await say(alice, 'general', '', { sticker: 999 })).status, 400);
+    const dm = await say(alice, 'general', '');
+    assert.equal(dm.status, 400, 'empty messages still fail');
+    assert.equal((await alice.post('/api/dms', { recipient: 'solosinned', content: '', sticker: stickerId })).status, 201);
+    assert.equal((await fetch(`${baseUrl}/stickers/${stickerId}`)).status, 200);
+    assert.equal((await dev.del('/api/community/emoji/wave')).status, 200);
+    assert.equal((await fetch(`${baseUrl}/emoji/wave`)).status, 404);
+});
+
+test('link previews only reach public addresses', async t => {
+    for (const address of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0',
+        '::1', '::', 'fe80::1', 'fd00::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '64:ff9b::a00:1', 'not-an-ip']) {
+        assert.equal(plus.isPrivateAddress(address), true, address);
+    }
+    for (const address of ['93.184.216.34', '8.8.8.8', '2606:4700::1111', '::ffff:8.8.8.8']) {
+        assert.equal(plus.isPrivateAddress(address), false, address);
+    }
+    const lookupLocal = async () => [{ address: '127.0.0.1', family: 4 }];
+    await assert.rejects(plus.fetchLinkPreview('http://sneaky.example/', { lookup: lookupLocal }), /Blocked/);
+    await assert.rejects(plus.fetchLinkPreview('http://localhost:3000/'), /Unsupported|Blocked/);
+    await assert.rejects(plus.fetchLinkPreview('http://user:pw@example.com/'), /Unsupported/);
+
+    // A real local server proves the fetch path refuses loopback even when asked directly.
+    const local = http.createServer((req, res) => res.end('<title>secret</title>'));
+    await new Promise(resolve => local.listen(0, '127.0.0.1', resolve));
+    t.after(() => local.close());
+    await assert.rejects(plus.fetchLinkPreview(`http://127.0.0.1:${local.address().port}/`));
+
+    const parsed = plus.parsePreview(`<html><head><meta property="og:title" content="Hello &amp; welcome">
+        <meta name="description" content="A page"><meta property="og:image" content="/cover.png">
+        <meta property="og:site_name" content="Example"></head></html>`, 'https://example.com/post');
+    assert.deepEqual(parsed, { url: 'https://example.com/post', title: 'Hello & welcome', description: 'A page', image: 'https://example.com/cover.png', site: 'Example' });
+    assert.equal(plus.parsePreview('<p>nothing</p>', 'https://example.com/'), null);
+
+    const calls = [];
+    const { baseUrl } = await startServer(t, state => {
+        state.linkPreviewFetcher = async url => {
+            calls.push(url);
+            return { url, title: 'Example', description: '', image: null, site: 'example.com' };
+        };
+    });
+    const alice = await join(baseUrl, 'Alice');
+    const preview = await alice.get(`/api/link-preview?url=${encodeURIComponent('https://example.com/a#frag')}`);
+    assert.equal(preview.status, 200);
+    assert.equal(preview.json.preview.title, 'Example');
+    await alice.get(`/api/link-preview?url=${encodeURIComponent('https://example.com/a')}`);
+    assert.deepEqual(calls, ['https://example.com/a'], 'cached and fragment-insensitive');
+    assert.equal((await alice.get('/api/link-preview?url=javascript:alert(1)')).status, 400);
+});
+
+test('forum posts need a title and known tags; media gallery lists images', async t => {
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    const channels = await alice.get('/api/channels');
+    assert.equal(channels.json.channels.find(channel => channel.id === 'forum').forum, true);
+    assert.equal((await say(alice, 'forum', 'no title')).status, 400);
+    assert.equal((await say(alice, 'forum', 'body', { forumPost: { title: 'Hi there', tags: ['made-up'] } })).status, 400);
+    const post = await say(alice, 'forum', 'What should we build next?', { forumPost: { title: 'Next project', tags: ['idea', 'discussion'] } });
+    assert.equal(post.status, 201);
+    assert.deepEqual(post.json.message.forum, { title: 'Next project', tags: ['idea', 'discussion'] });
+    const reply = await say(bob, 'forum', 'A game!', { replyToId: post.json.message.id });
+    assert.equal(reply.status, 201, 'replies do not need a title');
+    assert.equal(reply.json.message.forum, undefined);
+
+    await say(alice, 'general', 'look', { image: PNG });
+    await say(alice, 'general', 'text only');
+    const media = await bob.get('/api/media?channel=general');
+    assert.equal(media.status, 200);
+    assert.equal(media.json.items.length, 1);
+    assert.equal(media.json.items[0].image, PNG);
+    assert.equal((await bob.get('/api/media?channel=private-000000000000')).status, 404);
+});
+
+test('watch parties sync a YouTube video and only the host or staff can control them', async t => {
+    assert.equal(plus.youtubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10'), 'dQw4w9WgXcQ');
+    assert.equal(plus.youtubeId('https://youtu.be/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+    assert.equal(plus.youtubeId('https://youtube.com/shorts/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+    assert.equal(plus.youtubeId('https://evil.example/watch?v=dQw4w9WgXcQ'), null);
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    assert.equal((await alice.post('/api/watch', { channel: 'general', action: 'start', url: 'https://example.com' })).status, 400);
+    const started = await alice.post('/api/watch', { channel: 'general', action: 'start', url: 'https://youtu.be/dQw4w9WgXcQ' });
+    assert.equal(started.status, 200);
+    assert.equal(started.json.watch.videoId, 'dQw4w9WgXcQ');
+    assert.equal((await bob.post('/api/watch', { channel: 'general', action: 'pause' })).status, 403);
+    assert.equal((await bob.post('/api/watch', { channel: 'general', action: 'start', url: 'dQw4w9WgXcQ' })).status, 409);
+    const seek = await alice.post('/api/watch', { channel: 'general', action: 'seek', position: 42 });
+    assert.equal(seek.json.watch.position, 42);
+    const paused = await alice.post('/api/watch', { channel: 'general', action: 'pause' });
+    assert.equal(paused.json.watch.paused, true);
+    const seen = await bob.get('/api/watch?channel=general&viewing=1');
+    assert.equal(seen.json.watch.viewers, 2);
+    assert.ok(seen.json.watch.position >= 42 && seen.json.watch.position < 43);
+    assert.equal((await alice.post('/api/watch', { channel: 'vortex-global', action: 'start', url: 'dQw4w9WgXcQ' })).status, 400);
+    assert.equal((await alice.post('/api/watch', { channel: 'general', action: 'stop' })).json.watch, null);
+});
+
+test('live events stream message, DM and typing pings', async t => {
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    const controller = new AbortController();
+    t.after(() => controller.abort());
+    const response = await fetch(`${baseUrl}/api/live`, { headers: { Cookie: bob.cookie }, signal: controller.signal });
+    assert.equal(response.headers.get('content-type'), 'text/event-stream; charset=utf-8');
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const waitFor = async pattern => {
+        const deadline = Date.now() + 3000;
+        while (!pattern.test(buffer)) {
+            if (Date.now() > deadline) throw new Error(`Timed out waiting for ${pattern}: ${buffer}`);
+            const { value } = await reader.read();
+            buffer += decoder.decode(value, { stream: true });
+        }
+    };
+    await waitFor(/event: ready/);
+    await say(alice, 'general', 'ping');
+    await waitFor(/event: messages\ndata: {"channel":"general"}/);
+    await alice.post('/api/dms', { recipient: 'Bob', content: 'psst' });
+    await waitFor(/event: dm\ndata: {"from":"Alice"}/);
+    await alice.post('/api/typing', { channel: 'general', typing: true });
+    await waitFor(/event: typing\ndata: {"channel":"general"}/);
+    assert.equal((await fetch(`${baseUrl}/api/live`)).status, 401);
+});
+
+test('push notifications go to saved devices for DMs and mentions when Orbit is closed', async t => {
+    const sent = [];
+    const { baseUrl } = await startServer(t, state => {
+        state.pushSender = async (_state, subscription, payload) => sent.push({ endpoint: subscription.endpoint, payload });
+    });
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    assert.equal((await bob.get('/api/push/key')).json.publicKey, 'test-key');
+    const keys = { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) };
+    assert.equal((await bob.post('/api/push/subscribe', { subscription: { endpoint: 'https://127.0.0.1/push', keys } })).status, 400, 'only real push services');
+    assert.equal((await bob.post('/api/push/subscribe', { subscription: { endpoint: 'https://evil.example/push', keys } })).status, 400);
+    const ok = await bob.post('/api/push/subscribe', { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys } });
+    assert.equal(ok.json.devices, 1);
+
+    await alice.post('/api/dms', { recipient: 'Bob', content: 'are you around?' });
+    await say(alice, 'general', 'hey @bob look at this');
+    await say(alice, 'general', 'no mention here');
+    await sleep(20);
+    assert.equal(sent.length, 2);
+    assert.deepEqual(sent[0].payload, { title: 'Alice', body: 'are you around?', url: '/?dm=Alice', tag: 'dm-alice' });
+    assert.equal(sent[1].payload.title, 'Alice in #general');
+    assert.match(sent[1].payload.url, /^\/\?channel=general&message=\d+$/);
+
+    const controller = new AbortController();
+    const live = await fetch(`${baseUrl}/api/live`, { headers: { Cookie: bob.cookie }, signal: controller.signal });
+    assert.equal(live.status, 200);
+    await alice.post('/api/dms', { recipient: 'Bob', content: 'you are online now' });
+    await sleep(20);
+    assert.equal(sent.length, 2, 'no push while Orbit is open');
+    controller.abort();
+
+    await bob.post('/api/push/unsubscribe', {});
+    await sleep(320);
+    await alice.post('/api/dms', { recipient: 'Bob', content: 'one more' });
+    await sleep(20);
+    assert.equal(sent.length, 2);
+});
+
+test('installable app files are served and the page allows YouTube embeds', async t => {
+    const { baseUrl } = await startServer(t);
+    const manifest = await fetch(`${baseUrl}/manifest.webmanifest`);
+    assert.equal(manifest.status, 200);
+    const body = await manifest.json();
+    assert.equal(body.display, 'standalone');
+    assert.equal(body.icons.length, 3);
+    for (const icon of body.icons) assert.equal((await fetch(`${baseUrl}${icon.src}`)).headers.get('content-type'), 'image/png');
+    const worker = await fetch(`${baseUrl}/sw.js`);
+    assert.equal(worker.status, 200);
+    assert.match(worker.headers.get('content-type'), /javascript/);
+    assert.match(await worker.text(), /addEventListener\('push'/);
+    const page = await fetch(`${baseUrl}/`);
+    assert.match(page.headers.get('content-security-policy'), /frame-src https:\/\/www\.youtube-nocookie\.com/);
+});
+
+test('backups leave out 2FA secrets and push keys', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'solosinned');
+    state.accounts.get('solosinned').totp = { enabled: true, secret: 'SECRET', recoveryHashes: [] };
+    state.extras.plus.vapid = { publicKey: 'pub-key-value', privateKey: 'priv-key-value' };
+    const backup = await dev.get('/api/community/backup');
+    const text = JSON.stringify(backup.json);
+    assert.ok(!text.includes('SECRET'));
+    assert.ok(!text.includes('priv-key-value'));
+    assert.equal(backup.json.accounts[0].totpEnabled, true);
+});
+
+test('sign-ins survive a restart and a rank change, and are stored only as hashes', async t => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-sessions-'));
+    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    const userStorePath = path.join(directory, 'users.json');
+    const open = async () => {
+        const server = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
+        return { server, base: `http://127.0.0.1:${server.address().port}` };
+    };
+    const close = server => new Promise(resolve => server.close(resolve));
+    const register = async (base, username) => {
+        const response = await fetch(`${base}/api/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, email: `${username}@example.com`, password: PASSWORD })
+        });
+        assert.equal(response.status, 201);
+        return response.headers.get('set-cookie').split(';')[0];
+    };
+    const who = async (base, cookie) => (await (await fetch(`${base}/api/session`, { headers: { cookie } })).json()).user?.name || null;
+
+    let { server, base } = await open();
+    const developer = await register(base, 'solosinned');
+    const member = await register(base, 'memberone');
+    const other = await register(base, 'membertwo');
+    const change = await fetch(`${base}/api/admin/accounts/memberone`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: developer },
+        body: JSON.stringify({ action: 'role', role: 'moderator' })
+    });
+    assert.equal(change.status, 200);
+    assert.deepEqual([await who(base, developer), await who(base, member), await who(base, other)], ['solosinned', 'memberone', 'membertwo']);
+    await fetch(`${base}/api/auth/logout`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: other }, body: '{}' });
+    await close(server);
+
+    const saved = await fs.readFile(`${userStorePath}.sessions.json`, 'utf8');
+    for (const cookie of [developer, member, other]) assert.ok(!saved.includes(cookie.split('=')[1]), 'raw session tokens are never written');
+    assert.equal(Object.keys(JSON.parse(saved)).length, 2);
+
+    ({ server, base } = await open());
+    t.after(() => close(server));
+    assert.equal(await who(base, developer), 'solosinned');
+    assert.equal(await who(base, member), 'memberone');
+    assert.equal(await who(base, other), null, 'signing out stays signed out after a restart');
+    assert.equal(await who(base, 'chat_session=not-a-real-token'), null);
+});
