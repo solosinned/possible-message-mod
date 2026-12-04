@@ -220,7 +220,8 @@ function snapshotFromRows(rows) {
             : {},
         privateChannels: Array.isArray(legacy.privateChannels) ? [...legacy.privateChannels] : [],
         reports: Array.isArray(legacy.reports) ? [...legacy.reports] : [],
-        extras: {}
+        extras: {},
+        sessions: {}
     };
     const accounts = new Map(snapshot.accounts.map(account => [account.username.toLowerCase(), account]));
     const accountActivity = new Map();
@@ -258,6 +259,8 @@ function snapshotFromRows(rows) {
             const channelId = decodeKey(parts[1]);
             if (!messages.has(channelId)) messages.set(channelId, new Map());
             messages.get(channelId).set(row.data.id, row.data);
+        } else if (prefix === 'session' && parts.length === 2) {
+            if (row.data && typeof row.data === 'object') snapshot.sessions[decodeKey(parts[1])] = row.data;
         } else if (prefix === 'extra' && parts.length === 2) {
             const section = decodeKey(parts[1]);
             if (EXTRA_SECTIONS.includes(section)) snapshot.extras[section] = row.data;
@@ -390,6 +393,36 @@ class SupabaseStore {
     saveAccounts(state) {
         return this.enqueue(() => this.writeRows(accountRows(state.accounts), {
             removeMissingPrefixes: ['account:', 'accountMedia:']
+        }));
+    }
+
+    // Saves only the named accounts, so one change doesn't re-serialize every
+    // member's avatar and banner.
+    saveAccountsFor(state, keys) {
+        const subset = new Map();
+        for (const key of keys) {
+            const account = state.accounts.get(key);
+            if (account) subset.set(key, account);
+        }
+        const rows = accountRows(subset);
+        return this.enqueue(() => {
+            const removedIds = [];
+            for (const [key, account] of subset) {
+                for (const field of ACCOUNT_MEDIA_FIELDS) {
+                    const id = accountMediaId(key, field);
+                    if ((account[field] === null || account[field] === undefined) && this.rowCache.has(id)) removedIds.push(id);
+                }
+            }
+            return this.writeRows(rows, { removedIds });
+        });
+    }
+
+    // Sign-in sessions, keyed by a hash of the cookie token (never the token itself).
+    saveSessions(records, removedKeys) {
+        const rows = new Map();
+        for (const [key, record] of records) serializedRow(rows, rowId('session', key), record);
+        return this.enqueue(() => this.writeRows(rows, {
+            removedIds: removedKeys.map(key => rowId('session', key)).filter(id => this.rowCache.has(id))
         }));
     }
 

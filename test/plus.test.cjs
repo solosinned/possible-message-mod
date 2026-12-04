@@ -532,3 +532,49 @@ test('backups leave out 2FA secrets and push keys', async t => {
     assert.ok(!text.includes('priv-key-value'));
     assert.equal(backup.json.accounts[0].totpEnabled, true);
 });
+
+test('sign-ins survive a restart and a rank change, and are stored only as hashes', async t => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-sessions-'));
+    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    const userStorePath = path.join(directory, 'users.json');
+    const open = async () => {
+        const server = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
+        return { server, base: `http://127.0.0.1:${server.address().port}` };
+    };
+    const close = server => new Promise(resolve => server.close(resolve));
+    const register = async (base, username) => {
+        const response = await fetch(`${base}/api/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, email: `${username}@example.com`, password: PASSWORD })
+        });
+        assert.equal(response.status, 201);
+        return response.headers.get('set-cookie').split(';')[0];
+    };
+    const who = async (base, cookie) => (await (await fetch(`${base}/api/session`, { headers: { cookie } })).json()).user?.name || null;
+
+    let { server, base } = await open();
+    const developer = await register(base, 'solosinned');
+    const member = await register(base, 'memberone');
+    const other = await register(base, 'membertwo');
+    const change = await fetch(`${base}/api/admin/accounts/memberone`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: developer },
+        body: JSON.stringify({ action: 'role', role: 'moderator' })
+    });
+    assert.equal(change.status, 200);
+    assert.deepEqual([await who(base, developer), await who(base, member), await who(base, other)], ['solosinned', 'memberone', 'membertwo']);
+    await fetch(`${base}/api/auth/logout`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: other }, body: '{}' });
+    await close(server);
+
+    const saved = await fs.readFile(`${userStorePath}.sessions.json`, 'utf8');
+    for (const cookie of [developer, member, other]) assert.ok(!saved.includes(cookie.split('=')[1]), 'raw session tokens are never written');
+    assert.equal(Object.keys(JSON.parse(saved)).length, 2);
+
+    ({ server, base } = await open());
+    t.after(() => close(server));
+    assert.equal(await who(base, developer), 'solosinned');
+    assert.equal(await who(base, member), 'memberone');
+    assert.equal(await who(base, other), null, 'signing out stays signed out after a restart');
+    assert.equal(await who(base, 'chat_session=not-a-real-token'), null);
+});

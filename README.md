@@ -43,7 +43,7 @@ To create the `solosinned` developer account automatically when the account stor
 
 Railway containers do not keep files between deployments unless the service has a persistent volume. In the Railway service settings, add a volume and mount it at `/data`. Orbit automatically saves `users.json` in the mounted volume using Railway's `RAILWAY_VOLUME_MOUNT_PATH`. You can instead set `USER_STORE_PATH` to an absolute file path inside your mounted volume.
 
-The latest 200 channel messages and direct-message history per conversation are saved in `users.json.messages.json` beside the account store. On Railway, keep this file on the same `/data` volume as the account file. The chat can load older messages from the channel history control. Active login sessions, typing indicators, and voice rooms are temporary and reset when the server restarts.
+The latest 200 channel messages and direct-message history per conversation are saved in `users.json.messages.json` beside the account store. On Railway, keep this file on the same `/data` volume as the account file. The chat can load older messages from the channel history control. Sign-ins are saved too (as `session:*` rows in Supabase, or `users.json.sessions.json` beside the account store), so a restart or deploy doesn't sign anyone out. Only a hash of each sign-in token is stored. Typing indicators and voice rooms are temporary and reset when the server restarts.
 
 ## Community features
 

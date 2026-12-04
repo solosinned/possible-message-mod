@@ -215,10 +215,147 @@ function validUsername(username) {
     return username.length >= 3 && username.length <= 24 && /^[A-Za-z0-9_.-]+$/.test(username);
 }
 
+// Sessions are keyed by a SHA-256 hash of the cookie token and saved, so a
+// restart or deploy doesn't sign everyone out. Raw tokens are never stored.
+const SESSION_PERSIST_INTERVAL_MS = 60 * 60 * 1000;
+
+class SessionMap extends Map {
+    constructor() {
+        super();
+        this.dirty = new Set();
+        this.persistedSeen = new Map();
+        this.onChange = null;
+    }
+
+    set(key, value) {
+        super.set(key, value);
+        this.markDirty(key);
+        return this;
+    }
+
+    delete(key) {
+        const existed = super.delete(key);
+        if (existed) this.markDirty(key);
+        return existed;
+    }
+
+    // Keeps the saved expiry sliding without a write on every request.
+    touch(key) {
+        const session = super.get(key);
+        if (session && session.lastSeenAt - (this.persistedSeen.get(key) || 0) > SESSION_PERSIST_INTERVAL_MS) this.markDirty(key);
+    }
+
+    markDirty(key) {
+        this.dirty.add(key);
+        this.onChange?.();
+    }
+}
+
+function sessionKey(token) {
+    return crypto.createHash('sha256').update(`orbit-session:${token}`).digest('hex');
+}
+
+function sessionRecord(session) {
+    return {
+        userId: session.userId,
+        name: session.name,
+        createdAt: session.createdAt || null,
+        lastSeenAt: session.lastSeenAt,
+        userAgent: session.userAgent || ''
+    };
+}
+
+function sessionFilePath(userStorePath) {
+    return `${userStorePath}.sessions.json`;
+}
+
+function validSessionRecord(record, now = Date.now()) {
+    return Boolean(record && typeof record.userId === 'string' && record.userId
+        && Number.isFinite(record.lastSeenAt) && now - record.lastSeenAt <= SESSION_TTL_MS);
+}
+
+async function loadSessions(state, userStorePath) {
+    let records = {};
+    if (state.supabaseStore) {
+        records = state.supabaseStore.snapshot?.sessions || {};
+    } else if (userStorePath) {
+        try {
+            records = JSON.parse(await fs.promises.readFile(sessionFilePath(userStorePath), 'utf8'));
+        } catch (error) {
+            if (error.code !== 'ENOENT') console.error(`Could not read saved sessions: ${error.message}`);
+        }
+    }
+    const now = Date.now();
+    for (const [key, record] of Object.entries(records && typeof records === 'object' ? records : {})) {
+        if (!/^[a-f0-9]{64}$/.test(key)) continue;
+        if (validSessionRecord(record, now) && state.accounts.has(record.userId) && !state.accounts.get(record.userId).banned) {
+            // Restored sign-ins count as offline until that person makes a request.
+            Map.prototype.set.call(state.sessions, key, {
+                ...sessionRecord(record),
+                lastSeenAt: Math.min(record.lastSeenAt, now - 60000),
+                userAgent: String(record.userAgent || '').slice(0, 200)
+            });
+            state.sessions.persistedSeen.set(key, record.lastSeenAt);
+        } else {
+            state.sessions.dirty.add(key);
+        }
+    }
+    state.sessions.onChange = () => scheduleSessionSave(state);
+    if (state.sessions.dirty.size) scheduleSessionSave(state);
+}
+
+function scheduleSessionSave(state) {
+    if (state.sessionSaveTimer || state.closing) return;
+    state.sessionSaveTimer = setTimeout(() => {
+        state.sessionSaveTimer = null;
+        void flushSessions(state);
+    }, 1500);
+    state.sessionSaveTimer.unref?.();
+}
+
+async function flushSessions(state) {
+    clearTimeout(state.sessionSaveTimer);
+    state.sessionSaveTimer = null;
+    const sessions = state.sessions;
+    if (!(sessions instanceof SessionMap) || !sessions.dirty.size) return;
+    const keys = [...sessions.dirty];
+    sessions.dirty.clear();
+    try {
+        if (state.supabaseStore) {
+            const records = new Map();
+            const removed = [];
+            for (const key of keys) {
+                const session = sessions.get(key);
+                if (session) records.set(key, sessionRecord(session));
+                else removed.push(key);
+            }
+            await state.supabaseStore.saveSessions(records, removed);
+        } else if (state.userStorePath) {
+            const all = Object.fromEntries([...sessions].map(([key, session]) => [key, sessionRecord(session)]));
+            const file = sessionFilePath(state.userStorePath);
+            const temporary = `${file}.${process.pid}.tmp`;
+            fs.writeFileSync(temporary, JSON.stringify(all), { mode: 0o600 });
+            fs.renameSync(temporary, file);
+        } else {
+            return;
+        }
+        for (const key of keys) {
+            const session = sessions.get(key);
+            if (session) sessions.persistedSeen.set(key, session.lastSeenAt);
+            else sessions.persistedSeen.delete(key);
+        }
+    } catch (error) {
+        if (error.code === 'ENOENT') return;
+        for (const key of keys) sessions.dirty.add(key);
+        console.error(`Could not save sign-in sessions: ${error.message}`);
+        if (!state.closing) scheduleSessionSave(state);
+    }
+}
+
 function createChatState() {
     return {
         accounts: new Map(),
-        sessions: new Map(),
+        sessions: new SessionMap(),
         activityDirtyAccounts: new Set(),
         messages: new Map(CHANNELS.map(channel => [channel.id, []])),
         nextMessageId: 1,
@@ -661,8 +798,10 @@ async function markMessageCount(state, account, message = null) {
     return unlocked;
 }
 
-async function saveAccounts(state, userStorePath) {
-    if (state.supabaseStore) return state.supabaseStore.saveAccounts(state);
+async function saveAccounts(state, userStorePath, onlyKeys = null) {
+    if (state.supabaseStore) {
+        return onlyKeys ? state.supabaseStore.saveAccountsFor(state, onlyKeys) : state.supabaseStore.saveAccounts(state);
+    }
     const directory = path.dirname(userStorePath);
     const temporaryPath = `${userStorePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
     try {
@@ -1238,7 +1377,7 @@ function updateAccountFields(state, account, changes, userStorePath) {
         const previous = Object.fromEntries(Object.keys(changes).map(key => [key, account[key]]));
         Object.assign(account, changes);
         try {
-            await saveAccounts(state, userStorePath);
+            await saveAccounts(state, userStorePath, [account.username.toLowerCase()]);
         } catch (error) {
             Object.assign(account, previous);
             throw error;
@@ -1456,7 +1595,7 @@ function bannedLoginResponse(state, account) {
 function createSession(state, account, request = null) {
     const id = crypto.randomBytes(24).toString('hex');
     const now = Date.now();
-    state.sessions.set(id, {
+    state.sessions.set(sessionKey(id), {
         userId: account.username.toLowerCase(),
         name: account.username,
         lastSeenAt: now,
@@ -1543,7 +1682,8 @@ function readSessionId(request) {
     const cookies = String(request.headers.cookie || '').split(';');
     const sessionCookie = cookies.map(cookie => cookie.trim())
         .find(cookie => cookie.startsWith('chat_session='));
-    return sessionCookie ? sessionCookie.slice('chat_session='.length) : '';
+    const token = sessionCookie ? sessionCookie.slice('chat_session='.length) : '';
+    return /^[a-f0-9]{48}$/.test(token) ? sessionKey(token) : '';
 }
 
 function createMessage(state, channelId, author, content, kind = 'user') {
@@ -1672,6 +1812,7 @@ async function createChatServer({
     await loadAnnouncements(state, userStorePath);
     await loadMessages(state, userStorePath);
     await loadExtras(state, userStorePath);
+    await loadSessions(state, userStorePath);
     currentExtras = state.extras;
     const plusDeps = {
         sendJson,
@@ -1764,7 +1905,10 @@ async function createChatServer({
             state.sessions.delete(sessionId);
             session = null;
         }
-        if (session) trackActivity(state, session);
+        if (session) {
+            trackActivity(state, session);
+            state.sessions.touch?.(sessionId);
+        }
         response.orbitViewer = session ? state.accounts.get(session.userId)?.username || null : null;
 
         if (request.method === 'GET' && pathname === '/api/session') {
@@ -3178,7 +3322,7 @@ async function createChatServer({
                     }
                     const result = await withAuthLock(state, async () => {
                         try {
-                            await saveAccounts(state, userStorePath);
+                            await saveAccounts(state, userStorePath, [target.username.toLowerCase()]);
                             return true;
                         } catch (error) {
                             Object.assign(target, previous);
@@ -4901,7 +5045,9 @@ async function createChatServer({
     const closeServer = server.close.bind(server);
     server.close = callback => {
         plus.shutdown(state);
-        return closeServer(callback);
+        state.closing = true;
+        flushSessions(state).finally(() => closeServer(callback));
+        return server;
     };
     server.once('close', () => {
         plus.shutdown(state);
