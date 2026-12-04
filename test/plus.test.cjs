@@ -157,6 +157,46 @@ test('interest roles can be @mentioned and managed by owners', async t => {
     assert.equal(state.extras.audit.items.at(-1).action, 'roles.update');
 });
 
+test('owners make custom roles with icons and give them to members', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'solosinned');
+    const alice = await join(baseUrl, 'Alice');
+    await join(baseUrl, 'Bob');
+
+    assert.equal((await alice.put('/api/community/custom-roles', { roles: [{ name: 'VIP' }] })).status, 403);
+    assert.equal((await dev.put('/api/community/custom-roles', { roles: [{ name: 'VIP', icon: 'data:text/html;base64,PGI+' }] })).status, 400, 'icon must be an image');
+    const saved = await dev.put('/api/community/custom-roles', { roles: [{ name: 'VIP', color: '#FFAA00', icon: PNG }, { name: 'Artist' }] });
+    assert.equal(saved.status, 200);
+    const [vip, artist] = saved.json.roles;
+    assert.equal(vip.name, 'VIP');
+    assert.equal(vip.color, '#ffaa00');
+    assert.match(vip.icon, /^\/role-icons\/role-[a-f0-9]{12}\?v=[a-f0-9]{10}$/);
+    assert.equal(artist.icon, null);
+
+    const iconResponse = await fetch(`${baseUrl}${vip.icon}`);
+    assert.equal(iconResponse.status, 200);
+    assert.equal(iconResponse.headers.get('content-type'), 'image/png');
+
+    assert.equal((await alice.put('/api/community/custom-roles/members/bob', { roles: [vip.id] })).status, 403, 'members cannot hand out roles');
+    assert.equal((await dev.put('/api/community/custom-roles/members/bob', { roles: ['role-000000000000'] })).status, 400);
+    const given = await dev.put('/api/community/custom-roles/members/bob', { roles: [vip.id, artist.id] });
+    assert.equal(given.status, 200);
+    assert.deepEqual((await alice.get('/api/profile/bob')).json.profile.customRoles, [vip.id, artist.id]);
+    const bobEntry = (await alice.get('/api/users')).json.users.find(user => user.username === 'Bob');
+    assert.deepEqual(bobEntry.customRoles, [vip.id, artist.id], 'shown next to names in chat');
+    assert.equal((await alice.get('/api/me/plus')).json.customRoles.length, 2);
+    assert.equal(state.extras.audit.items.at(-1).action, 'member.customRoles');
+
+    // Saving again with the icon link keeps the icon; deleting a role takes it off profiles.
+    const resaved = await dev.put('/api/community/custom-roles', { roles: [{ id: vip.id, name: 'VIP+', color: vip.color, icon: vip.icon }] });
+    assert.equal(resaved.json.roles[0].icon, vip.icon);
+    assert.equal(resaved.json.roles[0].id, vip.id);
+    assert.deepEqual((await alice.get('/api/profile/bob')).json.profile.customRoles, [vip.id]);
+    const cleared = await dev.put('/api/community/custom-roles', { roles: [{ id: vip.id, name: 'VIP+', icon: null }] });
+    assert.equal(cleared.json.roles[0].icon, null);
+    assert.equal((await fetch(`${baseUrl}${vip.icon}`)).status, 404);
+});
+
 test('group DMs are private to their members and capped at ten people', async t => {
     const { baseUrl, state } = await startServer(t);
     const alice = await join(baseUrl, 'Alice');

@@ -21,6 +21,9 @@ const MAX_GROUPS_PER_OWNER = 20;
 const MAX_GROUPS_TOTAL = 2000;
 const MAX_INTEREST_ROLES = 24;
 const MAX_ROLES_PER_MEMBER = 10;
+const MAX_CUSTOM_ROLES = 30;
+const MAX_CUSTOM_ROLES_PER_MEMBER = 10;
+const MAX_ROLE_ICON_BYTES = 128 * 1024;
 const MAX_EMOJI = 100;
 const MAX_STICKERS = 60;
 const MAX_EMOJI_BYTES = 256 * 1024;
@@ -162,6 +165,9 @@ function normalizeExtras(extras, raw = null) {
         roles: Array.isArray(plus.roles)
             ? plus.roles.filter(role => plainObject(role) && typeof role.id === 'string' && typeof role.name === 'string')
             : structuredClone(DEFAULT_ROLES),
+        customRoles: Array.isArray(plus.customRoles)
+            ? plus.customRoles.filter(role => plainObject(role) && typeof role.id === 'string' && typeof role.name === 'string')
+            : [],
         automod: { ...DEFAULT_AUTOMOD, ...(plainObject(plus.automod) ? plus.automod : {}) },
         forumTags: Array.isArray(plus.forumTags) && plus.forumTags.every(tag => typeof tag === 'string')
             ? plus.forumTags : [...DEFAULT_FORUM_TAGS],
@@ -191,6 +197,7 @@ function ensureAccount(account) {
     if (typeof account.inviteCredited !== 'boolean') account.inviteCredited = false;
     if (!Number.isSafeInteger(account.invitesCount) || account.invitesCount < 0) account.invitesCount = 0;
     if (!Array.isArray(account.interestRoles)) account.interestRoles = [];
+    if (!Array.isArray(account.customRoles)) account.customRoles = [];
     if (!plainObject(account.achievements)) account.achievements = {};
     if (!Number.isFinite(account.spentXp) || account.spentXp < 0) account.spentXp = 0;
     if (!Array.isArray(account.owned)) account.owned = [];
@@ -210,6 +217,7 @@ function profileFields(account, extras) {
     return {
         equipped: { ...account.equipped },
         interestRoles: account.interestRoles.filter(id => roleIds.has(id)),
+        customRoles: memberCustomRoles(account, extras),
         achievements: ACHIEVEMENTS.filter(item => account.achievements[item.id])
             .map(item => ({ id: item.id, name: item.name, description: item.description, icon: item.icon, unlockedAt: account.achievements[item.id] })),
         invitesCount: account.invitesCount
@@ -217,8 +225,23 @@ function profileFields(account, extras) {
 }
 
 function directoryFields(account, extras) {
-    const { equipped, interestRoles } = profileFields(account, extras);
-    return { equipped, interestRoles };
+    const { equipped, interestRoles, customRoles } = profileFields(account, extras);
+    return { equipped, interestRoles, customRoles };
+}
+
+// ---- Custom roles (made and handed out by the owner, with an optional icon) ---------
+
+function memberCustomRoles(account, extras) {
+    const ids = new Set((extras?.plus?.customRoles || []).map(role => role.id));
+    return (account.customRoles || []).filter(id => ids.has(id));
+}
+
+function roleIconUrl(role) {
+    return role.icon ? `/role-icons/${role.id}?v=${crypto.createHash('sha1').update(role.icon).digest('hex').slice(0, 10)}` : null;
+}
+
+function customRoleList(state) {
+    return state.extras.plus.customRoles.map(role => ({ id: role.id, name: role.name, color: role.color, icon: roleIconUrl(role) }));
 }
 
 // ---- Achievements, XP shop & daily reward -----------------------------------------
@@ -1069,6 +1092,24 @@ async function handlePublic(ctx) {
         response.end(file);
         return true;
     }
+    const roleIconMatch = pathname.match(/^\/role-icons\/(role-[a-f0-9]{12})$/);
+    if (request.method === 'GET' && roleIconMatch) {
+        const role = state.extras.plus.customRoles.find(item => item.id === roleIconMatch[1]);
+        const decoded = role?.icon ? decodeImage(role.icon, MAX_ROLE_ICON_BYTES) : null;
+        if (!decoded) {
+            deps.sendJson(response, 404, { error: 'Not found.' });
+            return true;
+        }
+        response.writeHead(200, {
+            'Content-Type': decoded.type,
+            'Content-Length': decoded.bytes.length,
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': "default-src 'none'"
+        });
+        response.end(decoded.bytes);
+        return true;
+    }
     const emojiMatch = pathname.match(/^\/(emoji|stickers)\/([a-z0-9_]{2,32}|\d{1,9})$/);
     if (request.method === 'GET' && emojiMatch) {
         const store = state.extras.emoji;
@@ -1153,6 +1194,7 @@ async function handle(ctx) {
         ['/api/security', securityRoute],
         ['/api/push', pushRoute],
         ['/api/community/roles', communityRolesRoute],
+        ['/api/community/custom-roles', customRolesRoute],
         ['/api/community/automod', automodRoute],
         ['/api/community/audit', auditRoute],
         ['/api/community/emoji', communityEmojiRoute],
@@ -1200,6 +1242,7 @@ function meRoute(ctx) {
         balance: spendableXp(account),
         roles: state.extras.plus.roles,
         myRoles: account.interestRoles,
+        customRoles: customRoleList(state),
         forumTags: state.extras.plus.forumTags,
         emoji: emojiList(state),
         totpEnabled: Boolean(account.totp?.enabled),
@@ -1342,6 +1385,74 @@ async function communityRolesRoute(ctx) {
     recordAudit(state, { actor: account.username, action: 'roles.update', details: roles.map(role => role.name).join(', ') });
     deps.sendJson(response, 200, { roles });
     return true;
+}
+
+async function customRolesRoute(ctx) {
+    const { account, state, deps, response, pathname } = ctx;
+    if (pathname === '/api/community/custom-roles' && method(ctx, 'GET')) {
+        deps.sendJson(response, 200, { roles: customRoleList(state) });
+        return true;
+    }
+    if (!MANAGER_ROLES.has(account.role)) throw httpError(403, 'Owner or developer access is required.');
+    if (pathname === '/api/community/custom-roles' && method(ctx, 'PUT')) {
+        const body = await deps.readJson(ctx.request);
+        if (!Array.isArray(body.roles) || body.roles.length > MAX_CUSTOM_ROLES) {
+            throw httpError(400, `You can have up to ${MAX_CUSTOM_ROLES} custom roles.`);
+        }
+        const existing = new Map(state.extras.plus.customRoles.map(role => [role.id, role]));
+        const roles = [];
+        for (const raw of body.roles) {
+            const name = cleanText(raw?.name, 32);
+            if (!name || name.length < 2) throw httpError(400, 'Custom role names need 2–32 characters.');
+            const previous = typeof raw?.id === 'string' ? existing.get(raw.id) : null;
+            const id = previous ? previous.id : `role-${crypto.randomBytes(6).toString('hex')}`;
+            let icon = null;
+            if (typeof raw?.icon === 'string' && raw.icon.startsWith('/role-icons/')) {
+                icon = previous?.icon || null;
+            } else if (raw?.icon !== null && raw?.icon !== undefined) {
+                if (!decodeImage(raw.icon, MAX_ROLE_ICON_BYTES)) throw httpError(400, `“${name}” icon must be a PNG, JPEG, WebP or GIF up to 128 KB.`);
+                icon = raw.icon;
+            }
+            roles.push({ id, name, color: validHexColor(raw?.color) ? raw.color.toLowerCase() : '#8b8fa3', icon });
+        }
+        const previousRoles = state.extras.plus.customRoles;
+        state.extras.plus.customRoles = roles;
+        try {
+            await deps.saveExtras(state);
+        } catch (error) {
+            state.extras.plus.customRoles = previousRoles;
+            throw error;
+        }
+        recordAudit(state, { actor: account.username, action: 'customRoles.update', details: roles.map(role => role.name).join(', ') });
+        liveSend(state, null, 'customRoles', {});
+        deps.sendJson(response, 200, { roles: customRoleList(state) });
+        return true;
+    }
+    const memberMatch = pathname.match(/^\/api\/community\/custom-roles\/members\/([^/]{1,80})$/);
+    if (memberMatch && method(ctx, 'PUT')) {
+        let key;
+        try {
+            key = decodeURIComponent(memberMatch[1]).toLowerCase();
+        } catch {
+            throw httpError(400, 'Invalid account name.');
+        }
+        const target = state.accounts.get(key);
+        if (!target) throw httpError(404, 'Account not found.');
+        const body = await deps.readJson(ctx.request);
+        const valid = new Set(state.extras.plus.customRoles.map(role => role.id));
+        if (!Array.isArray(body.roles) || body.roles.length > MAX_CUSTOM_ROLES_PER_MEMBER
+            || body.roles.some(id => typeof id !== 'string' || !valid.has(id))) {
+            throw httpError(400, `Pick up to ${MAX_CUSTOM_ROLES_PER_MEMBER} roles from the list.`);
+        }
+        ensureAccount(target);
+        const roles = [...new Set(body.roles)];
+        await saveAccount(ctx, target, { customRoles: roles });
+        const names = state.extras.plus.customRoles.filter(role => roles.includes(role.id)).map(role => role.name);
+        recordAudit(state, { actor: account.username, action: 'member.customRoles', target: target.username, details: names.join(', ') || 'None' });
+        deps.sendJson(response, 200, { username: target.username, customRoles: roles });
+        return true;
+    }
+    return false;
 }
 
 async function forumTagsRoute(ctx) {
