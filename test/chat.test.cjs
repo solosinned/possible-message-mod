@@ -349,6 +349,31 @@ test('loads every Supabase row in pages despite row caps and statement timeouts'
     assert.ok(supabase.getSelectPageSizes().includes(12), 'page size shrinks after a timeout');
 });
 
+test('saving accounts skips unchanged media without deleting it', async () => {
+    const song = `data:audio/mpeg;base64,${Buffer.alloc(300000).toString('base64')}`;
+    const supabase = createMockSupabaseClients([]);
+    const store = new SupabaseStore(supabase.clients.admin);
+    await store.load();
+    const accounts = new Map([['alice', { username: 'Alice', email: 'alice@example.com', role: 'member', avatar: null, banner: null, music: song }]]);
+    await store.saveAccounts({ accounts });
+    const mediaIds = () => supabase.getStoredRows().map(row => row.id).filter(id => id.startsWith('accountMedia:'));
+    const before = mediaIds();
+    assert.ok(before.length > 0, 'media saved');
+
+    const batches = supabase.getUpsertedIdBatches().length;
+    accounts.get('alice').role = 'moderator';
+    await store.saveAccounts({ accounts });
+    await store.saveAccountsFor({ accounts }, ['alice']);
+    const written = supabase.getUpsertedIdBatches().slice(batches).flat();
+    assert.ok(written.includes('account:alice'));
+    assert.equal(written.some(id => id.startsWith('accountMedia:')), false, 'unchanged song not rewritten');
+    assert.deepEqual(mediaIds(), before, 'unchanged song not deleted');
+
+    accounts.get('alice').music = null;
+    await store.saveAccountsFor({ accounts }, ['alice']);
+    assert.deepEqual(mediaIds(), [], 'removed song deleted');
+});
+
 test('reports a Supabase load failure that is not a timeout', async () => {
     const admin = {
         from: () => ({
@@ -1072,6 +1097,19 @@ test('returns separate online and offline user directories', async t => {
     assert.deepEqual(result.offlineUsers.map(user => user.username), ['OfflineAdmin']);
 });
 
+// Profiles link media by URL instead of inlining it; fetch the link and check
+// it serves the original bytes.
+async function assertMediaUrl(baseUrl, cookie, url, dataUrl, owner, field) {
+    assert.match(url, new RegExp(`^/media/${owner}/${field}\\?v=[a-z0-9]+$`));
+    const response = await fetch(`${baseUrl}${url}`, { headers: { Cookie: cookie } });
+    assert.equal(response.status, 200);
+    const [, mime, payload] = dataUrl.match(/^data:([^;]+);base64,(.*)$/);
+    assert.equal(response.headers.get('content-type'), mime);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.from(payload, 'base64'));
+    const anonymous = await fetch(`${baseUrl}${url}`);
+    assert.equal(anonymous.status, 404);
+}
+
 test('saves profile pictures, bios, and status and returns public profiles', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-profile-test-'));
     const userStorePath = path.join(directory, 'users.json');
@@ -1098,14 +1136,16 @@ test('saves profile pictures, bios, and status and returns public profiles', asy
     const users = await fetch(`${baseUrl}/api/users`, { headers: { Cookie: cookie } });
 
     assert.equal(update.status, 200);
+    await assertMediaUrl(baseUrl, cookie, saved.profile.avatar, avatar, 'profileuser', 'avatar');
+    await assertMediaUrl(baseUrl, cookie, saved.profile.banner, banner, 'profileuser', 'banner');
     assert.deepEqual(coreProfile(saved.profile), {
         username: 'ProfileUser',
         bio: 'Hello from my profile.',
-        avatar,
+        avatar: saved.profile.avatar,
         music: null,
         status: 'busy',
         role: 'member',
-        banner,
+        banner: saved.profile.banner,
         decoration: 'orbit',
         profileEffect: 'starlight'
     });
@@ -1114,7 +1154,7 @@ test('saves profile pictures, bios, and status and returns public profiles', asy
     const activeUser = (await users.json()).users[0];
     assert.equal(activeUser.username, 'ProfileUser');
     assert.equal(activeUser.status, 'busy');
-    assert.equal(activeUser.avatar, avatar);
+    assert.equal(activeUser.avatar, saved.profile.avatar);
     assert.equal(activeUser.decoration, 'orbit');
     assert.equal(Object.hasOwn(activeUser, 'music'), false);
     assert.equal(Object.hasOwn(activeUser, 'banner'), false);
@@ -1368,11 +1408,12 @@ test('saves profile music and returns it on public profiles', async t => {
     const stored = JSON.parse(await fs.readFile(userStorePath, 'utf8'));
 
     assert.equal(update.status, 200);
+    await assertMediaUrl(baseUrl, cookie, saved.profile.music, music, 'musicuser', 'music');
     assert.deepEqual(coreProfile(saved.profile), {
         username: 'MusicUser',
         bio: 'I make playlists.',
         avatar: null,
-        music,
+        music: saved.profile.music,
         status: 'online',
         role: 'member',
         banner: null,
@@ -1383,6 +1424,16 @@ test('saves profile music and returns it on public profiles', async t => {
     const directoryEntry = (await members.json()).users[0];
     assert.equal(Object.hasOwn(directoryEntry, 'music'), false);
     assert.equal(stored[0].music, music);
+
+    // Saving the profile again with the link it was given keeps the song.
+    const resave = await fetch(`${baseUrl}/api/profile/me`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ bio: 'Still here.', avatar: null, music: saved.profile.music, status: 'online' })
+    });
+    assert.equal(resave.status, 200);
+    assert.equal((await resave.json()).profile.music, saved.profile.music);
+    assert.equal(JSON.parse(await fs.readFile(userStorePath, 'utf8'))[0].music, music);
 });
 
 test('accepts profile music up to 6 MB and rejects larger files', async t => {
@@ -1427,13 +1478,14 @@ test('keeps profile pictures, bios, and status after a server restart', async t 
         body: JSON.stringify({ identifier: 'RestartUser', password: 'safe-password-123' })
     });
     const newCookie = login.headers.get('set-cookie').split(';')[0];
-    const profile = await fetch(`${secondBase}/api/profile/me`, { headers: { Cookie: newCookie } });
+    const profile = (await (await fetch(`${secondBase}/api/profile/me`, { headers: { Cookie: newCookie } })).json()).profile;
 
     assert.equal(login.status, 200);
-    assert.deepEqual(coreProfile((await profile.json()).profile), {
+    await assertMediaUrl(secondBase, newCookie, profile.avatar, avatar, 'restartuser', 'avatar');
+    assert.deepEqual(coreProfile(profile), {
         username: 'RestartUser',
         bio: 'Saved between restarts.',
-        avatar,
+        avatar: profile.avatar,
         music: null,
         status: 'away',
         role: 'member',

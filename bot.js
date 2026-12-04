@@ -680,15 +680,70 @@ function messageReply(messages, replyToId, viewerUserId = null) {
     };
 }
 
+// Profile pictures, banners and songs are sent as links instead of inline
+// data, so lists of members stay small. A 6 MB song inlined into every
+// member list is what ran the server out of memory.
+const MEDIA_FIELDS = new Set(['avatar', 'banner', 'music']);
+
+function mediaVersion(value) {
+    return `${value.length.toString(36)}${crypto.createHash('sha1').update(value.slice(-512)).digest('hex').slice(0, 10)}`;
+}
+
+function mediaUrl(account, field) {
+    const value = account?.[field];
+    if (typeof value !== 'string' || !value.startsWith('data:')) return null;
+    return `/media/${encodeURIComponent(account.username.toLowerCase())}/${field}?v=${mediaVersion(value)}`;
+}
+
+// The profile editor sends back the links it was given when a picture or
+// song didn't change; treat those as "keep what's there".
+function keepUnchangedMedia(body) {
+    if (!body || typeof body !== 'object') return body;
+    for (const field of MEDIA_FIELDS) {
+        if (typeof body[field] === 'string' && body[field].startsWith('/media/')) delete body[field];
+    }
+    return body;
+}
+
+function serveAccountMedia(state, request, response, pathname) {
+    const match = pathname.match(/^\/media\/([^/]{1,80})\/(avatar|banner|music)$/);
+    if (!match || !['GET', 'HEAD'].includes(request.method)) return false;
+    let key;
+    try {
+        key = decodeURIComponent(match[1]).toLowerCase();
+    } catch {
+        key = '';
+    }
+    const account = state.accounts.get(key);
+    const value = account && !account.banned ? account[match[2]] : null;
+    const parsed = typeof value === 'string' ? /^data:([a-z]+\/[a-z0-9.+-]+);base64,(.*)$/s.exec(value) : null;
+    if (!parsed) {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end('Not found');
+        return true;
+    }
+    const bytes = Buffer.from(parsed[2], 'base64');
+    response.writeHead(200, {
+        'Content-Type': parsed[1],
+        'Content-Length': bytes.length,
+        'Cache-Control': 'private, max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Accept-Ranges': 'none'
+    });
+    response.end(request.method === 'HEAD' ? undefined : bytes);
+    return true;
+}
+
 function publicProfile(account) {
     return {
         username: account.username,
         bio: account.bio,
-        avatar: account.avatar,
-        music: account.music || null,
+        avatar: mediaUrl(account, 'avatar'),
+        music: mediaUrl(account, 'music'),
         status: account.status,
         role: account.role || 'member',
-        banner: account.banner || null,
+        banner: mediaUrl(account, 'banner'),
         decoration: account.decoration || 'none',
         profileEffect: account.profileEffect || 'none',
         nickname: account.nickname || '',
@@ -748,7 +803,7 @@ function staffAccount(account) {
     const now = Date.now();
     return {
         username: account.username,
-        avatar: account.avatar,
+        avatar: mediaUrl(account, 'avatar'),
         role: account.role || 'member',
         muted: account.muted || account.muteUntil > now,
         muteUntil: account.muteUntil,
@@ -1909,6 +1964,12 @@ async function createChatServer({
             trackActivity(state, session);
             state.sessions.touch?.(sessionId);
         }
+        if (pathname.startsWith('/media/')) {
+            if (session && serveAccountMedia(state, request, response, pathname)) return;
+            response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+            response.end('Not found');
+            return;
+        }
         response.orbitViewer = session ? state.accounts.get(session.userId)?.username || null : null;
 
         if (request.method === 'GET' && pathname === '/api/session') {
@@ -2508,7 +2569,7 @@ async function createChatServer({
                 return {
                     username: account.username,
                     nickname: account.nickname || '',
-                    avatar: account.avatar || null,
+                    avatar: mediaUrl(account, 'avatar'),
                     role: account.role || 'member',
                     level: progress.level,
                     xp: progress.xp,
@@ -3224,7 +3285,7 @@ async function createChatServer({
                     return;
                 }
                 try {
-                    const body = await readJson(request);
+                    const body = keepUnchangedMedia(await readJson(request));
                     const action = body.action;
                     if (isStaffRoute && !['admin', 'moderator'].includes(signedInAccount.role)) {
                         sendJson(response, 403, { error: 'Staff access is required.' });
@@ -3485,7 +3546,7 @@ async function createChatServer({
 
         if (request.method === 'PUT' && pathname === '/api/profile/me') {
             try {
-                const body = await readJson(request);
+                const body = keepUnchangedMedia(await readJson(request));
                 const account = state.accounts.get(session.userId);
                 if (!account) {
                     sendJson(response, 401, { error: 'Your account could not be found. Please sign in again.' });
@@ -4405,7 +4466,7 @@ async function createChatServer({
                 const latest = messages.at(-1);
                 conversations.push({
                     username: otherAccount.username,
-                    avatar: otherAccount.avatar,
+                    avatar: mediaUrl(otherAccount, 'avatar'),
                     status: otherAccount.status,
                     latestMessage: {
                         id: latest.id,

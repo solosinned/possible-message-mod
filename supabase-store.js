@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 
 const LEGACY_ROW_ID = 'main';
@@ -53,6 +54,12 @@ function isStatementTimeout(error) {
     return error?.code === '57014' || /statement timeout/i.test(error?.message || '');
 }
 
+// The store remembers a short fingerprint of each saved row, not a full copy,
+// so memory doesn't double with every image and song.
+function fingerprint(serialized) {
+    return crypto.createHash('sha1').update(serialized).digest('base64');
+}
+
 function rowId(prefix, key, recordId = null) {
     return `${prefix}:${encodeURIComponent(key)}${recordId === null ? '' : `:${recordId}`}`;
 }
@@ -101,7 +108,9 @@ function accountMediaId(key, field) {
     return `${rowId('accountMedia', key)}:${field}`;
 }
 
-function accountRows(accounts) {
+// mediaCache (optional) maps a media row ID to the value last saved for it.
+// Unchanged media is skipped instead of re-serialized, and listed in keep.
+function accountRows(accounts, mediaCache = null, keep = null) {
     const rows = new Map();
     for (const [key, account] of accounts) {
         const {
@@ -133,7 +142,9 @@ function accountRows(accounts) {
         }));
         for (const [field, value] of Object.entries({ avatar, banner, music })) {
             if (value !== null && value !== undefined) {
-                serializedRow(rows, accountMediaId(key, field), { value });
+                const id = accountMediaId(key, field);
+                if (mediaCache && keep && mediaCache.get(id) === value) keep.add(id);
+                else serializedRow(rows, id, { value });
             }
         }
     }
@@ -299,6 +310,7 @@ class SupabaseStore {
         this.saveQueue = Promise.resolve();
         this.snapshot = null;
         this.rowCache = new Map();
+        this.mediaCache = new Map();
         this.chunkCounts = new Map();
         this.legacyState = false;
     }
@@ -360,7 +372,7 @@ class SupabaseStore {
                 manifests.set(row.id, row.data);
                 continue;
             }
-            this.rowCache.set(row.id, JSON.stringify(row.data));
+            this.rowCache.set(row.id, fingerprint(JSON.stringify(row.data)));
         }
         const assembledRows = rows.filter(row => row.id === LEGACY_ROW_ID || (
             typeof row.id === 'string' && !isChunkRowId(row.id) && row.data?.__chunked !== 1
@@ -373,11 +385,18 @@ class SupabaseStore {
                 throw new Error(`Could not load Supabase app data: missing chunked row ${id}.`);
             }
             const serialized = parts.map(part => part.data.value).join('');
-            this.rowCache.set(id, serialized);
+            this.rowCache.set(id, fingerprint(serialized));
             this.chunkCounts.set(id, manifest.chunks);
             assembledRows.push({ id, data: JSON.parse(serialized) });
         }
         this.snapshot = snapshotFromRows(assembledRows);
+        this.mediaCache = new Map();
+        for (const account of this.snapshot.accounts) {
+            for (const field of ACCOUNT_MEDIA_FIELDS) {
+                const id = accountMediaId(account.username.toLowerCase(), field);
+                if (typeof account[field] === 'string' && this.rowCache.has(id)) this.mediaCache.set(id, account[field]);
+            }
+        }
         return this.snapshot;
     }
 
@@ -391,9 +410,22 @@ class SupabaseStore {
     }
 
     saveAccounts(state) {
-        return this.enqueue(() => this.writeRows(accountRows(state.accounts), {
-            removeMissingPrefixes: ['account:', 'accountMedia:']
-        }));
+        return this.enqueue(() => {
+            const keep = new Set();
+            const rows = accountRows(state.accounts, this.mediaCache, keep);
+            return this.writeRows(rows, { removeMissingPrefixes: ['account:', 'accountMedia:'], keepIds: keep })
+                .then(() => this.rememberMedia(state.accounts));
+        });
+    }
+
+    rememberMedia(accounts) {
+        for (const [key, account] of accounts instanceof Map ? accounts : []) {
+            for (const field of ACCOUNT_MEDIA_FIELDS) {
+                const id = accountMediaId(key, field);
+                if (typeof account[field] === 'string' && this.rowCache.has(id)) this.mediaCache.set(id, account[field]);
+                else this.mediaCache.delete(id);
+            }
+        }
     }
 
     // Saves only the named accounts, so one change doesn't re-serialize every
@@ -404,8 +436,9 @@ class SupabaseStore {
             const account = state.accounts.get(key);
             if (account) subset.set(key, account);
         }
-        const rows = accountRows(subset);
         return this.enqueue(() => {
+            const keep = new Set();
+            const rows = accountRows(subset, this.mediaCache, keep);
             const removedIds = [];
             for (const [key, account] of subset) {
                 for (const field of ACCOUNT_MEDIA_FIELDS) {
@@ -413,7 +446,7 @@ class SupabaseStore {
                     if ((account[field] === null || account[field] === undefined) && this.rowCache.has(id)) removedIds.push(id);
                 }
             }
-            return this.writeRows(rows, { removedIds });
+            return this.writeRows(rows, { removedIds }).then(() => this.rememberMedia(subset));
         });
     }
 
@@ -489,14 +522,15 @@ class SupabaseStore {
         return result;
     }
 
-    async writeRows(rows, { removeMissingPrefixes = [], removedIds = [], removeLegacy = false } = {}) {
+    async writeRows(rows, { removeMissingPrefixes = [], removedIds = [], removeLegacy = false, keepIds = null } = {}) {
         const staleLogicalIds = [...this.rowCache.keys()].filter(id =>
-            removeMissingPrefixes.some(prefix => id.startsWith(prefix) && !rows.has(id))
+            removeMissingPrefixes.some(prefix => id.startsWith(prefix) && !rows.has(id) && !keepIds?.has(id))
         );
         const deleteLogicalIds = [...new Set([...removedIds.map(logicalRowId), ...staleLogicalIds])];
 
         const changedLogicalRows = [...rows]
-            .filter(([id, serialized]) => this.rowCache.get(id) !== serialized);
+            .map(([id, serialized]) => [id, serialized, fingerprint(serialized)])
+            .filter(([id, , print]) => this.rowCache.get(id) !== print);
 
         const physicalUpserts = [];
         const staleChunkIds = [];
@@ -534,8 +568,8 @@ class SupabaseStore {
         }
         await saveBatch();
 
-        for (const [id, serialized] of changedLogicalRows) {
-            this.rowCache.set(id, serialized);
+        for (const [id, serialized, print] of changedLogicalRows) {
+            this.rowCache.set(id, print);
             const physical = chunkRows(id, serialized);
             const nextChunkCount = physical[0].data?.__chunked === 1 ? physical[0].data.chunks : 0;
             if (nextChunkCount > 0) this.chunkCounts.set(id, nextChunkCount);
