@@ -1507,9 +1507,14 @@
         .role-chip.has-icon::before { display: none; }
         .role-chip .role-icon { width: 16px; height: 16px; flex: none; object-fit: contain; }
         .profile-roles .role-chip.custom-role { border-color: color-mix(in srgb, var(--role-color, var(--line-strong)) 55%, var(--line-strong)); color: var(--fg); }
-        .message-custom-roles { display: inline-flex; align-items: center; gap: 3px; }
-        .message-custom-roles img { width: 16px; height: 16px; object-fit: contain; }
+        .message-custom-roles, .member-custom-roles { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; }
+        .message-custom-roles[hidden], .member-custom-roles[hidden] { display: none; }
         .message.grouped .message-custom-roles { display: none; }
+        .custom-rank-badge { display: inline-grid; flex: 0 0 auto; place-items: center; width: 16px; height: 16px; border-radius: var(--r-xs); color: var(--rank); background: color-mix(in srgb, var(--rank) 16%, transparent); font-size: 9px; font-weight: 800; line-height: 1; text-transform: uppercase; }
+        .custom-rank-badge img { width: 12px; height: 12px; object-fit: contain; }
+        .profile-ranks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+        .profile-ranks .profile-rank { margin-top: 0; }
+        .profile-rank.custom-rank img { width: 14px; height: 14px; object-fit: contain; }
         .custom-role-icon-button { display: grid; place-items: center; width: 34px; height: 34px; flex: none; padding: 0; border: 1px dashed var(--line-strong); border-radius: var(--r-sm); color: var(--fg-3); background: var(--panel); cursor: pointer; overflow: hidden; }
         .custom-role-icon-button:hover { border-color: var(--fg-3); color: var(--fg-2); }
         .custom-role-icon-button img { width: 24px; height: 24px; object-fit: contain; }
@@ -4231,10 +4236,12 @@
                 const name = createMemberName(user);
                 const rank = document.createElement('span');
                 setRankIcon(rank, role, 'member-role');
+                const customRoles = el('span', 'member-custom-roles');
+                setMessageCustomRoles(customRoles, user, 2);
                 const dot = document.createElement('span');
                 const status = ['online', 'away', 'busy'].includes(user.status) ? user.status : 'online';
                 dot.className = offline ? 'online-dot offline-dot' : `online-dot${status === 'online' ? '' : ` ${status}`}`;
-                row.append(avatar, name, rank, dot);
+                row.append(avatar, name, rank, customRoles, dot);
                 return row;
             };
 
@@ -4261,6 +4268,8 @@
                 else name.removeAttribute('title');
                 const rank = row.querySelector('.member-role');
                 setRankIcon(rank, role, 'member-role');
+                const customRoles = row.querySelector('.member-custom-roles');
+                if (customRoles) setMessageCustomRoles(customRoles, user, 2);
                 const status = ['online', 'away', 'busy'].includes(user.status) ? user.status : 'online';
                 row.querySelector('.online-dot').className = offline
                     ? 'online-dot offline-dot'
@@ -4674,8 +4683,10 @@
             name.className = 'profile-card-name';
             name.textContent = profile.nickname || profile.username || requestedUsername;
             if (profile.nickname) name.append(el('span', 'profile-card-username', `@${profile.username}`));
-            const rank = document.createElement('span');
-            setRankIcon(rank, normalizedMemberRole(profile), 'profile-rank', true);
+            const rankIcon = document.createElement('span');
+            setRankIcon(rankIcon, normalizedMemberRole(profile), 'profile-rank', true);
+            const rank = el('div', 'profile-ranks');
+            rank.append(rankIcon, ...customRolesOf(profile).map(customRankPill));
             const status = document.createElement('div');
             status.className = 'profile-card-status';
             const dot = document.createElement('span');
@@ -5188,8 +5199,10 @@
             const previewName = document.createElement('div');
             previewName.className = 'profile-card-name';
             previewName.textContent = profile.username;
-            const previewRank = document.createElement('span');
-            setRankIcon(previewRank, normalizedMemberRole(profile), 'profile-rank', true);
+            const previewRankIcon = document.createElement('span');
+            setRankIcon(previewRankIcon, normalizedMemberRole(profile), 'profile-rank', true);
+            const previewRank = el('div', 'profile-ranks');
+            previewRank.append(previewRankIcon, ...customRolesOf(profile).map(customRankPill));
             const previewStatus = document.createElement('div');
             previewStatus.className = 'profile-card-status';
             const previewStatusDot = document.createElement('span');
@@ -8892,15 +8905,43 @@
             return chip;
         }
 
-        function setMessageCustomRoles(holder, profile) {
-            holder.replaceChildren();
-            for (const role of customRolesOf(profile).filter(item => item.icon).slice(0, 3)) {
+        // Small rank-style badge (like the staff badge) for a custom role.
+        function customRankBadge(role) {
+            const badge = el('span', 'custom-rank-badge');
+            badge.style.setProperty('--rank', role.color);
+            badge.title = role.name;
+            badge.setAttribute('role', 'img');
+            badge.setAttribute('aria-label', role.name);
+            if (role.icon) {
                 const icon = el('img');
                 icon.src = role.icon;
-                icon.alt = role.name;
-                icon.title = role.name;
-                holder.append(icon);
+                icon.alt = '';
+                badge.append(icon);
+            } else {
+                badge.textContent = [...role.name][0] || '•';
             }
+            return badge;
+        }
+
+        // Profile pill that looks like the staff rank pill.
+        function customRankPill(role) {
+            const pill = el('span', 'profile-rank custom-rank');
+            pill.style.setProperty('--rank', role.color);
+            if (role.icon) {
+                const icon = el('img');
+                icon.src = role.icon;
+                icon.alt = '';
+                pill.append(icon);
+            }
+            pill.append(el('span', 'profile-rank-label', role.name));
+            return pill;
+        }
+
+        function setMessageCustomRoles(holder, profile, limit = 3) {
+            const roles = customRolesOf(profile);
+            holder.replaceChildren(...roles.slice(0, limit).map(customRankBadge));
+            if (roles.length > limit) holder.title = roles.map(role => role.name).join(', ');
+            else holder.removeAttribute('title');
             holder.hidden = !holder.children.length;
         }
 
@@ -10445,12 +10486,10 @@
 
         function appendPlusProfile(fragment, profile) {
             const roles = (profile.interestRoles || []).map(roleById).filter(Boolean);
-            const customRoles = customRolesOf(profile);
-            if (roles.length || customRoles.length) {
+            if (roles.length) {
                 const section = el('section', 'profile-roles');
                 section.append(el('span', 'profile-section-label', 'Roles'));
                 const chips = el('div', 'role-chips');
-                for (const role of customRoles) chips.append(customRoleChip(role));
                 for (const role of roles) {
                     const chip = el('span', 'role-chip', role.name);
                     chip.style.setProperty('--role-color', role.color);
@@ -10652,7 +10691,7 @@
 
             // Custom roles
             const customCard = el('section', 'settings-card');
-            customCard.append(el('h3', '', 'Custom roles'), el('p', 'analytics-note', 'Make roles with your own icon (PNG, JPEG, WebP or GIF up to 128 KB). Give them to people from the member list: open a member and pick under Custom roles. They show on profiles and next to names in chat.'));
+            customCard.append(el('h3', '', 'Custom roles'), el('p', 'analytics-note', 'Make roles with your own icon (PNG, JPEG, WebP or GIF up to 128 KB). Give them to people from the member list: open a member and pick under Custom roles. They look like staff ranks: a badge on profiles and an icon next to names in chat and the member list. They don’t give any staff powers.'));
             const customRows = el('div', 'role-editor-rows');
             const addCustomRow = role => {
                 const row = el('div', 'role-editor-row custom-role-row');
