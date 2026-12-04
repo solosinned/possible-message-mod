@@ -1504,7 +1504,23 @@
         .role-chip[aria-pressed="true"] { border-color: var(--role-color, var(--accent)); color: var(--fg); background: color-mix(in srgb, var(--role-color, var(--accent)) 16%, var(--panel)); }
         .role-chip small { color: var(--fg-3); font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
         .role-mention { padding: 0 3px; border-radius: 3px; color: var(--role-color, var(--accent-text)); background: color-mix(in srgb, var(--role-color, var(--accent)) 18%, transparent); font-weight: 500; }
-        .profile-roles { display: flex; flex-wrap: wrap; gap: 6px; }
+        .role-chip.has-icon::before { display: none; }
+        .role-chip .role-icon { width: 16px; height: 16px; flex: none; object-fit: contain; }
+        .profile-roles .role-chip.custom-role { border-color: color-mix(in srgb, var(--role-color, var(--line-strong)) 55%, var(--line-strong)); color: var(--fg); }
+        .message-custom-roles, .member-custom-roles { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; }
+        .message-custom-roles[hidden], .member-custom-roles[hidden] { display: none; }
+        .message.grouped .message-custom-roles { display: none; }
+        .custom-rank-badge { display: inline-grid; flex: 0 0 auto; place-items: center; width: 16px; height: 16px; border-radius: var(--r-xs); color: var(--rank); background: color-mix(in srgb, var(--rank) 16%, transparent); font-size: 9px; font-weight: 800; line-height: 1; text-transform: uppercase; }
+        .custom-rank-badge img { width: 12px; height: 12px; object-fit: contain; }
+        .profile-ranks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+        .profile-ranks .profile-rank { margin-top: 0; }
+        .profile-rank.custom-rank img { width: 14px; height: 14px; object-fit: contain; }
+        .custom-role-icon-button { display: grid; place-items: center; width: 34px; height: 34px; flex: none; padding: 0; border: 1px dashed var(--line-strong); border-radius: var(--r-sm); color: var(--fg-3); background: var(--panel); cursor: pointer; overflow: hidden; }
+        .custom-role-icon-button:hover { border-color: var(--fg-3); color: var(--fg-2); }
+        .custom-role-icon-button img { width: 24px; height: 24px; object-fit: contain; }
+        .custom-role-icon-button::before { width: 16px; height: 16px; }
+        .custom-role-icon-button.has-icon::before { display: none; }
+        .profile-roles { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
         .profile-roles .role-chip { min-height: 24px; padding: 0 9px; font-size: var(--t-sm); }
 
         /* Achievements */
@@ -1649,6 +1665,7 @@
         .emoji-admin-item button::before { width: 12px; height: 12px; }
         .emoji-admin-item button:hover { color: var(--danger); background: var(--danger-soft); }
         .role-editor-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+        .role-editor-row.custom-role-row { grid-template-columns: 34px 36px minmax(0, 1fr) auto; }
         .role-editor-row input[type="color"] { width: 36px; height: 34px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); }
         .role-editor-rows { display: grid; gap: 8px; }
         .role-editor-remove { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-sm); color: var(--fg-3); background: transparent; }
@@ -3213,7 +3230,9 @@
             if (message.kind === 'user') {
                 const roleBadge = document.createElement('span');
                 setRankIcon(roleBadge, authorRole, 'message-role-badge');
-                meta.append(roleBadge);
+                const customRoles = el('span', 'message-custom-roles');
+                setMessageCustomRoles(customRoles, authorProfile);
+                meta.append(roleBadge, customRoles);
             }
             meta.append(time);
             if (message.editedAt) {
@@ -4217,10 +4236,12 @@
                 const name = createMemberName(user);
                 const rank = document.createElement('span');
                 setRankIcon(rank, role, 'member-role');
+                const customRoles = el('span', 'member-custom-roles');
+                setMessageCustomRoles(customRoles, user, 2);
                 const dot = document.createElement('span');
                 const status = ['online', 'away', 'busy'].includes(user.status) ? user.status : 'online';
                 dot.className = offline ? 'online-dot offline-dot' : `online-dot${status === 'online' ? '' : ` ${status}`}`;
-                row.append(avatar, name, rank, dot);
+                row.append(avatar, name, rank, customRoles, dot);
                 return row;
             };
 
@@ -4247,6 +4268,8 @@
                 else name.removeAttribute('title');
                 const rank = row.querySelector('.member-role');
                 setRankIcon(rank, role, 'member-role');
+                const customRoles = row.querySelector('.member-custom-roles');
+                if (customRoles) setMessageCustomRoles(customRoles, user, 2);
                 const status = ['online', 'away', 'busy'].includes(user.status) ? user.status : 'online';
                 row.querySelector('.online-dot').className = offline
                     ? 'online-dot offline-dot'
@@ -4295,6 +4318,8 @@
                 const author = badge.closest('.message')?.querySelector('.message-author')?.dataset.username;
                 const role = normalizedMemberRole(appState.memberProfiles.get(author) || { role: 'member' });
                 setRankIcon(badge, role, 'message-role-badge');
+                const holder = badge.nextElementSibling;
+                if (holder?.classList.contains('message-custom-roles')) setMessageCustomRoles(holder, appState.memberProfiles.get(author));
             }
         }
 
@@ -4658,8 +4683,10 @@
             name.className = 'profile-card-name';
             name.textContent = profile.nickname || profile.username || requestedUsername;
             if (profile.nickname) name.append(el('span', 'profile-card-username', `@${profile.username}`));
-            const rank = document.createElement('span');
-            setRankIcon(rank, normalizedMemberRole(profile), 'profile-rank', true);
+            const rankIcon = document.createElement('span');
+            setRankIcon(rankIcon, normalizedMemberRole(profile), 'profile-rank', true);
+            const rank = el('div', 'profile-ranks');
+            rank.append(rankIcon, ...customRolesOf(profile).map(customRankPill));
             const status = document.createElement('div');
             status.className = 'profile-card-status';
             const dot = document.createElement('span');
@@ -5172,8 +5199,10 @@
             const previewName = document.createElement('div');
             previewName.className = 'profile-card-name';
             previewName.textContent = profile.username;
-            const previewRank = document.createElement('span');
-            setRankIcon(previewRank, normalizedMemberRole(profile), 'profile-rank', true);
+            const previewRankIcon = document.createElement('span');
+            setRankIcon(previewRankIcon, normalizedMemberRole(profile), 'profile-rank', true);
+            const previewRank = el('div', 'profile-ranks');
+            previewRank.append(previewRankIcon, ...customRolesOf(profile).map(customRankPill));
             const previewStatus = document.createElement('div');
             previewStatus.className = 'profile-card-status';
             const previewStatusDot = document.createElement('span');
@@ -5754,6 +5783,34 @@
                 }
             }
             groups.append(adminActionGroup('Profile', profileButtons));
+            if (!staffOnly && plusState.customRoles.length) {
+                const chips = plusState.customRoles.map(role => {
+                    const chip = customRoleChip(role, 'button');
+                    chip.type = 'button';
+                    const has = () => (account.customRoles || []).includes(role.id);
+                    chip.setAttribute('aria-pressed', String(has()));
+                    chip.title = has() ? `Remove ${role.name}` : `Give ${role.name}`;
+                    chip.addEventListener('click', async () => {
+                        const next = has() ? account.customRoles.filter(id => id !== role.id) : [...(account.customRoles || []), role.id];
+                        chip.disabled = true;
+                        try {
+                            const result = await request(`/api/community/custom-roles/members/${encodeURIComponent(account.username)}`, { method: 'PUT', body: JSON.stringify({ roles: next }) });
+                            account.customRoles = result.customRoles;
+                            chip.setAttribute('aria-pressed', String(has()));
+                            chip.title = has() ? `Remove ${role.name}` : `Give ${role.name}`;
+                            showToast(has() ? `${account.username} now has ${role.name}.` : `Removed ${role.name} from ${account.username}.`);
+                            refreshUsers();
+                            if (account.username.toLowerCase() === appState.user.name.toLowerCase()) refreshOwnProfile();
+                        } catch (error) {
+                            document.getElementById('admin-message').textContent = error.message;
+                        } finally {
+                            chip.disabled = false;
+                        }
+                    });
+                    return chip;
+                });
+                groups.append(adminActionGroup('Custom roles', chips));
+            }
 
             if (canModerate) {
                 const isAdminLevel = !staffOnly || myRole === 'admin';
@@ -8793,6 +8850,7 @@
             loaded: false,
             roles: [],
             myRoles: [],
+            customRoles: [],
             forumTags: [],
             emoji: { emoji: [], stickers: [] },
             daily: null,
@@ -8829,6 +8887,64 @@
             return plusState.roles.find(role => role.id === id) || null;
         }
 
+        function customRolesOf(profile) {
+            return (profile?.customRoles || []).map(id => plusState.customRoles.find(role => role.id === id)).filter(Boolean);
+        }
+
+        // A chip showing a custom role's icon (or a color dot when it has none).
+        function customRoleChip(role, tag = 'span') {
+            const chip = el(tag, `role-chip custom-role${role.icon ? ' has-icon' : ''}`);
+            chip.style.setProperty('--role-color', role.color);
+            if (role.icon) {
+                const icon = el('img', 'role-icon');
+                icon.src = role.icon;
+                icon.alt = '';
+                chip.append(icon);
+            }
+            chip.append(el('span', '', role.name));
+            return chip;
+        }
+
+        // Small rank-style badge (like the staff badge) for a custom role.
+        function customRankBadge(role) {
+            const badge = el('span', 'custom-rank-badge');
+            badge.style.setProperty('--rank', role.color);
+            badge.title = role.name;
+            badge.setAttribute('role', 'img');
+            badge.setAttribute('aria-label', role.name);
+            if (role.icon) {
+                const icon = el('img');
+                icon.src = role.icon;
+                icon.alt = '';
+                badge.append(icon);
+            } else {
+                badge.textContent = [...role.name][0] || '•';
+            }
+            return badge;
+        }
+
+        // Profile pill that looks like the staff rank pill.
+        function customRankPill(role) {
+            const pill = el('span', 'profile-rank custom-rank');
+            pill.style.setProperty('--rank', role.color);
+            if (role.icon) {
+                const icon = el('img');
+                icon.src = role.icon;
+                icon.alt = '';
+                pill.append(icon);
+            }
+            pill.append(el('span', 'profile-rank-label', role.name));
+            return pill;
+        }
+
+        function setMessageCustomRoles(holder, profile, limit = 3) {
+            const roles = customRolesOf(profile);
+            holder.replaceChildren(...roles.slice(0, limit).map(customRankBadge));
+            if (roles.length > limit) holder.title = roles.map(role => role.name).join(', ');
+            else holder.removeAttribute('title');
+            holder.hidden = !holder.children.length;
+        }
+
         // A message mentions me by username or through one of my interest roles.
         function mentionsMe(content) {
             if (!appState.user) return false;
@@ -8844,6 +8960,7 @@
                     loaded: true,
                     roles: result.roles || [],
                     myRoles: result.myRoles || [],
+                    customRoles: result.customRoles || [],
                     forumTags: result.forumTags || [],
                     emoji: result.emoji || { emoji: [], stickers: [] },
                     daily: result.daily,
@@ -8854,6 +8971,7 @@
                 updateDailyBadge();
                 renderForumComposer();
                 rerenderMessageTexts();
+                refreshMessageRoles();
             } catch (error) {
                 if (!/Please sign in/.test(error.message)) console.warn(`Could not load extras: ${error.message}`);
             }
@@ -10571,6 +10689,81 @@
             }, 'primary'));
             rolesCard.append(rows, roleActions);
 
+            // Custom roles
+            const customCard = el('section', 'settings-card');
+            customCard.append(el('h3', '', 'Custom roles'), el('p', 'analytics-note', 'Make roles with your own icon (PNG, JPEG, WebP or GIF up to 128 KB). Give them to people from the member list: open a member and pick under Custom roles. They look like staff ranks: a badge on profiles and an icon next to names in chat and the member list. They don’t give any staff powers.'));
+            const customRows = el('div', 'role-editor-rows');
+            const addCustomRow = role => {
+                const row = el('div', 'role-editor-row custom-role-row');
+                let icon = role?.icon || null;
+                const iconButton = el('button', 'custom-role-icon-button');
+                iconButton.type = 'button';
+                iconButton.dataset.icon = 'image';
+                const file = el('input');
+                file.type = 'file';
+                file.accept = 'image/png,image/jpeg,image/webp,image/gif';
+                file.hidden = true;
+                const drawIcon = () => {
+                    iconButton.replaceChildren();
+                    iconButton.classList.toggle('has-icon', Boolean(icon));
+                    iconButton.setAttribute('aria-label', icon ? 'Change icon (right-click to remove)' : 'Upload icon');
+                    iconButton.title = icon ? 'Click to change · right-click to remove' : 'Upload icon';
+                    if (icon) {
+                        const img = el('img');
+                        img.src = icon;
+                        img.alt = '';
+                        iconButton.append(img);
+                    }
+                };
+                iconButton.addEventListener('click', () => file.click());
+                iconButton.addEventListener('contextmenu', event => {
+                    if (!icon) return;
+                    event.preventDefault();
+                    icon = null;
+                    drawIcon();
+                });
+                file.addEventListener('change', async () => {
+                    try {
+                        icon = await readImageFile(file.files[0], 128 * 1024);
+                        drawIcon();
+                    } catch (error) {
+                        showToast(error.message);
+                    } finally {
+                        file.value = '';
+                    }
+                });
+                drawIcon();
+                const name = el('input', 'field');
+                name.maxLength = 32;
+                name.value = role?.name || '';
+                name.placeholder = 'Role name';
+                name.setAttribute('aria-label', 'Custom role name');
+                const color = el('input');
+                color.type = 'color';
+                color.value = role?.color || '#8b8fa3';
+                color.setAttribute('aria-label', 'Custom role color');
+                const remove = el('button', 'role-editor-remove');
+                remove.type = 'button';
+                remove.dataset.icon = 'x';
+                remove.setAttribute('aria-label', `Remove ${role?.name || 'this role'}`);
+                remove.addEventListener('click', () => row.remove());
+                row._read = () => ({ ...(role?.id ? { id: role.id } : {}), name: name.value.trim(), color: color.value, icon });
+                row.append(iconButton, file, color, name, remove);
+                customRows.append(row);
+            };
+            plusState.customRoles.forEach(addCustomRow);
+            const customActions = el('div', 'admin-controls');
+            customActions.append(adminActionButton('Add custom role', () => addCustomRow(null)), adminActionButton('Save custom roles', async () => {
+                const roles = [...customRows.children].map(row => row._read()).filter(role => role.name);
+                const result = await request('/api/community/custom-roles', { method: 'PUT', body: JSON.stringify({ roles }) });
+                plusState.customRoles = result.roles;
+                customRows.replaceChildren();
+                plusState.customRoles.forEach(addCustomRow);
+                refreshMessageRoles();
+                showToast('Custom roles saved.');
+            }, 'primary'));
+            customCard.append(customRows, customActions);
+
             // Forum tags
             const tagsCard = el('section', 'settings-card');
             tagsCard.append(el('h3', '', 'Forum tags'), el('p', 'analytics-note', 'Posts in #forum can use up to 3 of these. Separate with commas.'));
@@ -10644,7 +10837,7 @@
             }, 'primary'));
             emojiCard.append(gallery, uploadRow, file, emojiActions);
 
-            grid.append(rolesCard, tagsCard, emojiCard);
+            grid.append(customCard, rolesCard, tagsCard, emojiCard);
         }
 
         // ---- Live connection ---------------------------------------------------------------------------------------
@@ -10687,6 +10880,7 @@
             });
             on('channels', () => refreshChannels().catch(() => {}));
             on('announcement', () => refreshAnnouncements());
+            on('customRoles', () => loadPlus());
             on('watch', data => {
                 if (!appState.activeDm && data.channel === appState.channel) refreshWatch();
             });
