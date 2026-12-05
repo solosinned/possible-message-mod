@@ -254,6 +254,7 @@ function ensureAccount(account) {
     if (!Number.isSafeInteger(account.invitesCount) || account.invitesCount < 0) account.invitesCount = 0;
     if (!Array.isArray(account.interestRoles)) account.interestRoles = [];
     if (!Array.isArray(account.customRoles)) account.customRoles = [];
+    if (!Array.isArray(account.xpGifts)) account.xpGifts = [];
     if (!plainObject(account.achievements)) account.achievements = {};
     if (!Number.isFinite(account.spentXp) || account.spentXp < 0) account.spentXp = 0;
     if (!Array.isArray(account.owned)) account.owned = [];
@@ -321,7 +322,15 @@ function evaluateAchievements(account, now = Date.now()) {
     return unlocked;
 }
 
+// Developers have unlimited XP to spend (shown as ∞) and never pay for items.
+const UNLIMITED_BALANCE = 999999999;
+
+function hasUnlimitedXp(account) {
+    return account?.role === 'developer';
+}
+
 function spendableXp(account) {
+    if (hasUnlimitedXp(account)) return UNLIMITED_BALANCE;
     return Math.max(0, Math.floor((Number(account.xp) || 0) - (Number(account.spentXp) || 0)));
 }
 
@@ -329,6 +338,7 @@ function shopState(account) {
     ensureAccount(account);
     return {
         balance: spendableXp(account),
+        unlimited: hasUnlimitedXp(account),
         items: SHOP_ITEMS.map(item => ({ ...item, owned: account.owned.includes(item.id) })),
         equipped: { ...account.equipped }
     };
@@ -340,7 +350,7 @@ function buyItem(account, itemId) {
     if (!item) throw httpError(404, 'That item isn’t in the shop.');
     if (account.owned.includes(item.id)) throw httpError(409, 'You already own that.');
     if (spendableXp(account) < item.cost) throw httpError(400, `You need ${item.cost - spendableXp(account)} more XP for that.`);
-    account.spentXp = (Number(account.spentXp) || 0) + item.cost;
+    if (!hasUnlimitedXp(account)) account.spentXp = (Number(account.spentXp) || 0) + item.cost;
     account.owned = [...account.owned, item.id];
     account.equipped = { ...account.equipped, [item.slot]: item.id };
     return item;
@@ -1238,6 +1248,7 @@ async function handle(ctx) {
     const routes = [
         ['/api/live', liveRoute],
         ['/api/me/plus', meRoute],
+        ['/api/me/gifts', giftsSeenRoute],
         ['/api/invites', inviteRoute],
         ['/api/daily', dailyRoute],
         ['/api/shop', shopRoute],
@@ -1289,6 +1300,15 @@ function liveRoute(ctx) {
     return true;
 }
 
+// Gifts wait on the account until the member has seen them.
+async function giftsSeenRoute(ctx) {
+    if (!method(ctx, 'POST') || ctx.pathname !== '/api/me/gifts/seen') return false;
+    ensureAccount(ctx.account);
+    if (ctx.account.xpGifts.length) await saveAccount(ctx, ctx.account, { xpGifts: [] });
+    ctx.deps.sendJson(ctx.response, 200, { ok: true });
+    return true;
+}
+
 function meRoute(ctx) {
     if (!method(ctx, 'GET') || ctx.pathname !== '/api/me/plus') return false;
     const { account, state, deps } = ctx;
@@ -1296,6 +1316,8 @@ function meRoute(ctx) {
     deps.sendJson(ctx.response, 200, {
         daily: dailyStatus(account),
         balance: spendableXp(account),
+        unlimited: hasUnlimitedXp(account),
+        gifts: account.xpGifts.slice(-10),
         roles: state.extras.plus.roles,
         myRoles: account.interestRoles,
         customRoles: customRoleList(state),
@@ -2023,6 +2045,7 @@ module.exports = {
     directoryFields,
     evaluateAchievements,
     spendableXp,
+    hasUnlimitedXp,
     buyItem,
     equipItem,
     claimDaily,

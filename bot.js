@@ -2675,7 +2675,9 @@ async function createChatServer({
 
         if (request.method === 'GET' && pathname === '/api/leaderboard') {
             const now = Date.now();
-            const eligible = [...state.accounts.values()].filter(account => !account.banned && !accountIsGhosted(account, now));
+            // Developers have unlimited XP, so they stay off the leaderboards.
+            const eligible = [...state.accounts.values()].filter(account => !account.banned
+                && !accountIsGhosted(account, now) && account.role !== 'developer');
             const entry = account => {
                 const progress = features.progressSummary(account, now);
                 return {
@@ -3486,6 +3488,25 @@ async function createChatServer({
                             return;
                         }
                         target.banned = action === 'ban';
+                    } else if (action === 'giftXp') {
+                        const amount = Number(body.amount);
+                        const note = typeof body.note === 'string' ? body.note.trim().slice(0, 120) : '';
+                        if (signedInAccount.role !== 'developer') {
+                            sendJson(response, 403, { error: 'Only developers can gift XP.' });
+                            return;
+                        }
+                        if (target.username.toLowerCase() === session.userId) {
+                            sendJson(response, 400, { error: 'You already have unlimited XP.' });
+                            return;
+                        }
+                        if (!Number.isInteger(amount) || amount < 1 || amount > 100000) {
+                            sendJson(response, 400, { error: 'Gift between 1 and 100,000 XP.' });
+                            return;
+                        }
+                        const gift = features.addXp(target, amount);
+                        body.levelUp = gift.levelUp;
+                        target.xpGifts = [...(Array.isArray(target.xpGifts) ? target.xpGifts : []),
+                            { amount, from: signedInAccount.username, note, at: new Date().toISOString() }].slice(-10);
                     } else if (action === 'unghost') {
                         target.ghosted = false;
                         target.ghostedUntil = null;
@@ -3513,10 +3534,16 @@ async function createChatServer({
                         target: target.username,
                         details: [
                             action === 'role' ? `Now ${body.role}` : '',
+                            action === 'giftXp' ? `+${Number(body.amount).toLocaleString('en-US')} XP` : '',
                             Number.isInteger(Number(body.minutes)) && ['mute', 'ghost', 'timeout'].includes(action) ? `${body.minutes} min` : '',
                             typeof body.reason === 'string' ? body.reason.trim().slice(0, 200) : ''
                         ].filter(Boolean).join(' · ')
                     });
+                    if (action === 'giftXp') {
+                        plus.liveSend(state, [target.username.toLowerCase()], 'xpGift', target.xpGifts.at(-1));
+                        sendJson(response, 200, { ok: true, xp: target.xp, levelUp: body.levelUp || null });
+                        return;
+                    }
                     if (action === 'ban') {
                         for (const [id, activeSession] of state.sessions) {
                             if (activeSession.userId === target.username.toLowerCase()) state.sessions.delete(id);
