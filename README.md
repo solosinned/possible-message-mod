@@ -69,6 +69,27 @@ The latest 200 channel messages and direct-message history per conversation are 
 
 Community data (settings, appeals, scheduled items and analytics) is stored as `extra:*` rows in Supabase, or in `users.json.extras.json` beside the local account store. Analytics only count activity from when this feature was deployed.
 
+## Rules and staff applications
+
+`#rules` is at the top of the channel list. Everyone can read it, but only staff can post there, so paste the server rules in as a staff member.
+
+The shield button under the music button opens **Staff applications**. Members fill in a short questionnaire (accounts must be 3 days old, one application at a time, and a 7-day wait after a denial). Staff who open it see the submitted applications instead of the form. Managers, co-owners, owners and developers can accept or deny each one with a note, and the applicant sees the result. Owner tools can also open or close applications. Accepting doesn't change anyone's rank; give them Trial Mod from the staff panel.
+
+## Events and fun
+
+The Events button (and the banner over the chat) shows what's going on:
+
+- **XP events**: Owners and Co-Owners can start double or triple message XP for a set time.
+- **Server quests**: a shared message goal; everyone who helps gets an XP gift when it's reached.
+- **Giveaways**: members enter, winners are drawn automatically when time runs out, and the prize arrives as a claimable XP gift.
+- **Mystery boxes** (Events panel and XP shop): 200 XP for a random XP prize or a shop item you don't own yet, up to 10 a day.
+- **XP tips**: members can tip 5–100 XP from their balance to someone else (200 a day, accounts 3+ days old).
+- **Birthdays**: 🎂 next to the name on the day, plus a 250 XP gift once a year.
+- **Guestbooks** on profiles, and a **profile anthem** (set from the music player) that plays when someone opens your profile.
+- **Listening parties**: start one from the music player; everyone who joins hears the same song in sync and can add songs to the queue.
+- **Top listeners** tab on the leaderboard (time in Orbit's player this week).
+- Developers can post an **update log** that pops up once for everyone and **gift XP to everyone online**. Owner tools' Analytics shows members online over the last day and active members per day.
+
 ## Vortex live chat
 
 `#vortex-global` is a live, two-way bridge to one channel in your Vortex guild:
@@ -112,7 +133,7 @@ New members see a skippable Getting started guide with channel descriptions, top
 
 Members can set a short bio, upload a PNG/JPEG/WebP profile picture and banner, add profile music, and choose from built-in avatar decorations and animated profile effects. The bundled Discord-style assets include 41 animated avatar decorations, 10 profile overlays, and a video profile effect. Profile fields are saved with the account data, while selected effects are served separately from their asset files. The original vector rank icons appear in member lists, messages, and profiles; profiles show both the icon and rank name.
 
-The account named `solosinned` (or the username configured with `OWNER_USERNAME`) is promoted to Developer on startup, including accounts created through registration. Developer is the highest rank, above Owner. Developers see Developer tools, can manage accounts and ranks, use all moderation actions, and send announcements to everyone. Announcements appear on signed-in users' screens and in the bell notification panel. The latest 100 announcements are saved beside the account store in `users.json.announcements.json` (or the configured account-store filename), and each user's read position is saved with their account. Owners can edit member bios and pictures, assign member/moderator/admin ranks, use moderation actions, and ban/unban accounts, but cannot send announcements or assign Developer rank. Admins and moderators see a separate Staff actions panel: moderators can warn and mute members, while admins can also ghost and timeout members or moderators. Staff cannot manage accounts or ranks, ban users, or act on accounts with an equal or higher rank. Mute, ghost, and timeout actions prompt for a duration and reason, then Orbit posts a notice in the selected channel. The account directory shows email, creation date, message count, active time, rank, warnings, and moderation state. Profile edits, ranks, moderation actions, message counts, and activity time are saved with account data; chat messages and DMs are persisted in the companion message-history file.
+The account named `solosinned` (or the username configured with `OWNER_USERNAME`) is promoted to Developer on startup, including accounts created through registration. Developer is the highest rank, above Owner. Developers see Developer tools, can manage accounts and ranks, use all moderation actions, and send announcements to everyone. Announcements appear on signed-in users' screens and in the bell notification panel. The latest 100 announcements are saved beside the account store in `users.json.announcements.json` (or the configured account-store filename), and each user's read position is saved with their account. Ranks, highest first: Developer, Owner, Co-Owner, Manager, Admin, Head Mod, Senior Mod, Moderator, Trial Mod, Member. Staff can only act on ranks below their own. Owners and Co-Owners use Owner tools (account directory, profile edits, ranks, bans); Co-Owners can't act on Owners or make Owners/Co-Owners. Everyone from Trial Mod to Manager uses the Staff actions panel: Trial Mods warn and mute for up to an hour; Moderators can also unmute; Senior Mods can time out and delete messages from lower ranks; Head Mods and Admins can also ghost and pin; Managers can also ban and hand out ranks below Manager. The Staff guide button (visible to staff) explains what each rank can do and is expected to do. Mute, ghost, and timeout actions prompt for a duration and reason, then Orbit posts a notice in the selected channel. The account directory shows email, creation date, message count, active time, rank, warnings, and moderation state. Profile edits, ranks, moderation actions, message counts, and activity time are saved with account data; chat messages and DMs are persisted in the companion message-history file.
 
 Channel messages support emoji reactions, threaded replies, pins, editing and deletion, search by text or author, and live typing indicators. Developers, owners, and admins can pin messages; authors can edit or delete their own messages, while staff above an author's rank can delete them. Message changes synchronize through polling. Announcements support update, event, and urgent categories. Member lists show rank-colored badges and can be filtered by username or rank; each browser can choose a Violet, Ocean, Rose, or Orange theme from the bottom of the channel list, saved locally. Menus and new cards animate into view, and animations respect the browser's reduced-motion preference.
 

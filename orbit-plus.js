@@ -44,9 +44,9 @@ const PREVIEW_MAX_REDIRECTS = 3;
 const PREVIEW_RATE_PER_MINUTE = 30;
 const LIVE_HEARTBEAT_MS = 25 * 1000;
 const FORUM_CHANNEL_ID = 'forum';
-const MANAGER_ROLES = new Set(['developer', 'owner']);
-const EMOJI_MANAGER_ROLES = new Set(['developer', 'owner', 'admin']);
-const STAFF_ROLES = new Set(['developer', 'owner', 'admin', 'moderator']);
+const MANAGER_ROLES = new Set(['developer', 'owner', 'coowner']);
+const EMOJI_MANAGER_ROLES = new Set(['developer', 'owner', 'coowner', 'manager', 'admin']);
+const STAFF_ROLES = new Set(['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod']);
 
 const DEFAULT_ROLES = [
     { id: 'gamers', name: 'Gamers', color: '#7c9cf5', mentionable: true },
@@ -228,7 +228,9 @@ function normalizeExtras(extras, raw = null) {
         forumTags: Array.isArray(plus.forumTags) && plus.forumTags.every(tag => typeof tag === 'string')
             ? plus.forumTags : [...DEFAULT_FORUM_TAGS],
         vapid: plainObject(plus.vapid) && typeof plus.vapid.publicKey === 'string' && typeof plus.vapid.privateKey === 'string'
-            ? plus.vapid : null
+            ? plus.vapid : null,
+        // Events, giveaways, quests and update logs (orbit-fun.js keeps it tidy).
+        fun: plainObject(plus.fun) ? plus.fun : {}
     };
     if (!Array.isArray(extras.plus.automod.blockedWords)) extras.plus.automod.blockedWords = [];
     const audit = plainObject(source?.audit) ? source.audit : {};
@@ -1333,7 +1335,7 @@ async function giftsRoute(ctx) {
     const unlocked = claiming.length ? evaluateAchievements(account) : [];
     if (claiming.length) {
         try {
-            await deps.saveAccountsNow();
+            await deps.saveAccountsNow([account.username.toLowerCase()]);
         } catch (error) {
             Object.assign(account, before);
             throw error;
@@ -1441,7 +1443,7 @@ async function dailyRoute(ctx) {
     const result = claimDaily(account);
     const unlocked = evaluateAchievements(account);
     try {
-        await deps.saveAccountsNow();
+        await deps.saveAccountsNow([account.username.toLowerCase()]);
     } catch (error) {
         Object.assign(account, before);
         throw error;
@@ -1468,7 +1470,7 @@ async function shopRoute(ctx) {
         equipItem(account, body.slot, body.item === null ? null : String(body.item || ''));
     }
     try {
-        await deps.saveAccountsNow();
+        await deps.saveAccountsNow([account.username.toLowerCase()]);
     } catch (error) {
         Object.assign(account, before);
         throw error;

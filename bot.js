@@ -2,11 +2,13 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const { promisify } = require('node:util');
 const { createSupabaseClients, SupabaseStore } = require('./supabase-store.js');
 const features = require('./features.js');
 const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
+const fun = require('./orbit-fun.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -25,11 +27,48 @@ const MAX_MUSIC_BYTES = 6 * 1024 * 1024;
 const MAX_BIO_LENGTH = 160;
 const OWNER_USERNAME = (process.env.OWNER_USERNAME || 'solosinned').toLowerCase();
 const DEVELOPER_USERNAMES = new Set(['solosinned', OWNER_USERNAME]);
-const ACCOUNT_ROLES = new Set(['member', 'moderator', 'admin', 'owner', 'developer']);
-const STAFF_ROLES = new Set(['developer', 'owner', 'admin', 'moderator']);
+// Ranks from highest to lowest. Staff can only act on accounts ranked below them.
+const ROLE_ORDER = {
+    developer: 0, owner: 1, coowner: 2, manager: 3, admin: 4,
+    headmod: 5, seniormod: 6, moderator: 7, trialmod: 8, member: 9
+};
+const ACCOUNT_ROLES = new Set(Object.keys(ROLE_ORDER));
+const STAFF_ROLES = new Set(Object.keys(ROLE_ORDER).filter(role => role !== 'member'));
+// Owner tools (the full account directory) vs. the Staff actions panel.
+const OWNER_TOOL_ROLES = new Set(['developer', 'owner', 'coowner']);
+const STAFF_PANEL_ROLES = new Set(['manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod']);
+// What each rank can do from the Staff actions panel.
+const STAFF_PERMISSIONS = (() => {
+    const trialmod = ['warn', 'mute'];
+    const moderator = [...trialmod, 'unmute'];
+    const seniormod = [...moderator, 'timeout', 'untimeout'];
+    const headmod = [...seniormod, 'ghost', 'unghost'];
+    const manager = [...headmod, 'ban', 'unban', 'role'];
+    return Object.fromEntries(Object.entries({ trialmod, moderator, seniormod, headmod, admin: headmod, manager })
+        .map(([role, actions]) => [role, new Set(actions)]));
+})();
+// Trial mods can only mute for up to an hour.
+const TRIAL_MOD_MAX_MINUTES = 60;
+
+function roleRank(role) {
+    return ROLE_ORDER[role] ?? ROLE_ORDER.member;
+}
+
+// True when `role` is `minimum` or higher.
+function roleAtLeast(role, minimum) {
+    return roleRank(role) <= ROLE_ORDER[minimum];
+}
+
+// Developer accounts are untouchable, owners only answer to developers, and
+// co-owners only to owners and developers.
+function rankProtected(actor, target) {
+    if (target.role === 'developer') return true;
+    if (target.role === 'owner') return actor.role !== 'developer';
+    if (target.role === 'coowner') return !['developer', 'owner'].includes(actor.role);
+    return false;
+}
 // Images, videos and files unlock at this much lifetime XP (staff are exempt).
 const MEDIA_UNLOCK_XP = 1500;
-const ROLE_ORDER = { developer: 0, owner: 1, admin: 2, moderator: 3, member: 4 };
 const MAX_ANNOUNCEMENTS = 100;
 const MAX_ANNOUNCEMENT_TITLE_LENGTH = 100;
 const MAX_ANNOUNCEMENT_BODY_LENGTH = 1000;
@@ -129,6 +168,37 @@ const LOGIN_ATTEMPT_LIMIT = 10;
 const scrypt = promisify(crypto.scrypt);
 const DUMMY_PASSWORD_HASH = crypto.scryptSync('not-a-real-password', 'orbit-dummy-salt', 64);
 const PAGE = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+// The page is big, so it's compressed once at startup and revalidated by ETag.
+const PAGE_BYTES = Buffer.from(PAGE);
+const PAGE_ETAG = `"${crypto.createHash('sha1').update(PAGE_BYTES).digest('base64url')}"`;
+let pageEncodings = null;
+function pageEncoded() {
+    pageEncodings ||= {
+        br: zlib.brotliCompressSync(PAGE_BYTES, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: PAGE_BYTES.length } }),
+        gzip: zlib.gzipSync(PAGE_BYTES, { level: 9 })
+    };
+    return pageEncodings;
+}
+
+// Picks br or gzip from the request's Accept-Encoding, or null for none.
+function acceptedEncoding(request) {
+    const header = String(request?.headers?.['accept-encoding'] || '');
+    if (/\bbr\b/.test(header)) return 'br';
+    if (/\bgzip\b/.test(header)) return 'gzip';
+    return null;
+}
+
+// Compresses larger JSON bodies; small ones aren't worth it.
+function compressBody(request, body) {
+    const bytes = Buffer.from(body);
+    if (bytes.length < 1400) return { bytes, encoding: null };
+    const encoding = acceptedEncoding(request);
+    if (encoding === 'br') {
+        return { bytes: zlib.brotliCompressSync(bytes, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } }), encoding };
+    }
+    if (encoding === 'gzip') return { bytes: zlib.gzipSync(bytes, { level: 5 }), encoding };
+    return { bytes, encoding: null };
+}
 const STATIC_FILES = new Map();
 
 // Small files the PWA needs (service worker and icons), read once and cached.
@@ -145,6 +215,7 @@ function readStaticFile(pathname) {
     return STATIC_FILES.get(pathname);
 }
 const CHANNELS = [
+    { id: 'rules', name: 'rules', topic: 'Read these before chatting. Only staff can post here.', staffPost: true },
     { id: 'general', name: 'general', topic: 'The place for everyday conversation.' },
     { id: 'ai-lab', name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
     { id: 'off-topic', name: 'off-topic', topic: 'Games, music, and everything else.' },
@@ -765,13 +836,15 @@ function publicProfile(account) {
         },
         progress: features.progressSummary(account),
         createdAt: account.createdAt || null,
-        ...plus.profileFields(account, currentExtras)
+        ...plus.profileFields(account, currentExtras),
+        ...(currentState ? fun.profileFields(currentState, account) : {})
     };
 }
 
 // publicProfile has no state argument; the plus fields only need the role list.
 let currentExtras = null;
 let currentLastfm = null;
+let currentState = null;
 // What members are playing in Orbit's own SoundCloud player: userId -> track.
 const sitePlaying = new Map();
 const SITE_PLAYING_TTL_MS = 150 * 1000;
@@ -819,12 +892,12 @@ function parseMood(value) {
 }
 
 function memberDirectoryProfile(account) {
-    const { music, banner, showcase, kudos, birthday, achievements, invitesCount, ...profile } = publicProfile(account);
+    const { music, banner, showcase, kudos, birthday, achievements, invitesCount, anthem, guestbookCount, ...profile } = publicProfile(account);
     return profile;
 }
 
 function compareMembersByRole(a, b) {
-    return (ROLE_ORDER[a.role] ?? 4) - (ROLE_ORDER[b.role] ?? 4)
+    return roleRank(a.role) - roleRank(b.role)
         || a.username.localeCompare(b.username);
 }
 
@@ -903,7 +976,9 @@ async function markMessageCount(state, account, message = null) {
     const unlocked = message ? plus.progressAfterMessage(state, account, message) : [];
     state.activityDirty = true;
     state.activityDirtyAccounts.add(account.username.toLowerCase());
-    await persistActivity(state);
+    // Saved in the background so sending a message doesn't wait on it; a failed
+    // save marks the account dirty again and the next save retries it.
+    persistActivity(state).catch(() => {});
     return unlocked;
 }
 
@@ -1298,7 +1373,8 @@ async function runScheduledWork(state, now = Date.now()) {
             try {
                 if (item.channelId) {
                     if (!getChannel(state, item.channelId) || !canAccessChannel(state, item.channelId, item.userId)
-                        || item.channelId === ORBIT_VORTEX_CHANNEL_ID) continue;
+                        || item.channelId === ORBIT_VORTEX_CHANNEL_ID
+                        || (getChannel(state, item.channelId).staffPost && !STAFF_ROLES.has(account.role))) continue;
                     const message = await postChannelMessage(state, item.channelId, account.username, item.content, 'user', {
                         image: null, replyTo: null, scheduled: true
                     });
@@ -1407,6 +1483,8 @@ async function runScheduledWork(state, now = Date.now()) {
                 }
             }
         }
+
+        await fun.tick(state, now);
 
         const qotd = state.extras.settings.qotd;
         const qotdHour = Number.isInteger(qotd.hourUtc) ? qotd.hourUtc : 15;
@@ -1525,6 +1603,10 @@ function visibleChannel(state, channel, userId) {
         if (!visible.member) visible.devView = true;
     }
     if (channel.forum) visible.forum = true;
+    if (channel.staffPost) {
+        visible.staffPost = true;
+        visible.readOnly = !STAFF_ROLES.has(state.accounts.get(userId)?.role);
+    }
     if (channel.group) {
         visible.group = true;
         visible.members = channel.members.map(id => state.accounts.get(id)?.username || id);
@@ -1829,14 +1911,39 @@ function readJson(request) {
 }
 
 function sendJson(response, statusCode, payload, headers = {}) {
+    // Strips anonymous poll voters, hidden results and trivia answers for this viewer.
+    const body = JSON.stringify(payload, features.messagePrivacyReplacer(response.orbitViewer));
+    sendJsonBody(response, statusCode, body, headers);
+}
+
+const USERS_CACHE_MS = 2000;
+
+function sendUsersResponse(request, response, cached) {
+    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache', 'ETag': cached.etag, 'Vary': 'Accept-Encoding', 'X-Content-Type-Options': 'nosniff' };
+    if (String(request.headers['if-none-match'] || '') === cached.etag) {
+        response.writeHead(304, headers);
+        response.end();
+        return;
+    }
+    const key = acceptedEncoding(request) || 'identity';
+    cached.encoded[key] ||= compressBody(request, cached.body);
+    const { bytes, encoding } = cached.encoded[key];
+    response.writeHead(200, { ...headers, 'Content-Length': bytes.length, ...(encoding ? { 'Content-Encoding': encoding } : {}) });
+    response.end(bytes);
+}
+
+function sendJsonBody(response, statusCode, body, headers = {}) {
+    const { bytes, encoding } = compressBody(response.req, body);
     response.writeHead(statusCode, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
+        'Vary': 'Accept-Encoding',
+        'Content-Length': bytes.length,
+        ...(encoding ? { 'Content-Encoding': encoding } : {}),
         ...headers
     });
-    // Strips anonymous poll voters, hidden results and trivia answers for this viewer.
-    response.end(JSON.stringify(payload, features.messagePrivacyReplacer(response.orbitViewer)));
+    response.end(bytes);
 }
 
 function escapeHtml(value) {
@@ -1908,9 +2015,10 @@ function touchMessage(state, message) {
 }
 
 function canModerateMessage(state, actor, message) {
-    if (!['developer', 'owner', 'admin'].includes(actor.role)) return false;
+    // Senior mods and up can remove messages from lower ranks.
+    if (!roleAtLeast(actor.role, 'seniormod')) return false;
     const author = state.accounts.get(message.author.toLowerCase());
-    if (author) return (ROLE_ORDER[actor.role] ?? Infinity) < (ROLE_ORDER[author.role] ?? ROLE_ORDER.member);
+    if (author) return roleRank(actor.role) < roleRank(author.role);
     return message.kind !== 'system';
 }
 
@@ -1933,6 +2041,7 @@ async function createChatServer({
     state.supabaseClients = supabaseClients;
     state.musicSearch = musicSearch;
     state.lastfm = lastfm;
+    if (lastfm) lastfm.onChange = () => { state.usersCache = null; };
     currentLastfm = lastfm;
     if (vortexClient) state.vortexClient = vortexClient;
     state.vortexBridgeChannelId = vortexBridgeChannelId || '';
@@ -2009,10 +2118,27 @@ async function createChatServer({
         bannedLoginResponse: account => bannedLoginResponse(state, account),
         completeLogin: (request, account) => completeLogin(state, request, account),
         updateAccountFields: (account, changes) => updateAccountFields(state, account, changes, userStorePath),
-        saveAccountsNow: () => withAuthLock(state, () => saveAccounts(state, userStorePath)),
-        saveAccounts: () => withAuthLock(state, () => saveAccounts(state, userStorePath))
+        saveAccountsNow: (keys = null) => withAuthLock(state, () => saveAccounts(state, userStorePath, keys)),
+        saveAccounts: (keys = null) => withAuthLock(state, () => saveAccounts(state, userStorePath, keys))
     };
     plus.attach(state, plusDeps);
+    currentState = state;
+    fun.attach(state, {
+        ...plusDeps,
+        liveSend: plus.liveSend,
+        queueXpGift: plus.queueXpGift,
+        hasUnlimitedXp: plus.hasUnlimitedXp,
+        spendableXp: plus.spendableXp,
+        shopItems: plus.SHOP_ITEMS,
+        ownerToolRoles: OWNER_TOOL_ROLES,
+        isStaff: role => STAFF_ROLES.has(role),
+        validAudiusId,
+        audiusStreamUrl,
+        birthdayMatches,
+        onlineUserIds: current => new Set([...current.sessions.values()]
+            .filter(item => Date.now() - item.lastSeenAt < 45000)
+            .map(item => item.userId))
+    });
     if (importingJson) {
         for (const account of state.accounts.values()) {
             delete account.salt;
@@ -2030,17 +2156,32 @@ async function createChatServer({
     }
     const server = http.createServer(async (request, response) => {
         const pathname = new URL(request.url || '/', 'http://localhost').pathname;
+        // Profile, role and status changes show in the member list right away;
+        // chat traffic doesn't rebuild it (the 2-second cache covers that).
+        if (request.method !== 'GET' && request.method !== 'HEAD' && !/^\/api\/(?:messages|dms|typing|voice|live)\b/.test(pathname)) {
+            state.usersCache = null;
+        }
         response.setHeader('X-Frame-Options', 'DENY');
         response.setHeader('Referrer-Policy', 'same-origin');
         response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
 
         if (request.method === 'GET' && pathname === '/') {
-            response.writeHead(200, {
+            const baseHeaders = {
                 'Content-Type': 'text/html; charset=utf-8',
-                'Cache-Control': 'no-store',
+                'Cache-Control': 'no-cache',
+                'ETag': PAGE_ETAG,
+                'Vary': 'Accept-Encoding',
                 'X-Content-Type-Options': 'nosniff'
-            });
-            response.end(PAGE);
+            };
+            if (String(request.headers['if-none-match'] || '').split(/\s*,\s*/).includes(PAGE_ETAG)) {
+                response.writeHead(304, baseHeaders);
+                response.end();
+                return;
+            }
+            const encoding = acceptedEncoding(request);
+            const bytes = encoding ? pageEncoded()[encoding] : PAGE_BYTES;
+            response.writeHead(200, { ...baseHeaders, 'Content-Length': bytes.length, ...(encoding ? { 'Content-Encoding': encoding } : {}) });
+            response.end(bytes);
             return;
         }
 
@@ -2687,9 +2828,12 @@ async function createChatServer({
         if (await plus.handle({
             request, response, pathname, state, session, sessionId, account: signedInAccount, deps: plusDeps
         })) return;
+        if (await fun.handle({
+            request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps
+        })) return;
 
         // ---- Community features ------------------------------------------
-        const isCommunityManager = ['owner', 'developer'].includes(signedInAccount.role);
+        const isCommunityManager = OWNER_TOOL_ROLES.has(signedInAccount.role);
 
         if (request.method === 'GET' && pathname === '/api/vortex/channel') {
             const bridge = state.vortexBridge;
@@ -2756,9 +2900,14 @@ async function createChatServer({
                 const index = list.findIndex(item => item.username.toLowerCase() === session.userId);
                 return index < 0 ? null : index + 1;
             };
+            const listeners = eligible
+                .map(account => ({ ...entry(account), listenSeconds: fun.weeklyListenSeconds(account, now) }))
+                .filter(item => item.listenSeconds >= 60)
+                .sort((a, b) => b.listenSeconds - a.listenSeconds || a.username.localeCompare(b.username));
             sendJson(response, 200, {
                 weekly: weekly.slice(0, 10),
                 allTime: allTime.slice(0, 10),
+                listeners: listeners.slice(0, 10),
                 me: { ...entry(signedInAccount), weeklyRank: rankOf(weekly), allTimeRank: rankOf(allTime) },
                 week: features.weekKey(now)
             });
@@ -2797,6 +2946,8 @@ async function createChatServer({
         if (request.method === 'POST' && pathname === '/api/me/playing') {
             try {
                 const body = await readJson(request);
+                const previousReport = sitePlaying.get(session.userId);
+                if (previousReport) fun.recordListening(state, signedInAccount, (Date.now() - previousReport.at) / 1000);
                 if (!body.playing) {
                     sitePlaying.delete(session.userId);
                     sendJson(response, 200, { ok: true });
@@ -2868,7 +3019,7 @@ async function createChatServer({
                         .filter(([, at]) => now - at < features.KUDOS_COOLDOWN_MS));
                     plus.evaluateAchievements(target);
                     try {
-                        await saveAccounts(state, userStorePath);
+                        await saveAccounts(state, userStorePath, [targetId, session.userId]);
                         plus.liveSend(state, [targetId], 'kudos', announcement);
                         return { kudos: { count: target.kudos.count } };
                     } catch (error) {
@@ -2925,6 +3076,10 @@ async function createChatServer({
                     }
                     if (body.channel === ORBIT_VORTEX_CHANNEL_ID) {
                         sendJson(response, 400, { error: 'Messages can’t be scheduled in #vortex-global.' });
+                        return;
+                    }
+                    if (getChannel(state, body.channel).staffPost && !STAFF_ROLES.has(state.accounts.get(session.userId)?.role)) {
+                        sendJson(response, 403, { error: 'Only staff can post there.' });
                         return;
                     }
                     item.channelId = body.channel;
@@ -3244,7 +3399,7 @@ async function createChatServer({
                     }
                     const account = state.accounts.get(appeal.userId);
                     if (body.decision === 'accepted' && account
-                        && (account.role === 'developer' || (account.role === 'owner' && signedInAccount.role !== 'developer'))) {
+                        && rankProtected(signedInAccount, account)) {
                         sendJson(response, 403, { error: 'Your role cannot unban that account.' });
                         return;
                     }
@@ -3363,7 +3518,7 @@ async function createChatServer({
                         const previousReadId = signedInAccount.announcementReadId || 0;
                         signedInAccount.announcementReadId = Math.max(previousReadId, body.id);
                         try {
-                            await saveAccounts(state, userStorePath);
+                            await saveAccounts(state, userStorePath, [session.userId]);
                         } catch (error) {
                             signedInAccount.announcementReadId = previousReadId;
                             throw error;
@@ -3481,11 +3636,11 @@ async function createChatServer({
         const isStaffRoute = pathname.startsWith('/api/staff/');
         if (pathname.startsWith('/api/admin/') || isStaffRoute) {
             if (isStaffRoute
-                ? !['admin', 'moderator'].includes(signedInAccount.role)
-                : !['owner', 'developer'].includes(signedInAccount.role)) {
+                ? !STAFF_PANEL_ROLES.has(signedInAccount.role)
+                : !OWNER_TOOL_ROLES.has(signedInAccount.role)) {
                 sendJson(response, 403, {
                     error: isStaffRoute
-                        ? 'Admin or moderator access is required for staff actions.'
+                        ? 'A staff rank is required for staff actions.'
                         : 'Owner access is required for developer tools.'
                 });
                 return;
@@ -3496,7 +3651,7 @@ async function createChatServer({
                 const accounts = [...state.accounts.values()]
                     .filter(account => !isStaffRoute || (
                         !account.banned
-                        && ROLE_ORDER[account.role] > ROLE_ORDER[signedInAccount.role]
+                        && roleRank(account.role) > roleRank(signedInAccount.role)
                     ))
                     .map(isStaffRoute ? staffAccount : adminAccount)
                     .sort(compareMembersByRole);
@@ -3519,27 +3674,29 @@ async function createChatServer({
                 try {
                     const body = keepUnchangedMedia(await readJson(request));
                     const action = body.action;
-                    if (isStaffRoute && !['admin', 'moderator'].includes(signedInAccount.role)) {
-                        sendJson(response, 403, { error: 'Staff access is required.' });
-                        return;
-                    }
-                    if (isStaffRoute && ROLE_ORDER[target.role] <= ROLE_ORDER[signedInAccount.role]) {
+                    if (roleRank(target.role) <= roleRank(signedInAccount.role) && signedInAccount.role !== 'developer'
+                        && (isStaffRoute || (target.username.toLowerCase() !== session.userId && rankProtected(signedInAccount, target)))) {
                         sendJson(response, 403, { error: 'Staff can only take action on accounts with a lower rank.' });
                         return;
                     }
-                    const staffPermissions = {
-                        moderator: new Set(['warn', 'mute', 'unmute']),
-                        admin: new Set(['warn', 'mute', 'unmute', 'ghost', 'unghost', 'timeout', 'untimeout'])
-                    };
-                    if (isStaffRoute && !staffPermissions[signedInAccount.role].has(action)) {
-                        sendJson(response, 403, { error: 'Your staff role cannot perform that action.' });
+                    if (isStaffRoute && !STAFF_PERMISSIONS[signedInAccount.role]?.has(action)) {
+                        sendJson(response, 403, { error: 'Your staff rank cannot perform that action.' });
+                        return;
+                    }
+                    if (signedInAccount.role === 'trialmod' && action === 'mute' && Number(body.minutes) > TRIAL_MOD_MAX_MINUTES) {
+                        sendJson(response, 403, { error: `Trial mods can mute for up to ${TRIAL_MOD_MAX_MINUTES} minutes.` });
                         return;
                     }
                     const previous = { ...target, warnings: [...target.warnings] };
                     if (action === 'role') {
-                        const cannotChangeTargetRole = target.role === 'developer'
-                            || target.role === 'owner' && signedInAccount.role !== 'developer';
-                        if (!['member', 'moderator', 'admin', 'owner'].includes(body.role) || cannotChangeTargetRole) {
+                        // Ranks can be handed out up to just below your own (owners can
+                        // name other owners; only developers make developers elsewhere).
+                        const actorRank = roleRank(signedInAccount.role);
+                        const canAssign = ACCOUNT_ROLES.has(body.role) && body.role !== 'developer'
+                            && (signedInAccount.role === 'developer'
+                                || signedInAccount.role === 'owner' && body.role !== 'developer'
+                                || roleRank(body.role) > actorRank);
+                        if (!canAssign || rankProtected(signedInAccount, target)) {
                             sendJson(response, 400, { error: 'That account rank cannot be changed by your role.' });
                             return;
                         }
@@ -3600,8 +3757,7 @@ async function createChatServer({
                         target.warnings.push({ reason, by: signedInAccount.username, createdAt: new Date().toISOString() });
                         target.warnings = target.warnings.slice(-50);
                     } else if (action === 'ban' || action === 'unban') {
-                        if (target.role === 'developer'
-                            || target.role === 'owner' && signedInAccount.role !== 'developer') {
+                        if (rankProtected(signedInAccount, target)) {
                             sendJson(response, 400, { error: 'That account cannot be banned by your role.' });
                             return;
                         }
@@ -3768,7 +3924,7 @@ async function createChatServer({
                     const previous = account.onboarding;
                     account.onboarding = onboarding;
                     try {
-                        await saveAccounts(state, userStorePath);
+                        await saveAccounts(state, userStorePath, [session.userId]);
                         return { onboarding };
                     } catch (error) {
                         account.onboarding = previous;
@@ -3960,7 +4116,7 @@ async function createChatServer({
                     account.profileEffect = profileEffect;
                     Object.assign(account, extra);
                     try {
-                        await saveAccounts(state, userStorePath);
+                        await saveAccounts(state, userStorePath, [session.userId]);
                         return { profile: publicProfile(account), settings: { readReceipts: account.readReceipts !== false } };
                     } catch (error) {
                         Object.assign(account, previous);
@@ -4633,7 +4789,7 @@ async function createChatServer({
         }
 
         if (pathname === '/api/reports' && request.method === 'GET') {
-            if (!['developer', 'owner', 'admin', 'moderator'].includes(signedInAccount.role)) {
+            if (!STAFF_ROLES.has(signedInAccount.role)) {
                 sendJson(response, 403, { error: 'Staff access is required to review reports.' });
                 return;
             }
@@ -4648,7 +4804,7 @@ async function createChatServer({
 
         const reportMatch = pathname.match(/^\/api\/reports\/(\d+)$/);
         if (request.method === 'PATCH' && reportMatch) {
-            if (!['developer', 'owner', 'admin', 'moderator'].includes(signedInAccount.role)) {
+            if (!STAFF_ROLES.has(signedInAccount.role)) {
                 sendJson(response, 403, { error: 'Staff access is required to review reports.' });
                 return;
             }
@@ -4686,7 +4842,17 @@ async function createChatServer({
         }
 
         if (request.method === 'GET' && pathname === '/api/users') {
+            // Every open tab polls this, and the answer is the same for everyone,
+            // so it's built at most every couple of seconds and shared. Clients
+            // send the ETag back and get a tiny 304 when nothing changed.
             const now = Date.now();
+            const cached = state.usersCache;
+            if (cached && now - cached.at < USERS_CACHE_MS) {
+                // Last.fm lookups are rate limited on their own; a changed answer clears the cache.
+                state.lastfm?.refresh(cached.lastfmUsers);
+                sendUsersResponse(request, response, cached);
+                return;
+            }
             for (const [id, current] of state.sessions) {
                 if (now - current.lastSeenAt > SESSION_TTL_MS) state.sessions.delete(id);
             }
@@ -4697,7 +4863,8 @@ async function createChatServer({
                 .map(userId => state.accounts.get(userId))
                 .filter(account => account && !account.banned && !accountIsGhosted(account));
             // Look up what online members are playing; answers show on the next refresh.
-            state.lastfm?.refresh(onlineAccounts.map(account => account.lastfmUser).filter(Boolean));
+            const lastfmUsers = onlineAccounts.map(account => account.lastfmUser).filter(Boolean);
+            state.lastfm?.refresh(lastfmUsers);
             const users = onlineAccounts
                 .map(memberDirectoryProfile)
                 .sort(compareMembersByRole);
@@ -4705,7 +4872,10 @@ async function createChatServer({
                 .filter(account => !activeUserIds.has(account.username.toLowerCase()) && !account.banned && !accountIsGhosted(account))
                 .map(memberDirectoryProfile)
                 .sort(compareMembersByRole);
-            sendJson(response, 200, { users, offlineUsers, lastfmEnabled: Boolean(state.lastfm?.enabled) });
+            const body = JSON.stringify({ users, offlineUsers, lastfmEnabled: Boolean(state.lastfm?.enabled) });
+            const etag = `"${crypto.createHash('sha1').update(body).digest('base64url')}"`;
+            state.usersCache = cached?.etag === etag ? { ...cached, at: now, lastfmUsers } : { at: now, body, etag, encoded: {}, lastfmUsers };
+            sendUsersResponse(request, response, state.usersCache);
             return;
         }
 
@@ -5045,8 +5215,8 @@ async function createChatServer({
                     }
                 } else {
                     const role = state.accounts.get(session.userId)?.role;
-                    if (!['developer', 'owner', 'admin'].includes(role)) {
-                        sendJson(response, 403, { error: 'Only administrators and above can pin messages.' });
+                    if (!roleAtLeast(role, 'headmod')) {
+                        sendJson(response, 403, { error: 'Only head mods and above can pin messages.' });
                         return;
                     }
                     message.pinned = !message.pinned;
@@ -5247,6 +5417,10 @@ async function createChatServer({
                     sendJson(response, 404, { error: 'Channel not found.' });
                     return;
                 }
+                if (channel.staffPost && !STAFF_ROLES.has(signedInAccount?.role)) {
+                    sendJson(response, 403, { error: `Only staff can post in #${channel.name}.` });
+                    return;
+                }
                 if (body.sticker !== undefined && body.sticker !== null
                     && (!sticker || image || audio || channel.id === ORBIT_VORTEX_CHANNEL_ID)) {
                     sendJson(response, 400, { error: sticker ? 'Stickers can’t be combined with images or voice, or sent to #vortex-global.' : 'That sticker no longer exists.' });
@@ -5422,6 +5596,13 @@ async function createChatServer({
                     }
                 }
                 const progress = features.awardMessageXp(currentAccount, now);
+                // XP events multiply message XP.
+                const multiplier = fun.messageXpMultiplier(state, now);
+                if (progress.gained && multiplier > 1) {
+                    const bonus = features.addXp(currentAccount, progress.gained * (multiplier - 1), now);
+                    progress.gained *= multiplier;
+                    progress.levelUp = bonus.levelUp || progress.levelUp;
+                }
                 features.updateStreak(currentAccount, now);
                 const unlocked = await markMessageCount(state, currentAccount, message);
                 recordStat(state, { kind: 'message', userId: session.userId, channelId: channel.id, now });
@@ -5442,6 +5623,7 @@ async function createChatServer({
                 }
                 if (message.attachment) attachmentIndex(state).set(message.attachment.id, { channelId: channel.id, messageId: message.id });
                 plus.afterChannelMessage(state, currentAccount, message, channel);
+                if (!message.recipientUserId) fun.afterChannelMessage(state, currentAccount);
                 sendJson(response, 201, {
                     message,
                     progress: { gained: progress.gained, levelUp: progress.levelUp },
@@ -5474,7 +5656,7 @@ async function createChatServer({
     server.close = callback => {
         plus.shutdown(state);
         state.closing = true;
-        flushSessions(state).finally(() => closeServer(callback));
+        Promise.allSettled([flushSessions(state), state.activitySave]).finally(() => closeServer(callback));
         return server;
     };
     server.once('close', () => {

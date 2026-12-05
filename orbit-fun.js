@@ -1,0 +1,1057 @@
+'use strict';
+
+// Community fun: XP events, giveaways, server quests, mystery boxes, XP tips,
+// birthday gifts, update-log pop-ups, gifting XP to everyone online, profile
+// guestbooks and anthems, listening parties and online-member history.
+//
+// Shared state lives in extras.plus.fun (saved with the other extras);
+// per-member state lives on the account. Listening parties are kept in memory.
+
+const crypto = require('node:crypto');
+const features = require('./features.js');
+
+const XP_EVENT_MULTIPLIERS = new Set([2, 3]);
+const XP_EVENT_MAX_MINUTES = 7 * 24 * 60;
+const MAX_GIVEAWAYS_OPEN = 10;
+const MAX_GIVEAWAY_PRIZE = 10000;
+const MAX_GIVEAWAY_WINNERS = 10;
+const ENDED_GIVEAWAYS_KEPT = 10;
+const MAX_QUEST_GOAL = 100000;
+const MAX_QUEST_REWARD = 5000;
+const MYSTERY_BOX_COST = 200;
+const MYSTERY_BOX_DAILY_LIMIT = 10;
+const TIP_MIN = 5;
+const TIP_MAX = 100;
+const TIP_DAILY_LIMIT = 200;
+const TIP_MIN_ACCOUNT_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+const BIRTHDAY_GIFT_XP = 250;
+const MAX_GIFT_ONLINE = 5000;
+const UPDATE_LOGS_KEPT = 20;
+const MAX_UPDATE_ITEMS = 20;
+const GUESTBOOK_LIMIT = 50;
+const GUESTBOOK_TEXT_LENGTH = 200;
+const ONLINE_SAMPLE_MS = 15 * 60 * 1000;
+const ONLINE_SAMPLES_KEPT = 7 * 24 * 4;
+const LISTEN_REPORT_CAP_S = 150;
+const PARTY_QUEUE_LIMIT = 30;
+const PARTY_IDLE_MS = 10 * 60 * 1000;
+const STAFF_APPS_KEPT = 200;
+const STAFF_APP_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+const STAFF_APP_MIN_ACCOUNT_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+const STAFF_APP_REVIEW_ROLES = new Set(['developer', 'owner', 'coowner', 'manager']);
+const STAFF_APP_NOTE_LENGTH = 300;
+
+// The staff application questionnaire. Members answer every question that
+// isn't marked optional; 'agree' questions must be ticked.
+const STAFF_APP_QUESTIONS = [
+    { id: 'age', label: 'How old are you?', type: 'short', max: 20 },
+    { id: 'timezone', label: 'What’s your timezone, and when are you usually online?', type: 'short', max: 120 },
+    { id: 'activity', label: 'How active are you on Orbit?', type: 'choice', options: ['A few times a week', 'Every day', 'Several hours a day'] },
+    { id: 'why', label: 'Why do you want to be staff?', type: 'long', max: 800 },
+    { id: 'experience', label: 'Have you moderated anywhere before? Tell us about it.', type: 'long', max: 800 },
+    { id: 'spam', label: 'Someone keeps spamming #general and ignores a warning. What do you do?', type: 'long', max: 800 },
+    { id: 'argument', label: 'Two members are arguing and it’s getting personal. How do you handle it?', type: 'long', max: 800 },
+    { id: 'friend', label: 'A friend of yours breaks the rules. What do you do?', type: 'long', max: 800 },
+    { id: 'extra', label: 'Anything else we should know?', type: 'long', max: 800, optional: true },
+    { id: 'agree', label: 'I’ve read #rules and understand staff are held to a higher standard.', type: 'agree' }
+];
+
+// Mystery box odds: [weight, reward]. Item rewards fall back to XP when the
+// member already owns everything they could win.
+const MYSTERY_TABLE = [
+    [40, { xp: 50 }],
+    [25, { xp: 120 }],
+    [15, { xp: 250 }],
+    [5, { xp: 600, jackpot: true }],
+    [15, { item: true }]
+];
+
+function httpError(status, message) {
+    return Object.assign(new Error(message), { statusCode: status });
+}
+
+function plainObject(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function newId() {
+    return crypto.randomBytes(6).toString('hex');
+}
+
+function cleanLine(value, max) {
+    const text = features.cleanDisplayText(typeof value === 'string' ? value : '', max);
+    return text === null ? null : text;
+}
+
+function userId(account) {
+    return account.username.toLowerCase();
+}
+
+// ---- Shared state -----------------------------------------------------------------
+
+function funState(state) {
+    const fun = state.extras.plus.fun ||= {};
+    if (fun.xpEvent !== null && !plainObject(fun.xpEvent)) fun.xpEvent = null;
+    if (!Array.isArray(fun.giveaways)) fun.giveaways = [];
+    if (fun.quest !== null && !plainObject(fun.quest)) fun.quest = null;
+    if (!Array.isArray(fun.updateLogs)) fun.updateLogs = [];
+    if (!Array.isArray(fun.onlineSamples)) fun.onlineSamples = [];
+    if (!Array.isArray(fun.staffApps)) fun.staffApps = [];
+    if (typeof fun.staffAppsOpen !== 'boolean') fun.staffAppsOpen = true;
+    return fun;
+}
+
+function activeXpEvent(state, now = Date.now()) {
+    const event = funState(state).xpEvent;
+    return event && Date.parse(event.endsAt) > now ? event : null;
+}
+
+// Message XP is multiplied while an XP event runs.
+function messageXpMultiplier(state, now = Date.now()) {
+    return activeXpEvent(state, now)?.multiplier || 1;
+}
+
+function ensureFunAccount(account) {
+    if (!Array.isArray(account.guestbook)) account.guestbook = [];
+    if (account.anthem !== null && !plainObject(account.anthem)) account.anthem = null;
+    if (!plainObject(account.tips)) account.tips = { day: null, sent: 0 };
+    if (!plainObject(account.mysteryBoxes)) account.mysteryBoxes = { day: null, opened: 0, total: 0 };
+    if (!plainObject(account.listening)) account.listening = { seconds: 0, week: null, weekSeconds: 0 };
+    return account;
+}
+
+// ---- Attach / hooks ---------------------------------------------------------------
+
+function attach(state, deps) {
+    state.funDeps = deps;
+    state.parties ||= new Map();
+    state.guestbookRate ||= new Map();
+}
+
+function deps(state) {
+    return state.funDeps;
+}
+
+function broadcast(state, what) {
+    deps(state).liveSend(state, null, 'fun', { what });
+}
+
+function save(state) {
+    return deps(state).saveExtras(state);
+}
+
+function giftXp(state, account, amount, from, note) {
+    const gift = deps(state).queueXpGift(state, account, { amount, from, note });
+    deps(state).liveSend(state, [userId(account)], 'xpGift', gift);
+    return gift;
+}
+
+// Counts a channel message toward the server quest.
+function afterChannelMessage(state, account) {
+    const quest = funState(state).quest;
+    if (!quest || quest.status !== 'active' || Date.parse(quest.endsAt) <= Date.now()) return;
+    const id = userId(account);
+    quest.contributors ||= {};
+    quest.contributors[id] = (quest.contributors[id] || 0) + 1;
+    quest.progress = (quest.progress || 0) + 1;
+    state.extrasDirty = true;
+    if (quest.progress >= quest.goal) completeQuest(state, quest);
+    else if (quest.progress % Math.max(1, Math.floor(quest.goal / 50)) === 0) broadcast(state, 'quest');
+}
+
+function completeQuest(state, quest) {
+    quest.status = 'complete';
+    quest.completedAt = new Date().toISOString();
+    const rewarded = [];
+    for (const id of Object.keys(quest.contributors || {})) {
+        const member = state.accounts.get(id);
+        if (!member || member.banned) continue;
+        giftXp(state, member, quest.reward, 'Server quest', `Quest complete: ${quest.title}`);
+        rewarded.push(id);
+    }
+    quest.rewardedCount = rewarded.length;
+    if (rewarded.length) deps(state).saveAccountsNow(rewarded).catch(error => console.error(`Could not save quest rewards: ${error.message}`));
+    save(state).catch(error => console.error(`Could not save quest: ${error.message}`));
+    deps(state).postChannelMessage(state, 'general', 'System',
+        `🏁 Server quest complete: **${quest.title}**! ${rewarded.length} member${rewarded.length === 1 ? '' : 's'} earned ${quest.reward} XP.`, 'system')
+        .catch(() => {});
+    broadcast(state, 'quest');
+}
+
+// Seconds of music played in the site player, for the "top listeners" board.
+function recordListening(state, account, seconds, now = Date.now()) {
+    ensureFunAccount(account);
+    // Reports come every minute while playing; a longer gap means the tab was closed.
+    if (!(seconds > 0) || seconds > LISTEN_REPORT_CAP_S) return;
+    const add = Math.floor(seconds);
+    if (!add) return;
+    const week = features.weekKey(now);
+    const listening = account.listening;
+    if (listening.week !== week) Object.assign(listening, { week, weekSeconds: 0 });
+    listening.seconds = (listening.seconds || 0) + add;
+    listening.weekSeconds += add;
+    state.activityDirty = true;
+    state.activityDirtyAccounts?.add(userId(account));
+}
+
+function weeklyListenSeconds(account, now = Date.now()) {
+    const listening = account.listening;
+    return listening && listening.week === features.weekKey(now) ? listening.weekSeconds || 0 : 0;
+}
+
+// Fields shown on profiles and in the member list.
+function profileFields(state, account, now = Date.now()) {
+    ensureFunAccount(account);
+    return {
+        anthem: account.anthem ? { ...account.anthem, stream: deps(state)?.audiusStreamUrl(account.anthem.id) || null } : null,
+        guestbookCount: account.guestbook.length,
+        birthdayToday: Boolean(deps(state)?.birthdayMatches(account.birthday, now))
+    };
+}
+
+function directoryFields(state, account, now = Date.now()) {
+    return { birthdayToday: Boolean(deps(state)?.birthdayMatches(account.birthday, now)) };
+}
+
+// Time-based work, run by the scheduler every ~20 seconds.
+async function tick(state, now = Date.now()) {
+    const fun = funState(state);
+    let changed = false;
+    if (fun.xpEvent && Date.parse(fun.xpEvent.endsAt) <= now) {
+        fun.xpEvent = null;
+        changed = true;
+        broadcast(state, 'xpEvent');
+    }
+    for (const giveaway of fun.giveaways) {
+        if (giveaway.status === 'open' && Date.parse(giveaway.endsAt) <= now) {
+            await endGiveaway(state, giveaway);
+            changed = true;
+        }
+    }
+    const quest = fun.quest;
+    if (quest?.status === 'active' && Date.parse(quest.endsAt) <= now) {
+        quest.status = 'expired';
+        changed = true;
+        broadcast(state, 'quest');
+    }
+    // Birthday gifts go out once a day.
+    const today = features.dayKey(now, 'UTC');
+    if (fun.birthdayDay !== today) {
+        fun.birthdayDay = today;
+        changed = true;
+        const year = today.slice(0, 4);
+        const gifted = [];
+        for (const account of state.accounts.values()) {
+            if (account.banned || account.birthdayGiftYear === year || !deps(state).birthdayMatches(account.birthday, now)) continue;
+            account.birthdayGiftYear = year;
+            giftXp(state, account, BIRTHDAY_GIFT_XP, 'Orbit', 'Happy birthday! 🎂');
+            gifted.push(userId(account));
+        }
+        if (gifted.length) await deps(state).saveAccountsNow(gifted).catch(error => console.error(`Could not save birthday gifts: ${error.message}`));
+    }
+    const last = fun.onlineSamples.at(-1);
+    if (!last || now - last[0] >= ONLINE_SAMPLE_MS) {
+        fun.onlineSamples.push([now, deps(state).onlineUserIds(state).size]);
+        fun.onlineSamples = fun.onlineSamples.slice(-ONLINE_SAMPLES_KEPT);
+        changed = true;
+    }
+    for (const [channelId, party] of state.parties) {
+        advanceParty(party, now);
+        if (!party.current && now - party.updatedAt > PARTY_IDLE_MS) {
+            state.parties.delete(channelId);
+            partyChanged(state, channelId);
+        }
+    }
+    if (changed) state.extrasDirty = true;
+}
+
+// ---- Giveaways --------------------------------------------------------------------
+
+function pickWinners(entrants, count) {
+    const pool = [...entrants];
+    const winners = [];
+    while (pool.length && winners.length < count) winners.push(pool.splice(crypto.randomInt(pool.length), 1)[0]);
+    return winners;
+}
+
+async function endGiveaway(state, giveaway) {
+    const entrants = giveaway.entrants.filter(id => {
+        const member = state.accounts.get(id);
+        return member && !member.banned;
+    });
+    const winners = pickWinners(entrants, giveaway.winners);
+    giveaway.status = 'ended';
+    giveaway.endedAt = new Date().toISOString();
+    giveaway.winnerNames = winners.map(id => state.accounts.get(id).username);
+    for (const id of winners) giftXp(state, state.accounts.get(id), giveaway.prize, 'Giveaway', `You won: ${giveaway.title}`);
+    if (winners.length) await deps(state).saveAccountsNow(winners).catch(error => console.error(`Could not save giveaway prizes: ${error.message}`));
+    const fun = funState(state);
+    const ended = fun.giveaways.filter(item => item.status === 'ended');
+    if (ended.length > ENDED_GIVEAWAYS_KEPT) {
+        const drop = new Set(ended.slice(0, ended.length - ENDED_GIVEAWAYS_KEPT).map(item => item.id));
+        fun.giveaways = fun.giveaways.filter(item => !drop.has(item.id));
+    }
+    const text = winners.length
+        ? `🎉 Giveaway **${giveaway.title}** ended! Winner${winners.length === 1 ? '' : 's'}: ${giveaway.winnerNames.map(name => `@${name}`).join(', ')} (${giveaway.prize} XP each)`
+        : `Giveaway **${giveaway.title}** ended with no entries.`;
+    await deps(state).postChannelMessage(state, giveaway.channelId, 'System', text, 'system').catch(() => {});
+    broadcast(state, 'giveaways');
+}
+
+function giveawayView(giveaway, viewerId) {
+    const { entrants, ...rest } = giveaway;
+    return { ...rest, entrantCount: entrants.length, entered: entrants.includes(viewerId) };
+}
+
+// ---- Listening parties ------------------------------------------------------------
+
+function validTrack(state, value) {
+    if (!plainObject(value) || !deps(state).validAudiusId(value.id)) return null;
+    const title = cleanLine(String(value.title || '').slice(0, 120), 120);
+    const artist = cleanLine(String(value.artist || '').slice(0, 80), 80);
+    const duration = Math.round(Number(value.duration));
+    const artwork = typeof value.artwork === 'string' && /^https:\/\/[^\s"'<>]{1,400}$/.test(value.artwork) ? value.artwork : null;
+    if (!title || artist === null || !Number.isInteger(duration) || duration < 1 || duration > 3 * 60 * 60) return null;
+    return { id: value.id, title, artist, duration, artwork };
+}
+
+// Moves the party along when songs finish.
+function advanceParty(party, now = Date.now()) {
+    while (party.current && now >= party.current.startedAt + party.current.duration * 1000 + 1500) {
+        const endedAt = party.current.startedAt + party.current.duration * 1000;
+        const next = party.queue.shift();
+        party.current = next ? { ...next, startedAt: Math.max(endedAt, now - 1000) } : null;
+        party.updatedAt = now;
+    }
+}
+
+function partyView(state, party, now = Date.now()) {
+    advanceParty(party, now);
+    const nameOf = id => state.accounts.get(id)?.username || id;
+    return {
+        channelId: party.channelId,
+        host: nameOf(party.host),
+        current: party.current ? { ...party.current, stream: deps(state).audiusStreamUrl(party.current.id) } : null,
+        queue: party.queue.map(track => ({ ...track, addedBy: nameOf(track.addedBy) })),
+        listeners: [...party.listeners].map(nameOf),
+        now
+    };
+}
+
+function partyChanged(state, channelId) {
+    const party = state.parties.get(channelId);
+    const audience = party ? [...party.listeners] : null;
+    deps(state).liveSend(state, null, 'party', { channelId, active: Boolean(party), listeners: audience?.length || 0 });
+}
+
+// ---- Routes ------------------------------------------------------------------------
+
+async function handle(ctx) {
+    const { pathname } = ctx;
+    if (!pathname.startsWith('/api/fun')) return false;
+    const routes = [
+        [/^\/api\/fun$/, overviewRoute],
+        [/^\/api\/fun\/xp-event$/, xpEventRoute],
+        [/^\/api\/fun\/giveaways(?:\/([a-f0-9]{12})\/(enter|end))?$/, giveawaysRoute],
+        [/^\/api\/fun\/giveaways\/([a-f0-9]{12})$/, giveawayDeleteRoute],
+        [/^\/api\/fun\/quest$/, questRoute],
+        [/^\/api\/fun\/mystery-box$/, mysteryBoxRoute],
+        [/^\/api\/fun\/tip$/, tipRoute],
+        [/^\/api\/fun\/gift-online$/, giftOnlineRoute],
+        [/^\/api\/fun\/update-log(?:\/(seen))?$/, updateLogRoute],
+        [/^\/api\/fun\/guestbook\/([^/]{1,64})(?:\/([a-f0-9]{12}))?$/, guestbookRoute],
+        [/^\/api\/fun\/anthem$/, anthemRoute],
+        [/^\/api\/fun\/online-history$/, onlineHistoryRoute],
+        [/^\/api\/fun\/staff-apps(?:\/(settings))?$/, staffAppsRoute],
+        [/^\/api\/fun\/staff-apps\/([a-f0-9]{12})(?:\/(review))?$/, staffAppRoute],
+        [/^\/api\/fun\/party\/([^/]{1,80})(?:\/(queue|skip|join|leave))?$/, partyRoute]
+    ];
+    for (const [pattern, route] of routes) {
+        const match = pattern.exec(pathname);
+        if (!match) continue;
+        try {
+            const handled = await route(ctx, match);
+            if (handled !== false) return true;
+        } catch (error) {
+            if (!error.statusCode) console.error(`${pathname} failed: ${error.stack || error.message}`);
+            ctx.deps.sendJson(ctx.response, error.statusCode || 500, {
+                error: error.statusCode ? error.message : 'Something went wrong. Please try again.'
+            });
+            return true;
+        }
+    }
+    ctx.deps.sendJson(ctx.response, 404, { error: 'Not found.' });
+    return true;
+}
+
+function requireOwnerTools(ctx) {
+    if (!ctx.deps.ownerToolRoles.has(ctx.account.role)) throw httpError(403, 'Owner tools are needed for that.');
+}
+
+function requireDeveloper(ctx) {
+    if (ctx.account.role !== 'developer') throw httpError(403, 'Only developers can do that.');
+}
+
+function overviewRoute(ctx) {
+    if (ctx.request.method !== 'GET') return false;
+    const { state, account, deps: d } = ctx;
+    ensureFunAccount(account);
+    const fun = funState(state);
+    const viewer = userId(account);
+    const now = Date.now();
+    const latest = fun.updateLogs.at(-1) || null;
+    const quest = fun.quest;
+    const today = features.dayKey(now, 'UTC');
+    const parties = [...state.parties.values()]
+        .filter(party => d.canAccessChannel(state, party.channelId, viewer))
+        .map(party => {
+            advanceParty(party, now);
+            return { channelId: party.channelId, host: state.accounts.get(party.host)?.username || party.host, listeners: party.listeners.size, current: party.current ? { title: party.current.title, artist: party.current.artist } : null };
+        });
+    d.sendJson(ctx.response, 200, {
+        xpEvent: activeXpEvent(state, now),
+        giveaways: fun.giveaways.filter(item => d.canAccessChannel(state, item.channelId, viewer)).map(item => giveawayView(item, viewer)).reverse(),
+        quest: quest ? { ...quest, contributors: undefined, contributorCount: Object.keys(quest.contributors || {}).length, mine: quest.contributors?.[viewer] || 0 } : null,
+        updateLog: latest && account.seenUpdateLog !== latest.id ? latest : null,
+        latestUpdateLog: latest,
+        mysteryBox: { cost: MYSTERY_BOX_COST, openedToday: account.mysteryBoxes.day === today ? account.mysteryBoxes.opened : 0, dailyLimit: MYSTERY_BOX_DAILY_LIMIT },
+        tips: { sentToday: account.tips.day === today ? account.tips.sent : 0, dailyLimit: TIP_DAILY_LIMIT, min: TIP_MIN, max: TIP_MAX },
+        parties,
+        now
+    });
+    return true;
+}
+
+async function xpEventRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    requireOwnerTools(ctx);
+    const fun = funState(state);
+    const previous = fun.xpEvent;
+    if (request.method === 'DELETE') {
+        fun.xpEvent = null;
+    } else if (request.method === 'POST') {
+        const body = await d.readJson(request);
+        const multiplier = Number(body.multiplier);
+        const minutes = Number(body.minutes);
+        const title = cleanLine(body.title || '', 60);
+        if (!XP_EVENT_MULTIPLIERS.has(multiplier)) throw httpError(400, 'Choose double (2×) or triple (3×) XP.');
+        if (!Number.isInteger(minutes) || minutes < 5 || minutes > XP_EVENT_MAX_MINUTES) throw httpError(400, 'Run it for 5 minutes to 7 days.');
+        if (title === null) throw httpError(400, 'Keep the event name under 60 characters.');
+        fun.xpEvent = {
+            multiplier,
+            title: title || (multiplier === 3 ? 'Triple XP' : 'Double XP'),
+            startedAt: new Date().toISOString(),
+            endsAt: new Date(Date.now() + minutes * 60000).toISOString(),
+            by: account.username
+        };
+    } else {
+        return false;
+    }
+    try {
+        await save(state);
+    } catch (error) {
+        fun.xpEvent = previous;
+        throw error;
+    }
+    if (fun.xpEvent) {
+        d.postChannelMessage(state, 'general', 'System', `⚡ **${fun.xpEvent.title}** is on! Messages earn ${fun.xpEvent.multiplier}× XP for a limited time.`, 'system').catch(() => {});
+    }
+    broadcast(state, 'xpEvent');
+    d.sendJson(ctx.response, 200, { xpEvent: activeXpEvent(state) });
+    return true;
+}
+
+async function giveawaysRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    const fun = funState(state);
+    const viewer = userId(account);
+    if (request.method !== 'POST') return false;
+    if (!match[1]) {
+        requireOwnerTools(ctx);
+        const body = await d.readJson(request);
+        const title = cleanLine(body.title || '', 80);
+        const prize = Number(body.prize);
+        const winners = Number(body.winners ?? 1);
+        const minutes = Number(body.minutes);
+        const channelId = typeof body.channel === 'string' ? body.channel : 'general';
+        if (!title) throw httpError(400, 'Give the giveaway a name (up to 80 characters).');
+        if (!Number.isInteger(prize) || prize < 1 || prize > MAX_GIVEAWAY_PRIZE) throw httpError(400, `The prize can be 1 to ${MAX_GIVEAWAY_PRIZE.toLocaleString()} XP.`);
+        if (!Number.isInteger(winners) || winners < 1 || winners > MAX_GIVEAWAY_WINNERS) throw httpError(400, `Pick 1 to ${MAX_GIVEAWAY_WINNERS} winners.`);
+        if (!Number.isInteger(minutes) || minutes < 1 || minutes > 7 * 24 * 60) throw httpError(400, 'Run it for 1 minute to 7 days.');
+        if (!d.getChannel(state, channelId) || !d.canAccessChannel(state, channelId, viewer)) throw httpError(400, 'Choose a channel to announce it in.');
+        if (fun.giveaways.filter(item => item.status === 'open').length >= MAX_GIVEAWAYS_OPEN) throw httpError(409, 'Too many giveaways are running. End one first.');
+        const giveaway = {
+            id: newId(), title, prize, winners, channelId, entrants: [], status: 'open',
+            endsAt: new Date(Date.now() + minutes * 60000).toISOString(), createdAt: new Date().toISOString(), by: account.username, winnerNames: []
+        };
+        fun.giveaways.push(giveaway);
+        try {
+            await save(state);
+        } catch (error) {
+            fun.giveaways = fun.giveaways.filter(item => item !== giveaway);
+            throw error;
+        }
+        d.postChannelMessage(state, channelId, 'System', `🎁 Giveaway: **${title}**! ${winners} winner${winners === 1 ? '' : 's'} get${winners === 1 ? 's' : ''} ${prize} XP. Enter from the Events panel.`, 'system', { giveawayId: giveaway.id }).catch(() => {});
+        broadcast(state, 'giveaways');
+        d.sendJson(ctx.response, 201, { giveaway: giveawayView(giveaway, viewer) });
+        return true;
+    }
+    const giveaway = fun.giveaways.find(item => item.id === match[1]);
+    if (!giveaway || !d.canAccessChannel(state, giveaway.channelId, viewer)) throw httpError(404, 'That giveaway is gone.');
+    if (match[2] === 'end') {
+        requireOwnerTools(ctx);
+        if (giveaway.status !== 'open') throw httpError(409, 'That giveaway already ended.');
+        await endGiveaway(state, giveaway);
+        await save(state);
+        d.sendJson(ctx.response, 200, { giveaway: giveawayView(giveaway, viewer) });
+        return true;
+    }
+    if (giveaway.status !== 'open' || Date.parse(giveaway.endsAt) <= Date.now()) throw httpError(409, 'That giveaway has ended.');
+    if (d.accountIsMuted(account)) throw httpError(403, 'You can’t enter giveaways while muted.');
+    const entered = giveaway.entrants.includes(viewer);
+    giveaway.entrants = entered ? giveaway.entrants.filter(id => id !== viewer) : [...giveaway.entrants, viewer];
+    try {
+        await save(state);
+    } catch (error) {
+        giveaway.entrants = entered ? [...giveaway.entrants, viewer] : giveaway.entrants.filter(id => id !== viewer);
+        throw error;
+    }
+    d.sendJson(ctx.response, 200, { giveaway: giveawayView(giveaway, viewer) });
+    return true;
+}
+
+async function giveawayDeleteRoute(ctx, match) {
+    if (ctx.request.method !== 'DELETE') return false;
+    requireOwnerTools(ctx);
+    const fun = funState(ctx.state);
+    const previous = fun.giveaways;
+    if (!previous.some(item => item.id === match[1])) throw httpError(404, 'That giveaway is gone.');
+    fun.giveaways = previous.filter(item => item.id !== match[1]);
+    try {
+        await save(ctx.state);
+    } catch (error) {
+        fun.giveaways = previous;
+        throw error;
+    }
+    broadcast(ctx.state, 'giveaways');
+    ctx.deps.sendJson(ctx.response, 200, { ok: true });
+    return true;
+}
+
+async function questRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    requireOwnerTools(ctx);
+    const fun = funState(state);
+    const previous = fun.quest;
+    if (request.method === 'DELETE') {
+        fun.quest = null;
+    } else if (request.method === 'POST') {
+        const body = await d.readJson(request);
+        const title = cleanLine(body.title || '', 80);
+        const goal = Number(body.goal);
+        const reward = Number(body.reward);
+        const hours = Number(body.hours);
+        if (!title) throw httpError(400, 'Give the quest a name (up to 80 characters).');
+        if (!Number.isInteger(goal) || goal < 10 || goal > MAX_QUEST_GOAL) throw httpError(400, `Set a goal of 10 to ${MAX_QUEST_GOAL.toLocaleString()} messages.`);
+        if (!Number.isInteger(reward) || reward < 10 || reward > MAX_QUEST_REWARD) throw httpError(400, `Rewards can be 10 to ${MAX_QUEST_REWARD.toLocaleString()} XP.`);
+        if (!Number.isInteger(hours) || hours < 1 || hours > 14 * 24) throw httpError(400, 'Run it for 1 hour to 14 days.');
+        if (previous?.status === 'active') throw httpError(409, 'A quest is already running. End it first.');
+        fun.quest = {
+            id: newId(), title, goal, reward, progress: 0, contributors: {}, status: 'active',
+            startedAt: new Date().toISOString(), endsAt: new Date(Date.now() + hours * 3600000).toISOString(), by: account.username
+        };
+    } else {
+        return false;
+    }
+    try {
+        await save(state);
+    } catch (error) {
+        fun.quest = previous;
+        throw error;
+    }
+    if (fun.quest) {
+        d.postChannelMessage(state, 'general', 'System', `🗺️ New server quest: **${fun.quest.title}**. Send ${fun.quest.goal.toLocaleString()} messages together and everyone who helps gets ${fun.quest.reward} XP!`, 'system').catch(() => {});
+    }
+    broadcast(state, 'quest');
+    d.sendJson(ctx.response, 200, { quest: fun.quest });
+    return true;
+}
+
+function rollMysteryBox() {
+    const total = MYSTERY_TABLE.reduce((sum, [weight]) => sum + weight, 0);
+    let roll = crypto.randomInt(total);
+    for (const [weight, reward] of MYSTERY_TABLE) {
+        if (roll < weight) return reward;
+        roll -= weight;
+    }
+    return MYSTERY_TABLE[0][1];
+}
+
+async function mysteryBoxRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    ensureFunAccount(account);
+    const today = features.dayKey(Date.now(), 'UTC');
+    const opened = account.mysteryBoxes.day === today ? account.mysteryBoxes.opened : 0;
+    if (opened >= MYSTERY_BOX_DAILY_LIMIT) throw httpError(429, `You can open ${MYSTERY_BOX_DAILY_LIMIT} boxes a day. Come back tomorrow.`);
+    const unlimited = d.hasUnlimitedXp(account);
+    if (!unlimited && d.spendableXp(account) < MYSTERY_BOX_COST) throw httpError(400, `You need ${MYSTERY_BOX_COST - d.spendableXp(account)} more XP to open a box.`);
+    const before = structuredClone({ spentXp: account.spentXp, xp: account.xp, weeklyXp: account.weeklyXp, weeklyXpWeek: account.weeklyXpWeek, owned: account.owned, mysteryBoxes: account.mysteryBoxes });
+    if (!unlimited) account.spentXp = (Number(account.spentXp) || 0) + MYSTERY_BOX_COST;
+    let reward = rollMysteryBox();
+    let prize;
+    if (reward.item) {
+        const choices = d.shopItems.filter(item => !account.owned.includes(item.id) && item.cost <= 1500);
+        if (choices.length) {
+            const item = choices[crypto.randomInt(choices.length)];
+            account.owned = [...account.owned, item.id];
+            prize = { kind: 'item', item: { id: item.id, name: item.name, slot: item.slot, description: item.description } };
+        } else {
+            reward = { xp: 300 };
+        }
+    }
+    if (!prize) {
+        features.addXp(account, reward.xp);
+        prize = { kind: 'xp', xp: reward.xp, jackpot: Boolean(reward.jackpot) };
+    }
+    account.mysteryBoxes = { day: today, opened: opened + 1, total: (account.mysteryBoxes.total || 0) + 1 };
+    try {
+        await d.saveAccountsNow([userId(account)]);
+    } catch (error) {
+        Object.assign(account, before);
+        throw error;
+    }
+    d.sendJson(ctx.response, 200, { prize, balance: d.spendableXp(account), openedToday: account.mysteryBoxes.opened });
+    return true;
+}
+
+async function tipRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    ensureFunAccount(account);
+    const body = await d.readJson(request);
+    const targetId = String(body.username || '').trim().toLowerCase();
+    const target = state.accounts.get(targetId);
+    const amount = Number(body.amount);
+    const note = cleanLine(body.note || '', 100);
+    if (!target || target.banned || d.accountIsGhosted(target)) throw httpError(404, 'That member could not be found.');
+    if (targetId === userId(account)) throw httpError(400, 'You can’t tip yourself.');
+    if (!Number.isInteger(amount) || amount < TIP_MIN || amount > TIP_MAX) throw httpError(400, `Tips can be ${TIP_MIN} to ${TIP_MAX} XP.`);
+    if (note === null) throw httpError(400, 'Keep the note under 100 characters.');
+    if (d.accountIsMuted(account)) throw httpError(403, 'You can’t send tips while muted.');
+    if (account.role !== 'developer' && Date.now() - Date.parse(account.createdAt || 0) < TIP_MIN_ACCOUNT_AGE_MS) {
+        throw httpError(403, 'Accounts can send tips once they’re 3 days old.');
+    }
+    if (target.blockedUsers?.includes(userId(account))) throw httpError(403, 'You can’t tip that member.');
+    const today = features.dayKey(Date.now(), 'UTC');
+    const sentToday = account.tips.day === today ? account.tips.sent : 0;
+    if (sentToday + amount > TIP_DAILY_LIMIT) throw httpError(429, `You can tip ${TIP_DAILY_LIMIT} XP a day. ${Math.max(0, TIP_DAILY_LIMIT - sentToday)} XP left today.`);
+    const unlimited = d.hasUnlimitedXp(account);
+    if (!unlimited && d.spendableXp(account) < amount) throw httpError(400, 'You don’t have enough XP for that tip.');
+    const before = { spentXp: account.spentXp, tips: { ...account.tips } };
+    const targetGifts = target.xpGifts ? [...target.xpGifts] : [];
+    if (!unlimited) account.spentXp = (Number(account.spentXp) || 0) + amount;
+    account.tips = { day: today, sent: sentToday + amount };
+    const gift = d.queueXpGift(state, target, { amount, from: account.username, note: note || 'Sent you a tip!' });
+    try {
+        await d.saveAccountsNow([userId(account), targetId]);
+    } catch (error) {
+        Object.assign(account, before);
+        target.xpGifts = targetGifts;
+        throw error;
+    }
+    d.liveSend(state, [targetId], 'xpGift', gift);
+    d.sendJson(ctx.response, 200, { ok: true, balance: d.spendableXp(account), sentToday: account.tips.sent, dailyLimit: TIP_DAILY_LIMIT });
+    return true;
+}
+
+async function giftOnlineRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    requireDeveloper(ctx);
+    const body = await d.readJson(request);
+    const amount = Number(body.amount);
+    const note = cleanLine(body.note || '', 120);
+    if (!Number.isInteger(amount) || amount < 1 || amount > MAX_GIFT_ONLINE) throw httpError(400, `Gift 1 to ${MAX_GIFT_ONLINE.toLocaleString()} XP.`);
+    if (note === null) throw httpError(400, 'Keep the note under 120 characters.');
+    const ids = [...d.onlineUserIds(state)].filter(id => {
+        const member = state.accounts.get(id);
+        return id !== userId(account) && member && !member.banned && (member.xpGifts?.length || 0) < 50;
+    });
+    const gifts = ids.map(id => [id, d.queueXpGift(state, state.accounts.get(id), { amount, from: account.username, note: note || 'A gift for everyone online!' })]);
+    try {
+        if (ids.length) await d.saveAccountsNow(ids);
+    } catch (error) {
+        for (const [id, gift] of gifts) {
+            const member = state.accounts.get(id);
+            member.xpGifts = member.xpGifts.filter(item => item.id !== gift.id);
+        }
+        throw error;
+    }
+    for (const [id, gift] of gifts) d.liveSend(state, [id], 'xpGift', gift);
+    d.sendJson(ctx.response, 200, { ok: true, gifted: ids.length });
+    return true;
+}
+
+async function updateLogRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    const fun = funState(state);
+    if (match[1] === 'seen') {
+        const body = await d.readJson(request);
+        const latest = fun.updateLogs.at(-1);
+        if (latest && body.id === latest.id && account.seenUpdateLog !== latest.id) {
+            await d.updateAccountFields(account, { seenUpdateLog: latest.id });
+        }
+        d.sendJson(ctx.response, 200, { ok: true });
+        return true;
+    }
+    requireDeveloper(ctx);
+    const body = await d.readJson(request);
+    const title = cleanLine(body.title || '', 80);
+    const items = (Array.isArray(body.items) ? body.items : String(body.items || '').split(/\r?\n/))
+        .map(item => cleanLine(String(item).replace(/^\s*[-•*]\s*/, ''), 200))
+        .filter(Boolean)
+        .slice(0, MAX_UPDATE_ITEMS);
+    if (!title) throw httpError(400, 'Give the update a title (up to 80 characters).');
+    if (!items.length) throw httpError(400, 'List at least one change, one per line.');
+    const log = { id: newId(), title, items, at: new Date().toISOString(), by: account.username };
+    const previous = fun.updateLogs;
+    fun.updateLogs = [...previous, log].slice(-UPDATE_LOGS_KEPT);
+    try {
+        await save(state);
+    } catch (error) {
+        fun.updateLogs = previous;
+        throw error;
+    }
+    // The author has obviously seen it.
+    await d.updateAccountFields(account, { seenUpdateLog: log.id }).catch(() => {});
+    broadcast(state, 'updateLog');
+    d.sendJson(ctx.response, 201, { updateLog: log });
+    return true;
+}
+
+async function guestbookRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    let ownerId;
+    try {
+        ownerId = decodeURIComponent(match[1]).toLowerCase();
+    } catch {
+        throw httpError(400, 'Invalid member name.');
+    }
+    const owner = state.accounts.get(ownerId);
+    if (!owner || owner.banned) throw httpError(404, 'That member could not be found.');
+    ensureFunAccount(owner);
+    const viewer = userId(account);
+    const view = () => owner.guestbook.slice().reverse().map(entry => ({
+        ...entry,
+        canDelete: entry.fromId === viewer || ownerId === viewer || d.isStaff(account.role)
+    }));
+    if (request.method === 'GET' && !match[2]) {
+        const hidden = new Set(account.blockedUsers || []);
+        d.sendJson(ctx.response, 200, { entries: view().filter(entry => !hidden.has(entry.fromId)) });
+        return true;
+    }
+    if (request.method === 'POST' && !match[2]) {
+        if (ownerId === viewer) throw httpError(400, 'Ask friends to sign your guestbook.');
+        if (d.accountIsMuted(account)) throw httpError(403, 'You can’t sign guestbooks while muted.');
+        if (owner.blockedUsers?.includes(viewer)) throw httpError(403, 'You can’t sign that guestbook.');
+        const body = await d.readJson(request);
+        const text = cleanLine(body.text || '', GUESTBOOK_TEXT_LENGTH);
+        if (!text) throw httpError(400, `Write a message of up to ${GUESTBOOK_TEXT_LENGTH} characters.`);
+        const now = Date.now();
+        const recent = (state.guestbookRate.get(viewer) || []).filter(time => now - time < 60000);
+        if (recent.length >= 3) throw httpError(429, 'Slow down a little before signing again.');
+        if (owner.guestbook.some(entry => entry.fromId === viewer && now - Date.parse(entry.at) < 10 * 60000)) {
+            throw httpError(429, 'You signed this guestbook a moment ago.');
+        }
+        state.guestbookRate.set(viewer, [...recent, now]);
+        const entry = { id: newId(), fromId: viewer, from: account.username, text, at: new Date(now).toISOString() };
+        await d.updateAccountFields(owner, { guestbook: [...owner.guestbook, entry].slice(-GUESTBOOK_LIMIT) });
+        d.liveSend(state, [ownerId], 'guestbook', { from: account.username });
+        d.sendJson(ctx.response, 201, { entries: view() });
+        return true;
+    }
+    if (request.method === 'DELETE' && match[2]) {
+        const entry = owner.guestbook.find(item => item.id === match[2]);
+        if (!entry) throw httpError(404, 'That message is already gone.');
+        if (entry.fromId !== viewer && ownerId !== viewer && !d.isStaff(account.role)) throw httpError(403, 'You can’t remove that message.');
+        await d.updateAccountFields(owner, { guestbook: owner.guestbook.filter(item => item.id !== entry.id) });
+        d.sendJson(ctx.response, 200, { entries: view() });
+        return true;
+    }
+    return false;
+}
+
+async function anthemRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'PUT') return false;
+    const body = await d.readJson(request);
+    let anthem = null;
+    if (body.track !== null) {
+        anthem = validTrack(state, body.track);
+        if (!anthem) throw httpError(400, 'Pick a song from the music search.');
+    }
+    await d.updateAccountFields(account, { anthem });
+    d.sendJson(ctx.response, 200, { anthem: profileFields(state, account).anthem });
+    return true;
+}
+
+function onlineHistoryRoute(ctx) {
+    if (ctx.request.method !== 'GET') return false;
+    requireOwnerTools(ctx);
+    const samples = funState(ctx.state).onlineSamples;
+    const cutoff = Date.now() - 7 * 24 * 3600000;
+    ctx.deps.sendJson(ctx.response, 200, { samples: samples.filter(([time]) => time >= cutoff) });
+    return true;
+}
+
+// ---- Staff applications ------------------------------------------------------------
+
+function canReviewStaffApps(role) {
+    return STAFF_APP_REVIEW_ROLES.has(role);
+}
+
+function staffAppView(app) {
+    return { ...app, answers: { ...app.answers } };
+}
+
+function cleanStaffAnswers(body) {
+    const raw = plainObject(body.answers) ? body.answers : {};
+    const answers = {};
+    for (const question of STAFF_APP_QUESTIONS) {
+        const value = raw[question.id];
+        if (question.type === 'agree') {
+            if (value !== true) throw httpError(400, 'Tick the box to confirm you’ve read the rules.');
+            answers[question.id] = true;
+            continue;
+        }
+        if (question.type === 'choice') {
+            if (!question.options.includes(value)) throw httpError(400, `Answer: ${question.label}`);
+            answers[question.id] = value;
+            continue;
+        }
+        const text = typeof value === 'string' ? value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim() : '';
+        if (text.length > question.max) throw httpError(400, `Keep “${question.label}” under ${question.max} characters.`);
+        if (!text && !question.optional) throw httpError(400, `Answer: ${question.label}`);
+        answers[question.id] = text;
+    }
+    return answers;
+}
+
+async function staffAppsRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    const fun = funState(state);
+    const viewer = userId(account);
+    const staff = d.isStaff(account.role);
+    if (match[1] === 'settings') {
+        if (request.method !== 'PUT') return false;
+        requireOwnerTools(ctx);
+        const body = await d.readJson(request);
+        if (typeof body.open !== 'boolean') throw httpError(400, 'Say whether applications are open.');
+        const previous = fun.staffAppsOpen;
+        fun.staffAppsOpen = body.open;
+        try {
+            await save(state);
+        } catch (error) {
+            fun.staffAppsOpen = previous;
+            throw error;
+        }
+        broadcast(state, 'staffApps');
+        d.sendJson(ctx.response, 200, { open: fun.staffAppsOpen });
+        return true;
+    }
+    if (request.method === 'GET') {
+        if (staff) {
+            const apps = fun.staffApps.slice().reverse().map(staffAppView);
+            d.sendJson(ctx.response, 200, {
+                staff: true,
+                canReview: canReviewStaffApps(account.role),
+                canToggle: d.ownerToolRoles.has(account.role),
+                open: fun.staffAppsOpen,
+                questions: STAFF_APP_QUESTIONS,
+                pending: apps.filter(app => app.status === 'pending').length,
+                apps
+            });
+        } else {
+            const mine = fun.staffApps.filter(app => app.userId === viewer).at(-1) || null;
+            d.sendJson(ctx.response, 200, {
+                staff: false,
+                open: fun.staffAppsOpen,
+                questions: STAFF_APP_QUESTIONS,
+                mine: mine ? { id: mine.id, status: mine.status, submittedAt: mine.submittedAt, reviewedAt: mine.reviewedAt || null, note: mine.status === 'pending' ? '' : mine.note || '' } : null
+            });
+        }
+        return true;
+    }
+    if (request.method !== 'POST') return false;
+    if (staff) throw httpError(400, 'You’re already on the staff team.');
+    if (!fun.staffAppsOpen) throw httpError(403, 'Staff applications are closed right now.');
+    if (d.accountIsMuted(account)) throw httpError(403, 'You can’t apply while muted.');
+    const created = Date.parse(account.createdAt || '');
+    if (Number.isFinite(created) && Date.now() - created < STAFF_APP_MIN_ACCOUNT_AGE_MS) {
+        throw httpError(403, 'Your account needs to be at least 3 days old to apply.');
+    }
+    const mine = fun.staffApps.filter(app => app.userId === viewer);
+    if (mine.some(app => app.status === 'pending')) throw httpError(409, 'Your application is still being reviewed.');
+    const lastDenied = mine.filter(app => app.status === 'denied').at(-1);
+    if (lastDenied && Date.now() - Date.parse(lastDenied.reviewedAt) < STAFF_APP_COOLDOWN_MS) {
+        throw httpError(429, 'You can apply again 7 days after your last application was reviewed.');
+    }
+    const body = await d.readJson(request);
+    const answers = cleanStaffAnswers(body);
+    const app = {
+        id: newId(),
+        userId: viewer,
+        username: account.username,
+        answers,
+        status: 'pending',
+        submittedAt: new Date().toISOString()
+    };
+    const previous = fun.staffApps;
+    fun.staffApps = [...previous, app].slice(-STAFF_APPS_KEPT);
+    try {
+        await save(state);
+    } catch (error) {
+        fun.staffApps = previous;
+        throw error;
+    }
+    const staffIds = [...state.accounts.values()].filter(member => d.isStaff(member.role)).map(userId);
+    if (staffIds.length) d.liveSend(state, staffIds, 'fun', { what: 'staffApps' });
+    d.sendJson(ctx.response, 201, { mine: { id: app.id, status: app.status, submittedAt: app.submittedAt, reviewedAt: null, note: '' } });
+    return true;
+}
+
+async function staffAppRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    if (!canReviewStaffApps(account.role)) throw httpError(403, 'Managers and owners review staff applications.');
+    const fun = funState(state);
+    const app = fun.staffApps.find(item => item.id === match[1]);
+    if (!app) throw httpError(404, 'That application could not be found.');
+    const previous = fun.staffApps;
+    if (request.method === 'POST' && match[2] === 'review') {
+        const body = await d.readJson(request);
+        if (body.status !== 'accepted' && body.status !== 'denied') throw httpError(400, 'Accept or deny the application.');
+        const note = cleanLine(body.note || '', STAFF_APP_NOTE_LENGTH);
+        if (note === null) throw httpError(400, `Keep the note under ${STAFF_APP_NOTE_LENGTH} characters.`);
+        fun.staffApps = previous.map(item => item.id === app.id ? {
+            ...item, status: body.status, note, reviewedBy: account.username, reviewedAt: new Date().toISOString()
+        } : item);
+    } else if (request.method === 'DELETE' && !match[2]) {
+        fun.staffApps = previous.filter(item => item.id !== app.id);
+    } else {
+        return false;
+    }
+    try {
+        await save(state);
+    } catch (error) {
+        fun.staffApps = previous;
+        throw error;
+    }
+    const updated = fun.staffApps.find(item => item.id === app.id);
+    if (updated) {
+        d.liveSend(state, [app.userId], 'fun', { what: 'staffApps', status: updated.status });
+    }
+    const staffIds = [...state.accounts.values()].filter(member => d.isStaff(member.role)).map(userId);
+    if (staffIds.length) d.liveSend(state, staffIds, 'fun', { what: 'staffApps' });
+    d.sendJson(ctx.response, 200, { app: updated ? staffAppView(updated) : null });
+    return true;
+}
+
+async function partyRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    let channelId;
+    try {
+        channelId = decodeURIComponent(match[1]);
+    } catch {
+        throw httpError(400, 'Invalid channel.');
+    }
+    const viewer = userId(account);
+    if (!d.getChannel(state, channelId) || !d.canAccessChannel(state, channelId, viewer)) throw httpError(404, 'Channel not found.');
+    const action = match[2] || null;
+    let party = state.parties.get(channelId);
+    const send = (status = 200) => d.sendJson(ctx.response, status, { party: party ? partyView(state, party) : null });
+    const canControl = () => party && (party.host === viewer || d.isStaff(account.role));
+    if (request.method === 'GET' && !action) {
+        send();
+        return true;
+    }
+    if (request.method === 'DELETE' && !action) {
+        if (!party) throw httpError(404, 'No party is running here.');
+        if (!canControl()) throw httpError(403, 'Only the host or staff can end the party.');
+        state.parties.delete(channelId);
+        party = null;
+        partyChanged(state, channelId);
+        send();
+        return true;
+    }
+    if (request.method !== 'POST') return false;
+    if (d.accountIsMuted(account)) throw httpError(403, 'You can’t do that while muted.');
+    if (!action) {
+        if (party) throw httpError(409, 'A listening party is already running here. Join it instead.');
+        const body = await d.readJson(request);
+        const track = validTrack(state, body.track);
+        if (!track) throw httpError(400, 'Pick a song from the music search to start the party.');
+        const now = Date.now();
+        party = { channelId, host: viewer, queue: [], current: { ...track, addedBy: viewer, startedAt: now }, listeners: new Set([viewer]), updatedAt: now };
+        state.parties.set(channelId, party);
+        const channel = d.getChannel(state, channelId);
+        d.postChannelMessage(state, channelId, 'System', `🎧 @${account.username} started a listening party in #${channel.name}! Open the music player to join.`, 'system').catch(() => {});
+        partyChanged(state, channelId);
+        send(201);
+        return true;
+    }
+    if (!party) throw httpError(404, 'No party is running here.');
+    if (action === 'join') party.listeners.add(viewer);
+    if (action === 'leave') {
+        party.listeners.delete(viewer);
+        if (party.host === viewer) {
+            const next = party.listeners.values().next().value;
+            if (next) party.host = next;
+            else {
+                state.parties.delete(channelId);
+                party = null;
+            }
+        }
+    }
+    if (action === 'queue') {
+        if (!party.listeners.has(viewer)) throw httpError(403, 'Join the party to add songs.');
+        if (party.queue.length >= PARTY_QUEUE_LIMIT) throw httpError(409, 'The queue is full.');
+        if (party.queue.filter(item => item.addedBy === viewer).length >= 5 && party.host !== viewer) throw httpError(409, 'You have 5 songs queued already.');
+        const body = await d.readJson(request);
+        const track = validTrack(state, body.track);
+        if (!track) throw httpError(400, 'Pick a song from the music search.');
+        advanceParty(party);
+        if (party.current) party.queue.push({ ...track, addedBy: viewer });
+        else party.current = { ...track, addedBy: viewer, startedAt: Date.now() };
+    }
+    if (action === 'skip') {
+        if (!canControl()) throw httpError(403, 'Only the host or staff can skip.');
+        const next = party.queue.shift();
+        party.current = next ? { ...next, startedAt: Date.now() } : null;
+    }
+    if (party) party.updatedAt = Date.now();
+    partyChanged(state, channelId);
+    send();
+    return true;
+}
+
+module.exports = {
+    MYSTERY_BOX_COST,
+    TIP_DAILY_LIMIT,
+    BIRTHDAY_GIFT_XP,
+    attach,
+    handle,
+    tick,
+    afterChannelMessage,
+    messageXpMultiplier,
+    activeXpEvent,
+    recordListening,
+    weeklyListenSeconds,
+    profileFields,
+    directoryFields,
+    ensureFunAccount,
+    funState,
+    advanceParty,
+    STAFF_APP_QUESTIONS
+};

@@ -424,6 +424,45 @@
         .music-recent button { display: block; width: 100%; padding: 6px 8px; overflow: hidden; border: 0; border-radius: var(--r-sm); color: var(--fg-2); background: transparent; font-size: var(--t-md); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
         .music-recent button:hover { color: var(--fg); background: var(--hover); }
         .music-open-mobile { display: none !important; }
+        .apps-mark { color: var(--fg-2); }
+        .apps-mark [data-icon]::before { width: 20px; height: 20px; }
+        .apps-mark[hidden], #staff-apps-open-mobile[hidden] { display: none !important; }
+        .apps-mark-count { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 5px; border: 2px solid var(--sunken); border-radius: 9px; color: #fff; background: var(--danger, #e5484d); font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
+        .staff-apps-dialog.feature-dialog { width: min(760px, calc(100% - 32px)); max-width: 760px; }
+        .app-form { display: grid; gap: 14px; }
+        .app-form label, .app-form fieldset { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; color: var(--fg); font-size: var(--t-md); font-weight: 500; }
+        .app-form .app-optional { color: var(--fg-3); font-weight: 400; }
+        .app-form input[type="text"], .app-form textarea { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); font: inherit; font-size: var(--t-md); font-weight: 400; }
+        .app-form textarea { min-height: 84px; resize: vertical; }
+        .app-form .app-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+        .app-form .app-choices label, .app-form .app-agree { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--panel); font-weight: 400; cursor: pointer; }
+        .app-form .app-agree { align-items: flex-start; }
+        .app-form .app-count { justify-self: end; color: var(--fg-3); font-size: var(--t-xs); font-weight: 400; font-variant-numeric: tabular-nums; }
+        .app-form button.primary { justify-self: start; min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--r-sm); color: var(--accent-fg); background: var(--accent); font-weight: 600; }
+        .app-form button.primary:disabled { opacity: .55; }
+        .app-status { padding: 2px 8px; border-radius: 999px; font-size: var(--t-xs); font-weight: 600; text-transform: capitalize; }
+        .app-status.pending { color: var(--accent-text); background: var(--accent-soft); }
+        .app-status.accepted { color: var(--success); background: color-mix(in srgb, var(--success) 15%, transparent); }
+        .app-status.denied { color: var(--danger, #e5484d); background: color-mix(in srgb, var(--danger, #e5484d) 15%, transparent); }
+        .app-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .app-filters button { min-height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: var(--raised); font-size: var(--t-sm); }
+        .app-filters button[aria-pressed="true"] { border-color: transparent; color: var(--accent-fg); background: var(--accent); }
+        .app-filters .app-toggle { margin-left: auto; }
+        .app-card summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+        .app-card summary::-webkit-details-marker { display: none; }
+        .app-card summary strong { color: var(--fg); font-size: var(--t-md); }
+        .app-card summary .fun-meta { margin-left: auto; }
+        .app-card[open] summary { margin-bottom: 10px; }
+        .app-answers { display: grid; gap: 10px; margin: 0; }
+        .app-answers dt { color: var(--fg-3); font-size: var(--t-sm); }
+        .app-answers dd { margin: 2px 0 0; color: var(--fg); font-size: var(--t-md); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .app-review { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .app-review input { flex: 1 1 200px; min-height: 32px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); font: inherit; font-size: var(--t-md); }
+        .app-review button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised); font-size: var(--t-md); }
+        .app-review button.accept { border-color: transparent; color: #fff; background: var(--success); }
+        .app-review button.deny { border-color: transparent; color: #fff; background: var(--danger, #e5484d); }
+        .app-review button:disabled { opacity: .55; }
+        .composer.locked button { pointer-events: none; }
         @media (max-width: 650px) { .music-open-mobile { display: flex !important; } }
         .member-playing.soundcloud { color: #ff7a33; }
         .member-playing.audius { color: #b18cff; }
@@ -467,6 +506,28 @@
         .staff-actions-open { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin-top: 12px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg-2); background: transparent; text-align: left; font-size: var(--t-md); font-weight: 500; }
         .staff-actions-open::before { width: 14px; height: 14px; }
         .staff-actions-open:hover { color: var(--fg); background: var(--hover); }
+        .staff-guide-open { margin-top: 6px; }
+        .feature-dialog.staff-guide-dialog { width: min(860px, calc(100% - 32px)); max-width: 860px; }
+        .staff-guide-dialog .staff-guide { padding: 16px 20px 20px; }
+        .staff-guide { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 18px; min-height: 0; overflow: auto; }
+        .staff-guide-ranks { display: grid; align-content: start; gap: 4px; }
+        .staff-guide-ranks button { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--fg-2); background: transparent; text-align: left; font-size: var(--t-sm); font-weight: 600; }
+        .staff-guide-ranks button:hover { color: var(--fg); background: var(--hover); }
+        .staff-guide-ranks button[aria-selected="true"] { color: var(--fg); border-color: var(--line-strong); background: var(--raised); }
+        .staff-guide-ranks .member-role { display: inline-grid; }
+        .staff-guide-ranks .staff-guide-you { margin-left: auto; color: var(--accent); font-size: var(--t-xs); font-weight: 600; }
+        .staff-guide-body { display: grid; align-content: start; gap: 14px; min-width: 0; color: var(--fg-2); font-size: var(--t-sm); line-height: 1.55; }
+        .staff-guide-body h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--fg); font-size: var(--t-lg); }
+        .staff-guide-body h4 { margin: 0 0 4px; color: var(--fg); font-size: var(--t-sm); text-transform: uppercase; letter-spacing: .04em; }
+        .staff-guide-body p { margin: 0; }
+        .staff-guide-body ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+        .staff-guide-summary { padding: 10px 12px; border-left: 3px solid var(--rank, var(--accent)); border-radius: var(--r-sm); background: color-mix(in srgb, var(--rank, var(--accent)) 10%, transparent); color: var(--fg); }
+        .staff-guide-cant li::marker { content: '✕  '; color: var(--danger, #f08a8a); }
+        .staff-guide-can li::marker { content: '✓  '; color: #8fd08a; }
+        @media (max-width: 640px) {
+            .staff-guide { grid-template-columns: 1fr; }
+            .staff-guide-ranks { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding-bottom: 4px; }
+        }
         .staff-actions-open[hidden] { display: none; }
 
         /* own-profile footer */
@@ -597,6 +658,11 @@
         .message-role-badge.rank-owner, .member-role.rank-owner, .profile-rank.rank-owner { --rank: #e7c46a; }
         .message-role-badge.rank-admin, .member-role.rank-admin, .profile-rank.rank-admin { --rank: #f08a8a; }
         .message-role-badge.rank-moderator, .member-role.rank-moderator, .profile-rank.rank-moderator { --rank: #7fb4f0; }
+        .message-role-badge.rank-coowner, .member-role.rank-coowner, .profile-rank.rank-coowner, .admin-rank-select.rank-coowner { --rank: #f2a65a; }
+        .message-role-badge.rank-manager, .member-role.rank-manager, .profile-rank.rank-manager, .admin-rank-select.rank-manager { --rank: #4fd1b0; }
+        .message-role-badge.rank-headmod, .member-role.rank-headmod, .profile-rank.rank-headmod, .admin-rank-select.rank-headmod { --rank: #c58af5; }
+        .message-role-badge.rank-seniormod, .member-role.rank-seniormod, .profile-rank.rank-seniormod, .admin-rank-select.rank-seniormod { --rank: #5a9bf0; }
+        .message-role-badge.rank-trialmod, .member-role.rank-trialmod, .profile-rank.rank-trialmod, .admin-rank-select.rank-trialmod { --rank: #8fd08a; }
         .message-role-badge.rank-member, .member-role.rank-member, .profile-rank.rank-member { --rank: #9a9aa6; }
         .message-role-badge, .member-role { color: var(--rank); background: color-mix(in srgb, var(--rank) 16%, transparent); }
         .message-role-badge.rank-member, .member-role.rank-member { display: none; }
@@ -1576,6 +1642,89 @@
         .daily-burst { animation: daily-pop .5s var(--ease) both; }
         @keyframes daily-pop { 0% { transform: scale(.94); } 55% { transform: scale(1.03); } 100% { transform: none; } }
 
+        /* Events: XP events, quests, giveaways, mystery boxes, update logs */
+        .event-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 20px; border-bottom: 1px solid var(--accent-line); color: var(--fg); background: linear-gradient(90deg, var(--accent-soft), transparent 80%); font-size: var(--t-md); }
+        .event-banner[hidden] { display: none; }
+        .event-banner-part { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+        .event-banner-part strong { font-weight: 600; }
+        .event-banner-part small { color: var(--fg-3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+        .event-banner .fun-progress { width: 120px; }
+        .event-banner button { margin-left: auto; min-height: 26px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: transparent; font-size: var(--t-sm); }
+        .event-banner button:hover { color: var(--fg); background: var(--hover); }
+        .fun-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
+        .fun-card.is-live { border-color: var(--accent-line); box-shadow: inset 0 0 0 1px var(--accent-line); }
+        .fun-card h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--fg); font-size: var(--t-lg); font-weight: 600; }
+        .fun-card h3 .fun-tag { margin-left: auto; padding: 2px 8px; border-radius: 999px; color: var(--accent-text); background: var(--accent-soft); font-size: var(--t-xs); font-weight: 600; }
+        .fun-card p { margin: 0; color: var(--fg-2); font-size: var(--t-md); line-height: 1.5; }
+        .fun-progress { position: relative; height: 8px; overflow: hidden; border-radius: 999px; background: var(--sunken); }
+        .fun-progress span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #8fd08a)); transition: width .4s var(--ease); }
+        .fun-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--fg-3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+        .fun-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .fun-actions button, .fun-form button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised); font-size: var(--t-md); }
+        .fun-actions button.primary, .fun-form button.primary { border-color: transparent; color: var(--accent-fg); background: var(--accent); }
+        .fun-actions button:disabled, .fun-form button:disabled { opacity: .55; cursor: not-allowed; }
+        .fun-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; align-items: end; padding: 10px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
+        .fun-form label { display: grid; gap: 4px; color: var(--fg-3); font-size: var(--t-sm); }
+        .fun-form .wide { grid-column: 1 / -1; }
+        .fun-form input, .fun-form select, .fun-form textarea { min-height: 32px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); font: inherit; font-size: var(--t-md); }
+        .fun-form textarea { min-height: 90px; resize: vertical; }
+        .fun-form-title { grid-column: 1 / -1; margin: 0; color: var(--fg-2); font-size: var(--t-sm); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+        .giveaway-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+        .giveaway-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); }
+        .giveaway-row .giveaway-main { display: grid; gap: 2px; min-width: 0; flex: 1; }
+        .giveaway-row strong { color: var(--fg); font-weight: 600; }
+        .giveaway-row small { color: var(--fg-3); font-size: var(--t-sm); }
+        .giveaway-row.is-ended { opacity: .75; }
+        .mystery-box-card { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+        .mystery-box { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 14px; background: linear-gradient(135deg, #8b6cf0, #e7a65a); font-size: 32px; box-shadow: 0 6px 20px color-mix(in srgb, #8b6cf0 35%, transparent); }
+        .mystery-box.is-opening { animation: box-shake .7s ease-in-out; }
+        @keyframes box-shake { 0%, 100% { transform: none; } 20% { transform: rotate(-8deg) scale(1.05); } 40% { transform: rotate(8deg) scale(1.08); } 60% { transform: rotate(-6deg) scale(1.1); } 80% { transform: rotate(4deg) scale(1.04); } }
+        .mystery-result { padding: 10px 12px; border-radius: var(--r-md); color: var(--fg); background: var(--accent-soft); font-weight: 600; animation: daily-pop .5s var(--ease) both; }
+        .feature-dialog.update-log-dialog { width: min(520px, calc(100% - 32px)); }
+        .update-log-body { display: grid; gap: 12px; padding: 16px 20px 20px; }
+        .update-log-body ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+        .update-log-body li { display: flex; gap: 10px; color: var(--fg-2); font-size: var(--t-md); line-height: 1.45; }
+        .update-log-body li::before { content: '✦'; color: var(--accent); }
+        .update-log-body footer { display: flex; justify-content: flex-end; }
+        .update-log-body footer button { min-height: 34px; padding: 0 18px; border: 0; border-radius: var(--r-sm); color: var(--accent-fg); background: var(--accent); font-weight: 600; }
+        .update-log-date { color: var(--fg-3); font-size: var(--t-sm); }
+        .birthday-cake { margin-left: 2px; font-size: .95em; line-height: 1; }
+        @media (max-width: 640px) { .event-banner { padding: 7px 12px; } .event-banner .fun-progress { width: 80px; } }
+
+        /* Listening parties, anthems, guestbook */
+        .party-panel { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
+        .party-panel[hidden] { display: none; }
+        .party-panel.is-joined { border-color: var(--accent-line); box-shadow: inset 0 0 0 1px var(--accent-line); }
+        .party-panel h3 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--fg); font-size: var(--t-md); font-weight: 600; }
+        .party-panel p { margin: 0; color: var(--fg-3); font-size: var(--t-sm); line-height: 1.45; }
+        .party-panel .fun-actions button { min-height: 28px; font-size: var(--t-sm); }
+        .party-queue { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: 160px; overflow-y: auto; }
+        .party-queue li { display: flex; gap: 6px; min-width: 0; padding: 4px 6px; border-radius: var(--r-xs); color: var(--fg-2); font-size: var(--t-sm); }
+        .party-queue li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+        .party-queue li small { color: var(--fg-3); }
+        .music-anthem-row { display: flex; justify-content: flex-end; }
+        .music-anthem-row button { min-height: 26px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: transparent; font-size: var(--t-sm); }
+        .music-anthem-row button:hover { color: var(--fg); background: var(--hover); }
+        .profile-anthem { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); }
+        .profile-anthem img { width: 40px; height: 40px; border-radius: var(--r-sm); object-fit: cover; background: var(--raised); }
+        .profile-anthem-text { display: grid; min-width: 0; flex: 1; }
+        .profile-anthem-text strong { overflow: hidden; color: var(--fg); font-size: var(--t-md); text-overflow: ellipsis; white-space: nowrap; }
+        .profile-anthem-text span { overflow: hidden; color: var(--fg-3); font-size: var(--t-sm); text-overflow: ellipsis; white-space: nowrap; }
+        .profile-anthem button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; color: var(--accent-fg); background: var(--accent); font-size: 14px; }
+        .profile-guestbook { display: grid; gap: 8px; margin-top: 16px; }
+        .profile-guestbook-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 220px; overflow-y: auto; }
+        .profile-guestbook-list li { display: grid; gap: 2px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--sunken); }
+        .profile-guestbook-list li header { display: flex; align-items: center; gap: 8px; color: var(--fg-3); font-size: var(--t-xs); }
+        .profile-guestbook-list li header strong { color: var(--fg); font-size: var(--t-sm); }
+        .profile-guestbook-list li header button { margin-left: auto; padding: 0 4px; border: 0; color: var(--fg-3); background: transparent; font-size: var(--t-xs); }
+        .profile-guestbook-list li p { margin: 0; color: var(--fg-2); font-size: var(--t-sm); line-height: 1.45; overflow-wrap: anywhere; }
+        .profile-guestbook form { display: flex; gap: 6px; }
+        .profile-guestbook input { flex: 1; min-width: 0; min-height: 32px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); }
+        .profile-guestbook form button { min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-sm); color: var(--accent-fg); background: var(--accent); font-size: var(--t-sm); font-weight: 600; }
+        .tip-presets { display: flex; gap: 6px; flex-wrap: wrap; }
+        .tip-presets button { min-height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: transparent; }
+        .tip-presets button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+
         /* XP shop */
         .shop-balance { display: flex; align-items: baseline; gap: 6px; }
         .shop-balance strong { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -1889,6 +2038,7 @@
             <div class="server-divider"></div>
             <button class="server-mark active" id="server-home" type="button" aria-label="Orbit community" aria-current="true">OC</button>
             <button class="server-mark music-mark" id="music-open" type="button" aria-label="Music" title="Music" aria-pressed="false"><span data-icon="headphones" aria-hidden="true"></span><span class="music-mark-eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
+            <button class="server-mark apps-mark" id="staff-apps-open" type="button" aria-label="Staff applications" title="Staff applications" hidden><span data-icon="shield" aria-hidden="true"></span><span class="apps-mark-count" id="staff-apps-count" hidden></span></button>
         </nav>
         <aside class="channels">
             <div class="workspace-name"><span>Orbit community</span><span aria-hidden="true" data-icon="chevron"></span></div>
@@ -1903,8 +2053,10 @@
                     <button id="channel-join-open" type="button" data-icon="link">Join with invite</button>
                     <button id="onboarding-open" type="button" data-icon="compass">Getting started</button>
                     <button id="leaderboard-open" type="button" data-icon="trophy">Leaderboard</button>
+                    <button id="events-open" type="button" data-icon="zap">Events</button>
                 </div>
                 <button class="staff-actions-open" id="staff-actions-open" type="button" data-icon="shield" hidden>Staff actions</button>
+                <button class="staff-actions-open staff-guide-open" id="staff-guide-open" type="button" data-icon="compass" hidden>Staff guide</button>
                 <section class="you-section" aria-labelledby="you-heading">
                     <h2 class="group-title" id="you-heading"><span>You</span></h2>
                     <div class="channel-management">
@@ -1914,6 +2066,7 @@
                         <button id="roles-open" type="button" data-icon="tag">Interest roles</button>
                         <button id="security-open" type="button" data-icon="key">Security &amp; devices</button>
                         <button class="music-open-mobile" id="music-open-mobile" type="button" data-icon="headphones">Music</button>
+                        <button class="music-open-mobile" id="staff-apps-open-mobile" type="button" data-icon="shield" hidden>Staff applications</button>
                         <button id="install-app" type="button" data-icon="phone" hidden>Install Orbit</button>
                     </div>
                 </section>
@@ -1951,6 +2104,7 @@
                             <div class="music-now-artist" id="music-now-artist"></div>
                         </div>
                     </div>
+                    <div class="music-anthem-row" id="music-anthem-row" hidden><button type="button" id="music-anthem">♫ Set as my profile anthem</button></div>
                     <div class="music-frame" id="music-frame"></div>
                     <div class="music-progress" id="music-progress" hidden>
                         <span id="music-time">0:00</span>
@@ -1963,6 +2117,7 @@
                         <button id="music-next" type="button" aria-label="Next track" title="Next">⏭</button>
                         <button id="music-stop" type="button" aria-label="Stop and remove the player" title="Stop" data-icon="x"></button>
                     </div>
+                    <section class="party-panel" id="party-panel" aria-label="Listening party" hidden></section>
                     <label class="check-row music-share">
                         <input id="music-share" type="checkbox" checked>
                         <span>Show what I’m playing<small>Under your name in the member list and on your profile</small></span>
@@ -1993,6 +2148,7 @@
             </div>
         </aside>
         <section class="chat" aria-label="Chat">
+            <div class="event-banner" id="event-banner" role="status" hidden></div>
             <div class="maintenance-banner" id="maintenance-banner" role="status" hidden>
                 <span data-icon="alert" aria-hidden="true"></span>
                 <span id="maintenance-text"></span>
@@ -2127,8 +2283,13 @@
                     <option value="all">All ranks</option>
                     <option value="developer">Developer</option>
                     <option value="owner">Owner</option>
+                    <option value="coowner">Co-Owner</option>
+                    <option value="manager">Manager</option>
                     <option value="admin">Admin</option>
+                    <option value="headmod">Head Mod</option>
+                    <option value="seniormod">Senior Mod</option>
                     <option value="moderator">Mod</option>
+                    <option value="trialmod">Trial Mod</option>
                     <option value="member">Member</option>
                 </select>
             </div>
@@ -2370,6 +2531,18 @@
             </div>
         </form>
     </dialog>
+    <dialog class="feature-dialog staff-guide-dialog" id="staff-guide-dialog" aria-labelledby="staff-guide-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="staff-guide-title">Staff guide</h2><p>What every rank can do and what's expected of it.</p></div>
+                <button class="feature-dialog-close" type="button" data-close-dialog="staff-guide-dialog">Close</button>
+            </header>
+            <div class="staff-guide">
+                <div class="staff-guide-ranks" id="staff-guide-ranks" role="tablist" aria-label="Staff ranks"></div>
+                <div class="staff-guide-body" id="staff-guide-body" role="tabpanel"></div>
+            </div>
+        </div>
+    </dialog>
     <dialog class="feature-dialog" id="reports-dialog" aria-labelledby="reports-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
@@ -2431,8 +2604,13 @@
                     <option value="all">All ranks</option>
                     <option value="developer">Developer</option>
                     <option value="owner">Owner</option>
+                    <option value="coowner">Co-Owner</option>
+                    <option value="manager">Manager</option>
                     <option value="admin">Admin</option>
+                    <option value="headmod">Head Mod</option>
+                    <option value="seniormod">Senior Mod</option>
                     <option value="moderator">Moderator</option>
+                    <option value="trialmod">Trial Mod</option>
                     <option value="member">Member</option>
                 </select>
                 <label class="visually-hidden" for="admin-sort">Sort accounts</label>
@@ -2608,6 +2786,7 @@
             <div class="segmented" role="tablist" aria-label="Leaderboard period">
                 <button type="button" role="tab" data-board="weekly" aria-selected="true">This week</button>
                 <button type="button" role="tab" data-board="allTime" aria-selected="false">All time</button>
+                <button type="button" role="tab" data-board="listeners" aria-selected="false">Top listeners</button>
             </div>
             <ol class="leaderboard-list" id="leaderboard-list"></ol>
             <footer class="leaderboard-me" id="leaderboard-me"></footer>
@@ -2717,6 +2896,48 @@
                 <button class="feature-dialog-close" data-close-dialog="daily-dialog" type="button">Close</button>
             </header>
             <div class="plus-body" id="daily-body"></div>
+        </div>
+    </dialog>
+    <dialog class="announcement-dialog" id="tip-dialog" aria-labelledby="tip-title">
+        <form class="announcement-form" id="tip-form">
+            <h2 id="tip-title">Tip XP</h2>
+            <p id="tip-hint">Send some of your XP. They get a pop-up to claim it.</p>
+            <div class="tip-presets" id="tip-presets"></div>
+            <label for="tip-amount">Amount (XP)</label>
+            <input id="tip-amount" type="number" min="5" max="100" value="25" required>
+            <label for="tip-note">Note <span>Optional</span></label>
+            <input id="tip-note" type="text" maxlength="100" placeholder="Thanks for the help!">
+            <div class="announcement-error" id="tip-error" role="alert"></div>
+            <div class="announcement-actions"><button type="button" id="tip-cancel">Cancel</button><button class="primary" type="submit">Send tip</button></div>
+        </form>
+    </dialog>
+    <dialog class="feature-dialog" id="events-dialog" aria-labelledby="events-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="events-title">Events</h2><p>XP boosts, server quests, giveaways and mystery boxes.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="events-dialog" type="button">Close</button>
+            </header>
+            <div class="plus-body" id="events-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog staff-apps-dialog" id="staff-apps-dialog" aria-labelledby="staff-apps-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="staff-apps-title">Staff applications</h2><p id="staff-apps-subtitle">Want to help run Orbit? Tell us about yourself.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="staff-apps-dialog" type="button">Close</button>
+            </header>
+            <div class="plus-body" id="staff-apps-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog update-log-dialog" id="update-log-dialog" aria-labelledby="update-log-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="update-log-title">What’s new</h2><p class="update-log-date" id="update-log-date"></p></div>
+            </header>
+            <div class="update-log-body">
+                <ul id="update-log-items"></ul>
+                <footer><button type="button" id="update-log-close">Nice!</button></footer>
+            </div>
         </div>
     </dialog>
     <dialog class="feature-dialog" id="shop-dialog" aria-labelledby="shop-title">
@@ -2831,6 +3052,7 @@
         });
 
         const channelDetails = {
+            rules: { name: 'rules', topic: 'Read these before chatting. Only staff can post here.' },
             general: { name: 'general', topic: 'The place for everyday conversation.' },
             'ai-lab': { name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
             'off-topic': { name: 'off-topic', topic: 'Games, music, and everything else.' },
@@ -2839,6 +3061,11 @@
         // Sidebar music player state (see loadMusic).
         const SC_ORIGIN = 'https://w.soundcloud.com';
         const SOUNDCLOUD_LINK = /^https:\/\/(?:www\.|m\.|on\.)?soundcloud\.com\/\S+$/i;
+        // Listening party state (see loadParty).
+        const funState = { data: null, timer: null, shownUpdate: null };
+        // Staff applications (see loadStaffApps).
+        const staffAppsState = { data: null, filter: 'pending', timer: null };
+        const partyState = { channelId: null, data: null, fetchedAt: 0, joined: false, syncing: false, timer: null, loadSeq: 0 };
         const music = { frame: null, audio: null, engine: null, url: '', sound: null, playing: false, queue: [], queueIndex: -1, heartbeat: null, stopTimer: null, searchEnabled: null, searchTimer: null, searchSeq: 0 };
         const AUDIUS_STREAM = /^https:\/\/api\.audius\.co\/v1\/tracks\/[A-Za-z0-9]{1,24}\/stream\?app_name=Orbit$/;
         // Pending XP-gift and kudos pop-ups (see showNextReward).
@@ -3000,7 +3227,7 @@
 
         function updateActivityControls(channel) {
             const canStart = Boolean(appState.profile && !appState.activeDm
-                && (['developer', 'owner', 'admin', 'moderator'].includes(appState.profile.role)
+                && (isStaffRole(appState.profile.role)
                     || channel?.canInvite));
             document.getElementById('poll-open').hidden = !canStart;
             document.getElementById('event-open').hidden = !canStart;
@@ -3026,14 +3253,19 @@
             refreshMessageAvatars();
             refreshMessageRoles();
             const staffButton = document.getElementById('staff-actions-open');
-            staffButton.hidden = profile.role === 'developer'
-                || !['owner', 'admin', 'moderator'].includes(profile.role);
+            staffButton.hidden = profile.role === 'developer' || !isStaffRole(profile.role);
             staffButton.textContent = profile.role === 'developer' ? 'Developer tools'
-                : profile.role === 'owner' ? 'Owner tools' : 'Staff actions';
+                : OWNER_TOOL_ROLES.includes(profile.role) ? 'Owner tools' : 'Staff actions';
+            document.getElementById('staff-guide-open').hidden = !isStaffRole(profile.role);
+            document.getElementById('staff-apps-open').hidden = false;
+            document.getElementById('staff-apps-open-mobile').hidden = false;
+            if (staffAppsState.role !== profile.role) {
+                staffAppsState.role = profile.role;
+                loadStaffApps();
+            }
             document.getElementById('developer-tools-topbar').hidden = profile.role !== 'developer';
             document.getElementById('announcement-compose').hidden = profile.role !== 'developer';
-            document.getElementById('reports-open').hidden =
-                !['developer', 'owner', 'admin', 'moderator'].includes(profile.role);
+            document.getElementById('reports-open').hidden = !isStaffRole(profile.role);
             updateActivityControls(channelDetails[appState.channel]);
         }
 
@@ -3090,6 +3322,7 @@
                 appState.channel = 'general';
             }
             renderChannelList();
+            if (appState.maintenance) applyMaintenance();
         }
 
         async function refreshUnread() {
@@ -3321,6 +3554,12 @@
                 messageList.replaceChildren();
                 document.getElementById('developer-tools-topbar').hidden = true;
                 document.getElementById('staff-actions-open').hidden = true;
+                document.getElementById('staff-guide-open').hidden = true;
+                document.getElementById('staff-apps-open').hidden = true;
+                document.getElementById('staff-apps-open-mobile').hidden = true;
+                document.getElementById('staff-apps-count').hidden = true;
+                staffAppsState.data = null;
+                staffAppsState.role = null;
                 document.getElementById('member-list').replaceChildren();
                 document.getElementById('offline-list').replaceChildren();
                 document.getElementById('dm-list').replaceChildren();
@@ -3458,9 +3697,9 @@
             };
             const ownMessage = appState.user?.name.toLowerCase() === message.author.toLowerCase();
             const canDelete = ['user', 'poll', 'event', 'trivia'].includes(message.kind) && (ownMessage
-                || ['developer', 'owner', 'admin'].includes(appState.profile?.role)
-                    && memberRoleOrder.indexOf(appState.profile.role)
-                        < memberRoleOrder.indexOf(normalizedMemberRole(authorProfile || { role: 'member' })));
+                || roleAtLeast(appState.profile?.role, 'seniormod')
+                    && roleRank(appState.profile.role)
+                        < roleRank(normalizedMemberRole(authorProfile || { role: 'member' })));
             addTool('Reply', () => setReplyTarget(message), message.deleted, `Reply to ${message.author}'s message`);
             if (message.channelId) {
                 const picker = document.createElement('div');
@@ -3490,7 +3729,7 @@
                 tools.append(picker);
                 addTool('Thread', () => openThread(message), message.deleted);
                 addTool(message.pinned ? 'Unpin' : 'Pin', () => togglePin(message),
-                    !['developer', 'owner', 'admin'].includes(appState.profile?.role) || message.deleted);
+                    !roleAtLeast(appState.profile?.role, 'headmod') || message.deleted);
                 addTool('Edit', () => openEditMessage(message), !ownMessage || message.kind !== 'user' || message.deleted
                     || Boolean(message.game) || Boolean(message.audio));
                 addTool('Delete', () => deleteMessage(message), !canDelete || message.deleted);
@@ -4187,7 +4426,7 @@
 
         function mediaUnlocked() {
             const profile = appState.profile;
-            return Boolean(profile && (['developer', 'owner', 'admin', 'moderator'].includes(profile.role) || (profile.progress?.xp || 0) >= MEDIA_UNLOCK_XP));
+            return Boolean(profile && (isStaffRole(profile.role) || (profile.progress?.xp || 0) >= MEDIA_UNLOCK_XP));
         }
 
         function mediaLockedMessage() {
@@ -4265,6 +4504,7 @@
         async function loadChannel() {
             const channelId = appState.channel;
             if (appState.voice.channel && appState.voice.channel !== channelId) void leaveVoice();
+            if (!partyState.joined && !document.getElementById('music-view').hidden) setTimeout(loadParty, 0);
             appState.activeDm = null;
             appState.activeThreadId = null;
             stopTyping();
@@ -4488,14 +4728,46 @@
             }
         }
 
-        const memberRoleOrder = ['developer', 'owner', 'admin', 'moderator', 'member'];
+        const memberRoleOrder = ['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod', 'member'];
         const memberRoleLabels = {
             developer: 'Developer',
             owner: 'Owner',
+            coowner: 'Co-Owner',
+            manager: 'Manager',
             admin: 'Admin',
+            headmod: 'Head Mod',
+            seniormod: 'Senior Mod',
             moderator: 'Moderator',
+            trialmod: 'Trial Mod',
             member: 'Member'
         };
+        // Mirrors the server's rank rules (bot.js); the server has the final say.
+        const OWNER_TOOL_ROLES = ['developer', 'owner', 'coowner'];
+        const STAFF_PANEL_ROLES = ['manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod'];
+        const STAFF_PERMISSIONS = (() => {
+            const trialmod = ['warn', 'mute'];
+            const moderator = [...trialmod, 'unmute'];
+            const seniormod = [...moderator, 'timeout', 'untimeout'];
+            const headmod = [...seniormod, 'ghost', 'unghost'];
+            const manager = [...headmod, 'ban', 'unban', 'role'];
+            return { trialmod, moderator, seniormod, headmod, admin: headmod, manager };
+        })();
+        function roleRank(role) {
+            const index = memberRoleOrder.indexOf(role);
+            return index < 0 ? memberRoleOrder.length - 1 : index;
+        }
+        function roleAtLeast(role, minimum) {
+            return roleRank(role) <= memberRoleOrder.indexOf(minimum);
+        }
+        function isStaffRole(role) {
+            return Boolean(role) && role !== 'member' && memberRoleOrder.includes(role);
+        }
+        function usesStaffPanel(role = appState.profile?.role) {
+            return STAFF_PANEL_ROLES.includes(role);
+        }
+        function canStaff(action, role = appState.profile?.role) {
+            return OWNER_TOOL_ROLES.includes(role) || Boolean(STAFF_PERMISSIONS[role]?.includes(action));
+        }
         const memberRoleIcons = {
             developer: [
                 { tag: 'ellipse', attributes: { cx: '12', cy: '12', rx: '9', ry: '4.5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', transform: 'rotate(-32 12 12)' } },
@@ -4519,6 +4791,30 @@
                 { tag: 'circle', attributes: { cx: '18.5', cy: '18.5', r: '3.5', fill: 'currentColor' } },
                 { tag: 'path', attributes: { d: 'm17 18.5 1 1 2-2', fill: 'none', stroke: '#211d2b', 'stroke-width': '1.3', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } }
             ],
+            coowner: [
+                { tag: 'path', attributes: { d: 'M3.5 17.5 4.5 7l4.3 4L12 5l3.2 6 4.3-4 1 10.5h-17Z', fill: 'currentColor' } },
+                { tag: 'circle', attributes: { cx: '12', cy: '13.5', r: '1.9', fill: '#211d2b' } },
+                { tag: 'path', attributes: { d: 'M5 20.5h14', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' } }
+            ],
+            manager: [
+                { tag: 'rect', attributes: { x: '3', y: '7', width: '18', height: '13', rx: '2.5', fill: 'currentColor' } },
+                { tag: 'path', attributes: { d: 'M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' } },
+                { tag: 'path', attributes: { d: 'M3 12.5h18', fill: 'none', stroke: '#211d2b', 'stroke-width': '1.5' } },
+                { tag: 'rect', attributes: { x: '10.5', y: '11', width: '3', height: '3', rx: '.8', fill: '#211d2b' } }
+            ],
+            headmod: [
+                { tag: 'path', attributes: { d: 'M12 2.5 20 5.8v5.5c0 5-3.4 8.3-8 10.2-4.6-1.9-8-5.2-8-10.2V5.8l8-3.3Z', fill: 'currentColor' } },
+                { tag: 'path', attributes: { d: 'm12 7 1.4 2.9 3.1.4-2.3 2.2.6 3.1L12 14.1l-2.8 1.5.6-3.1-2.3-2.2 3.1-.4L12 7Z', fill: '#211d2b' } }
+            ],
+            seniormod: [
+                { tag: 'path', attributes: { d: 'M5 4h14v11H11l-4.5 4V15H5V4Z', fill: 'currentColor' } },
+                { tag: 'path', attributes: { d: 'm8.5 11 3.5-2.5 3.5 2.5M8.5 13.5 12 11l3.5 2.5', fill: 'none', stroke: '#211d2b', 'stroke-width': '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } }
+            ],
+            trialmod: [
+                { tag: 'path', attributes: { d: 'M12 21v-8', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round' } },
+                { tag: 'path', attributes: { d: 'M12 13c0-4.5-3-7-8-7 0 4.7 3 7 8 7Z', fill: 'currentColor' } },
+                { tag: 'path', attributes: { d: 'M12 11c0-4 2.6-6.5 7.5-6.5 0 4.3-2.6 6.5-7.5 6.5Z', fill: 'currentColor' } }
+            ],
             member: [
                 { tag: 'circle', attributes: { cx: '12', cy: '8', r: '4', fill: 'currentColor' } },
                 { tag: 'path', attributes: { d: 'M4 21c.4-4.3 3.5-7 8-7s7.6 2.7 8 7H4Z', fill: 'currentColor' } },
@@ -4529,6 +4825,7 @@
         function normalizedMemberRole(user) {
             const role = String(user.role || 'member').toLowerCase();
             if (role === 'mod') return 'moderator';
+            if (role === 'co-owner') return 'coowner';
             return memberRoleOrder.includes(role) ? role : 'member';
         }
 
@@ -4619,7 +4916,13 @@
                 dot.className = offline ? 'online-dot offline-dot' : `online-dot${status === 'online' ? '' : ` ${status}`}`;
                 const main = el('span', 'member-main');
                 const top = el('span', 'member-top');
-                top.append(name, rank, customRoles);
+                top.append(name);
+                if (user.birthdayToday) {
+                    const cake = el('span', 'birthday-cake', '🎂');
+                    cake.title = 'Birthday today!';
+                    top.append(cake);
+                }
+                top.append(rank, customRoles);
                 main.append(top, el('span', 'member-sub'));
                 row.append(avatar, main, dot);
                 return row;
@@ -4738,7 +5041,16 @@
         async function refreshUsers() {
             if (!appState.user) return;
             try {
-                const result = await request('/api/users');
+                // The server answers 304 when the list hasn't changed, so an
+                // unchanged list costs no download and no re-render.
+                const response = await fetch('/api/users', {
+                    cache: 'no-store',
+                    headers: appState.usersEtag ? { 'If-None-Match': appState.usersEtag } : {}
+                });
+                if (response.status === 304) return;
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
+                appState.usersEtag = response.headers.get('ETag') || null;
                 const users = [...result.users, { name: 'Orbit' }]
                     .map(user => ({ ...user, username: user.username || user.name }));
                 const offlineUsers = result.offlineUsers || [];
@@ -5099,8 +5411,7 @@
         }
 
         function stopProfileMusic() {
-            const audio = document.querySelector('#profile-dialog audio');
-            if (audio) {
+            for (const audio of document.querySelectorAll('#profile-dialog audio')) {
                 audio.pause();
                 audio.currentTime = 0;
             }
@@ -5111,7 +5422,7 @@
             document.getElementById('profile-dialog').classList.remove('editor-open');
             const content = document.getElementById('profile-dialog-content');
             const ownProfile = profile.username.toLowerCase() === appState.user.name.toLowerCase();
-            const owner = ['owner', 'developer'].includes(appState.profile?.role);
+            const owner = OWNER_TOOL_ROLES.includes(appState.profile?.role);
             content.replaceChildren();
             const card = document.createElement('section');
             const effect = profile.profileEffect || 'none';
@@ -5152,6 +5463,11 @@
             const name = document.createElement('div');
             name.className = 'profile-card-name';
             name.textContent = profile.nickname || profile.username || requestedUsername;
+            if (profile.birthdayToday) {
+                const cake = el('span', 'birthday-cake', ' 🎂');
+                cake.title = 'Birthday today!';
+                name.append(cake);
+            }
             if (profile.nickname) name.append(el('span', 'profile-card-username', `@${profile.username}`));
             const rankIcon = document.createElement('span');
             setRankIcon(rankIcon, normalizedMemberRole(profile), 'profile-rank', true);
@@ -5939,7 +6255,7 @@
         });
 
         async function adminAction(username, action, extra = {}, refresh = true) {
-            const isStaff = ['admin', 'moderator'].includes(appState.profile?.role);
+            const isStaff = usesStaffPanel();
             const endpoint = isStaff ? '/api/staff/members/' : '/api/admin/accounts/';
             const result = await request(`${endpoint}${encodeURIComponent(username)}`, {
                 method: 'POST',
@@ -6113,7 +6429,7 @@
         async function loadAdminAccounts() {
             const message = document.getElementById('admin-message');
             const list = document.getElementById('admin-list');
-            adminState.staffOnly = ['admin', 'moderator'].includes(appState.profile?.role);
+            adminState.staffOnly = usesStaffPanel();
             message.textContent = '';
             if (!adminState.accounts.length) list.setAttribute('aria-busy', 'true');
             try {
@@ -6139,7 +6455,10 @@
             document.getElementById('moderation-title').textContent = `${names[action]} ${account.username}`;
             document.getElementById('moderation-target').textContent = hints[action];
             document.getElementById('moderation-duration-field').hidden = action === 'warn';
-            document.getElementById('moderation-duration').value = '10';
+            const duration = document.getElementById('moderation-duration');
+            duration.value = '10';
+            // Trial mods can mute for up to an hour.
+            for (const option of duration.options) option.hidden = option.disabled = appState.profile?.role === 'trialmod' && Number(option.value) > 60;
             document.getElementById('moderation-reason').value = '';
             document.getElementById('moderation-error').textContent = '';
             document.getElementById('moderation-submit').textContent = action === 'warn' ? 'Add warning' : `${names[action]}`;
@@ -6227,8 +6546,13 @@
 
             const rankCell = document.createElement('div');
             rankCell.className = 'admin-rank';
-            const rankLocked = staffOnly || account.role === 'developer'
-                || account.role === 'owner' && appState.profile?.role !== 'developer';
+            const myRank = appState.profile?.role;
+            const assignable = memberRoleOrder.filter(value => value !== 'developer'
+                && (myRank === 'developer' || myRank === 'owner' || roleRank(value) > roleRank(myRank)));
+            const rankLocked = !canStaff('role') || account.role === 'developer'
+                || (account.role === 'owner' && myRank !== 'developer')
+                || (account.role === 'coowner' && !['developer', 'owner'].includes(myRank))
+                || (staffOnly && roleRank(account.role) <= roleRank(myRank));
             if (rankLocked) {
                 const badge = document.createElement('span');
                 setRankIcon(badge, role, 'profile-rank', true);
@@ -6237,7 +6561,7 @@
                 const rank = document.createElement('select');
                 rank.className = `admin-rank-select rank-${role}`;
                 rank.setAttribute('aria-label', `Rank for ${account.username}`);
-                for (const value of ['member', 'moderator', 'admin', 'owner']) {
+                for (const value of [...assignable].reverse()) {
                     const option = document.createElement('option');
                     option.value = value;
                     option.textContent = memberRoleLabels[value];
@@ -6360,7 +6684,9 @@
             details.append(facts);
 
             const canModerate = !isSelf && account.role !== 'developer'
-                && (account.role !== 'owner' || myRole === 'developer');
+                && (account.role !== 'owner' || myRole === 'developer')
+                && (account.role !== 'coowner' || ['developer', 'owner'].includes(myRole))
+                && (!staffOnly || roleRank(account.role) > roleRank(myRole));
             const groups = document.createElement('div');
             groups.className = 'admin-action-groups';
             const profileButtons = [
@@ -6422,23 +6748,23 @@
             }
 
             if (canModerate) {
-                const isAdminLevel = !staffOnly || myRole === 'admin';
                 const muted = restrictions.some(item => item.kind === 'muted');
                 const timedOut = restrictions.some(item => item.kind === 'timeout');
                 const moderation = [adminActionButton('Warn', () => openModeration(account, 'warn'))];
-                moderation.push(muted
-                    ? adminActionButton('Unmute', () => adminAction(account.username, 'unmute'))
-                    : adminActionButton('Mute', () => openModeration(account, 'mute')));
-                if (isAdminLevel) {
+                if (muted && canStaff('unmute')) moderation.push(adminActionButton('Unmute', () => adminAction(account.username, 'unmute')));
+                else if (!muted) moderation.push(adminActionButton('Mute', () => openModeration(account, 'mute')));
+                if (canStaff('timeout')) {
                     moderation.push(timedOut
                         ? adminActionButton('Remove timeout', () => adminAction(account.username, 'untimeout'))
                         : adminActionButton('Time out', () => openModeration(account, 'timeout')));
+                }
+                if (canStaff('ghost')) {
                     moderation.push(account.ghosted
                         ? adminActionButton('Un-ghost', () => adminAction(account.username, 'unghost'))
                         : adminActionButton('Ghost', () => openModeration(account, 'ghost')));
                 }
                 groups.append(adminActionGroup('Moderation', moderation));
-                if (!staffOnly) {
+                if (canStaff('ban')) {
                     groups.append(adminActionGroup('Account', [account.banned
                         ? adminActionButton('Unban', () => adminAction(account.username, 'unban'))
                         : adminActionButton('Ban account', async () => {
@@ -6479,14 +6805,12 @@
 
         async function openAdminPanel() {
             const staffRole = appState.profile?.role;
-            const isStaff = ['admin', 'moderator'].includes(staffRole);
+            const isStaff = usesStaffPanel(staffRole);
             const panelTitle = isStaff ? 'Staff actions'
-                : staffRole === 'owner' ? 'Owner tools' : 'Developer tools';
+                : staffRole === 'developer' ? 'Developer tools' : 'Owner tools';
             document.getElementById('admin-title').textContent = panelTitle;
             document.getElementById('admin-description').textContent = isStaff
-                ? staffRole === 'admin'
-                    ? 'Moderate members and moderators.'
-                    : 'Warn or mute community members.'
+                ? `${memberRoleLabels[staffRole]}: ${STAFF_GUIDE[staffRole]?.summary || 'Moderate lower ranks.'}`
                 : staffRole === 'developer'
                     ? 'Manage accounts, ranks, and moderation across the community.'
                     : 'Manage accounts, ranks, safety, and activity.';
@@ -6533,6 +6857,179 @@
                 adminState.query = '';
                 renderAdminPanel();
             }
+        });
+
+        // ---- Staff guide ----------------------------------------------------
+        const STAFF_GUIDE_RULES = [
+            'Be fair and calm. Warn first unless someone is posting something harmful.',
+            'Always write a clear reason. It goes on the member\'s record and other staff read it.',
+            'Never act on someone because of a personal argument. Ask another staff member to handle it.',
+            'Keep staff talk and reports private. Don\'t share someone\'s warnings or reports in public channels.',
+            'If you\'re unsure, ask a higher rank before acting.',
+            'Abusing staff tools gets you demoted.'
+        ];
+        const STAFF_GUIDE = {
+            trialmod: {
+                summary: 'A probation rank for new staff. Learn the ropes, handle small issues, and pass anything bigger up.',
+                can: ['Warn members', 'Mute members for up to 1 hour', 'Review message reports', 'Start polls and events'],
+                cant: ['Unmute, time out or ghost anyone', 'Delete or pin messages', 'Ban accounts or change ranks'],
+                duties: [
+                    'Watch chat and stop spam, insults and drama early.',
+                    'Use warnings for first offenses; save mutes for people who keep going after a warning.',
+                    'Check the Reports list and tell a Moderator or higher about anything you can\'t handle.',
+                    'Ask questions. Trial is for learning.'
+                ],
+                promotion: 'After about two weeks of steady, fair moderation, a Manager or higher can promote you to Moderator.'
+            },
+            moderator: {
+                summary: 'The everyday moderators who keep chat friendly.',
+                can: ['Warn members', 'Mute members for up to 7 days', 'Unmute members', 'Review message reports'],
+                cant: ['Time out or ghost anyone', 'Delete or pin messages', 'Ban accounts or change ranks'],
+                duties: [
+                    'Handle most day-to-day problems in chat.',
+                    'Go through open reports and act on them, or mark them reviewed.',
+                    'Help Trial Mods learn and point out mistakes kindly.',
+                    'Unmute people early if they apologise and the problem is over.'
+                ],
+                promotion: 'Moderators who are active and make good calls can be promoted to Senior Mod.'
+            },
+            seniormod: {
+                summary: 'Experienced moderators trusted with stronger tools.',
+                can: ['Everything a Moderator can do', 'Time out members (blocks them from chatting)', 'Delete messages from lower ranks'],
+                cant: ['Ghost anyone', 'Pin messages', 'Ban accounts or change ranks'],
+                duties: [
+                    'Delete messages that break the rules (slurs, NSFW, personal info, scams).',
+                    'Use timeouts for serious or repeat problems.',
+                    'Second opinion for Moderators and Trial Mods when they\'re unsure.'
+                ],
+                promotion: 'Senior Mods who lead well can become Head Mod.'
+            },
+            headmod: {
+                summary: 'Leads the moderation team and handles the tough cases.',
+                can: ['Everything a Senior Mod can do', 'Ghost members (hides their messages from everyone)', 'Pin and unpin messages', 'Act on Senior Mods, Moderators and Trial Mods'],
+                cant: ['Ban accounts or change ranks'],
+                duties: [
+                    'Keep the mod team consistent: same rule, same punishment.',
+                    'Handle problems involving lower staff.',
+                    'Pin important messages in channels.',
+                    'Tell a Manager or higher when a ban or a demotion is needed.'
+                ],
+                promotion: 'Head Mods can be moved to Admin by the Co-Owner, Owner or Developer.'
+            },
+            admin: {
+                summary: 'Senior staff who look after the community as a whole.',
+                can: ['Everything a Head Mod can do', 'Manage custom emoji and stickers', 'Act on every rank below Admin'],
+                cant: ['Ban accounts or change ranks'],
+                duties: [
+                    'Back up the mod team and settle disagreements between staff.',
+                    'Keep emoji and stickers tidy.',
+                    'Notice staff who are inactive or misusing tools and tell a Manager.'
+                ],
+                promotion: 'Admins who help run the team can be made Manager.'
+            },
+            manager: {
+                summary: 'Runs the staff team: hiring, promotions and bans.',
+                can: ['Everything an Admin can do', 'Ban and unban accounts below Manager', 'Promote or demote anyone below Manager (up to Admin)'],
+                cant: ['Use Owner tools (server settings, full account list)', 'Act on Co-Owners, Owners or Developers'],
+                duties: [
+                    'Pick new Trial Mods and decide who gets promoted.',
+                    'Ban people who are a real danger to the community (raids, threats, scams).',
+                    'Demote staff who abuse their tools.',
+                    'Check in with the team regularly.'
+                ],
+                promotion: 'Manager is the top staff rank. Co-Owner is chosen by the Owner.'
+            },
+            coowner: {
+                summary: 'Second-in-command. Has Owner tools and runs the server when the Owner is away.',
+                can: ['Owner tools: full account list, profile edits, server settings', 'Ban and unban anyone below Co-Owner', 'Give any rank up to Manager'],
+                cant: ['Act on Owners or other Co-Owners', 'Make Owners or Co-Owners', 'Send announcements (Developer only)'],
+                duties: [
+                    'Make the big decisions with the Owner.',
+                    'Look after Managers and the staff team.',
+                    'Keep server settings, channels and the shop in good shape.'
+                ],
+                promotion: null
+            },
+            owner: {
+                summary: 'Owns the community and has the final word.',
+                can: ['Everything a Co-Owner can do', 'Give any rank except Developer, including Owner', 'Act on Co-Owners'],
+                cant: ['Act on Developers', 'Send announcements (Developer only)'],
+                duties: ['Set the rules and direction of the community.', 'Choose Co-Owners and trust the team to do their jobs.'],
+                promotion: null
+            },
+            developer: {
+                summary: 'Builds and runs Orbit itself.',
+                can: ['Everything', 'Developer tools: announcements, XP gifts, maintenance mode'],
+                cant: [],
+                duties: ['Keep the site running and fix bugs.', 'Ship updates and post the update log.'],
+                promotion: null
+            }
+        };
+
+        function renderStaffGuide(role) {
+            const ranks = document.getElementById('staff-guide-ranks');
+            const body = document.getElementById('staff-guide-body');
+            const mine = appState.profile?.role;
+            const order = memberRoleOrder.filter(value => STAFF_GUIDE[value]).reverse();
+            ranks.replaceChildren(...order.map(value => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.setAttribute('role', 'tab');
+                button.setAttribute('aria-selected', String(value === role));
+                const badge = document.createElement('span');
+                setRankIcon(badge, value, 'member-role');
+                const label = document.createElement('span');
+                label.textContent = memberRoleLabels[value];
+                button.append(badge, label);
+                if (value === mine) {
+                    const you = document.createElement('span');
+                    you.className = 'staff-guide-you';
+                    you.textContent = 'You';
+                    button.append(you);
+                }
+                button.addEventListener('click', () => renderStaffGuide(value));
+                return button;
+            }));
+            const guide = STAFF_GUIDE[role];
+            const heading = document.createElement('h3');
+            const badge = document.createElement('span');
+            setRankIcon(badge, role, 'profile-rank', true);
+            heading.append(badge);
+            const summary = document.createElement('p');
+            summary.className = `staff-guide-summary rank-${role}`;
+            summary.textContent = guide.summary;
+            const section = (title, items, className = '') => {
+                if (!items?.length) return null;
+                const wrap = document.createElement('section');
+                const h = document.createElement('h4');
+                h.textContent = title;
+                const list = document.createElement('ul');
+                if (className) list.className = className;
+                list.append(...items.map(text => Object.assign(document.createElement('li'), { textContent: text })));
+                wrap.append(h, list);
+                return wrap;
+            };
+            const parts = [heading, summary,
+                section('You can', guide.can, 'staff-guide-can'),
+                section('You can\'t', guide.cant, 'staff-guide-cant'),
+                section('Your job', guide.duties),
+                section('Rules for all staff', STAFF_GUIDE_RULES)];
+            if (guide.promotion) {
+                const wrap = document.createElement('section');
+                const h = document.createElement('h4');
+                h.textContent = 'Moving up';
+                wrap.append(h, Object.assign(document.createElement('p'), { textContent: guide.promotion }));
+                parts.push(wrap);
+            }
+            body.replaceChildren(...parts.filter(Boolean));
+            summary.style.setProperty('--rank', getComputedStyle(badge).getPropertyValue('--rank'));
+            body.setAttribute('aria-label', `${memberRoleLabels[role]} guide`);
+        }
+
+        document.getElementById('staff-guide-open').addEventListener('click', () => {
+            const mine = appState.profile?.role;
+            renderStaffGuide(STAFF_GUIDE[mine] ? mine : 'trialmod');
+            document.getElementById('staff-guide-dialog').showModal();
         });
 
         document.getElementById('staff-actions-open').addEventListener('click', openAdminPanel);
@@ -7744,7 +8241,7 @@
 
         // ---- Community features --------------------------------------------
 
-        const STAFF_ROLE_NAMES = ['developer', 'owner', 'admin', 'moderator'];
+        const STAFF_ROLE_NAMES = memberRoleOrder.filter(role => role !== 'member');
 
         function displayName(username) {
             const profile = appState.memberProfiles.get(String(username || '').toLowerCase());
@@ -8153,11 +8650,17 @@
                 const head = el('div', 'profile-kudos-head');
                 head.append(el('span', 'profile-section-label', 'Kudos'));
                 if (!ownProfile) {
+                    const buttons = el('div', 'fun-actions');
                     const give = el('button', 'btn profile-kudos-give', 'Give kudos');
                     give.type = 'button';
                     give.dataset.icon = 'heart';
                     give.addEventListener('click', () => openKudos(profile));
-                    head.append(give);
+                    const tip = el('button', 'btn profile-kudos-give profile-tip', 'Tip XP');
+                    tip.type = 'button';
+                    tip.dataset.icon = 'gift';
+                    tip.addEventListener('click', () => openTip(profile));
+                    buttons.append(give, tip);
+                    head.append(buttons);
                 }
                 kudos.append(head);
                 if (recent.length) {
@@ -8174,9 +8677,160 @@
                 }
                 fragment.append(kudos);
             }
+            if (profile.anthem) fragment.append(renderAnthem(profile));
+            fragment.append(renderGuestbook(profile, ownProfile));
             appendPlusProfile(fragment, profile);
             return fragment;
         }
+
+        // Profile anthem: a song that plays (quietly) when someone opens the profile.
+        function renderAnthem(profile) {
+            const anthem = profile.anthem;
+            const wrap = el('section', 'profile-anthem');
+            wrap.setAttribute('aria-label', 'Profile anthem');
+            const art = el('img');
+            art.alt = '';
+            art.referrerPolicy = 'no-referrer';
+            if (anthem.artwork) art.src = anthem.artwork;
+            else art.hidden = true;
+            art.addEventListener('error', () => { art.hidden = true; });
+            const text = el('div', 'profile-anthem-text');
+            text.append(el('span', '', 'Profile anthem'), el('strong', '', anthem.title), el('span', '', anthem.artist || ''));
+            const audio = new Audio();
+            audio.preload = 'none';
+            audio.volume = 0.35;
+            const toggle = el('button', '', '▶');
+            toggle.type = 'button';
+            toggle.setAttribute('aria-label', `Play ${anthem.title}`);
+            const setPlaying = playing => {
+                toggle.textContent = playing ? '❚❚' : '▶';
+                toggle.setAttribute('aria-label', `${playing ? 'Pause' : 'Play'} ${anthem.title}`);
+            };
+            audio.addEventListener('play', () => setPlaying(true));
+            audio.addEventListener('pause', () => setPlaying(false));
+            toggle.addEventListener('click', () => {
+                if (!audio.src) audio.src = anthem.stream;
+                if (audio.paused) audio.play().catch(() => showToast('Couldn’t play the anthem.'));
+                else audio.pause();
+            });
+            wrap.append(art, text, toggle, audio);
+            // Auto-play unless the viewer's own music is on (browsers may still block it).
+            if (AUDIUS_STREAM.test(anthem.stream || '') && !music.playing && localStorage.getItem('orbit-anthems') !== 'off') {
+                setTimeout(() => {
+                    if (!wrap.isConnected) return;
+                    audio.src = anthem.stream;
+                    audio.play().catch(() => {});
+                }, 400);
+            }
+            return wrap;
+        }
+
+        function renderGuestbook(profile, ownProfile) {
+            const section = el('section', 'profile-guestbook');
+            const head = el('div', 'profile-kudos-head');
+            head.append(el('span', 'profile-section-label', `Guestbook${profile.guestbookCount ? ` · ${profile.guestbookCount}` : ''}`));
+            section.append(head);
+            const list = el('ul', 'profile-guestbook-list');
+            const fill = entries => {
+                list.replaceChildren();
+                if (!entries.length) list.append(el('li', 'profile-muted', ownProfile ? 'Nobody has signed your guestbook yet.' : 'Be the first to sign!'));
+                for (const entry of entries) {
+                    const item = el('li');
+                    const top = el('header');
+                    const who = el('strong', '', displayName(entry.from));
+                    top.append(who, el('span', '', formatDate(entry.at)));
+                    if (entry.canDelete) {
+                        const remove = el('button', '', 'Remove');
+                        remove.type = 'button';
+                        remove.addEventListener('click', async () => {
+                            try {
+                                const result = await request(`/api/fun/guestbook/${encodeURIComponent(profile.username)}/${entry.id}`, { method: 'DELETE' });
+                                fill(result.entries);
+                            } catch (error) { showToast(error.message); }
+                        });
+                        top.append(remove);
+                    }
+                    item.append(top, el('p', '', entry.text));
+                    list.append(item);
+                }
+            };
+            list.append(el('li', 'profile-muted', 'Loading…'));
+            section.append(list);
+            request(`/api/fun/guestbook/${encodeURIComponent(profile.username)}`).then(result => fill(result.entries)).catch(() => list.replaceChildren());
+            if (!ownProfile) {
+                const form = el('form');
+                const input = el('input');
+                input.maxLength = 200;
+                input.placeholder = `Sign ${displayName(profile.username)}’s guestbook`;
+                input.setAttribute('aria-label', 'Guestbook message');
+                const send = el('button', '', 'Sign');
+                send.type = 'submit';
+                form.append(input, send);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    if (!input.value.trim()) return;
+                    send.disabled = true;
+                    try {
+                        const result = await request(`/api/fun/guestbook/${encodeURIComponent(profile.username)}`, { method: 'POST', body: JSON.stringify({ text: input.value }) });
+                        input.value = '';
+                        fill(result.entries);
+                        showToast('Signed!');
+                    } catch (error) { showToast(error.message); } finally { send.disabled = false; }
+                });
+                section.append(form);
+            }
+            return section;
+        }
+
+        // XP tips: members send some of their own XP; it arrives as a claimable gift.
+        let tipTarget = null;
+        function openTip(profile) {
+            tipTarget = profile.username;
+            const tips = funState.data?.tips || { sentToday: 0, dailyLimit: 200, min: 5, max: 100 };
+            const left = Math.max(0, tips.dailyLimit - tips.sentToday);
+            document.getElementById('tip-title').textContent = `Tip XP to ${displayName(profile.username)}`;
+            document.getElementById('tip-hint').textContent = `Send ${tips.min}–${tips.max} XP from your balance. You can tip ${left} more XP today.`;
+            const amount = document.getElementById('tip-amount');
+            amount.min = String(tips.min);
+            amount.max = String(Math.max(tips.min, Math.min(tips.max, left)));
+            amount.value = String(Math.min(25, Math.max(tips.min, left)));
+            const presets = document.getElementById('tip-presets');
+            presets.replaceChildren(...[10, 25, 50, 100].map(value => {
+                const button = el('button', '', `${value} XP`);
+                button.type = 'button';
+                button.setAttribute('aria-pressed', String(Number(amount.value) === value));
+                button.disabled = value > left;
+                button.addEventListener('click', () => {
+                    amount.value = String(value);
+                    presets.querySelectorAll('button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+                });
+                return button;
+            }));
+            document.getElementById('tip-note').value = '';
+            document.getElementById('tip-error').textContent = '';
+            document.getElementById('tip-dialog').showModal();
+        }
+        document.getElementById('tip-cancel').addEventListener('click', () => document.getElementById('tip-dialog').close());
+        document.getElementById('tip-form').addEventListener('submit', async event => {
+            event.preventDefault();
+            const submit = event.currentTarget.querySelector('button[type="submit"]');
+            submit.disabled = true;
+            try {
+                const result = await request('/api/fun/tip', { method: 'POST', body: JSON.stringify({
+                    username: tipTarget,
+                    amount: Number(document.getElementById('tip-amount').value),
+                    note: document.getElementById('tip-note').value
+                }) });
+                plusState.balance = result.balance;
+                if (funState.data) funState.data.tips.sentToday = result.sentToday;
+                document.getElementById('tip-dialog').close();
+                showToast(`Sent ${document.getElementById('tip-amount').value} XP to ${displayName(tipTarget)}.`);
+            } catch (error) {
+                document.getElementById('tip-error').textContent = error.message;
+            } finally {
+                submit.disabled = false;
+            }
+        });
 
         let kudosTarget = null;
         function openKudos(profile) {
@@ -8384,8 +9038,13 @@
             list.replaceChildren();
             const entries = leaderboardData?.[leaderboardPeriod] || [];
             document.querySelectorAll('[data-board]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.board === leaderboardPeriod)));
+            const listening = leaderboardPeriod === 'listeners';
+            document.getElementById('leaderboard-subtitle').textContent = listening
+                ? 'Time spent listening in Orbit’s music player this week (with “Show what I’m playing” on).'
+                : 'Earn XP by chatting. One message a minute counts.';
             if (!entries.length) {
-                list.append(el('li', 'leaderboard-empty', leaderboardPeriod === 'weekly' ? 'No XP earned this week yet. Say hi in a channel to get on the board.' : 'No XP earned yet.'));
+                list.append(el('li', 'leaderboard-empty', listening ? 'Nobody has listened this week yet. Open the music player and press play.'
+                    : leaderboardPeriod === 'weekly' ? 'No XP earned this week yet. Say hi in a channel to get on the board.' : 'No XP earned yet.'));
             }
             entries.forEach((entry, index) => {
                 const item = el('li', `leaderboard-row${entry.username.toLowerCase() === appState.user?.name.toLowerCase() ? ' is-me' : ''}`);
@@ -8396,7 +9055,12 @@
                 const name = el('span', 'leaderboard-name');
                 name.append(el('strong', '', entry.nickname || entry.username));
                 name.append(el('span', '', `Level ${entry.level}${entry.streak ? ` · 🔥 ${entry.streak}` : ''}`));
-                item.append(name, el('span', 'leaderboard-xp', `${(leaderboardPeriod === 'weekly' ? entry.weeklyXp : entry.xp).toLocaleString()} XP`));
+                const formatListen = seconds => {
+                    const minutes = Math.floor(seconds / 60);
+                    return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
+                };
+                item.append(name, el('span', 'leaderboard-xp', listening ? `🎧 ${formatListen(entry.listenSeconds)}`
+                    : `${(leaderboardPeriod === 'weekly' ? entry.weeklyXp : entry.xp).toLocaleString()} XP`));
                 makeProfileTrigger(item, entry.username);
                 item.addEventListener('click', () => openProfile(entry.username));
                 item.addEventListener('keydown', event => {
@@ -8406,7 +9070,10 @@
             });
             const me = leaderboardData?.me;
             const footer = document.getElementById('leaderboard-me');
-            if (me) {
+            if (me && listening) {
+                const index = entries.findIndex(entry => entry.username.toLowerCase() === appState.user?.name.toLowerCase());
+                footer.textContent = index >= 0 ? `You’re #${index + 1} this week.` : 'Play music to get on the board.';
+            } else if (me) {
                 const rank = leaderboardPeriod === 'weekly' ? me.weeklyRank : me.allTimeRank;
                 footer.textContent = `You: Level ${me.level} · ${(leaderboardPeriod === 'weekly' ? me.weeklyXp : me.xp).toLocaleString()} XP${rank ? ` · #${rank}` : ''}${me.streak ? ` · 🔥 ${me.streak}-day streak` : ''}`;
             }
@@ -8799,12 +9466,17 @@
                 document.getElementById('maintenance-text').textContent = maintenance.message
                     + (maintenance.lockChat ? (isStaff ? ' Chat is read-only for members; staff can still post.' : ' Chat is read-only for now.') : '');
             }
-            const locked = maintenance.enabled && maintenance.lockChat && !isStaff;
+            const maintenanceLocked = maintenance.enabled && maintenance.lockChat && !isStaff;
+            const channel = !appState.activeDm && appState.channels?.find(item => item.id === appState.channel);
+            const staffOnly = Boolean(channel?.staffPost && !isStaff);
+            const locked = maintenanceLocked || staffOnly;
             const form = document.getElementById('message-form');
             form.classList.toggle('locked', locked);
             messageInput.disabled = locked;
-            if (locked) messageInput.placeholder = 'Chat is read-only during maintenance';
-            else if (messageInput.placeholder === 'Chat is read-only during maintenance') {
+            const lockedText = [/^Chat is read-only during maintenance$/, /^Only staff can post in #/];
+            if (maintenanceLocked) messageInput.placeholder = 'Chat is read-only during maintenance';
+            else if (staffOnly) messageInput.placeholder = `Only staff can post in #${channel.name}`;
+            else if (lockedText.some(pattern => pattern.test(messageInput.placeholder))) {
                 messageInput.placeholder = appState.activeDm ? `Message @${appState.activeDm}` : `Message #${channelDetails[appState.channel]?.name || appState.channel}`;
             }
         }
@@ -9343,6 +10015,44 @@
                     analytics.days.map(day => [day.day, day.messages, day.dms, day.activeUsers, day.signups])));
                 grid.append(messagesCard);
 
+                // Online members over the last day, sampled every 15 minutes.
+                const onlineCard = el('section', 'analytics-card wide');
+                onlineCard.append(el('h4', '', 'Members online, last 24 hours'), el('p', 'analytics-note', 'Checked every 15 minutes'));
+                try {
+                    const { samples } = await request('/api/fun/online-history');
+                    const dayAgo = Date.now() - 24 * 3600000;
+                    const recent = samples.filter(([time]) => time >= dayAgo);
+                    if (recent.length < 2) {
+                        onlineCard.append(el('p', 'analytics-note', 'Not enough data yet. Check back in an hour.'));
+                    } else {
+                        const timeLabel = time => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(time));
+                        const step = Math.ceil(recent.length / 6);
+                        onlineCard.append(barChart({
+                            values: recent.map(([, count]) => count),
+                            labels: recent.map(([time], index) => index % step === 0 ? timeLabel(time) : ''),
+                            tooltips: recent.map(([time, count]) => `${timeLabel(time)}: ${count} online`),
+                            label: 'Members online over the last 24 hours',
+                            height: 110
+                        }));
+                        const peak = recent.reduce((best, sample) => sample[1] > best[1] ? sample : best, recent[0]);
+                        onlineCard.append(el('p', 'analytics-note', `Peak: ${peak[1]} online at ${timeLabel(peak[0])}`));
+                    }
+                } catch {
+                    onlineCard.append(el('p', 'analytics-note', 'Online history isn’t available.'));
+                }
+                grid.append(onlineCard);
+
+                const activeCard = el('section', 'analytics-card wide');
+                activeCard.append(el('h4', '', 'Active members per day'));
+                activeCard.append(barChart({
+                    values: analytics.days.map(day => day.activeUsers),
+                    labels: dayAxis,
+                    tooltips: analytics.days.map(day => `${dayLabelFor(day.day)}: ${day.activeUsers} active · ${day.signups} new`),
+                    label: 'Active members per day',
+                    height: 96
+                }));
+                grid.append(activeCard);
+
                 const hoursCard = el('section', 'analytics-card');
                 const hourOffset = -new Date().getTimezoneOffset() / 60;
                 const localHours = Array.from({ length: 24 }, (_, hour) => analytics.hours[((hour - hourOffset) % 24 + 24) % 24] || 0);
@@ -9734,6 +10444,7 @@
                     emoji: result.emoji || { emoji: [], stickers: [] },
                     daily: result.daily,
                     balance: result.balance || 0,
+                    unlimited: Boolean(result.unlimited),
                     totpEnabled: Boolean(result.totpEnabled),
                     pushEnabled: Boolean(result.pushEnabled)
                 });
@@ -10200,6 +10911,8 @@
             if (shop.unlimited) balance.append('You have ', el('strong', '', '∞ XP'), ' to spend. Developers shop for free and stay off the leaderboards.');
             else balance.append('You have ', el('strong', '', `${shop.balance.toLocaleString()} XP`), ' to spend.');
             body.append(balance);
+            plusState.unlimited = shop.unlimited;
+            body.append(el('h3', 'plus-section-title', 'Mystery box'), mysteryBoxCard(() => loadShop()));
             const slots = [['nameEffect', 'Name animations'], ['nameColor', 'Name colors'], ['nameFont', 'Name fonts'], ['ring', 'Avatar rings']];
             for (const [slot, label] of slots) {
                 body.append(el('h3', 'plus-section-title', label));
@@ -10247,6 +10960,591 @@
         }
 
         document.getElementById('shop-open').addEventListener('click', () => openPlusDialog('shop-dialog', loadShop));
+
+        // ---- Events: XP events, quests, giveaways, mystery boxes, update logs --------------
+
+
+        async function loadFun() {
+            if (!appState.user) return;
+            try {
+                funState.data = await request('/api/fun');
+                funState.data.clockOffset = funState.data.now - Date.now();
+                renderEventBanner();
+                if (document.getElementById('events-dialog').open) renderEvents();
+                maybeShowUpdateLog();
+                if (typeof renderPartyPanel === 'function') renderPartyPanel();
+            } catch (error) {
+                if (!/Please sign in/.test(error.message)) console.warn(`Could not load events: ${error.message}`);
+            }
+        }
+
+        function funTimeLeft(iso) {
+            const until = Date.parse(iso) - (funState.data?.clockOffset || 0);
+            return until > Date.now() ? formatRemaining(until) : 'ending…';
+        }
+
+        function funProgress(value, goal) {
+            const bar = el('div', 'fun-progress');
+            bar.setAttribute('role', 'progressbar');
+            bar.setAttribute('aria-valuemin', '0');
+            bar.setAttribute('aria-valuemax', String(goal));
+            bar.setAttribute('aria-valuenow', String(Math.min(value, goal)));
+            const fill = el('span');
+            fill.style.width = `${Math.min(100, value / Math.max(1, goal) * 100)}%`;
+            bar.append(fill);
+            return bar;
+        }
+
+        function renderEventBanner() {
+            const banner = document.getElementById('event-banner');
+            const data = funState.data;
+            const parts = [];
+            if (data?.xpEvent) {
+                const part = el('span', 'event-banner-part');
+                part.append(el('span', '', '⚡'), el('strong', '', /^(Double|Triple) XP$/.test(data.xpEvent.title) ? data.xpEvent.title : `${data.xpEvent.title} · ${data.xpEvent.multiplier}× XP`), el('small', '', funTimeLeft(data.xpEvent.endsAt)));
+                parts.push(part);
+            }
+            if (data?.quest?.status === 'active') {
+                const part = el('span', 'event-banner-part');
+                part.append(el('span', '', '🗺️'), el('strong', '', data.quest.title), funProgress(data.quest.progress, data.quest.goal),
+                    el('small', '', `${data.quest.progress.toLocaleString()} / ${data.quest.goal.toLocaleString()}`));
+                parts.push(part);
+            }
+            const open = (data?.giveaways || []).filter(item => item.status === 'open');
+            if (open.length) {
+                const part = el('span', 'event-banner-part');
+                part.append(el('span', '', '🎁'), el('strong', '', open.length === 1 ? `Giveaway: ${open[0].title}` : `${open.length} giveaways`));
+                parts.push(part);
+            }
+            banner.hidden = !parts.length;
+            if (!parts.length) return banner.replaceChildren();
+            const button = el('button', '', 'View');
+            button.type = 'button';
+            button.addEventListener('click', openEvents);
+            banner.replaceChildren(...parts, button);
+        }
+
+        function openEvents() {
+            openPlusDialog('events-dialog', async () => {
+                if (!funState.data) document.getElementById('events-body').replaceChildren(el('p', 'plus-empty', 'Loading…'));
+                await loadFun();
+                renderEvents();
+            });
+        }
+
+        function funField(label, input, wide = false) {
+            const wrap = el('label', wide ? 'wide' : '');
+            wrap.append(label, input);
+            return wrap;
+        }
+
+        function funInput(type, attributes = {}) {
+            const input = el(type === 'textarea' ? 'textarea' : type === 'select' ? 'select' : 'input');
+            if (type !== 'textarea' && type !== 'select') input.type = type;
+            for (const [key, value] of Object.entries(attributes)) {
+                if (key === 'options') value.forEach(([optionValue, text]) => input.append(new Option(text, optionValue)));
+                else input.setAttribute(key, value);
+            }
+            return input;
+        }
+
+        function renderEvents() {
+            const body = document.getElementById('events-body');
+            const data = funState.data;
+            if (!data) return;
+            const ownerTools = OWNER_TOOL_ROLES.includes(appState.profile?.role);
+            const developer = appState.profile?.role === 'developer';
+            body.replaceChildren();
+
+            // XP event
+            const xpCard = el('section', `fun-card${data.xpEvent ? ' is-live' : ''}`);
+            const xpTitle = el('h3', '', '⚡ XP event');
+            if (data.xpEvent) xpTitle.append(el('span', 'fun-tag', 'Live'));
+            xpCard.append(xpTitle);
+            if (data.xpEvent) {
+                xpCard.append(el('p', '', `${data.xpEvent.title}: messages earn ${data.xpEvent.multiplier}× XP.`), el('div', 'fun-meta', funTimeLeft(data.xpEvent.endsAt)));
+                if (ownerTools) {
+                    const actions = el('div', 'fun-actions');
+                    actions.append(plusButton('End event', async () => {
+                        await request('/api/fun/xp-event', { method: 'DELETE' });
+                        await loadFun();
+                    }));
+                    xpCard.append(actions);
+                }
+            } else {
+                xpCard.append(el('p', '', 'No XP boost right now. Keep an eye out for double and triple XP events.'));
+            }
+            if (ownerTools && !data.xpEvent) {
+                const form = el('form', 'fun-form');
+                const multiplier = funInput('select', { options: [['2', 'Double XP (2×)'], ['3', 'Triple XP (3×)']] });
+                const duration = funInput('select', { options: [['30', '30 minutes'], ['60', '1 hour'], ['120', '2 hours'], ['360', '6 hours'], ['1440', '1 day'], ['4320', '3 days']] });
+                duration.value = '60';
+                const title = funInput('text', { maxlength: '60', placeholder: 'Weekend boost (optional)' });
+                const start = el('button', 'primary', 'Start event');
+                start.type = 'submit';
+                form.append(el('p', 'fun-form-title', 'Start an XP event'), funField('Boost', multiplier), funField('How long', duration), funField('Name', title), start);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    start.disabled = true;
+                    try {
+                        await request('/api/fun/xp-event', { method: 'POST', body: JSON.stringify({ multiplier: Number(multiplier.value), minutes: Number(duration.value), title: title.value }) });
+                        showToast('XP event started.');
+                        await loadFun();
+                    } catch (error) { showToast(error.message); } finally { start.disabled = false; }
+                });
+                xpCard.append(form);
+            }
+            body.append(xpCard);
+
+            // Server quest
+            const quest = data.quest;
+            const questCard = el('section', `fun-card${quest?.status === 'active' ? ' is-live' : ''}`);
+            const questTitle = el('h3', '', '🗺️ Server quest');
+            if (quest) questTitle.append(el('span', 'fun-tag', quest.status === 'active' ? 'Active' : quest.status === 'complete' ? 'Complete' : 'Ended'));
+            questCard.append(questTitle);
+            if (quest) {
+                questCard.append(el('p', '', `${quest.title}: send ${quest.goal.toLocaleString()} messages together. Everyone who helps gets ${quest.reward} XP.`));
+                questCard.append(funProgress(quest.progress, quest.goal));
+                const meta = el('div', 'fun-meta');
+                meta.append(el('span', '', `${Math.min(quest.progress, quest.goal).toLocaleString()} / ${quest.goal.toLocaleString()} messages`),
+                    el('span', '', `${quest.contributorCount} helping`), el('span', '', `You: ${quest.mine}`));
+                if (quest.status === 'active') meta.append(el('span', '', funTimeLeft(quest.endsAt)));
+                questCard.append(meta);
+                if (ownerTools && quest.status === 'active') {
+                    const actions = el('div', 'fun-actions');
+                    actions.append(plusButton('End quest', async () => {
+                        if (!confirm('End this quest without rewards?')) return;
+                        await request('/api/fun/quest', { method: 'DELETE' });
+                        await loadFun();
+                    }));
+                    questCard.append(actions);
+                }
+            } else {
+                questCard.append(el('p', '', 'No quest running. Quests are server-wide goals that reward everyone who chips in.'));
+            }
+            if (ownerTools && quest?.status !== 'active') {
+                const form = el('form', 'fun-form');
+                const title = funInput('text', { maxlength: '80', required: '', placeholder: 'Chat marathon' });
+                const goal = funInput('number', { min: '10', max: '100000', value: '500', required: '' });
+                const reward = funInput('number', { min: '10', max: '5000', value: '100', required: '' });
+                const hours = funInput('select', { options: [['6', '6 hours'], ['24', '1 day'], ['72', '3 days'], ['168', '1 week']] });
+                hours.value = '24';
+                const start = el('button', 'primary', 'Start quest');
+                start.type = 'submit';
+                form.append(el('p', 'fun-form-title', 'Start a quest'), funField('Name', title, true), funField('Message goal', goal), funField('XP reward each', reward), funField('Time limit', hours), start);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    start.disabled = true;
+                    try {
+                        await request('/api/fun/quest', { method: 'POST', body: JSON.stringify({ title: title.value, goal: Number(goal.value), reward: Number(reward.value), hours: Number(hours.value) }) });
+                        showToast('Quest started.');
+                        await loadFun();
+                    } catch (error) { showToast(error.message); } finally { start.disabled = false; }
+                });
+                questCard.append(form);
+            }
+            body.append(questCard);
+
+            // Giveaways
+            const giveCard = el('section', `fun-card${data.giveaways.some(item => item.status === 'open') ? ' is-live' : ''}`);
+            giveCard.append(el('h3', '', '🎁 Giveaways'));
+            const list = el('ul', 'giveaway-list');
+            if (!data.giveaways.length) list.append(el('li', 'plus-empty', 'No giveaways yet.'));
+            for (const giveaway of data.giveaways) {
+                const open = giveaway.status === 'open';
+                const row = el('li', `giveaway-row${open ? '' : ' is-ended'}`);
+                const main = el('div', 'giveaway-main');
+                main.append(el('strong', '', giveaway.title),
+                    el('small', '', open
+                        ? `${giveaway.prize.toLocaleString()} XP · ${giveaway.winners} winner${giveaway.winners === 1 ? '' : 's'} · ${giveaway.entrantCount} entered · ${funTimeLeft(giveaway.endsAt)}`
+                        : giveaway.winnerNames.length ? `Won by ${giveaway.winnerNames.join(', ')} · ${giveaway.prize.toLocaleString()} XP each` : 'Ended with no entries'));
+                row.append(main);
+                if (open) {
+                    row.append(plusButton(giveaway.entered ? 'Leave' : 'Enter', async () => {
+                        const result = await request(`/api/fun/giveaways/${giveaway.id}/enter`, { method: 'POST', body: '{}' });
+                        Object.assign(giveaway, result.giveaway);
+                        showToast(giveaway.entered ? 'You’re in! Good luck.' : 'You left the giveaway.');
+                        renderEvents();
+                    }, giveaway.entered ? '' : 'primary'));
+                    if (ownerTools) {
+                        row.append(plusButton('Draw now', async () => {
+                            await request(`/api/fun/giveaways/${giveaway.id}/end`, { method: 'POST', body: '{}' });
+                            await loadFun();
+                        }));
+                    }
+                } else if (ownerTools) {
+                    row.append(plusButton('Remove', async () => {
+                        await request(`/api/fun/giveaways/${giveaway.id}`, { method: 'DELETE' });
+                        await loadFun();
+                    }));
+                }
+                list.append(row);
+            }
+            giveCard.append(list);
+            if (ownerTools) {
+                const form = el('form', 'fun-form');
+                const title = funInput('text', { maxlength: '80', required: '', placeholder: '1,000 XP giveaway' });
+                const prize = funInput('number', { min: '1', max: '10000', value: '250', required: '' });
+                const winners = funInput('number', { min: '1', max: '10', value: '1', required: '' });
+                const minutes = funInput('select', { options: [['10', '10 minutes'], ['30', '30 minutes'], ['60', '1 hour'], ['360', '6 hours'], ['1440', '1 day'], ['4320', '3 days']] });
+                minutes.value = '60';
+                const channel = funInput('select', { options: Object.entries(channelDetails).filter(([id]) => id !== 'vortex-global').map(([id, item]) => [id, `#${item.name}`]) });
+                channel.value = appState.activeDm || !channelDetails[appState.channel] || appState.channel === 'vortex-global' ? 'general' : appState.channel;
+                const start = el('button', 'primary', 'Start giveaway');
+                start.type = 'submit';
+                form.append(el('p', 'fun-form-title', 'New giveaway'), funField('Name', title, true), funField('XP prize each', prize), funField('Winners', winners), funField('Ends in', minutes), funField('Announce in', channel), start);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    start.disabled = true;
+                    try {
+                        await request('/api/fun/giveaways', { method: 'POST', body: JSON.stringify({ title: title.value, prize: Number(prize.value), winners: Number(winners.value), minutes: Number(minutes.value), channel: channel.value }) });
+                        showToast('Giveaway started.');
+                        await loadFun();
+                    } catch (error) { showToast(error.message); } finally { start.disabled = false; }
+                });
+                giveCard.append(form);
+            }
+            body.append(giveCard);
+
+            body.append(mysteryBoxCard(() => renderEvents()));
+
+            // Update log + gifts (developers)
+            if (developer) {
+                const devCard = el('section', 'fun-card');
+                devCard.append(el('h3', '', '🛠️ Developer'));
+                const logForm = el('form', 'fun-form');
+                const logTitle = funInput('text', { maxlength: '80', required: '', placeholder: 'December update' });
+                const logItems = funInput('textarea', { required: '', placeholder: 'One change per line\nNew staff ranks\nGiveaways and quests' });
+                const post = el('button', 'primary', 'Post update log');
+                post.type = 'submit';
+                logForm.append(el('p', 'fun-form-title', 'Update log (pops up once for everyone)'), funField('Title', logTitle, true), funField('Changes', logItems, true), post);
+                logForm.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    post.disabled = true;
+                    try {
+                        await request('/api/fun/update-log', { method: 'POST', body: JSON.stringify({ title: logTitle.value, items: logItems.value }) });
+                        showToast('Update log posted. Everyone sees it once.');
+                        logForm.reset();
+                        await loadFun();
+                    } catch (error) { showToast(error.message); } finally { post.disabled = false; }
+                });
+                if (data.latestUpdateLog) {
+                    devCard.append(el('p', '', `Latest: ${data.latestUpdateLog.title} (${formatDate(data.latestUpdateLog.at)})`));
+                }
+                const giftForm = el('form', 'fun-form');
+                const amount = funInput('number', { min: '1', max: '5000', value: '50', required: '' });
+                const note = funInput('text', { maxlength: '120', placeholder: 'Thanks for hanging out!' });
+                const gift = el('button', 'primary', 'Gift everyone online');
+                gift.type = 'submit';
+                giftForm.append(el('p', 'fun-form-title', 'Gift XP to everyone online'), funField('XP each', amount), funField('Note', note), gift);
+                giftForm.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    gift.disabled = true;
+                    try {
+                        const result = await request('/api/fun/gift-online', { method: 'POST', body: JSON.stringify({ amount: Number(amount.value), note: note.value }) });
+                        showToast(result.gifted ? `Sent ${amount.value} XP to ${result.gifted} member${result.gifted === 1 ? '' : 's'} online.` : 'Nobody else is online right now.');
+                    } catch (error) { showToast(error.message); } finally { gift.disabled = false; }
+                });
+                devCard.append(logForm, giftForm);
+                body.append(devCard);
+            }
+        }
+
+        function mysteryBoxCard(onDone) {
+            const box = funState.data?.mysteryBox || { cost: 200, openedToday: 0, dailyLimit: 10 };
+            const card = el('section', 'fun-card mystery-box-card');
+            const art = el('div', 'mystery-box', '🎁');
+            art.setAttribute('aria-hidden', 'true');
+            const main = el('div');
+            main.style.display = 'grid';
+            main.style.gap = '8px';
+            main.append(el('h3', '', 'Mystery box'), el('p', '', `${box.cost} XP for a surprise: up to 600 XP back or a random shop item you don’t own yet.`),
+                el('div', 'fun-meta', `${box.openedToday} / ${box.dailyLimit} opened today`));
+            const result = el('div', 'mystery-result');
+            result.hidden = true;
+            const actions = el('div', 'fun-actions');
+            const button = plusButton(`Open for ${box.cost} XP`, async () => {
+                art.classList.remove('is-opening');
+                void art.offsetWidth;
+                art.classList.add('is-opening');
+                const opened = await request('/api/fun/mystery-box', { method: 'POST', body: '{}' });
+                await new Promise(resolve => setTimeout(resolve, 700));
+                art.textContent = opened.prize.kind === 'item' ? '✨' : opened.prize.jackpot ? '💎' : '⭐';
+                result.textContent = opened.prize.kind === 'item'
+                    ? `You got ${opened.prize.item.name}! Equip it in the XP shop.`
+                    : `${opened.prize.jackpot ? 'Jackpot! ' : ''}+${opened.prize.xp} XP`;
+                result.hidden = false;
+                plusState.balance = opened.balance;
+                if (funState.data) funState.data.mysteryBox.openedToday = opened.openedToday;
+                refreshOwnProfile();
+                setTimeout(() => onDone?.(), 2600);
+            }, 'primary', 'gift');
+            if (!plusState.unlimited && typeof plusState.balance === 'number' && plusState.balance < box.cost) {
+                button.disabled = true;
+                button.title = `You need ${box.cost - plusState.balance} more XP.`;
+            }
+            if (box.openedToday >= box.dailyLimit) {
+                button.disabled = true;
+                button.title = 'Come back tomorrow for more boxes.';
+            }
+            actions.append(button);
+            main.append(actions, result);
+            card.append(art, main);
+            return card;
+        }
+
+        function maybeShowUpdateLog() {
+            const log = funState.data?.updateLog;
+            const dialog = document.getElementById('update-log-dialog');
+            if (!log || funState.shownUpdate === log.id || dialog.open || document.querySelector('dialog[open]')) return;
+            funState.shownUpdate = log.id;
+            document.getElementById('update-log-title').textContent = log.title;
+            document.getElementById('update-log-date').textContent = `Update · ${formatDate(log.at, 'long')}`;
+            document.getElementById('update-log-items').replaceChildren(...log.items.map(item => el('li', '', item)));
+            dialog.dataset.logId = log.id;
+            dialog.showModal();
+        }
+        document.getElementById('update-log-close').addEventListener('click', () => {
+            const dialog = document.getElementById('update-log-dialog');
+            dialog.close();
+        });
+        document.getElementById('update-log-dialog').addEventListener('close', () => {
+            const id = document.getElementById('update-log-dialog').dataset.logId;
+            if (id) request('/api/fun/update-log/seen', { method: 'POST', body: JSON.stringify({ id }) }).catch(() => {});
+            if (funState.data) funState.data.updateLog = null;
+        });
+        document.getElementById('events-open').addEventListener('click', openEvents);
+
+        // ---- Staff applications --------------------------------------------------------------
+        // Members see the questionnaire (or the status of their application);
+        // staff see submitted applications instead. Managers and owners review them.
+
+        async function loadStaffApps() {
+            if (!appState.user) return;
+            try {
+                staffAppsState.data = await request('/api/fun/staff-apps');
+            } catch (error) {
+                if (!/Please sign in/.test(error.message)) console.warn(`Could not load staff applications: ${error.message}`);
+                return;
+            }
+            const count = document.getElementById('staff-apps-count');
+            const pending = staffAppsState.data.staff ? staffAppsState.data.pending : 0;
+            count.hidden = !pending;
+            count.textContent = pending > 99 ? '99+' : String(pending);
+            const label = staffAppsState.data.staff ? 'Staff applications' : 'Apply for staff';
+            document.getElementById('staff-apps-open').title = pending ? `${label} (${pending} waiting)` : label;
+            document.getElementById('staff-apps-open').setAttribute('aria-label', document.getElementById('staff-apps-open').title);
+            document.getElementById('staff-apps-open-mobile').textContent = staffAppsState.data.staff ? `Staff applications${pending ? ` (${pending})` : ''}` : 'Apply for staff';
+            if (document.getElementById('staff-apps-dialog').open) renderStaffApps();
+        }
+
+        function staffAppDate(value) {
+            const time = Date.parse(value);
+            return Number.isFinite(time) ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(time)) : '';
+        }
+
+        function staffAppStatus(status) {
+            return el('span', `app-status ${status}`, status);
+        }
+
+        function renderStaffApps() {
+            const data = staffAppsState.data;
+            const body = document.getElementById('staff-apps-body');
+            const subtitle = document.getElementById('staff-apps-subtitle');
+            body.replaceChildren();
+            if (!data) {
+                body.append(el('p', 'plus-empty', 'Loading…'));
+                return;
+            }
+            if (data.staff) {
+                subtitle.textContent = data.canReview ? 'Read applications and accept or deny them.' : 'Applications from members who want to join the team. Managers and owners make the call.';
+                renderStaffAppList(body, data);
+            } else {
+                subtitle.textContent = 'Want to help run Orbit? Tell us about yourself.';
+                renderStaffAppForm(body, data);
+            }
+        }
+
+        function renderStaffAppList(body, data) {
+            const filters = el('div', 'app-filters');
+            const counts = { pending: 0, accepted: 0, denied: 0 };
+            data.apps.forEach(app => { counts[app.status] = (counts[app.status] || 0) + 1; });
+            for (const [key, label] of [['pending', 'Waiting'], ['accepted', 'Accepted'], ['denied', 'Denied'], ['all', 'All']]) {
+                const button = el('button', '', `${label} (${key === 'all' ? data.apps.length : counts[key]})`);
+                button.type = 'button';
+                button.setAttribute('aria-pressed', String(staffAppsState.filter === key));
+                button.addEventListener('click', () => {
+                    staffAppsState.filter = key;
+                    renderStaffApps();
+                });
+                filters.append(button);
+            }
+            if (data.canToggle) {
+                filters.append(plusButton(data.open ? 'Close applications' : 'Open applications', async () => {
+                    await request('/api/fun/staff-apps/settings', { method: 'PUT', body: JSON.stringify({ open: !data.open }) });
+                    showToast(data.open ? 'Staff applications closed.' : 'Staff applications open.');
+                    await loadStaffApps();
+                }, 'app-toggle'));
+            }
+            body.append(filters);
+            if (!data.open) body.append(el('p', 'plus-empty', 'Applications are closed. Members can’t apply until they’re opened again.'));
+            const apps = data.apps.filter(app => staffAppsState.filter === 'all' || app.status === staffAppsState.filter);
+            if (!apps.length) {
+                body.append(el('p', 'plus-empty', staffAppsState.filter === 'pending' ? 'No applications waiting. Nice and quiet.' : 'Nothing here yet.'));
+                return;
+            }
+            const questions = new Map(data.questions.map(question => [question.id, question]));
+            for (const app of apps) {
+                const card = el('details', 'fun-card app-card');
+                if (apps.length === 1) card.open = true;
+                const summary = el('summary');
+                summary.append(el('strong', '', app.username), staffAppStatus(app.status), el('span', 'fun-meta', staffAppDate(app.submittedAt)));
+                card.append(summary);
+                const answers = el('dl', 'app-answers');
+                for (const question of data.questions) {
+                    if (question.type === 'agree') continue;
+                    const answer = app.answers?.[question.id];
+                    if (!answer && question.optional) continue;
+                    answers.append(el('dt', '', question.label), el('dd', '', answer || '—'));
+                }
+                for (const [id, answer] of Object.entries(app.answers || {})) {
+                    if (!questions.has(id) && typeof answer === 'string' && answer) answers.append(el('dt', '', id), el('dd', '', answer));
+                }
+                card.append(answers);
+                if (app.status !== 'pending') {
+                    const meta = el('div', 'fun-meta');
+                    meta.append(el('span', '', `${app.status === 'accepted' ? 'Accepted' : 'Denied'} by ${app.reviewedBy || 'staff'} · ${staffAppDate(app.reviewedAt)}`));
+                    if (app.note) meta.append(el('span', '', `Note: ${app.note}`));
+                    card.append(meta);
+                }
+                if (data.canReview) {
+                    const review = el('div', 'app-review');
+                    if (app.status === 'pending') {
+                        const note = el('input');
+                        note.type = 'text';
+                        note.maxLength = 300;
+                        note.placeholder = 'Note for the applicant (optional)';
+                        const decide = status => async () => {
+                            await request(`/api/fun/staff-apps/${app.id}/review`, { method: 'POST', body: JSON.stringify({ status, note: note.value }) });
+                            showToast(status === 'accepted' ? `Accepted ${app.username}. Give them Trial Mod from the staff panel.` : `Denied ${app.username}'s application.`);
+                            await loadStaffApps();
+                        };
+                        review.append(note, plusButton('Accept', decide('accepted'), 'accept'), plusButton('Deny', decide('denied'), 'deny'));
+                    }
+                    review.append(plusButton('Delete', async () => {
+                        if (!confirm(`Delete ${app.username}'s application?`)) return;
+                        await request(`/api/fun/staff-apps/${app.id}`, { method: 'DELETE' });
+                        await loadStaffApps();
+                    }));
+                    card.append(review);
+                }
+                body.append(card);
+            }
+        }
+
+        function renderStaffAppForm(body, data) {
+            const mine = data.mine;
+            if (mine) {
+                const card = el('section', 'fun-card');
+                const title = el('h3', '', 'Your application');
+                title.append(staffAppStatus(mine.status));
+                card.append(title);
+                const text = mine.status === 'pending' ? 'Thanks for applying! Staff will read it soon. You’ll see the result here.'
+                    : mine.status === 'accepted' ? 'You’ve been accepted. Welcome to the team! A manager will set your rank.'
+                        : 'This one wasn’t accepted. You can apply again 7 days after it was reviewed.';
+                card.append(el('p', '', text));
+                if (mine.note) card.append(el('p', '', `Note from staff: ${mine.note}`));
+                card.append(el('div', 'fun-meta', `Sent ${staffAppDate(mine.submittedAt)}`));
+                body.append(card);
+                const wait = mine.reviewedAt ? Date.parse(mine.reviewedAt) + 7 * 86400000 - Date.now() : Infinity;
+                if (mine.status === 'pending' || mine.status === 'accepted' || wait > 0) return;
+            }
+            if (!data.open) {
+                body.append(el('p', 'plus-empty', 'Staff applications are closed right now. Check back later!'));
+                return;
+            }
+            const form = el('form', 'app-form');
+            const inputs = new Map();
+            for (const question of data.questions) {
+                if (question.type === 'choice') {
+                    const set = el('fieldset');
+                    set.append(el('legend', '', question.label));
+                    const choices = el('div', 'app-choices');
+                    for (const option of question.options) {
+                        const label = el('label');
+                        const radio = el('input');
+                        radio.type = 'radio';
+                        radio.name = `app-${question.id}`;
+                        radio.value = option;
+                        radio.required = true;
+                        label.append(radio, option);
+                        choices.append(label);
+                    }
+                    set.append(choices);
+                    form.append(set);
+                    inputs.set(question.id, () => form.querySelector(`input[name="app-${question.id}"]:checked`)?.value || '');
+                    continue;
+                }
+                if (question.type === 'agree') {
+                    const label = el('label', 'app-agree');
+                    const box = el('input');
+                    box.type = 'checkbox';
+                    box.required = true;
+                    label.append(box, question.label);
+                    form.append(label);
+                    inputs.set(question.id, () => box.checked);
+                    continue;
+                }
+                const label = el('label');
+                const heading = el('span', '', question.label);
+                if (question.optional) heading.append(el('span', 'app-optional', ' (optional)'));
+                const input = question.type === 'long' ? el('textarea') : el('input');
+                if (question.type !== 'long') input.type = 'text';
+                input.maxLength = question.max;
+                input.required = !question.optional;
+                label.append(heading, input);
+                if (question.type === 'long') {
+                    const count = el('span', 'app-count', `0 / ${question.max}`);
+                    input.addEventListener('input', () => { count.textContent = `${input.value.length} / ${question.max}`; });
+                    label.append(count);
+                }
+                form.append(label);
+                inputs.set(question.id, () => input.value);
+            }
+            const submit = el('button', 'primary', 'Send application');
+            submit.type = 'submit';
+            form.append(submit);
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                submit.disabled = true;
+                try {
+                    const answers = Object.fromEntries([...inputs].map(([id, read]) => [id, read()]));
+                    await request('/api/fun/staff-apps', { method: 'POST', body: JSON.stringify({ answers }) });
+                    showToast('Application sent. Good luck!');
+                    await loadStaffApps();
+                } catch (error) {
+                    showToast(error.message);
+                    submit.disabled = false;
+                }
+            });
+            body.append(form);
+        }
+
+        async function openStaffApps() {
+            setChannelDrawer(false);
+            renderStaffApps();
+            const dialog = document.getElementById('staff-apps-dialog');
+            if (!dialog.open) dialog.showModal();
+            await loadStaffApps();
+            renderStaffApps();
+        }
+        document.getElementById('staff-apps-open').addEventListener('click', openStaffApps);
+        document.getElementById('staff-apps-open-mobile').addEventListener('click', openStaffApps);
+        // Keep countdowns fresh.
+        setInterval(() => {
+            if (!funState.data) return;
+            renderEventBanner();
+        }, 30000);
 
         // ---- Invite friends ----------------------------------------------------------------
 
@@ -10823,6 +12121,7 @@
             if (open) home.removeAttribute('aria-current');
             else home.setAttribute('aria-current', 'true');
             if (open && music.searchEnabled === null) loadMusicStatus();
+            if (open) loadParty();
             if (open && !music.frame) document.getElementById('music-url').focus();
         }
 
@@ -10886,10 +12185,12 @@
                     const text = el('span', 'music-result-text');
                     text.append(el('span', 'music-result-title', result.title), el('span', 'music-result-artist', result.artist || ''));
                     button.append(art, text, el('span', 'music-result-time', formatTrackTime(result.duration)));
+                    if (partyState.joined) button.title = `Add ${result.title} to the party queue`;
                     button.addEventListener('click', () => {
                         showMusicResults([]);
                         document.getElementById('music-url').value = '';
-                        playAudius(result, results, index);
+                        if (partyState.joined) queuePartyTrack(result);
+                        else playAudius(result, results, index);
                     });
                     return button;
                 }));
@@ -10917,7 +12218,200 @@
             document.getElementById('music-progress').hidden = music.engine !== 'audius';
             document.getElementById('music-toggle').dataset.icon = music.playing ? 'pause' : 'play';
             document.getElementById('music-open').classList.toggle('playing', music.playing);
+            document.getElementById('music-anthem-row').hidden = music.engine !== 'audius' || !currentAudiusTrack();
             renderMusicRecent();
+            renderPartyPanel();
+        }
+
+        function currentAudiusTrack() {
+            const track = music.engine === 'audius' ? music.queue[music.queueIndex] : null;
+            return track && track.id === music.sound?.id ? track : null;
+        }
+
+        document.getElementById('music-anthem').addEventListener('click', async () => {
+            const track = currentAudiusTrack();
+            if (!track) return;
+            try {
+                await request('/api/fun/anthem', { method: 'PUT', body: JSON.stringify({ track: { id: track.id, title: track.title, artist: track.artist, duration: Math.round(track.duration || musicAudio().duration || 0), artwork: track.artwork || null } }) });
+                showToast(`${track.title} is now your profile anthem.`);
+            } catch (error) {
+                showToast(error.message);
+            }
+        });
+
+        // ---- Listening parties: everyone in a channel hears the same song at the same time ----
+
+
+        function partyChannelId() {
+            if (partyState.joined) return partyState.channelId;
+            if (appState.activeDm || appState.channel === 'vortex-global') return null;
+            return appState.channel;
+        }
+
+        async function loadParty() {
+            const channelId = partyChannelId();
+            if (!appState.user || !channelId) {
+                partyState.data = null;
+                renderPartyPanel();
+                return;
+            }
+            const seq = ++partyState.loadSeq;
+            try {
+                const result = await request(`/api/fun/party/${encodeURIComponent(channelId)}`);
+                if (seq !== partyState.loadSeq) return;
+                partyState.channelId = channelId;
+                partyState.data = result.party;
+                partyState.fetchedAt = Date.now();
+                if (partyState.joined) {
+                    const me = appState.user.name.toLowerCase();
+                    if (!result.party || !result.party.listeners.some(name => name.toLowerCase() === me)) {
+                        partyState.joined = false;
+                        clearInterval(partyState.timer);
+                        if (!result.party) showToast('The listening party ended.');
+                    } else {
+                        syncParty();
+                    }
+                }
+                renderPartyPanel();
+            } catch {
+                // Try again on the next event or poll.
+            }
+        }
+
+        function partyTrack(track) {
+            return { id: track.id, title: track.title, artist: track.artist, artwork: track.artwork, duration: track.duration, stream: track.stream };
+        }
+
+        function syncParty() {
+            const current = partyState.data?.current;
+            if (!current) {
+                if (music.playing && music.engine === 'audius') musicAudio().pause();
+                return;
+            }
+            const offset = (partyState.data.now - current.startedAt) / 1000 + (Date.now() - partyState.fetchedAt) / 1000;
+            const audio = musicAudio();
+            if (music.sound?.id !== current.id || music.engine !== 'audius') {
+                partyState.syncing = true;
+                try {
+                    playAudius(partyTrack(current));
+                } finally {
+                    partyState.syncing = false;
+                }
+                const seek = () => { if (offset > 1) audio.currentTime = Math.min(offset, current.duration - 1); };
+                if (audio.readyState >= 1) seek();
+                else audio.addEventListener('loadedmetadata', seek, { once: true });
+            } else if (Math.abs(audio.currentTime - offset) > 3 && offset < current.duration) {
+                audio.currentTime = offset;
+            }
+            if (audio.paused) audio.play().catch(() => {});
+        }
+
+        async function partyAction(action, body = {}) {
+            const channelId = partyChannelId();
+            const path = `/api/fun/party/${encodeURIComponent(channelId)}${action ? `/${action}` : ''}`;
+            const result = await request(path, { method: action === 'end' ? 'DELETE' : 'POST', body: JSON.stringify(body) });
+            partyState.channelId = channelId;
+            partyState.data = result.party;
+            partyState.fetchedAt = Date.now();
+            return result;
+        }
+
+        async function joinParty() {
+            try {
+                await partyAction('join');
+                partyState.joined = true;
+                clearInterval(partyState.timer);
+                partyState.timer = setInterval(loadParty, 15000);
+                syncParty();
+                renderPartyPanel();
+            } catch (error) { showToast(error.message); }
+        }
+
+        function leaveParty(quiet = false) {
+            if (!partyState.joined) return;
+            const channelId = partyState.channelId;
+            partyState.joined = false;
+            clearInterval(partyState.timer);
+            request(`/api/fun/party/${encodeURIComponent(channelId)}/leave`, { method: 'POST', body: '{}' }).catch(() => {});
+            if (!quiet) showToast('You left the listening party.');
+            setTimeout(loadParty, 300);
+            renderPartyPanel();
+        }
+
+        async function startParty() {
+            const track = currentAudiusTrack();
+            if (!track) return showToast('Play a song from the search first.');
+            try {
+                await request(`/api/fun/party/${encodeURIComponent(partyChannelId())}`, { method: 'POST', body: JSON.stringify({ track: { id: track.id, title: track.title, artist: track.artist, artwork: track.artwork || null, duration: Math.round(track.duration || musicAudio().duration || 0) } }) });
+                partyState.joined = true;
+                partyState.channelId = partyChannelId();
+                clearInterval(partyState.timer);
+                partyState.timer = setInterval(loadParty, 15000);
+                await loadParty();
+                showToast('Listening party started. Others in this channel can join.');
+            } catch (error) { showToast(error.message); }
+        }
+
+        async function queuePartyTrack(track) {
+            try {
+                await partyAction('queue', { track: { id: track.id, title: track.title, artist: track.artist, artwork: track.artwork || null, duration: Math.round(track.duration || 0) } });
+                showToast(`Queued ${track.title}.`);
+                syncParty();
+                renderPartyPanel();
+            } catch (error) { showToast(error.message); }
+        }
+
+        function onPartyEvent(data) {
+            if (data.channelId !== partyChannelId()) return;
+            clearTimeout(partyState.eventTimer);
+            partyState.eventTimer = setTimeout(loadParty, 250);
+        }
+
+        function renderPartyPanel() {
+            const panel = document.getElementById('party-panel');
+            if (!panel) return;
+            const channelId = partyChannelId();
+            const party = partyState.channelId === channelId ? partyState.data : null;
+            const canStart = Boolean(channelId && currentAudiusTrack());
+            panel.hidden = !channelId || (!party && !canStart);
+            panel.classList.toggle('is-joined', partyState.joined);
+            if (panel.hidden) return panel.replaceChildren();
+            const channelName = channelDetails[channelId]?.name || channelId;
+            const title = el('h3', '', `🎧 Listening party · #${channelName}`);
+            const actions = el('div', 'fun-actions');
+            const parts = [title];
+            if (!party) {
+                parts.push(el('p', '', 'Play this song for everyone in the channel, in sync. Others can join and add songs to the queue.'));
+                actions.append(plusButton('Start a party', startParty, 'primary'));
+            } else {
+                const now = party.current;
+                parts.push(el('p', '', now
+                    ? `${now.title}${now.artist ? ` — ${now.artist}` : ''} · hosted by ${party.host} · ${party.listeners.length} listening`
+                    : `Waiting for the next song · hosted by ${party.host}`));
+                const me = appState.user?.name.toLowerCase();
+                const isHost = party.host.toLowerCase() === me;
+                const staff = isStaffRole(appState.profile?.role);
+                if (partyState.joined) {
+                    if (party.queue.length) {
+                        const queue = el('ol', 'party-queue');
+                        queue.append(...party.queue.map(track => {
+                            const item = el('li');
+                            item.append(el('span', '', track.title), el('small', '', track.addedBy));
+                            return item;
+                        }));
+                        parts.push(el('p', '', 'Up next'), queue);
+                    } else {
+                        parts.push(el('p', '', 'Search above to add songs to the queue.'));
+                    }
+                    if (isHost || staff) actions.append(plusButton('Skip', async () => { await partyAction('skip'); syncParty(); renderPartyPanel(); }));
+                    actions.append(plusButton('Leave', () => leaveParty()));
+                    if (isHost || staff) actions.append(plusButton('End party', async () => { await partyAction('end'); partyState.joined = false; clearInterval(partyState.timer); renderPartyPanel(); }));
+                } else {
+                    actions.append(plusButton('Join party', joinParty, 'primary'));
+                }
+            }
+            parts.push(actions);
+            panel.replaceChildren(...parts);
         }
 
         function renderMusicRecent() {
@@ -10970,6 +12464,10 @@
             });
             audio.addEventListener('ended', () => {
                 if (music.engine !== 'audius') return;
+                if (partyState.joined) {
+                    setTimeout(loadParty, 1800);
+                    return;
+                }
                 if (music.queueIndex >= 0 && music.queueIndex < music.queue.length - 1) {
                     skipAudius(1);
                 } else {
@@ -11003,6 +12501,8 @@
 
         function playAudius(track, queue = null, index = -1) {
             if (!track || !AUDIUS_STREAM.test(track.stream || '')) return;
+            // Picking your own song steps out of a listening party.
+            if (partyState.joined && !partyState.syncing) leaveParty(true);
             const keepQueue = queue === null && music.queue.includes(track);
             stopMusic(false);
             if (queue) {
@@ -12070,6 +13570,20 @@
             on('xpGift', gift => showXpGifts([gift]));
             on('kudos', item => showKudosAlerts([item]));
             on('customRoles', () => loadPlus());
+            on('fun', data => {
+                if (data?.what === 'staffApps') {
+                    if (data.status && !isStaffRole(appState.profile?.role)) {
+                        showToast(data.status === 'accepted' ? 'Your staff application was accepted! 🎉' : 'Your staff application was reviewed. Open Staff applications to see the result.');
+                    }
+                    clearTimeout(staffAppsState.timer);
+                    staffAppsState.timer = setTimeout(loadStaffApps, 200 + Math.random() * 500);
+                    return;
+                }
+                clearTimeout(funState.timer);
+                funState.timer = setTimeout(loadFun, 300 + Math.random() * 700);
+            });
+            on('guestbook', data => showToast(`${data.from} signed your guestbook.`));
+            on('party', data => { if (typeof onPartyEvent === 'function') onPartyEvent(data); });
             on('watch', data => {
                 if (!appState.activeDm && data.channel === appState.channel) refreshWatch();
             });
@@ -12102,6 +13616,7 @@
 
         function plusSignedIn() {
             loadPlus();
+            loadFun();
             startLive();
             if (pushSupported() && Notification.permission === 'granted') {
                 // Keep this device's subscription on the account after sign-in.
@@ -12122,7 +13637,9 @@
             document.getElementById('watch-frame').replaceChildren();
             document.getElementById('group-list').replaceChildren();
             document.getElementById('daily-badge').hidden = true;
-            for (const id of ['daily-dialog', 'shop-dialog', 'invite-friends-dialog', 'roles-dialog', 'group-dialog', 'security-dialog', 'gallery-dialog', 'watch-dialog']) {
+            funState.data = null;
+            document.getElementById('event-banner').hidden = true;
+            for (const id of ['events-dialog', 'update-log-dialog', 'daily-dialog', 'shop-dialog', 'invite-friends-dialog', 'roles-dialog', 'group-dialog', 'security-dialog', 'gallery-dialog', 'watch-dialog']) {
                 const dialog = document.getElementById(id);
                 if (dialog.open) dialog.close();
             }
@@ -12264,12 +13781,14 @@
         setInterval(() => {
             pollTick += 1;
             const relaxed = liveIsHealthy();
+            // A hidden tab checks in rarely; the live connection still delivers.
+            if (document.hidden && pollTick % 10 !== 0) return;
             if (!relaxed || pollTick % 5 === 0) {
                 pollMessages();
                 refreshDirectMessages();
                 refreshAnnouncements();
             }
-            if (!relaxed || pollTick % 3 === 0) refreshUsers();
+            if (!relaxed || pollTick % 4 === 0) refreshUsers();
         }, 1500);
         setInterval(() => {
             refreshUnread();

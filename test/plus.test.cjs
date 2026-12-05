@@ -14,7 +14,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function startServer(t, setup = () => {}, options = {}) {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-plus-'));
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const state = createChatState();
     setup(state);
     const server = await createChatServer({
@@ -901,7 +901,7 @@ test('backups leave out 2FA secrets and push keys', async t => {
 
 test('sign-ins survive a restart and a rank change, and are stored only as hashes', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-sessions-'));
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const userStorePath = path.join(directory, 'users.json');
     const open = async () => {
         const server = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
@@ -943,4 +943,73 @@ test('sign-ins survive a restart and a rank change, and are stored only as hashe
     assert.equal(await who(base, member), 'memberone');
     assert.equal(await who(base, other), null, 'signing out stays signed out after a restart');
     assert.equal(await who(base, 'chat_session=not-a-real-token'), null);
+});
+
+test('the page and member list are compressed and revalidated so polling stays cheap', async t => {
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const page = await fetch(baseUrl, { headers: { 'Accept-Encoding': 'br' } });
+    assert.equal(page.headers.get('content-encoding'), 'br');
+    assert.match(await page.text(), /<html/);
+    const etag = page.headers.get('etag');
+    assert.ok(etag);
+    assert.equal((await fetch(baseUrl, { headers: { 'If-None-Match': etag } })).status, 304);
+
+    const first = await fetch(`${baseUrl}/api/users`, { headers: { Cookie: alice.cookie } });
+    const usersEtag = first.headers.get('etag');
+    assert.ok(usersEtag);
+    assert.equal((await first.json()).users[0].username, 'Alice');
+    const again = await fetch(`${baseUrl}/api/users`, { headers: { Cookie: alice.cookie, 'If-None-Match': usersEtag } });
+    assert.equal(again.status, 304, 'an unchanged member list is not sent again');
+    await alice.put('/api/profile/me', { bio: 'hello there' });
+    const changed = await fetch(`${baseUrl}/api/users`, { headers: { Cookie: alice.cookie, 'If-None-Match': usersEtag } });
+    assert.equal(changed.status, 200, 'a profile change shows right away');
+    assert.notEqual(changed.headers.get('etag'), usersEtag);
+});
+
+test('new staff ranks each get their own powers and only act on lower ranks', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const names = ['Cora', 'Manny', 'Hedda', 'Senna', 'Trina', 'Moss', 'Patty', 'Quinn'];
+    const api = {};
+    for (const name of names) api[name] = await join(baseUrl, name);
+    const setRole = (name, role) => { state.accounts.get(name.toLowerCase()).role = role; };
+    setRole('Cora', 'coowner'); setRole('Manny', 'manager'); setRole('Hedda', 'headmod');
+    setRole('Senna', 'seniormod'); setRole('Trina', 'trialmod'); setRole('Moss', 'moderator');
+    const act = (who, target, body) => api[who].post(`/api/staff/members/${target}`, body);
+    const mute = minutes => ({ action: 'mute', minutes, reason: 'Please calm down.', channel: 'general' });
+
+    // Trial mods: warn and short mutes only.
+    assert.equal((await act('Trina', 'Patty', { action: 'warn', reason: 'First warning.' })).status, 200);
+    assert.equal((await act('Trina', 'Patty', mute(1440))).status, 403, 'trial mods mute for an hour at most');
+    assert.equal((await act('Trina', 'Patty', mute(60))).status, 200);
+    assert.equal((await act('Trina', 'Patty', { action: 'unmute' })).status, 403);
+    assert.equal((await act('Trina', 'Moss', { action: 'warn', reason: 'Nope.' })).status, 403, 'not on higher ranks');
+    // Moderators unmute; senior mods time out; head mods ghost.
+    assert.equal((await act('Moss', 'Patty', { action: 'unmute' })).status, 200);
+    assert.equal((await act('Moss', 'Patty', { action: 'timeout', minutes: 10, reason: 'Break time.', channel: 'general' })).status, 403);
+    assert.equal((await act('Senna', 'Patty', { action: 'timeout', minutes: 10, reason: 'Break time.', channel: 'general' })).status, 200);
+    assert.equal((await act('Senna', 'Patty', { action: 'ghost', minutes: 10, reason: 'Hidden.', channel: 'general' })).status, 403);
+    assert.equal((await act('Hedda', 'Patty', { action: 'ghost', minutes: 10, reason: 'Hidden.', channel: 'general' })).status, 200);
+    assert.equal((await act('Hedda', 'Patty', { action: 'ban' })).status, 403);
+    assert.equal((await act('Hedda', 'Senna', { action: 'warn', reason: 'Staff can be warned.' })).status, 200);
+    // Managers ban and hand out ranks below their own.
+    assert.equal((await act('Manny', 'Quinn', { action: 'role', role: 'trialmod' })).status, 200);
+    assert.equal(state.accounts.get('quinn').role, 'trialmod');
+    assert.equal((await act('Manny', 'Quinn', { action: 'role', role: 'manager' })).status, 400, 'not up to their own rank');
+    assert.equal((await act('Manny', 'Patty', { action: 'ban' })).status, 200);
+    assert.equal(state.accounts.get('patty').banned, true);
+    assert.equal((await act('Manny', 'Cora', { action: 'warn', reason: 'Nope.' })).status, 403);
+    // Co-owners use owner tools but can't touch owners or make co-owners.
+    assert.equal((await api.Cora.get('/api/admin/accounts')).status, 200);
+    assert.equal((await api.Cora.post('/api/admin/accounts/quinn', { action: 'role', role: 'manager' })).status, 200);
+    assert.equal((await api.Cora.post('/api/admin/accounts/quinn', { action: 'role', role: 'coowner' })).status, 400);
+    assert.equal((await api.Manny.get('/api/admin/accounts')).status, 403);
+    // Every staff rank can see reports; members can't.
+    assert.equal((await api.Trina.get('/api/reports')).status, 200);
+    const member = await join(baseUrl, 'Regular');
+    assert.equal((await member.get('/api/reports')).status, 403);
+    // The member list carries the new rank names.
+    const users = (await api.Trina.get('/api/users')).json;
+    const roles = Object.fromEntries([...users.users, ...users.offlineUsers].map(user => [user.username, user.role]));
+    assert.equal(roles.Hedda, 'headmod');
 });

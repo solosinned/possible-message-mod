@@ -1,0 +1,356 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { createChatState, createChatServer } = require('../bot.js');
+const fun = require('../orbit-fun.js');
+
+const PASSWORD = 'safe-password-123';
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function startServer(t, setup = () => {}, options = {}) {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-plus-'));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+    const state = createChatState();
+    setup(state);
+    const server = await createChatServer({
+        host: '127.0.0.1', port: 0, userStorePath: path.join(directory, 'users.json'), state, supabaseClients: null, ...options
+    });
+    t.after(() => new Promise(resolve => server.close(() => resolve())));
+    return { baseUrl: `http://127.0.0.1:${server.address().port}`, state };
+}
+
+function client(baseUrl, cookie = null) {
+    const call = async (method, url, body, headers = {}) => {
+        const response = await fetch(`${baseUrl}${url}`, {
+            method,
+            headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...headers },
+            body: body === undefined ? undefined : JSON.stringify(body)
+        });
+        const text = await response.text();
+        let json = null;
+        try { json = text ? JSON.parse(text) : null; } catch { json = text; }
+        return { status: response.status, json, headers: response.headers };
+    };
+    return {
+        cookie,
+        get: url => call('GET', url),
+        post: (url, body = {}) => call('POST', url, body),
+        put: (url, body = {}) => call('PUT', url, body),
+        del: url => call('DELETE', url)
+    };
+}
+
+async function join(baseUrl, username, extra = {}) {
+    const response = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email: `${username.toLowerCase()}@example.com`, password: PASSWORD, ...extra })
+    });
+    assert.equal(response.status, 201, `register ${username}`);
+    return client(baseUrl, response.headers.get('set-cookie').split(';')[0]);
+}
+
+async function say(api, channel, content, extra = {}) {
+    await sleep(320);
+    return api.post('/api/messages', { channel, content, ...extra });
+}
+
+// Accounts made in tests are brand new, which trips the new-account link rule.
+function age(state, username, hours = 48) {
+    state.accounts.get(username).createdAt = new Date(Date.now() - hours * 3600000).toISOString();
+}
+
+
+function aged(state, name, days = 5) {
+    state.accounts.get(name.toLowerCase()).createdAt = new Date(Date.now() - days * 86400000).toISOString();
+}
+
+test('XP events multiply message XP and show a banner', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const owner = await join(baseUrl, 'Olive');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('olive').role = 'owner';
+    assert.equal((await alice.post('/api/fun/xp-event', { multiplier: 2, minutes: 30 })).status, 403);
+    assert.equal((await owner.post('/api/fun/xp-event', { multiplier: 5, minutes: 30 })).status, 400);
+    const started = await owner.post('/api/fun/xp-event', { multiplier: 3, minutes: 30, title: 'Weekend boost' });
+    assert.equal(started.status, 200);
+    assert.equal((await alice.get('/api/fun')).json.xpEvent.multiplier, 3);
+    const sent = await say(alice, 'general', 'hello everyone');
+    assert.equal(sent.status, 201);
+    const gained = sent.json.progress.gained;
+    assert.ok(gained >= 45 && gained <= 75, `triple XP: ${gained}`);
+    assert.equal(state.accounts.get('alice').xp, gained);
+    assert.equal((await owner.del('/api/fun/xp-event')).status, 200);
+    assert.equal((await alice.get('/api/fun')).json.xpEvent, null);
+});
+
+test('giveaways pick winners and deliver the prize as a gift', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const owner = await join(baseUrl, 'Olive');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    state.accounts.get('olive').role = 'owner';
+    const created = await owner.post('/api/fun/giveaways', { title: 'Big prize', prize: 500, winners: 2, minutes: 10, channel: 'general' });
+    assert.equal(created.status, 201);
+    const id = created.json.giveaway.id;
+    assert.equal((await alice.post(`/api/fun/giveaways/${id}/enter`)).json.giveaway.entered, true);
+    assert.equal((await bob.post(`/api/fun/giveaways/${id}/enter`)).json.giveaway.entrantCount, 2);
+    assert.equal((await alice.post(`/api/fun/giveaways/${id}/end`)).status, 403);
+    const ended = await owner.post(`/api/fun/giveaways/${id}/end`);
+    assert.equal(ended.json.giveaway.status, 'ended');
+    assert.deepEqual([...ended.json.giveaway.winnerNames].sort(), ['Alice', 'Bobby']);
+    const gifts = (await alice.get('/api/me/plus')).json.gifts;
+    assert.equal(gifts.length, 1);
+    assert.equal(gifts[0].amount, 500);
+    assert.equal(gifts[0].from, 'Giveaway');
+    // Ended giveaways end automatically too.
+    const timed = await owner.post('/api/fun/giveaways', { title: 'Quick one', prize: 10, winners: 1, minutes: 1, channel: 'general' });
+    await alice.post(`/api/fun/giveaways/${timed.json.giveaway.id}/enter`);
+    await fun.tick(state, Date.now() + 2 * 60000);
+    const list = (await alice.get('/api/fun')).json.giveaways;
+    assert.equal(list.find(item => item.id === timed.json.giveaway.id).status, 'ended');
+});
+
+test('server quests reward everyone who helped', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const owner = await join(baseUrl, 'Olive');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('olive').role = 'owner';
+    assert.equal((await owner.post('/api/fun/quest', { title: 'Chatty', goal: 10, reward: 75, hours: 2 })).status, 200);
+    for (let index = 0; index < 6; index += 1) assert.equal((await say(alice, 'general', `message ${index}`)).status, 201);
+    let quest = (await alice.get('/api/fun')).json.quest;
+    assert.equal(quest.progress, 6);
+    assert.equal(quest.mine, 6);
+    for (let index = 0; index < 4; index += 1) await say(owner, 'general', `owner ${index}`);
+    quest = (await alice.get('/api/fun')).json.quest;
+    assert.equal(quest.status, 'complete');
+    const gifts = (await alice.get('/api/me/plus')).json.gifts;
+    assert.equal(gifts.find(gift => gift.from === 'Server quest').amount, 75);
+});
+
+test('mystery boxes cost XP and give a prize', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    assert.equal((await alice.post('/api/fun/mystery-box')).status, 400, 'needs XP');
+    state.accounts.get('alice').xp = 5000;
+    const opened = await alice.post('/api/fun/mystery-box');
+    assert.equal(opened.status, 200);
+    assert.ok(['xp', 'item'].includes(opened.json.prize.kind));
+    assert.equal(state.accounts.get('alice').spentXp, fun.MYSTERY_BOX_COST);
+    if (opened.json.prize.kind === 'item') assert.ok(state.accounts.get('alice').owned.includes(opened.json.prize.item.id));
+});
+
+test('members can tip XP with a daily limit, delivered as a gift', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    state.accounts.get('alice').xp = 1000;
+    assert.equal((await alice.post('/api/fun/tip', { username: 'Bobby', amount: 50 })).status, 403, 'new accounts wait');
+    aged(state, 'Alice');
+    assert.equal((await alice.post('/api/fun/tip', { username: 'Alice', amount: 50 })).status, 400);
+    assert.equal((await alice.post('/api/fun/tip', { username: 'Bobby', amount: 500 })).status, 400);
+    assert.equal((await alice.post('/api/fun/tip', { username: 'Bobby', amount: 100, note: 'thanks!' })).status, 200);
+    assert.equal((await alice.post('/api/fun/tip', { username: 'Bobby', amount: 100 })).status, 200);
+    assert.equal((await alice.post('/api/fun/tip', { username: 'Bobby', amount: 5 })).status, 429, 'daily limit');
+    assert.equal(state.accounts.get('alice').spentXp, 200);
+    const gifts = (await bob.get('/api/me/plus')).json.gifts;
+    assert.equal(gifts.length, 2);
+    assert.equal(gifts[0].from, 'Alice');
+    assert.equal(gifts[0].note, 'thanks!');
+});
+
+test('birthdays get a cake badge and a once-a-year gift', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const today = new Date().toISOString().slice(5, 10);
+    state.accounts.get('alice').birthday = today;
+    await fun.tick(state);
+    await fun.tick(state);
+    const gifts = (await alice.get('/api/me/plus')).json.gifts;
+    assert.equal(gifts.filter(gift => gift.from === 'Orbit').length, 1);
+    assert.equal(gifts[0].amount, fun.BIRTHDAY_GIFT_XP);
+    const users = (await alice.get('/api/users')).json.users;
+    assert.equal(users.find(user => user.username === 'Alice').birthdayToday, true);
+});
+
+test('update logs pop up once and developers can gift everyone online', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    state.accounts.get('devon').role = 'developer';
+    assert.equal((await alice.post('/api/fun/update-log', { title: 'x', items: 'y' })).status, 403);
+    const posted = await dev.post('/api/fun/update-log', { title: 'December update', items: '- Staff ranks\n- Giveaways\n\n' });
+    assert.equal(posted.status, 201);
+    assert.deepEqual(posted.json.updateLog.items, ['Staff ranks', 'Giveaways']);
+    const seen = (await alice.get('/api/fun')).json.updateLog;
+    assert.equal(seen.title, 'December update');
+    assert.equal((await dev.get('/api/fun')).json.updateLog, null, 'the author already saw it');
+    await alice.post('/api/fun/update-log/seen', { id: seen.id });
+    assert.equal((await alice.get('/api/fun')).json.updateLog, null);
+    assert.equal((await alice.post('/api/fun/gift-online', { amount: 10 })).status, 403);
+    await alice.get('/api/users'); await bob.get('/api/users');
+    const gifted = await dev.post('/api/fun/gift-online', { amount: 40, note: 'Thanks for hanging out' });
+    assert.equal(gifted.json.gifted, 2);
+    assert.equal((await bob.get('/api/me/plus')).json.gifts[0].amount, 40);
+});
+
+test('guestbooks and profile anthems', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    assert.equal((await alice.post('/api/fun/guestbook/Alice', { text: 'hi me' })).status, 400);
+    const signed = await bob.post('/api/fun/guestbook/Alice', { text: 'Great music taste!' });
+    assert.equal(signed.status, 201);
+    assert.equal(signed.json.entries[0].from, 'Bobby');
+    assert.equal((await bob.post('/api/fun/guestbook/Alice', { text: 'again' })).status, 429);
+    const entries = (await alice.get('/api/fun/guestbook/Alice')).json.entries;
+    assert.equal(entries[0].canDelete, true, 'owners can remove messages');
+    assert.equal((await alice.get('/api/profile/Alice')).json.profile.guestbookCount, 1);
+    assert.equal((await alice.del(`/api/fun/guestbook/Alice/${entries[0].id}`)).status, 200);
+    assert.equal(state.accounts.get('alice').guestbook.length, 0);
+
+    assert.equal((await alice.put('/api/fun/anthem', { track: { id: 'x', title: 'Nope' } })).status, 400);
+    const anthem = await alice.put('/api/fun/anthem', { track: { id: 'D7KyD', title: 'Late Night Drive', artist: 'lofi girl', duration: 185, artwork: 'https://cdn.example/a.jpg' } });
+    assert.equal(anthem.status, 200);
+    const profile = (await bob.get('/api/profile/Alice')).json.profile;
+    assert.equal(profile.anthem.title, 'Late Night Drive');
+    assert.match(profile.anthem.stream, /tracks\/D7KyD\/stream/);
+    assert.equal((await alice.put('/api/fun/anthem', { track: null })).status, 200);
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.anthem, null);
+});
+
+test('listening parties share a queue and stay in sync', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    const song = (id, duration = 120) => ({ id, title: `Song ${id}`, artist: 'Band', duration });
+    assert.equal((await alice.get('/api/fun/party/general')).json.party, null);
+    const started = await alice.post('/api/fun/party/general', { track: song('AAAA1') });
+    assert.equal(started.status, 201);
+    assert.equal(started.json.party.current.title, 'Song AAAA1');
+    assert.equal((await bob.post('/api/fun/party/general', { track: song('BBBB1') })).status, 409);
+    assert.equal((await bob.post('/api/fun/party/general/queue', { track: song('BBBB1') })).status, 403, 'join first');
+    await bob.post('/api/fun/party/general/join');
+    const queued = await bob.post('/api/fun/party/general/queue', { track: song('BBBB1') });
+    assert.deepEqual(queued.json.party.queue.map(item => item.title), ['Song BBBB1']);
+    assert.deepEqual(queued.json.party.listeners.sort(), ['Alice', 'Bobby']);
+    assert.equal((await bob.post('/api/fun/party/general/skip')).status, 403);
+    // When a song ends the next one starts.
+    const party = state.parties.get('general');
+    party.current.startedAt -= 125 * 1000;
+    const now = (await bob.get('/api/fun/party/general')).json.party;
+    assert.equal(now.current.title, 'Song BBBB1');
+    assert.equal(now.queue.length, 0);
+    // The host leaving hands the party over.
+    await alice.post('/api/fun/party/general/leave');
+    assert.equal((await bob.get('/api/fun/party/general')).json.party.host, 'Bobby');
+    assert.equal((await bob.del('/api/fun/party/general')).status, 200);
+    assert.equal((await bob.get('/api/fun/party/general')).json.party, null);
+});
+
+test('time spent listening shows on the top listeners board', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const report = () => alice.post('/api/me/playing', { playing: true, source: 'audius', id: 'D7KyD', track: 'Song', artist: 'Band' });
+    assert.equal((await report()).status, 200);
+    fun.recordListening(state, state.accounts.get('alice'), 90);
+    fun.recordListening(state, state.accounts.get('alice'), 90);
+    const board = (await alice.get('/api/leaderboard')).json;
+    assert.equal(board.listeners[0].username, 'Alice');
+    assert.equal(board.listeners[0].listenSeconds, 180);
+    fun.recordListening(state, state.accounts.get('alice'), 3600);
+    assert.equal(fun.weeklyListenSeconds(state.accounts.get('alice')), 180, 'long gaps are ignored');
+});
+
+test('owners can see online history for the activity chart', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const owner = await join(baseUrl, 'Olive');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('olive').role = 'owner';
+    await fun.tick(state);
+    assert.equal((await alice.get('/api/fun/online-history')).status, 403);
+    const history = await owner.get('/api/fun/online-history');
+    assert.equal(history.status, 200);
+    assert.ok(history.json.samples.length >= 1);
+});
+
+test('only staff can post in #rules', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const mod = await join(baseUrl, 'Morgan');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('morgan').role = 'trialmod';
+    const channels = (await alice.get('/api/channels')).json.channels;
+    const rules = channels.find(channel => channel.id === 'rules');
+    assert.equal(rules.readOnly, true);
+    assert.equal((await mod.get('/api/channels')).json.channels.find(channel => channel.id === 'rules').readOnly, false);
+    const blocked = await say(alice, 'rules', 'hi');
+    assert.equal(blocked.status, 403);
+    assert.match(blocked.json.error, /Only staff/);
+    assert.equal((await alice.post('/api/scheduled', { channel: 'rules', content: 'later', sendAt: new Date(Date.now() + 120000).toISOString() })).status, 403);
+    assert.equal((await say(mod, 'rules', '1. Be kind.')).status, 201);
+    const messages = (await alice.get('/api/messages?channel=rules')).json.messages;
+    assert.ok(messages.some(message => message.content === '1. Be kind.'));
+});
+
+test('staff applications: members apply, staff see the list, managers review', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const mod = await join(baseUrl, 'Morgan');
+    const boss = await join(baseUrl, 'Bossy');
+    const owner = await join(baseUrl, 'Olive');
+    state.accounts.get('morgan').role = 'moderator';
+    state.accounts.get('bossy').role = 'manager';
+    state.accounts.get('olive').role = 'owner';
+
+    const form = (await alice.get('/api/fun/staff-apps')).json;
+    assert.equal(form.staff, false);
+    assert.equal(form.mine, null);
+    assert.ok(form.questions.length >= 5);
+    const answers = {};
+    for (const question of fun.STAFF_APP_QUESTIONS) {
+        answers[question.id] = question.type === 'agree' ? true : question.type === 'choice' ? question.options[1] : 'An answer';
+    }
+    // New accounts must wait a few days.
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers })).status, 403);
+    aged(state, 'Alice');
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers: { ...answers, why: '' } })).status, 400);
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers: { ...answers, agree: false } })).status, 400);
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers: { ...answers, activity: 'Never' } })).status, 400);
+    const sent = await alice.post('/api/fun/staff-apps', { answers });
+    assert.equal(sent.status, 201);
+    assert.equal(sent.json.mine.status, 'pending');
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers })).status, 409);
+    // Staff can't apply, they see applications instead.
+    assert.equal((await mod.post('/api/fun/staff-apps', { answers })).status, 400);
+    const list = (await mod.get('/api/fun/staff-apps')).json;
+    assert.equal(list.staff, true);
+    assert.equal(list.canReview, false);
+    assert.equal(list.pending, 1);
+    assert.equal(list.apps[0].username, 'Alice');
+    assert.equal(list.apps[0].answers.why, 'An answer');
+    assert.equal(list.mine, undefined);
+    // Members can't read other applications.
+    assert.equal((await alice.get('/api/fun/staff-apps')).json.apps, undefined);
+    const id = list.apps[0].id;
+    assert.equal((await mod.post(`/api/fun/staff-apps/${id}/review`, { status: 'accepted' })).status, 403);
+    assert.equal((await alice.post(`/api/fun/staff-apps/${id}/review`, { status: 'accepted' })).status, 403);
+    const denied = await boss.post(`/api/fun/staff-apps/${id}/review`, { status: 'denied', note: 'Try again soon' });
+    assert.equal(denied.status, 200);
+    assert.equal(denied.json.app.reviewedBy, 'Bossy');
+    const mine = (await alice.get('/api/fun/staff-apps')).json.mine;
+    assert.equal(mine.status, 'denied');
+    assert.equal(mine.note, 'Try again soon');
+    // Cooldown after a denial.
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers })).status, 429);
+    // Owners can close applications; managers can't.
+    assert.equal((await boss.put('/api/fun/staff-apps/settings', { open: false })).status, 403);
+    assert.equal((await owner.put('/api/fun/staff-apps/settings', { open: false })).status, 200);
+    assert.equal((await alice.get('/api/fun/staff-apps')).json.open, false);
+    assert.equal((await owner.del(`/api/fun/staff-apps/${id}`)).status, 200);
+    assert.equal((await mod.get('/api/fun/staff-apps')).json.apps.length, 0);
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers })).status, 403);
+});

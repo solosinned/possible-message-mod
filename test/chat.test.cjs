@@ -215,7 +215,7 @@ function coreProfile(profile) {
 async function startServer(t, options = {}) {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-chat-test-'));
     const userStorePath = options.userStorePath || path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const server = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath, ...options });
     t.after(() => new Promise((resolve, reject) => {
         server.close(error => error ? reject(error) : resolve());
@@ -298,7 +298,7 @@ test('serves the chat app with security headers and no external chat integration
     assert.match(page, /function refreshReports/);
     assert.match(page, /id="member-rank-filter"/);
     assert.match(page, /row\.dataset\.memberKey = username\.toLowerCase\(\)/);
-    assert.match(page, /top\.append\(name, rank, customRoles\)/);
+    assert.match(page, /top\.append\(name\);[\s\S]{0,300}top\.append\(rank, customRoles\)/);
     assert.match(page, /row\.append\(avatar, main, dot\)/);
     assert.doesNotMatch(page, /nameplate/);
     assert.match(page, /const existingRows = new Map/);
@@ -579,7 +579,7 @@ test('migrates the legacy Supabase JSONB row into partitioned records', async t 
 test('imports local JSON once and removes password hashes from the Supabase profile data', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-supabase-import-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const localServer = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
     const localBaseUrl = `http://127.0.0.1:${localServer.address().port}`;
     const { cookie } = await join(localBaseUrl, 'LegacyUser');
@@ -641,7 +641,7 @@ test('signs in with either the username or email', async t => {
 
 test('bootstraps solosinned as the developer with a hashed password', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-owner-test-'));
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const userStorePath = path.join(directory, 'users.json');
     const baseUrl = await startServer(t, { userStorePath, ownerBootstrapPassword: 'a-bootstrap-password' });
     const login = await fetch(`${baseUrl}/api/auth/login`, {
@@ -661,7 +661,7 @@ test('bootstraps solosinned as the developer with a hashed password', async t =>
 test('registers solosinned directly as developer without waiting for a restart', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-developer-register-test-'));
     const baseUrl = await startServer(t, { userStorePath: path.join(directory, 'users.json') });
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const { response, cookie } = await join(baseUrl, 'solosinned');
     const profile = await fetch(`${baseUrl}/api/profile/me`, { headers: { Cookie: cookie } });
     const { profile: result } = await profile.json();
@@ -675,7 +675,7 @@ test('registers solosinned directly as developer without waiting for a restart',
 test('developer broadcasts announcements to every signed-in account', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-announcement-test-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const first = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
     const firstBase = `http://127.0.0.1:${first.address().port}`;
     await join(firstBase, 'solosinned');
@@ -1065,7 +1065,7 @@ test('supports message reactions, pins, search, typing indicators, threads, and 
 test('returns separate online and offline user directories', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-members-test-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const first = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
     const firstBase = `http://127.0.0.1:${first.address().port}`;
     await join(firstBase, 'OnlineMember');
@@ -1128,7 +1128,7 @@ async function assertMediaUrl(baseUrl, cookie, url, dataUrl, owner, field) {
 test('saves profile pictures, bios, and status and returns public profiles', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-profile-test-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const baseUrl = await startServer(t, { userStorePath });
     const { cookie } = await join(baseUrl, 'ProfileUser');
     const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pS8AAAAASUVORK5CYII=';
@@ -1255,7 +1255,7 @@ test('serves animated profile assets and accepts them in profile settings', asyn
 test('persists onboarding progress and validates onboarding preferences', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-onboarding-test-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const baseUrl = await startServer(t, { userStorePath });
     const { cookie } = await join(baseUrl, 'OnboardingUser');
     const headers = { 'Content-Type': 'application/json', Cookie: cookie };
@@ -1300,7 +1300,7 @@ test('persists onboarding progress and validates onboarding preferences', async 
 test('migrates removed AI onboarding choices for existing accounts', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-onboarding-migration-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const first = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
     const firstBase = `http://127.0.0.1:${first.address().port}`;
     await join(firstBase, 'OnboardingLegacy');
@@ -1331,7 +1331,7 @@ test('migrates removed AI onboarding choices for existing accounts', async t => 
 test('removes legacy custom avatar overlays from saved profiles', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-decoration-migration-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const first = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
     const firstBase = `http://127.0.0.1:${first.address().port}`;
     await join(firstBase, 'PresetUser');
@@ -1362,7 +1362,7 @@ test('removes legacy custom avatar overlays from saved profiles', async t => {
 test('removes retired profile nameplates from saved profiles', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-nameplate-migration-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const first = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
     const firstBase = `http://127.0.0.1:${first.address().port}`;
     await join(firstBase, 'NameplateLegacy');
@@ -1408,7 +1408,7 @@ test('enforces the profile banner size limit', async t => {
 test('saves profile music and returns it on public profiles', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-music-test-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const baseUrl = await startServer(t, { userStorePath });
     const { cookie } = await join(baseUrl, 'MusicUser');
     const music = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10';
@@ -1472,7 +1472,7 @@ test('accepts profile music up to 6 MB and rejects larger files', async t => {
 test('keeps profile pictures, bios, and status after a server restart', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-profile-restart-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const first = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
     const firstBase = `http://127.0.0.1:${first.address().port}`;
     const { cookie } = await join(firstBase, 'RestartUser');
@@ -1513,7 +1513,7 @@ test('keeps profile pictures, bios, and status after a server restart', async t 
 test('developer tools manage ranks, ghosting, moderation, and account stats', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-admin-test-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const first = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
     const firstBase = `http://127.0.0.1:${first.address().port}`;
     await join(firstBase, 'solosinned', 'solo@example.com');
@@ -1624,7 +1624,7 @@ test('developer tools manage ranks, ghosting, moderation, and account stats', as
 test('staff actions enforce separate moderator and admin permissions', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-staff-test-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const first = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
     const firstBase = `http://127.0.0.1:${first.address().port}`;
     for (const username of ['solosinned', 'StaffAdmin', 'StaffMod', 'OtherMod', 'StaffMember']) {
@@ -1775,7 +1775,7 @@ test('rejects invalid sign-up details and incorrect passwords', async t => {
 test('persists password hashes and accounts across server restarts', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-chat-persist-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const firstServer = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
     const firstAddress = firstServer.address();
     const firstBaseUrl = `http://127.0.0.1:${firstAddress.port}`;
@@ -1875,7 +1875,7 @@ test('treats former bot mentions as ordinary messages and has no bot account', a
 test('migrates historic bot messages to neutral system notices', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-history-migration-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const oldBotMessage = {
         id: 1,
         channelId: 'general',
@@ -1913,7 +1913,7 @@ test('migrates historic bot messages to neutral system notices', async t => {
 test('persists channel and DM history and secures private channels, reports, blocks, and voice signaling', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-feature-test-'));
     const userStorePath = path.join(directory, 'users.json');
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     let server;
     let state;
     const start = async () => {

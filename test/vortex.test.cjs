@@ -84,7 +84,7 @@ class FakeVortex {
 
 async function startServer(t, fake, channelId = CHANNEL) {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-vortex-'));
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const state = createChatState();
     const server = await createChatServer({
         host: '127.0.0.1', port: 0, userStorePath: path.join(directory, 'users.json'), state,

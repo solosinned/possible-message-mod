@@ -97,7 +97,9 @@ class LastfmTracker {
         } catch {
             // Keep the last answer; it goes stale on its own.
         }
+        const before = JSON.stringify(this.entries.get(key)?.playing || null);
         this.entries.set(key, { playing, fetchedAt: this.now(), pending: false });
+        if (JSON.stringify(playing) !== before) this.onChange?.();
     }
 
     // Checks that a Last.fm account exists. Returns true, false, or null when
