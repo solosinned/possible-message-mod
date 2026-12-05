@@ -1010,6 +1010,21 @@
         .member .avatar { width: 30px; height: 30px; font-size: var(--t-md); }
         .member-list .member, .offline-list .member { animation: member-enter .2s ease var(--member-delay, 0ms) backwards; }
         .member-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .member-main { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 1px; }
+        .member-top { display: flex; align-items: center; gap: 9px; min-width: 0; }
+        .member-sub { display: flex; flex-direction: column; min-width: 0; color: var(--fg-3); font-size: var(--t-xs, 11.5px); line-height: 1.35; }
+        .member-sub[hidden] { display: none; }
+        .member-mood, .member-playing { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .member-playing { display: flex; align-items: center; gap: 4px; color: var(--success); }
+        .member-playing-icon { flex: none; }
+        .member-playing-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .profile-mood { display: inline-flex; max-width: 100%; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 10px; border-radius: 999px; color: var(--fg-2); background: var(--hover); font-size: var(--t-md); overflow-wrap: anywhere; }
+        .profile-playing a { color: inherit; }
+        .mood-row { display: grid; grid-template-columns: 64px 1fr; gap: 8px; }
+        .mood-row input:first-child { text-align: center; font-size: 18px; }
+        .mood-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+        .mood-presets button { padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--fg-2); background: transparent; font-size: var(--t-sm); }
+        .mood-presets button:hover { color: var(--fg); background: var(--hover); }
         .member-name[class*="cos-effect-"] { margin-block: -6px; padding: 6px 4px; margin-inline: -4px; }
         .member.offline { color: var(--fg-3); }
         .member.offline .avatar { opacity: .45; filter: grayscale(.5); }
@@ -1222,6 +1237,19 @@
         .announcement-alert-meta { margin-top: 16px; color: var(--fg-3); font-size: var(--t-sm); }
         .announcement-alert button { display: flex; align-items: center; min-height: 34px; margin: 20px 0 0 auto; padding: 0 16px; border: 0; border-radius: var(--r-sm); color: var(--accent-fg); background: var(--accent); font-size: var(--t-md); font-weight: 600; }
         .announcement-alert button:hover { background: var(--accent-hover); }
+        .announcement-alert button:disabled { opacity: .6; cursor: default; }
+        .reward-alert { width: min(420px, calc(100% - 32px)); text-align: center; }
+        .reward-alert .announcement-alert-content { padding: 28px 24px 24px; }
+        .reward-alert-icon { font-size: 48px; line-height: 1; margin-bottom: 12px; }
+        .reward-alert[open] .reward-alert-icon { animation: reward-pop .5s var(--ease) both .1s; }
+        .reward-alert-amount { margin: 4px 0 8px; color: var(--accent-text); font-size: 36px; font-weight: 800; letter-spacing: -.02em; }
+        .reward-alert-amount[hidden], .reward-alert-note[hidden] { display: none; }
+        .reward-alert-note { margin-top: 6px; font-style: italic; }
+        .reward-alert button { margin: 20px auto 0; min-width: 140px; justify-content: center; }
+        .reward-alert .announcement-error:empty { display: none; }
+        .reward-alert .announcement-error { margin-top: 12px; }
+        @keyframes reward-pop { 0% { transform: scale(.4) rotate(-12deg); opacity: 0; } 70% { transform: scale(1.15) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+        @media (prefers-reduced-motion: reduce) { .reward-alert[open] .reward-alert-icon { animation: none; } }
 
         .admin-dialog { width: min(1040px, calc(100% - 32px)); max-width: 1040px; height: min(86vh, 820px); max-height: min(86vh, 820px); overflow: hidden; border-radius: var(--r-lg); }
         .admin-dialog[open] { animation: tool-panel-enter .22s cubic-bezier(.2,.8,.2,1) both; }
@@ -2150,7 +2178,7 @@
     <dialog class="announcement-dialog" id="gift-dialog" aria-labelledby="gift-dialog-title">
         <form class="announcement-form" id="gift-form">
             <h2 id="gift-dialog-title">Gift XP</h2>
-            <p id="gift-dialog-description">Give XP to a member. It counts toward their level and the leaderboard.</p>
+            <p id="gift-dialog-description">Give XP to a member. It pops up on their screen, and they get the XP when they press Claim.</p>
             <label for="gift-amount">Amount
                 <input id="gift-amount" type="number" min="1" max="100000" step="1" value="500" required>
             </label>
@@ -2384,6 +2412,18 @@
             <img class="announcement-alert-image" id="announcement-alert-image" alt="" hidden>
             <div class="announcement-alert-meta" id="announcement-alert-meta"></div>
             <button id="announcement-alert-close" type="button">Got it</button>
+        </div>
+    </dialog>
+    <dialog class="announcement-alert reward-alert" id="reward-alert" aria-labelledby="reward-alert-title">
+        <div class="announcement-alert-content">
+            <div class="reward-alert-icon" id="reward-alert-icon" aria-hidden="true"></div>
+            <div class="announcement-alert-kicker" id="reward-alert-kicker"></div>
+            <h2 id="reward-alert-title"></h2>
+            <div class="reward-alert-amount" id="reward-alert-amount" hidden></div>
+            <div class="announcement-alert-body reward-alert-note" id="reward-alert-note" hidden></div>
+            <div class="announcement-alert-meta" id="reward-alert-meta"></div>
+            <div class="announcement-error" id="reward-alert-error" role="alert"></div>
+            <button id="reward-alert-action" type="button"></button>
         </div>
     </dialog>
     <dialog class="feature-dialog" id="message-search-dialog" aria-labelledby="message-search-title">
@@ -2691,6 +2731,10 @@
             'off-topic': { name: 'off-topic', topic: 'Games, music, and everything else.' },
             'vortex-global': { name: 'vortex-global', topic: 'Live chat shared with Vortex. Connect Vortex to join in.' }
         };
+        // Pending XP-gift and kudos pop-ups (see showNextReward).
+        const rewardQueue = [];
+        const rewardSeen = new Set();
+        let rewardCurrent = null;
         const appState = { user: null, profile: null, onboarding: { completed: false, steps: [], interests: [], notifications: 'mentions' }, onboardingQueue: Promise.resolve(), memberProfiles: new Map(), members: { online: [], offline: [] }, channel: 'general', channels: [], channelUnread: new Map(), blockedUsers: new Set(), channelCanInvite: false, hasMoreMessages: false, loadingOlder: false, activeDm: null, activeThreadId: null, threadReplyTarget: null, editingMessage: null, reportingMessage: null, typingChannel: null, replyTarget: null, selectedImage: null, selectedAttachment: null, dmSeen: new Map(), dmUnread: new Set(), dmsInitialized: false, dmPolling: false, pingAudioContext: null, lastMessageId: 0, lastMessageRevision: 0, polling: false, channelLoading: false, authMode: 'login', announcements: [], lastAnnouncementId: 0, readAnnouncementId: 0, announcementPolling: false, typingPolling: false, voice: { channel: null, stream: null, peers: new Map(), cursor: 0, polling: false, interval: null }, vortex: { linked: false }, vortexPending: null };
         const messageList = document.getElementById('message-list');
         const messageScroll = document.getElementById('message-scroll');
@@ -3147,6 +3191,10 @@
                 appState.lastAnnouncementId = 0;
                 appState.readAnnouncementId = 0;
                 appState.announcementAlertId = 0;
+                rewardQueue.length = 0;
+                rewardSeen.clear();
+                rewardCurrent = null;
+                if (document.getElementById('reward-alert').open) document.getElementById('reward-alert').close();
                 if (document.getElementById('announcement-alert').open) {
                     document.getElementById('announcement-alert').close();
                 }
@@ -4457,7 +4505,11 @@
                 const dot = document.createElement('span');
                 const status = ['online', 'away', 'busy'].includes(user.status) ? user.status : 'online';
                 dot.className = offline ? 'online-dot offline-dot' : `online-dot${status === 'online' ? '' : ` ${status}`}`;
-                row.append(avatar, name, rank, customRoles, dot);
+                const main = el('span', 'member-main');
+                const top = el('span', 'member-top');
+                top.append(name, rank, customRoles);
+                main.append(top, el('span', 'member-sub'));
+                row.append(avatar, main, dot);
                 return row;
             };
 
@@ -4488,6 +4540,7 @@
                 setRankIcon(rank, role, 'member-role');
                 const customRoles = row.querySelector('.member-custom-roles');
                 if (customRoles) setMessageCustomRoles(customRoles, user, 2);
+                setMemberSubtitle(row.querySelector('.member-sub'), user, offline);
                 const status = ['online', 'away', 'busy'].includes(user.status) ? user.status : 'online';
                 row.querySelector('.online-dot').className = offline
                     ? 'online-dot offline-dot'
@@ -4541,6 +4594,34 @@
             }
         }
 
+        // The line under a member's name: their mood, then what they're playing.
+        function moodLabel(mood) {
+            return mood ? [mood.emoji, mood.text].filter(Boolean).join(' ') : '';
+        }
+
+        function playingLabel(playing) {
+            return playing ? [playing.track, playing.artist].filter(Boolean).join(' — ') : '';
+        }
+
+        function setMemberSubtitle(element, user, offline) {
+            if (!element) return;
+            const parts = [];
+            const mood = offline ? '' : moodLabel(user.mood);
+            const playing = offline ? '' : playingLabel(user.nowPlaying);
+            const key = `${mood}\n${playing}`;
+            if (element.dataset.key === key) return;
+            element.dataset.key = key;
+            if (mood) parts.push(el('span', 'member-mood', mood));
+            if (playing) {
+                const line = el('span', 'member-playing');
+                line.append(el('span', 'member-playing-icon', '♫'), el('span', 'member-playing-text', playing));
+                parts.push(line);
+            }
+            element.replaceChildren(...parts);
+            element.hidden = !parts.length;
+            element.title = [mood, playing && `Listening to ${playing}`].filter(Boolean).join('\n');
+        }
+
         async function refreshUsers() {
             if (!appState.user) return;
             try {
@@ -4548,6 +4629,7 @@
                 const users = [...result.users, { name: 'Orbit' }]
                     .map(user => ({ ...user, username: user.username || user.name }));
                 const offlineUsers = result.offlineUsers || [];
+                appState.lastfmEnabled = Boolean(result.lastfmEnabled);
                 appState.members = { online: users, offline: offlineUsers };
                 appState.memberProfiles = new Map([...users, ...offlineUsers]
                     .map(user => [String(user.username || user.name).toLowerCase(), user]));
@@ -4969,10 +5051,12 @@
             const statusText = document.createElement('span');
             statusText.textContent = profile.status;
             status.append(dot, statusText);
+            const moodPill = profile.mood ? el('div', 'profile-mood', moodLabel(profile.mood)) : null;
+            if (moodPill && profile.mood.expiresAt) moodPill.title = `Clears ${new Date(profile.mood.expiresAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
             const bio = document.createElement('div');
             bio.className = 'profile-card-bio';
             bio.textContent = profile.bio || 'No bio yet.';
-            body.append(head, name, rank, status, bio, renderProfileExtras(profile, ownProfile));
+            body.append(head, name, rank, status, ...(moodPill ? [moodPill] : []), bio, renderProfileExtras(profile, ownProfile));
             if (profile.music) {
                 const musicWrap = document.createElement('div');
                 musicWrap.className = 'profile-card-music';
@@ -5641,7 +5725,7 @@
                     body: JSON.stringify({ action: 'giftXp', amount, note: document.getElementById('gift-note').value })
                 });
                 dialog.close();
-                showToast(`Gifted ${amount.toLocaleString()} XP to ${username}.${result.levelUp ? ` They reached level ${result.levelUp}!` : ''}`);
+                showToast(`Sent ${amount.toLocaleString()} XP to ${username}. It pops up for them to claim.`);
                 if (document.getElementById('admin-dialog').open) loadAdminAccounts().catch(() => {});
             } catch (requestError) {
                 error.textContent = requestError.message;
@@ -5650,19 +5734,96 @@
             }
         });
 
-        // Shows XP gifts once, then tells the server they've been seen.
-        async function showXpGifts(gifts) {
-            if (!gifts?.length) return;
-            for (const gift of gifts) {
-                showToast(`🎁 ${gift.from} gifted you ${Number(gift.amount).toLocaleString()} XP!${gift.note ? ` “${gift.note}”` : ''}`);
+        // XP gifts and kudos pop up one at a time. Gifts stay until claimed
+        // (the XP is added on claim); kudos stay until closed.
+
+        function queueRewards(kind, items) {
+            for (const item of items || []) {
+                const key = `${kind}:${item.id}`;
+                if (!item?.id || rewardSeen.has(key)) continue;
+                rewardSeen.add(key);
+                rewardQueue.push({ kind, item });
             }
-            try {
-                await request('/api/me/gifts/seen', { method: 'POST', body: '{}' });
-            } catch {
-                // They'll show again next time; that's fine.
-            }
-            refreshOwnProfile();
+            showNextReward();
         }
+
+        function showXpGifts(gifts) {
+            queueRewards('gift', gifts);
+        }
+
+        function showKudosAlerts(items) {
+            queueRewards('kudos', items);
+        }
+
+        function showNextReward() {
+            const dialog = document.getElementById('reward-alert');
+            if (rewardCurrent || !rewardQueue.length) return;
+            rewardCurrent = rewardQueue.shift();
+            const { kind, item } = rewardCurrent;
+            const gift = kind === 'gift';
+            document.getElementById('reward-alert-icon').textContent = gift ? '🎁' : '💖';
+            document.getElementById('reward-alert-kicker').textContent = gift ? 'XP gift' : 'Kudos';
+            document.getElementById('reward-alert-title').textContent = gift
+                ? `${item.from} sent you a gift!`
+                : `${item.from} gave you kudos!`;
+            const amount = document.getElementById('reward-alert-amount');
+            amount.hidden = !gift;
+            amount.textContent = gift ? `+${Number(item.amount).toLocaleString()} XP` : '';
+            const note = document.getElementById('reward-alert-note');
+            note.hidden = !item.note;
+            note.textContent = item.note ? `“${item.note}”` : '';
+            const when = item.at ? new Date(item.at) : null;
+            document.getElementById('reward-alert-meta').textContent = when && !Number.isNaN(when.getTime())
+                ? when.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+                : '';
+            document.getElementById('reward-alert-error').textContent = '';
+            const action = document.getElementById('reward-alert-action');
+            action.disabled = false;
+            action.textContent = gift ? 'Claim' : 'Close';
+            if (!dialog.open) dialog.showModal();
+            action.focus();
+        }
+
+        function finishReward() {
+            const dialog = document.getElementById('reward-alert');
+            rewardCurrent = null;
+            if (rewardQueue.length) showNextReward();
+            else if (dialog.open) dialog.close();
+        }
+
+        document.getElementById('reward-alert-action').addEventListener('click', async () => {
+            if (!rewardCurrent) return;
+            const { kind, item } = rewardCurrent;
+            const action = document.getElementById('reward-alert-action');
+            if (kind === 'kudos') {
+                request(`/api/me/kudos/${encodeURIComponent(item.id)}/seen`, { method: 'POST', body: '{}' }).catch(() => {});
+                finishReward();
+                return;
+            }
+            action.disabled = true;
+            action.textContent = 'Claiming…';
+            try {
+                const result = await request(`/api/me/gifts/${encodeURIComponent(item.id)}/claim`, { method: 'POST', body: '{}' });
+                showToast(`+${Number(result.gained || item.amount).toLocaleString()} XP claimed!${result.levelUp ? ` You reached level ${result.levelUp}!` : ''}`);
+                if (typeof result.balance === 'number') plusState.balance = result.balance;
+                finishReward();
+                refreshOwnProfile();
+            } catch (error) {
+                if (/already claimed/i.test(error.message)) {
+                    finishReward();
+                    return;
+                }
+                document.getElementById('reward-alert-error').textContent = error.message;
+                action.disabled = false;
+                action.textContent = 'Claim';
+            }
+        });
+
+        // Esc only closes kudos; a gift waits for "Claim".
+        document.getElementById('reward-alert').addEventListener('cancel', event => {
+            event.preventDefault();
+            if (rewardCurrent?.kind === 'kudos') document.getElementById('reward-alert-action').click();
+        });
 
         async function adminAction(username, action, extra = {}, refresh = true) {
             const isStaff = ['admin', 'moderator'].includes(appState.profile?.role);
@@ -7825,7 +7986,26 @@
                 if (time) addDetail('Local time', time, profile.timezone.replace(/_/g, ' '));
             }
             if (profile.birthday) addDetail('Birthday', `🎂 ${formatBirthday(profile.birthday)}`);
-            if (profile.nowListening) addDetail('Listening to', `🎧 ${profile.nowListening}`);
+            if (profile.nowPlaying) {
+                const wrap = el('div', 'profile-playing');
+                wrap.append(el('dt', '', 'Listening to now'));
+                const dd = el('dd');
+                const text = `🎵 ${playingLabel(profile.nowPlaying)}`;
+                if (profile.nowPlaying.url) {
+                    const link = el('a', '', text);
+                    link.href = profile.nowPlaying.url;
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    dd.append(link);
+                } else {
+                    dd.textContent = text;
+                }
+                dd.title = 'Live from Last.fm';
+                wrap.append(dd);
+                details.append(wrap);
+            } else if (profile.nowListening) {
+                addDetail('Listening to', `🎧 ${profile.nowListening}`);
+            }
             if (details.children.length) fragment.append(details);
 
             if (profile.showcase) {
@@ -7915,6 +8095,46 @@
             listening.placeholder = 'Artist – song, a playlist, a podcast…';
             listening.value = profile.nowListening || '';
 
+            const moodEmoji = el('input');
+            moodEmoji.maxLength = 16;
+            moodEmoji.placeholder = '😊';
+            moodEmoji.setAttribute('aria-label', 'Mood emoji');
+            moodEmoji.value = profile.mood?.emoji || '';
+            const moodText = el('input');
+            moodText.maxLength = 60;
+            moodText.placeholder = 'What’s your mood?';
+            moodText.setAttribute('aria-label', 'Mood text');
+            moodText.value = profile.mood?.text || '';
+            const moodRow = el('div', 'mood-row');
+            moodRow.append(moodEmoji, moodText);
+            const moodPresets = el('div', 'mood-presets');
+            for (const [emoji, text] of [['😊', 'Happy'], ['😴', 'Sleepy'], ['🎮', 'Gaming'], ['📚', 'Studying'], ['🎧', 'Vibing'], ['🤒', 'Sick'], ['😤', 'Busy'], ['💤', 'AFK']]) {
+                const preset = el('button', '', `${emoji} ${text}`);
+                preset.type = 'button';
+                preset.addEventListener('click', () => { moodEmoji.value = emoji; moodText.value = text; });
+                moodPresets.append(preset);
+            }
+            const moodClear = el('select');
+            moodClear.setAttribute('aria-label', 'Clear mood after');
+            for (const [value, label] of [['0', 'Don’t clear'], ['30', '30 minutes'], ['60', '1 hour'], ['240', '4 hours'], ['1440', 'Today (24 hours)'], ['10080', 'This week']]) {
+                moodClear.append(new Option(label, value));
+            }
+            const moodRemove = el('button', 'btn', 'Clear mood');
+            moodRemove.type = 'button';
+            moodRemove.addEventListener('click', () => { moodEmoji.value = ''; moodText.value = ''; });
+            const moodControls = el('div', 'field-pair');
+            moodControls.append(moodClear, moodRemove);
+            const moodField = el('div');
+            moodField.append(moodRow, moodPresets, moodControls);
+            const originalMood = JSON.stringify([profile.mood?.emoji || '', profile.mood?.text || '']);
+
+            const lastfm = el('input');
+            lastfm.maxLength = 15;
+            lastfm.placeholder = 'Your Last.fm username';
+            lastfm.autocomplete = 'off';
+            lastfm.spellcheck = false;
+            lastfm.value = profile.lastfm || '';
+
             const birthdayRow = el('div', 'field-pair');
             const month = el('select');
             month.setAttribute('aria-label', 'Birthday month');
@@ -7948,7 +8168,23 @@
 
             wrap.append(
                 field('Nickname', nickname, 'Shown instead of your username. People can still @mention your username.'),
-                field('Now listening', listening),
+                field('Mood', moodField, 'Shows under your name in the member list and on your profile.'),
+                field('Last.fm', lastfm, appState.lastfmEnabled
+                    ? 'Shows what you’re playing under your name. Connect Spotify (or another app) to Last.fm first. See the help below.'
+                    : 'Live “now playing” isn’t switched on for this site yet.'),
+                (() => {
+                    const help = el('details', 'profile-edit-note');
+                    help.append(el('summary', '', 'How do I connect Spotify?'));
+                    const steps = el('ol');
+                    for (const step of [
+                        'Make a free account at last.fm.',
+                        'On last.fm, open Settings → Applications and connect Spotify (or turn on scrobbling in your music app).',
+                        'Play a song, then type your Last.fm username here and save.'
+                    ]) steps.append(el('li', '', step));
+                    help.append(steps);
+                    return help;
+                })(),
+                field('Now listening', listening, 'Shown when Last.fm isn’t playing anything.'),
                 (() => { const label = field('Birthday', birthdayRow, 'Only the month and day. We post a birthday wish on the day.'); return label; })(),
                 field('Time zone', timezone, 'Shows your local time on your profile.'),
                 receiptsLabel
@@ -7974,11 +8210,18 @@
                     const values = {
                         nickname: nickname.value.trim(),
                         nowListening: listening.value.trim(),
+                        lastfm: lastfm.value.trim(),
                         timezone: timezone.value || null,
                         birthday: month.value && day.value ? `${month.value}-${day.value}` : null,
                         readReceipts: receipts.checked
                     };
                     if (removeShowcase) values.showcase = null;
+                    const moodNow = JSON.stringify([moodEmoji.value.trim(), moodText.value.trim()]);
+                    if (moodNow !== originalMood || moodClear.value !== '0') {
+                        values.mood = moodEmoji.value.trim() || moodText.value.trim()
+                            ? { emoji: moodEmoji.value.trim(), text: moodText.value.trim(), clearAfter: Number(moodClear.value) }
+                            : null;
+                    }
                     return values;
                 },
                 validate() {
@@ -9368,6 +9611,7 @@
                 rerenderMessageTexts();
                 refreshMessageRoles();
                 showXpGifts(result.gifts);
+                showKudosAlerts(result.kudos);
             } catch (error) {
                 if (!/Please sign in/.test(error.message)) console.warn(`Could not load extras: ${error.message}`);
             }
@@ -11296,6 +11540,7 @@
             on('channels', () => refreshChannels().catch(() => {}));
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
+            on('kudos', item => showKudosAlerts([item]));
             on('customRoles', () => loadPlus());
             on('watch', data => {
                 if (!appState.activeDm && data.channel === appState.channel) refreshWatch();
