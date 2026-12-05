@@ -512,52 +512,49 @@ test('the site SoundCloud player shares what members are playing', async t => {
     assert.equal((await bob.get('/api/profile/Alice')).json.profile.nowPlaying, null, 'it clears when they stop');
 });
 
-test('music search finds SoundCloud songs once the app keys are set', async t => {
-    const { SoundcloudSearch } = require('../soundcloud.js');
-    const off = await startServer(t);
-    const carol = await join(off.baseUrl, 'Carol');
-    assert.equal((await carol.get('/api/music')).json.searchEnabled, false);
-    assert.equal((await carol.get('/api/music/search?q=drake')).status, 503, 'search is off without keys');
-
+test('music search finds Audius songs and shares them as now playing', async t => {
+    const { AudiusSearch } = require('../audius.js');
     const calls = [];
-    let tokens = 0;
-    const fakeFetch = async (url, options = {}) => {
-        calls.push({ url, headers: options.headers || {} });
-        if (url === 'https://secure.soundcloud.com/oauth/token') {
-            tokens += 1;
-            assert.equal(options.method, 'POST');
-            assert.equal(options.headers.Authorization, `Basic ${Buffer.from('cid:secret').toString('base64')}`);
-            assert.equal(options.body, 'grant_type=client_credentials');
-            return new Response(JSON.stringify({ access_token: `token-${tokens}`, expires_in: 3600 }));
-        }
+    const fakeFetch = async url => {
+        calls.push(url);
         const parsed = new URL(url);
-        assert.equal(parsed.origin + parsed.pathname, 'https://api.soundcloud.com/tracks');
-        assert.equal(options.headers.Authorization, `OAuth token-${tokens}`);
-        return new Response(JSON.stringify({ collection: [
-            { kind: 'track', title: 'Late Night Drive', user: { username: 'lofi girl' }, permalink_url: 'https://soundcloud.com/lofigirl/late-night-drive',
-                artwork_url: 'https://i1.sndcdn.com/artworks-abc-large.jpg', duration: 185000, access: 'playable' },
-            { kind: 'track', title: 'Preview only', user: { username: 'label' }, permalink_url: 'https://soundcloud.com/label/x', access: 'preview' },
-            { kind: 'track', title: 'Sneaky', user: { username: 'x' }, permalink_url: 'javascript:alert(1)', access: 'playable' },
-            { kind: 'track', title: 'Odd art', user: { username: 'y' }, permalink_url: 'https://soundcloud.com/y/odd', artwork_url: 'https://evil.example/a.jpg', access: 'playable' }
+        assert.equal(parsed.origin + parsed.pathname, 'https://api.audius.co/v1/tracks/search');
+        assert.equal(parsed.searchParams.get('app_name'), 'Orbit');
+        return new Response(JSON.stringify({ data: [
+            { id: 'D7KyD', title: 'Late Night Drive', user: { name: 'lofi girl', handle: 'lofigirl' }, permalink: '/lofigirl/late-night-drive',
+                artwork: { '150x150': 'https://creatornode.audius.co/content/abc/150x150.jpg' }, duration: 185, is_streamable: true },
+            { id: 'Gated1', title: 'Members only', user: { name: 'x' }, permalink: '/x/y', is_stream_gated: true },
+            { id: 'bad id!', title: 'Broken', user: { name: 'y' } },
+            { id: 'Q2w3e', title: 'Odd art', user: { handle: 'oddone' }, permalink: 'javascript:alert(1)', artwork: { '150x150': 'http://insecure/a.jpg' } }
         ] }));
     };
-    const soundcloud = new SoundcloudSearch({ clientId: 'cid', clientSecret: 'secret', fetchImpl: fakeFetch });
-    const { baseUrl } = await startServer(t, () => {}, { soundcloud });
+    const musicSearch = new AudiusSearch({ fetchImpl: fakeFetch });
+    const { baseUrl } = await startServer(t, () => {}, { musicSearch });
     const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    const page = await fetch(baseUrl);
+    assert.match(page.headers.get('content-security-policy'), /media-src [^;]*https:/);
     assert.equal((await alice.get('/api/music')).json.searchEnabled, true);
     const found = await alice.get('/api/music/search?q=late%20night');
     assert.equal(found.status, 200);
     assert.deepEqual(found.json.results, [
-        { title: 'Late Night Drive', artist: 'lofi girl', url: 'https://soundcloud.com/lofigirl/late-night-drive', artwork: 'https://i1.sndcdn.com/artworks-abc-large.jpg', duration: 185 },
-        { title: 'Odd art', artist: 'y', url: 'https://soundcloud.com/y/odd', artwork: null, duration: null }
-    ], 'previews and bad links are dropped, art only from SoundCloud');
-    assert.equal(new URL(calls.at(-1).url).searchParams.get('q'), 'late night');
-    const searchesBefore = calls.length;
+        { id: 'D7KyD', title: 'Late Night Drive', artist: 'lofi girl', url: 'https://audius.co/lofigirl/late-night-drive',
+            artwork: 'https://creatornode.audius.co/content/abc/150x150.jpg', duration: 185, stream: 'https://api.audius.co/v1/tracks/D7KyD/stream?app_name=Orbit' },
+        { id: 'Q2w3e', title: 'Odd art', artist: 'oddone', url: null, artwork: null, duration: null, stream: 'https://api.audius.co/v1/tracks/Q2w3e/stream?app_name=Orbit' }
+    ], 'gated songs and bad ids are dropped, links and art are checked');
+    assert.equal(new URL(calls.at(-1)).searchParams.get('query'), 'late night');
     await alice.get('/api/music/search?q=Late%20Night');
-    assert.equal(calls.length, searchesBefore, 'repeat searches come from the cache');
-    await alice.get('/api/music/search?q=something%20else');
-    assert.equal(tokens, 1, 'the access token is reused');
+    assert.equal(calls.length, 1, 'repeat searches come from the cache');
     assert.deepEqual((await alice.get('/api/music/search?q=a')).json.results, [], 'one letter is too short to search');
+
+    assert.equal((await alice.post('/api/me/playing', { playing: true, source: 'audius', id: 'bad id!', track: 'x', artist: 'y' })).status, 400);
+    assert.equal((await alice.post('/api/me/playing', { playing: true, source: 'audius', id: 'D7KyD', track: 'Late Night Drive', artist: 'lofi girl', url: 'https://evil.example/x' })).status, 400);
+    assert.equal((await alice.post('/api/me/playing', { playing: true, source: 'audius', id: 'D7KyD', track: 'Late Night Drive', artist: 'lofi girl', url: 'https://audius.co/lofigirl/late-night-drive' })).status, 200);
+    const entry = (await bob.get('/api/users')).json.users.find(user => user.username === 'Alice');
+    assert.deepEqual(entry.nowPlaying, {
+        track: 'Late Night Drive', artist: 'lofi girl', url: 'https://audius.co/lofigirl/late-night-drive', source: 'audius',
+        id: 'D7KyD', stream: 'https://api.audius.co/v1/tracks/D7KyD/stream?app_name=Orbit'
+    });
 });
 
 test('two-factor sign-in, recovery codes and signed-in sessions', async t => {

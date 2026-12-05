@@ -389,7 +389,11 @@
         .music-hint { margin: 0; color: var(--fg-3); font-size: var(--t-sm); line-height: 1.5; }
         .music-view .announcement-error:empty { display: none; }
         .music-now { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
+        .music-now { display: flex; align-items: center; gap: 12px; }
         .music-now[hidden] { display: none; }
+        .music-now-art { flex: none; width: 64px; height: 64px; border-radius: var(--r-sm); object-fit: cover; }
+        .music-now-art[hidden] { display: none; }
+        .music-now-text { min-width: 0; }
         .music-now-label { color: #ff7a33; font-size: var(--t-xs, 11px); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
         .music-now-title { margin-top: 3px; color: var(--fg); font-weight: 600; overflow-wrap: anywhere; }
         .music-now-artist { color: var(--fg-3); font-size: var(--t-sm); }
@@ -397,6 +401,9 @@
         .music-frame:empty { display: none; }
         .music-controls { display: flex; align-items: center; justify-content: center; gap: 8px; }
         .music-controls[hidden] { display: none; }
+        .music-progress { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; color: var(--fg-3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+        .music-progress[hidden] { display: none; }
+        .music-progress input { width: 100%; accent-color: var(--accent); }
         .music-controls button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--fg-2); background: transparent; font-size: 14px; }
         .music-controls button:hover { color: var(--fg); background: var(--hover); }
         .music-controls .music-toggle { width: 42px; height: 42px; border: 0; color: var(--accent-fg); background: var(--accent); }
@@ -419,6 +426,7 @@
         .music-open-mobile { display: none !important; }
         @media (max-width: 650px) { .music-open-mobile { display: flex !important; } }
         .member-playing.soundcloud { color: #ff7a33; }
+        .member-playing.audius { color: #b18cff; }
         .profile-details .profile-listen-row { justify-content: flex-end; }
         .profile-listen-along { margin-left: 8px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--fg-2); background: transparent; font-size: var(--t-sm); }
         .profile-listen-along:hover { color: var(--fg); background: var(--hover); }
@@ -1936,11 +1944,19 @@
                     <div class="announcement-error" id="music-error" role="alert"></div>
                     <div class="music-results" id="music-results" role="list" aria-live="polite" hidden></div>
                     <div class="music-now" id="music-now" hidden>
-                        <div class="music-now-label">Now playing</div>
-                        <div class="music-now-title" id="music-now-title"></div>
-                        <div class="music-now-artist" id="music-now-artist"></div>
+                        <img class="music-now-art" id="music-now-art" alt="" referrerpolicy="no-referrer" hidden>
+                        <div class="music-now-text">
+                            <div class="music-now-label">Now playing</div>
+                            <div class="music-now-title" id="music-now-title"></div>
+                            <div class="music-now-artist" id="music-now-artist"></div>
+                        </div>
                     </div>
                     <div class="music-frame" id="music-frame"></div>
+                    <div class="music-progress" id="music-progress" hidden>
+                        <span id="music-time">0:00</span>
+                        <input id="music-seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Song position">
+                        <span id="music-duration">0:00</span>
+                    </div>
                     <div class="music-controls" id="music-controls" hidden>
                         <button id="music-prev" type="button" aria-label="Previous track" title="Previous">⏮</button>
                         <button class="music-toggle" id="music-toggle" type="button" aria-label="Play or pause" data-icon="play"></button>
@@ -2823,7 +2839,8 @@
         // Sidebar music player state (see loadMusic).
         const SC_ORIGIN = 'https://w.soundcloud.com';
         const SOUNDCLOUD_LINK = /^https:\/\/(?:www\.|m\.|on\.)?soundcloud\.com\/\S+$/i;
-        const music = { frame: null, url: '', sound: null, playing: false, heartbeat: null, stopTimer: null, searchEnabled: null, searchTimer: null, searchSeq: 0 };
+        const music = { frame: null, audio: null, engine: null, url: '', sound: null, playing: false, queue: [], queueIndex: -1, heartbeat: null, stopTimer: null, searchEnabled: null, searchTimer: null, searchSeq: 0 };
+        const AUDIUS_STREAM = /^https:\/\/api\.audius\.co\/v1\/tracks\/[A-Za-z0-9]{1,24}\/stream\?app_name=Orbit$/;
         // Pending XP-gift and kudos pop-ups (see showNextReward).
         const rewardQueue = [];
         const rewardSeen = new Set();
@@ -4708,7 +4725,8 @@
             element.dataset.key = key;
             if (mood) parts.push(el('span', 'member-mood', mood));
             if (playing) {
-                const line = el('span', `member-playing${user.nowPlaying?.source === 'soundcloud' ? ' soundcloud' : ''}`);
+                const source = user.nowPlaying?.source;
+                const line = el('span', `member-playing${source === 'soundcloud' || source === 'audius' ? ` ${source}` : ''}`);
                 line.append(el('span', 'member-playing-icon', '♫'), el('span', 'member-playing-text', playing));
                 parts.push(line);
             }
@@ -8095,16 +8113,23 @@
                 } else {
                     dd.textContent = text;
                 }
-                dd.title = profile.nowPlaying.source === 'soundcloud' ? 'Playing on Orbit' : 'Live from Last.fm';
+                dd.title = profile.nowPlaying.source === 'lastfm' ? 'Live from Last.fm' : 'Playing on Orbit';
                 wrap.append(dd);
                 details.append(wrap);
-                if (profile.nowPlaying.source === 'soundcloud' && profile.nowPlaying.url && !ownProfile) {
+                const canListen = profile.nowPlaying.source === 'soundcloud' ? Boolean(profile.nowPlaying.url)
+                    : profile.nowPlaying.source === 'audius' && AUDIUS_STREAM.test(profile.nowPlaying.stream || '');
+                if (canListen && !ownProfile) {
                     const row = el('div', 'profile-listen-row');
                     const along = el('button', 'profile-listen-along', '▶ Listen along on Orbit');
                     along.type = 'button';
                     along.addEventListener('click', () => {
                         document.getElementById('profile-dialog').close();
-                        loadMusic(profile.nowPlaying.url);
+                        const playing = profile.nowPlaying;
+                        if (playing.source === 'audius') {
+                            playAudius({ id: playing.id, title: playing.track, artist: playing.artist, url: playing.url, stream: playing.stream });
+                        } else {
+                            loadMusic(playing.url);
+                        }
                     });
                     row.append(along);
                     details.append(row);
@@ -10808,11 +10833,11 @@
                 music.searchEnabled = false;
             }
             const input = document.getElementById('music-url');
-            input.placeholder = music.searchEnabled ? 'Search for a song…' : 'Paste a SoundCloud link';
+            input.placeholder = music.searchEnabled ? 'Search for a song or artist…' : 'Paste a SoundCloud link';
             document.getElementById('music-submit').textContent = music.searchEnabled ? 'Search' : 'Play';
             if (!music.frame) {
                 document.getElementById('music-hint').textContent = music.searchEnabled
-                    ? 'Search SoundCloud for any song, or paste a link. It keeps playing while you chat.'
+                    ? 'Search for a song or artist on Audius, or paste a SoundCloud link. It keeps playing while you chat.'
                     : 'Paste a link to a SoundCloud track, playlist or artist. It keeps playing while you chat.';
             }
         }
@@ -10847,7 +10872,7 @@
                     showMusicResults([el('div', 'music-results-status', `No songs found for “${q}”.`)]);
                     return;
                 }
-                showMusicResults(results.map(result => {
+                showMusicResults(results.map((result, index) => {
                     const button = el('button', 'music-result');
                     button.type = 'button';
                     button.setAttribute('role', 'listitem');
@@ -10863,7 +10888,8 @@
                     button.append(art, text, el('span', 'music-result-time', formatTrackTime(result.duration)));
                     button.addEventListener('click', () => {
                         showMusicResults([]);
-                        loadMusic(result.url);
+                        document.getElementById('music-url').value = '';
+                        playAudius(result, results, index);
                     });
                     return button;
                 }));
@@ -10883,38 +10909,146 @@
             document.getElementById('music-now').hidden = !sound;
             document.getElementById('music-now-title').textContent = sound?.title || '';
             document.getElementById('music-now-artist').textContent = sound?.user?.username || '';
-            document.getElementById('music-controls').hidden = !music.frame;
+            const art = document.getElementById('music-now-art');
+            if (sound?.artwork) art.src = sound.artwork;
+            else art.removeAttribute('src');
+            art.hidden = !sound?.artwork;
+            document.getElementById('music-controls').hidden = !music.engine;
+            document.getElementById('music-progress').hidden = music.engine !== 'audius';
             document.getElementById('music-toggle').dataset.icon = music.playing ? 'pause' : 'play';
             document.getElementById('music-open').classList.toggle('playing', music.playing);
             renderMusicRecent();
         }
 
         function renderMusicRecent() {
-            const recent = musicPref('orbit-music-recent', []).filter(item => item && SOUNDCLOUD_LINK.test(item.url));
+            const recent = musicPref('orbit-music-recent', []).filter(item => item
+                && (item.type === 'audius' ? AUDIUS_STREAM.test(item.stream || '') : SOUNDCLOUD_LINK.test(item.url || '')));
             const list = document.getElementById('music-recent');
             list.replaceChildren(...recent.map(item => {
-                const button = el('button', '', item.title || item.url.replace(/^https:\/\/(?:www\.)?/, ''));
+                const label = item.type === 'audius'
+                    ? [item.title, item.artist].filter(Boolean).join(' — ')
+                    : item.title || item.url.replace(/^https:\/\/(?:www\.)?/, '');
+                const button = el('button', '', label);
                 button.type = 'button';
-                button.title = item.url;
-                button.addEventListener('click', () => loadMusic(item.url));
+                button.title = label;
+                button.addEventListener('click', () => (item.type === 'audius' ? playAudius(item) : loadMusic(item.url)));
                 return button;
             }));
             document.getElementById('music-recent-wrap').hidden = !recent.length;
         }
 
         function rememberMusic(url, title) {
-            const recent = musicPref('orbit-music-recent', []).filter(item => item?.url !== url);
+            const recent = musicPref('orbit-music-recent', []).filter(item => item?.type === 'audius' || item?.url !== url);
             recent.unshift({ url, title: title || '' });
             saveMusicPref('orbit-music-recent', recent.slice(0, 8));
+        }
+
+        function rememberAudius(track) {
+            const recent = musicPref('orbit-music-recent', []).filter(item => !(item?.type === 'audius' && item.id === track.id));
+            recent.unshift({ type: 'audius', id: track.id, title: track.title, artist: track.artist || '', url: track.url || null, artwork: track.artwork || null, stream: track.stream });
+            saveMusicPref('orbit-music-recent', recent.slice(0, 8));
+        }
+
+        // Audius songs play in a plain <audio> element.
+        function musicAudio() {
+            if (music.audio) return music.audio;
+            const audio = new Audio();
+            audio.preload = 'auto';
+            audio.addEventListener('play', () => {
+                if (music.engine !== 'audius') return;
+                clearTimeout(music.stopTimer);
+                music.playing = true;
+                renderMusic();
+                reportPlaying(true);
+            });
+            audio.addEventListener('pause', () => {
+                if (music.engine !== 'audius' || audio.ended) return;
+                music.playing = false;
+                renderMusic();
+                clearTimeout(music.stopTimer);
+                music.stopTimer = setTimeout(() => { if (!music.playing) reportPlaying(false); }, 2500);
+            });
+            audio.addEventListener('ended', () => {
+                if (music.engine !== 'audius') return;
+                if (music.queueIndex >= 0 && music.queueIndex < music.queue.length - 1) {
+                    skipAudius(1);
+                } else {
+                    music.playing = false;
+                    renderMusic();
+                    reportPlaying(false);
+                }
+            });
+            const seek = document.getElementById('music-seek');
+            audio.addEventListener('timeupdate', () => {
+                if (music.engine !== 'audius' || music.seeking) return;
+                const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+                seek.value = duration ? String(audio.currentTime / duration * 100) : '0';
+                document.getElementById('music-time').textContent = formatTrackTime(Math.floor(audio.currentTime)) || '0:00';
+                document.getElementById('music-duration').textContent = formatTrackTime(Math.round(duration)) || '0:00';
+            });
+            seek.addEventListener('input', () => { music.seeking = true; });
+            seek.addEventListener('change', () => {
+                music.seeking = false;
+                if (Number.isFinite(audio.duration)) audio.currentTime = Number(seek.value) / 100 * audio.duration;
+            });
+            audio.addEventListener('error', () => {
+                if (music.engine !== 'audius' || !audio.getAttribute('src')) return;
+                document.getElementById('music-error').textContent = 'That song couldn’t be played. Try another one.';
+                music.playing = false;
+                renderMusic();
+            });
+            music.audio = audio;
+            return audio;
+        }
+
+        function playAudius(track, queue = null, index = -1) {
+            if (!track || !AUDIUS_STREAM.test(track.stream || '')) return;
+            const keepQueue = queue === null && music.queue.includes(track);
+            stopMusic(false);
+            if (queue) {
+                music.queue = queue.filter(item => AUDIUS_STREAM.test(item.stream || ''));
+                music.queueIndex = music.queue.indexOf(track);
+            } else if (!keepQueue) {
+                music.queue = [track];
+                music.queueIndex = 0;
+            }
+            music.engine = 'audius';
+            music.sound = { id: track.id, title: track.title, user: { username: track.artist || '' }, permalink_url: track.url || null, artwork: track.artwork || null };
+            document.getElementById('music-error').textContent = '';
+            document.getElementById('music-hint').hidden = true;
+            const audio = musicAudio();
+            document.getElementById('music-seek').value = '0';
+            document.getElementById('music-time').textContent = '0:00';
+            document.getElementById('music-duration').textContent = formatTrackTime(track.duration) || '0:00';
+            audio.src = track.stream;
+            audio.play().catch(() => {
+                document.getElementById('music-error').textContent = 'Press play to start the song.';
+            });
+            rememberAudius(track);
+            renderMusic();
+            setMusicMode(true);
+        }
+
+        function skipAudius(step) {
+            const next = music.queue[music.queueIndex + step];
+            if (!next) return;
+            const queue = music.queue;
+            const index = music.queueIndex + step;
+            playAudius(next, queue, index);
         }
 
         function reportPlaying(playing) {
             if (!appState.user) return;
             const sound = music.sound;
             const share = document.getElementById('music-share').checked;
-            const body = playing && share && sound?.title && SOUNDCLOUD_LINK.test(sound.permalink_url || '')
-                ? { playing: true, track: sound.title, artist: sound.user?.username || '', url: sound.permalink_url }
-                : { playing: false };
+            let body = { playing: false };
+            if (playing && share && sound?.title) {
+                if (music.engine === 'audius' && sound.id) {
+                    body = { playing: true, source: 'audius', id: sound.id, track: sound.title, artist: sound.user?.username || '', url: sound.permalink_url || '' };
+                } else if (music.engine === 'soundcloud' && SOUNDCLOUD_LINK.test(sound.permalink_url || '')) {
+                    body = { playing: true, track: sound.title, artist: sound.user?.username || '', url: sound.permalink_url };
+                }
+            }
             request('/api/me/playing', { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
             clearInterval(music.heartbeat);
             music.heartbeat = body.playing ? setInterval(() => reportPlaying(music.playing), 60000) : null;
@@ -10929,6 +11063,9 @@
                 return;
             }
             stopMusic(false);
+            music.engine = 'soundcloud';
+            music.queue = [];
+            music.queueIndex = -1;
             music.url = link;
             const frame = document.createElement('iframe');
             frame.title = 'SoundCloud player';
@@ -10956,8 +11093,13 @@
                 scSend('pause');
                 music.frame.remove();
             }
+            if (music.audio) {
+                music.audio.pause();
+                music.audio.removeAttribute('src');
+                music.audio.load();
+            }
             const wasPlaying = music.playing;
-            Object.assign(music, { frame: null, url: '', sound: null, playing: false });
+            Object.assign(music, { frame: null, engine: null, url: '', sound: null, playing: false });
             document.getElementById('music-hint').hidden = false;
             renderMusic();
             if (report && wasPlaying) reportPlaying(false);
@@ -11020,9 +11162,20 @@
             }
             music.searchTimer = setTimeout(() => searchMusic(value), 350);
         });
-        document.getElementById('music-toggle').addEventListener('click', () => scSend('toggle'));
-        document.getElementById('music-prev').addEventListener('click', () => scSend('prev'));
-        document.getElementById('music-next').addEventListener('click', () => scSend('next'));
+        document.getElementById('music-toggle').addEventListener('click', () => {
+            if (music.engine === 'audius') {
+                if (music.audio.paused) music.audio.play().catch(() => {});
+                else music.audio.pause();
+            } else {
+                scSend('toggle');
+            }
+        });
+        document.getElementById('music-prev').addEventListener('click', () => {
+            if (music.engine !== 'audius') scSend('prev');
+            else if (music.audio.currentTime > 3 || music.queueIndex <= 0) music.audio.currentTime = 0;
+            else skipAudius(-1);
+        });
+        document.getElementById('music-next').addEventListener('click', () => (music.engine === 'audius' ? skipAudius(1) : scSend('next')));
         document.getElementById('music-stop').addEventListener('click', () => stopMusic());
         const musicShare = document.getElementById('music-share');
         musicShare.checked = musicPref('orbit-music-share', true) !== false;
