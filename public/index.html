@@ -467,6 +467,27 @@
         .staff-actions-open { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin-top: 12px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg-2); background: transparent; text-align: left; font-size: var(--t-md); font-weight: 500; }
         .staff-actions-open::before { width: 14px; height: 14px; }
         .staff-actions-open:hover { color: var(--fg); background: var(--hover); }
+        .staff-guide-open { margin-top: 6px; }
+        .staff-guide-dialog .feature-dialog-content { width: min(860px, calc(100vw - 32px)); }
+        .staff-guide { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 18px; min-height: 0; overflow: auto; }
+        .staff-guide-ranks { display: grid; align-content: start; gap: 4px; }
+        .staff-guide-ranks button { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--fg-2); background: transparent; text-align: left; font-size: var(--t-sm); font-weight: 600; }
+        .staff-guide-ranks button:hover { color: var(--fg); background: var(--hover); }
+        .staff-guide-ranks button[aria-selected="true"] { color: var(--fg); border-color: var(--line-strong); background: var(--raised); }
+        .staff-guide-ranks .member-role { display: inline-grid; }
+        .staff-guide-ranks .staff-guide-you { margin-left: auto; color: var(--accent); font-size: var(--t-xs); font-weight: 600; }
+        .staff-guide-body { display: grid; align-content: start; gap: 14px; min-width: 0; color: var(--fg-2); font-size: var(--t-sm); line-height: 1.55; }
+        .staff-guide-body h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--fg); font-size: var(--t-lg); }
+        .staff-guide-body h4 { margin: 0 0 4px; color: var(--fg); font-size: var(--t-sm); text-transform: uppercase; letter-spacing: .04em; }
+        .staff-guide-body p { margin: 0; }
+        .staff-guide-body ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+        .staff-guide-summary { padding: 10px 12px; border-left: 3px solid var(--rank, var(--accent)); border-radius: var(--r-sm); background: color-mix(in srgb, var(--rank, var(--accent)) 10%, transparent); color: var(--fg); }
+        .staff-guide-cant li::marker { content: '✕  '; color: var(--danger, #f08a8a); }
+        .staff-guide-can li::marker { content: '✓  '; color: #8fd08a; }
+        @media (max-width: 640px) {
+            .staff-guide { grid-template-columns: 1fr; }
+            .staff-guide-ranks { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding-bottom: 4px; }
+        }
         .staff-actions-open[hidden] { display: none; }
 
         /* own-profile footer */
@@ -597,6 +618,11 @@
         .message-role-badge.rank-owner, .member-role.rank-owner, .profile-rank.rank-owner { --rank: #e7c46a; }
         .message-role-badge.rank-admin, .member-role.rank-admin, .profile-rank.rank-admin { --rank: #f08a8a; }
         .message-role-badge.rank-moderator, .member-role.rank-moderator, .profile-rank.rank-moderator { --rank: #7fb4f0; }
+        .message-role-badge.rank-coowner, .member-role.rank-coowner, .profile-rank.rank-coowner, .admin-rank-select.rank-coowner { --rank: #f2a65a; }
+        .message-role-badge.rank-manager, .member-role.rank-manager, .profile-rank.rank-manager, .admin-rank-select.rank-manager { --rank: #4fd1b0; }
+        .message-role-badge.rank-headmod, .member-role.rank-headmod, .profile-rank.rank-headmod, .admin-rank-select.rank-headmod { --rank: #c58af5; }
+        .message-role-badge.rank-seniormod, .member-role.rank-seniormod, .profile-rank.rank-seniormod, .admin-rank-select.rank-seniormod { --rank: #5a9bf0; }
+        .message-role-badge.rank-trialmod, .member-role.rank-trialmod, .profile-rank.rank-trialmod, .admin-rank-select.rank-trialmod { --rank: #8fd08a; }
         .message-role-badge.rank-member, .member-role.rank-member, .profile-rank.rank-member { --rank: #9a9aa6; }
         .message-role-badge, .member-role { color: var(--rank); background: color-mix(in srgb, var(--rank) 16%, transparent); }
         .message-role-badge.rank-member, .member-role.rank-member { display: none; }
@@ -1905,6 +1931,7 @@
                     <button id="leaderboard-open" type="button" data-icon="trophy">Leaderboard</button>
                 </div>
                 <button class="staff-actions-open" id="staff-actions-open" type="button" data-icon="shield" hidden>Staff actions</button>
+                <button class="staff-actions-open staff-guide-open" id="staff-guide-open" type="button" data-icon="compass" hidden>Staff guide</button>
                 <section class="you-section" aria-labelledby="you-heading">
                     <h2 class="group-title" id="you-heading"><span>You</span></h2>
                     <div class="channel-management">
@@ -2127,8 +2154,13 @@
                     <option value="all">All ranks</option>
                     <option value="developer">Developer</option>
                     <option value="owner">Owner</option>
+                    <option value="coowner">Co-Owner</option>
+                    <option value="manager">Manager</option>
                     <option value="admin">Admin</option>
+                    <option value="headmod">Head Mod</option>
+                    <option value="seniormod">Senior Mod</option>
                     <option value="moderator">Mod</option>
+                    <option value="trialmod">Trial Mod</option>
                     <option value="member">Member</option>
                 </select>
             </div>
@@ -2370,6 +2402,18 @@
             </div>
         </form>
     </dialog>
+    <dialog class="feature-dialog staff-guide-dialog" id="staff-guide-dialog" aria-labelledby="staff-guide-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="staff-guide-title">Staff guide</h2><p>What every rank can do and what's expected of it.</p></div>
+                <button class="feature-dialog-close" type="button" data-close-dialog="staff-guide-dialog">Close</button>
+            </header>
+            <div class="staff-guide">
+                <div class="staff-guide-ranks" id="staff-guide-ranks" role="tablist" aria-label="Staff ranks"></div>
+                <div class="staff-guide-body" id="staff-guide-body" role="tabpanel"></div>
+            </div>
+        </div>
+    </dialog>
     <dialog class="feature-dialog" id="reports-dialog" aria-labelledby="reports-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
@@ -2431,8 +2475,13 @@
                     <option value="all">All ranks</option>
                     <option value="developer">Developer</option>
                     <option value="owner">Owner</option>
+                    <option value="coowner">Co-Owner</option>
+                    <option value="manager">Manager</option>
                     <option value="admin">Admin</option>
+                    <option value="headmod">Head Mod</option>
+                    <option value="seniormod">Senior Mod</option>
                     <option value="moderator">Moderator</option>
+                    <option value="trialmod">Trial Mod</option>
                     <option value="member">Member</option>
                 </select>
                 <label class="visually-hidden" for="admin-sort">Sort accounts</label>
@@ -3000,7 +3049,7 @@
 
         function updateActivityControls(channel) {
             const canStart = Boolean(appState.profile && !appState.activeDm
-                && (['developer', 'owner', 'admin', 'moderator'].includes(appState.profile.role)
+                && (isStaffRole(appState.profile.role)
                     || channel?.canInvite));
             document.getElementById('poll-open').hidden = !canStart;
             document.getElementById('event-open').hidden = !canStart;
@@ -3026,14 +3075,13 @@
             refreshMessageAvatars();
             refreshMessageRoles();
             const staffButton = document.getElementById('staff-actions-open');
-            staffButton.hidden = profile.role === 'developer'
-                || !['owner', 'admin', 'moderator'].includes(profile.role);
+            staffButton.hidden = profile.role === 'developer' || !isStaffRole(profile.role);
             staffButton.textContent = profile.role === 'developer' ? 'Developer tools'
-                : profile.role === 'owner' ? 'Owner tools' : 'Staff actions';
+                : OWNER_TOOL_ROLES.includes(profile.role) ? 'Owner tools' : 'Staff actions';
+            document.getElementById('staff-guide-open').hidden = !isStaffRole(profile.role);
             document.getElementById('developer-tools-topbar').hidden = profile.role !== 'developer';
             document.getElementById('announcement-compose').hidden = profile.role !== 'developer';
-            document.getElementById('reports-open').hidden =
-                !['developer', 'owner', 'admin', 'moderator'].includes(profile.role);
+            document.getElementById('reports-open').hidden = !isStaffRole(profile.role);
             updateActivityControls(channelDetails[appState.channel]);
         }
 
@@ -3321,6 +3369,7 @@
                 messageList.replaceChildren();
                 document.getElementById('developer-tools-topbar').hidden = true;
                 document.getElementById('staff-actions-open').hidden = true;
+                document.getElementById('staff-guide-open').hidden = true;
                 document.getElementById('member-list').replaceChildren();
                 document.getElementById('offline-list').replaceChildren();
                 document.getElementById('dm-list').replaceChildren();
@@ -3458,9 +3507,9 @@
             };
             const ownMessage = appState.user?.name.toLowerCase() === message.author.toLowerCase();
             const canDelete = ['user', 'poll', 'event', 'trivia'].includes(message.kind) && (ownMessage
-                || ['developer', 'owner', 'admin'].includes(appState.profile?.role)
-                    && memberRoleOrder.indexOf(appState.profile.role)
-                        < memberRoleOrder.indexOf(normalizedMemberRole(authorProfile || { role: 'member' })));
+                || roleAtLeast(appState.profile?.role, 'seniormod')
+                    && roleRank(appState.profile.role)
+                        < roleRank(normalizedMemberRole(authorProfile || { role: 'member' })));
             addTool('Reply', () => setReplyTarget(message), message.deleted, `Reply to ${message.author}'s message`);
             if (message.channelId) {
                 const picker = document.createElement('div');
@@ -3490,7 +3539,7 @@
                 tools.append(picker);
                 addTool('Thread', () => openThread(message), message.deleted);
                 addTool(message.pinned ? 'Unpin' : 'Pin', () => togglePin(message),
-                    !['developer', 'owner', 'admin'].includes(appState.profile?.role) || message.deleted);
+                    !roleAtLeast(appState.profile?.role, 'headmod') || message.deleted);
                 addTool('Edit', () => openEditMessage(message), !ownMessage || message.kind !== 'user' || message.deleted
                     || Boolean(message.game) || Boolean(message.audio));
                 addTool('Delete', () => deleteMessage(message), !canDelete || message.deleted);
@@ -4187,7 +4236,7 @@
 
         function mediaUnlocked() {
             const profile = appState.profile;
-            return Boolean(profile && (['developer', 'owner', 'admin', 'moderator'].includes(profile.role) || (profile.progress?.xp || 0) >= MEDIA_UNLOCK_XP));
+            return Boolean(profile && (isStaffRole(profile.role) || (profile.progress?.xp || 0) >= MEDIA_UNLOCK_XP));
         }
 
         function mediaLockedMessage() {
@@ -4488,14 +4537,46 @@
             }
         }
 
-        const memberRoleOrder = ['developer', 'owner', 'admin', 'moderator', 'member'];
+        const memberRoleOrder = ['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod', 'member'];
         const memberRoleLabels = {
             developer: 'Developer',
             owner: 'Owner',
+            coowner: 'Co-Owner',
+            manager: 'Manager',
             admin: 'Admin',
+            headmod: 'Head Mod',
+            seniormod: 'Senior Mod',
             moderator: 'Moderator',
+            trialmod: 'Trial Mod',
             member: 'Member'
         };
+        // Mirrors the server's rank rules (bot.js); the server has the final say.
+        const OWNER_TOOL_ROLES = ['developer', 'owner', 'coowner'];
+        const STAFF_PANEL_ROLES = ['manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod'];
+        const STAFF_PERMISSIONS = (() => {
+            const trialmod = ['warn', 'mute'];
+            const moderator = [...trialmod, 'unmute'];
+            const seniormod = [...moderator, 'timeout', 'untimeout'];
+            const headmod = [...seniormod, 'ghost', 'unghost'];
+            const manager = [...headmod, 'ban', 'unban', 'role'];
+            return { trialmod, moderator, seniormod, headmod, admin: headmod, manager };
+        })();
+        function roleRank(role) {
+            const index = memberRoleOrder.indexOf(role);
+            return index < 0 ? memberRoleOrder.length - 1 : index;
+        }
+        function roleAtLeast(role, minimum) {
+            return roleRank(role) <= memberRoleOrder.indexOf(minimum);
+        }
+        function isStaffRole(role) {
+            return Boolean(role) && role !== 'member' && memberRoleOrder.includes(role);
+        }
+        function usesStaffPanel(role = appState.profile?.role) {
+            return STAFF_PANEL_ROLES.includes(role);
+        }
+        function canStaff(action, role = appState.profile?.role) {
+            return OWNER_TOOL_ROLES.includes(role) || Boolean(STAFF_PERMISSIONS[role]?.includes(action));
+        }
         const memberRoleIcons = {
             developer: [
                 { tag: 'ellipse', attributes: { cx: '12', cy: '12', rx: '9', ry: '4.5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', transform: 'rotate(-32 12 12)' } },
@@ -4519,6 +4600,30 @@
                 { tag: 'circle', attributes: { cx: '18.5', cy: '18.5', r: '3.5', fill: 'currentColor' } },
                 { tag: 'path', attributes: { d: 'm17 18.5 1 1 2-2', fill: 'none', stroke: '#211d2b', 'stroke-width': '1.3', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } }
             ],
+            coowner: [
+                { tag: 'path', attributes: { d: 'M3.5 17.5 4.5 7l4.3 4L12 5l3.2 6 4.3-4 1 10.5h-17Z', fill: 'currentColor' } },
+                { tag: 'circle', attributes: { cx: '12', cy: '13.5', r: '1.9', fill: '#211d2b' } },
+                { tag: 'path', attributes: { d: 'M5 20.5h14', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' } }
+            ],
+            manager: [
+                { tag: 'rect', attributes: { x: '3', y: '7', width: '18', height: '13', rx: '2.5', fill: 'currentColor' } },
+                { tag: 'path', attributes: { d: 'M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' } },
+                { tag: 'path', attributes: { d: 'M3 12.5h18', fill: 'none', stroke: '#211d2b', 'stroke-width': '1.5' } },
+                { tag: 'rect', attributes: { x: '10.5', y: '11', width: '3', height: '3', rx: '.8', fill: '#211d2b' } }
+            ],
+            headmod: [
+                { tag: 'path', attributes: { d: 'M12 2.5 20 5.8v5.5c0 5-3.4 8.3-8 10.2-4.6-1.9-8-5.2-8-10.2V5.8l8-3.3Z', fill: 'currentColor' } },
+                { tag: 'path', attributes: { d: 'm12 7 1.4 2.9 3.1.4-2.3 2.2.6 3.1L12 14.1l-2.8 1.5.6-3.1-2.3-2.2 3.1-.4L12 7Z', fill: '#211d2b' } }
+            ],
+            seniormod: [
+                { tag: 'path', attributes: { d: 'M5 4h14v11H11l-4.5 4V15H5V4Z', fill: 'currentColor' } },
+                { tag: 'path', attributes: { d: 'm8.5 11 3.5-2.5 3.5 2.5M8.5 13.5 12 11l3.5 2.5', fill: 'none', stroke: '#211d2b', 'stroke-width': '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } }
+            ],
+            trialmod: [
+                { tag: 'path', attributes: { d: 'M12 21v-8', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round' } },
+                { tag: 'path', attributes: { d: 'M12 13c0-4.5-3-7-8-7 0 4.7 3 7 8 7Z', fill: 'currentColor' } },
+                { tag: 'path', attributes: { d: 'M12 11c0-4 2.6-6.5 7.5-6.5 0 4.3-2.6 6.5-7.5 6.5Z', fill: 'currentColor' } }
+            ],
             member: [
                 { tag: 'circle', attributes: { cx: '12', cy: '8', r: '4', fill: 'currentColor' } },
                 { tag: 'path', attributes: { d: 'M4 21c.4-4.3 3.5-7 8-7s7.6 2.7 8 7H4Z', fill: 'currentColor' } },
@@ -4529,6 +4634,7 @@
         function normalizedMemberRole(user) {
             const role = String(user.role || 'member').toLowerCase();
             if (role === 'mod') return 'moderator';
+            if (role === 'co-owner') return 'coowner';
             return memberRoleOrder.includes(role) ? role : 'member';
         }
 
@@ -5120,7 +5226,7 @@
             document.getElementById('profile-dialog').classList.remove('editor-open');
             const content = document.getElementById('profile-dialog-content');
             const ownProfile = profile.username.toLowerCase() === appState.user.name.toLowerCase();
-            const owner = ['owner', 'developer'].includes(appState.profile?.role);
+            const owner = OWNER_TOOL_ROLES.includes(appState.profile?.role);
             content.replaceChildren();
             const card = document.createElement('section');
             const effect = profile.profileEffect || 'none';
@@ -5948,7 +6054,7 @@
         });
 
         async function adminAction(username, action, extra = {}, refresh = true) {
-            const isStaff = ['admin', 'moderator'].includes(appState.profile?.role);
+            const isStaff = usesStaffPanel();
             const endpoint = isStaff ? '/api/staff/members/' : '/api/admin/accounts/';
             const result = await request(`${endpoint}${encodeURIComponent(username)}`, {
                 method: 'POST',
@@ -6122,7 +6228,7 @@
         async function loadAdminAccounts() {
             const message = document.getElementById('admin-message');
             const list = document.getElementById('admin-list');
-            adminState.staffOnly = ['admin', 'moderator'].includes(appState.profile?.role);
+            adminState.staffOnly = usesStaffPanel();
             message.textContent = '';
             if (!adminState.accounts.length) list.setAttribute('aria-busy', 'true');
             try {
@@ -6148,7 +6254,10 @@
             document.getElementById('moderation-title').textContent = `${names[action]} ${account.username}`;
             document.getElementById('moderation-target').textContent = hints[action];
             document.getElementById('moderation-duration-field').hidden = action === 'warn';
-            document.getElementById('moderation-duration').value = '10';
+            const duration = document.getElementById('moderation-duration');
+            duration.value = '10';
+            // Trial mods can mute for up to an hour.
+            for (const option of duration.options) option.hidden = option.disabled = appState.profile?.role === 'trialmod' && Number(option.value) > 60;
             document.getElementById('moderation-reason').value = '';
             document.getElementById('moderation-error').textContent = '';
             document.getElementById('moderation-submit').textContent = action === 'warn' ? 'Add warning' : `${names[action]}`;
@@ -6236,8 +6345,13 @@
 
             const rankCell = document.createElement('div');
             rankCell.className = 'admin-rank';
-            const rankLocked = staffOnly || account.role === 'developer'
-                || account.role === 'owner' && appState.profile?.role !== 'developer';
+            const myRank = appState.profile?.role;
+            const assignable = memberRoleOrder.filter(value => value !== 'developer'
+                && (myRank === 'developer' || myRank === 'owner' || roleRank(value) > roleRank(myRank)));
+            const rankLocked = !canStaff('role') || account.role === 'developer'
+                || (account.role === 'owner' && myRank !== 'developer')
+                || (account.role === 'coowner' && !['developer', 'owner'].includes(myRank))
+                || (staffOnly && roleRank(account.role) <= roleRank(myRank));
             if (rankLocked) {
                 const badge = document.createElement('span');
                 setRankIcon(badge, role, 'profile-rank', true);
@@ -6246,7 +6360,7 @@
                 const rank = document.createElement('select');
                 rank.className = `admin-rank-select rank-${role}`;
                 rank.setAttribute('aria-label', `Rank for ${account.username}`);
-                for (const value of ['member', 'moderator', 'admin', 'owner']) {
+                for (const value of [...assignable].reverse()) {
                     const option = document.createElement('option');
                     option.value = value;
                     option.textContent = memberRoleLabels[value];
@@ -6369,7 +6483,9 @@
             details.append(facts);
 
             const canModerate = !isSelf && account.role !== 'developer'
-                && (account.role !== 'owner' || myRole === 'developer');
+                && (account.role !== 'owner' || myRole === 'developer')
+                && (account.role !== 'coowner' || ['developer', 'owner'].includes(myRole))
+                && (!staffOnly || roleRank(account.role) > roleRank(myRole));
             const groups = document.createElement('div');
             groups.className = 'admin-action-groups';
             const profileButtons = [
@@ -6431,23 +6547,23 @@
             }
 
             if (canModerate) {
-                const isAdminLevel = !staffOnly || myRole === 'admin';
                 const muted = restrictions.some(item => item.kind === 'muted');
                 const timedOut = restrictions.some(item => item.kind === 'timeout');
                 const moderation = [adminActionButton('Warn', () => openModeration(account, 'warn'))];
-                moderation.push(muted
-                    ? adminActionButton('Unmute', () => adminAction(account.username, 'unmute'))
-                    : adminActionButton('Mute', () => openModeration(account, 'mute')));
-                if (isAdminLevel) {
+                if (muted && canStaff('unmute')) moderation.push(adminActionButton('Unmute', () => adminAction(account.username, 'unmute')));
+                else if (!muted) moderation.push(adminActionButton('Mute', () => openModeration(account, 'mute')));
+                if (canStaff('timeout')) {
                     moderation.push(timedOut
                         ? adminActionButton('Remove timeout', () => adminAction(account.username, 'untimeout'))
                         : adminActionButton('Time out', () => openModeration(account, 'timeout')));
+                }
+                if (canStaff('ghost')) {
                     moderation.push(account.ghosted
                         ? adminActionButton('Un-ghost', () => adminAction(account.username, 'unghost'))
                         : adminActionButton('Ghost', () => openModeration(account, 'ghost')));
                 }
                 groups.append(adminActionGroup('Moderation', moderation));
-                if (!staffOnly) {
+                if (canStaff('ban')) {
                     groups.append(adminActionGroup('Account', [account.banned
                         ? adminActionButton('Unban', () => adminAction(account.username, 'unban'))
                         : adminActionButton('Ban account', async () => {
@@ -6488,14 +6604,12 @@
 
         async function openAdminPanel() {
             const staffRole = appState.profile?.role;
-            const isStaff = ['admin', 'moderator'].includes(staffRole);
+            const isStaff = usesStaffPanel(staffRole);
             const panelTitle = isStaff ? 'Staff actions'
-                : staffRole === 'owner' ? 'Owner tools' : 'Developer tools';
+                : staffRole === 'developer' ? 'Developer tools' : 'Owner tools';
             document.getElementById('admin-title').textContent = panelTitle;
             document.getElementById('admin-description').textContent = isStaff
-                ? staffRole === 'admin'
-                    ? 'Moderate members and moderators.'
-                    : 'Warn or mute community members.'
+                ? `${memberRoleLabels[staffRole]}: ${STAFF_GUIDE[staffRole]?.summary || 'Moderate lower ranks.'}`
                 : staffRole === 'developer'
                     ? 'Manage accounts, ranks, and moderation across the community.'
                     : 'Manage accounts, ranks, safety, and activity.';
@@ -6542,6 +6656,179 @@
                 adminState.query = '';
                 renderAdminPanel();
             }
+        });
+
+        // ---- Staff guide ----------------------------------------------------
+        const STAFF_GUIDE_RULES = [
+            'Be fair and calm. Warn first unless someone is posting something harmful.',
+            'Always write a clear reason. It goes on the member\'s record and other staff read it.',
+            'Never act on someone because of a personal argument. Ask another staff member to handle it.',
+            'Keep staff talk and reports private. Don\'t share someone\'s warnings or reports in public channels.',
+            'If you\'re unsure, ask a higher rank before acting.',
+            'Abusing staff tools gets you demoted.'
+        ];
+        const STAFF_GUIDE = {
+            trialmod: {
+                summary: 'A probation rank for new staff. Learn the ropes, handle small issues, and pass anything bigger up.',
+                can: ['Warn members', 'Mute members for up to 1 hour', 'Review message reports', 'Start polls and events'],
+                cant: ['Unmute, time out or ghost anyone', 'Delete or pin messages', 'Ban accounts or change ranks'],
+                duties: [
+                    'Watch chat and stop spam, insults and drama early.',
+                    'Use warnings for first offenses; save mutes for people who keep going after a warning.',
+                    'Check the Reports list and tell a Moderator or higher about anything you can\'t handle.',
+                    'Ask questions. Trial is for learning.'
+                ],
+                promotion: 'After about two weeks of steady, fair moderation, a Manager or higher can promote you to Moderator.'
+            },
+            moderator: {
+                summary: 'The everyday moderators who keep chat friendly.',
+                can: ['Warn members', 'Mute members for up to 7 days', 'Unmute members', 'Review message reports'],
+                cant: ['Time out or ghost anyone', 'Delete or pin messages', 'Ban accounts or change ranks'],
+                duties: [
+                    'Handle most day-to-day problems in chat.',
+                    'Go through open reports and act on them, or mark them reviewed.',
+                    'Help Trial Mods learn and point out mistakes kindly.',
+                    'Unmute people early if they apologise and the problem is over.'
+                ],
+                promotion: 'Moderators who are active and make good calls can be promoted to Senior Mod.'
+            },
+            seniormod: {
+                summary: 'Experienced moderators trusted with stronger tools.',
+                can: ['Everything a Moderator can do', 'Time out members (blocks them from chatting)', 'Delete messages from lower ranks'],
+                cant: ['Ghost anyone', 'Pin messages', 'Ban accounts or change ranks'],
+                duties: [
+                    'Delete messages that break the rules (slurs, NSFW, personal info, scams).',
+                    'Use timeouts for serious or repeat problems.',
+                    'Second opinion for Moderators and Trial Mods when they\'re unsure.'
+                ],
+                promotion: 'Senior Mods who lead well can become Head Mod.'
+            },
+            headmod: {
+                summary: 'Leads the moderation team and handles the tough cases.',
+                can: ['Everything a Senior Mod can do', 'Ghost members (hides their messages from everyone)', 'Pin and unpin messages', 'Act on Senior Mods, Moderators and Trial Mods'],
+                cant: ['Ban accounts or change ranks'],
+                duties: [
+                    'Keep the mod team consistent: same rule, same punishment.',
+                    'Handle problems involving lower staff.',
+                    'Pin important messages in channels.',
+                    'Tell a Manager or higher when a ban or a demotion is needed.'
+                ],
+                promotion: 'Head Mods can be moved to Admin by the Co-Owner, Owner or Developer.'
+            },
+            admin: {
+                summary: 'Senior staff who look after the community as a whole.',
+                can: ['Everything a Head Mod can do', 'Manage custom emoji and stickers', 'Act on every rank below Admin'],
+                cant: ['Ban accounts or change ranks'],
+                duties: [
+                    'Back up the mod team and settle disagreements between staff.',
+                    'Keep emoji and stickers tidy.',
+                    'Notice staff who are inactive or misusing tools and tell a Manager.'
+                ],
+                promotion: 'Admins who help run the team can be made Manager.'
+            },
+            manager: {
+                summary: 'Runs the staff team: hiring, promotions and bans.',
+                can: ['Everything an Admin can do', 'Ban and unban accounts below Manager', 'Promote or demote anyone below Manager (up to Admin)'],
+                cant: ['Use Owner tools (server settings, full account list)', 'Act on Co-Owners, Owners or Developers'],
+                duties: [
+                    'Pick new Trial Mods and decide who gets promoted.',
+                    'Ban people who are a real danger to the community (raids, threats, scams).',
+                    'Demote staff who abuse their tools.',
+                    'Check in with the team regularly.'
+                ],
+                promotion: 'Manager is the top staff rank. Co-Owner is chosen by the Owner.'
+            },
+            coowner: {
+                summary: 'Second-in-command. Has Owner tools and runs the server when the Owner is away.',
+                can: ['Owner tools: full account list, profile edits, server settings', 'Ban and unban anyone below Co-Owner', 'Give any rank up to Manager'],
+                cant: ['Act on Owners or other Co-Owners', 'Make Owners or Co-Owners', 'Send announcements (Developer only)'],
+                duties: [
+                    'Make the big decisions with the Owner.',
+                    'Look after Managers and the staff team.',
+                    'Keep server settings, channels and the shop in good shape.'
+                ],
+                promotion: null
+            },
+            owner: {
+                summary: 'Owns the community and has the final word.',
+                can: ['Everything a Co-Owner can do', 'Give any rank except Developer, including Owner', 'Act on Co-Owners'],
+                cant: ['Act on Developers', 'Send announcements (Developer only)'],
+                duties: ['Set the rules and direction of the community.', 'Choose Co-Owners and trust the team to do their jobs.'],
+                promotion: null
+            },
+            developer: {
+                summary: 'Builds and runs Orbit itself.',
+                can: ['Everything', 'Developer tools: announcements, XP gifts, maintenance mode'],
+                cant: [],
+                duties: ['Keep the site running and fix bugs.', 'Ship updates and post the update log.'],
+                promotion: null
+            }
+        };
+
+        function renderStaffGuide(role) {
+            const ranks = document.getElementById('staff-guide-ranks');
+            const body = document.getElementById('staff-guide-body');
+            const mine = appState.profile?.role;
+            const order = memberRoleOrder.filter(value => STAFF_GUIDE[value]).reverse();
+            ranks.replaceChildren(...order.map(value => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.setAttribute('role', 'tab');
+                button.setAttribute('aria-selected', String(value === role));
+                const badge = document.createElement('span');
+                setRankIcon(badge, value, 'member-role');
+                const label = document.createElement('span');
+                label.textContent = memberRoleLabels[value];
+                button.append(badge, label);
+                if (value === mine) {
+                    const you = document.createElement('span');
+                    you.className = 'staff-guide-you';
+                    you.textContent = 'You';
+                    button.append(you);
+                }
+                button.addEventListener('click', () => renderStaffGuide(value));
+                return button;
+            }));
+            const guide = STAFF_GUIDE[role];
+            const heading = document.createElement('h3');
+            const badge = document.createElement('span');
+            setRankIcon(badge, role, 'profile-rank', true);
+            heading.append(badge);
+            const summary = document.createElement('p');
+            summary.className = `staff-guide-summary rank-${role}`;
+            summary.textContent = guide.summary;
+            const section = (title, items, className = '') => {
+                if (!items?.length) return null;
+                const wrap = document.createElement('section');
+                const h = document.createElement('h4');
+                h.textContent = title;
+                const list = document.createElement('ul');
+                if (className) list.className = className;
+                list.append(...items.map(text => Object.assign(document.createElement('li'), { textContent: text })));
+                wrap.append(h, list);
+                return wrap;
+            };
+            const parts = [heading, summary,
+                section('You can', guide.can, 'staff-guide-can'),
+                section('You can\'t', guide.cant, 'staff-guide-cant'),
+                section('Your job', guide.duties),
+                section('Rules for all staff', STAFF_GUIDE_RULES)];
+            if (guide.promotion) {
+                const wrap = document.createElement('section');
+                const h = document.createElement('h4');
+                h.textContent = 'Moving up';
+                wrap.append(h, Object.assign(document.createElement('p'), { textContent: guide.promotion }));
+                parts.push(wrap);
+            }
+            body.replaceChildren(...parts.filter(Boolean));
+            summary.style.setProperty('--rank', getComputedStyle(badge).getPropertyValue('--rank'));
+            body.setAttribute('aria-label', `${memberRoleLabels[role]} guide`);
+        }
+
+        document.getElementById('staff-guide-open').addEventListener('click', () => {
+            const mine = appState.profile?.role;
+            renderStaffGuide(STAFF_GUIDE[mine] ? mine : 'trialmod');
+            document.getElementById('staff-guide-dialog').showModal();
         });
 
         document.getElementById('staff-actions-open').addEventListener('click', openAdminPanel);
@@ -7753,7 +8040,7 @@
 
         // ---- Community features --------------------------------------------
 
-        const STAFF_ROLE_NAMES = ['developer', 'owner', 'admin', 'moderator'];
+        const STAFF_ROLE_NAMES = memberRoleOrder.filter(role => role !== 'member');
 
         function displayName(username) {
             const profile = appState.memberProfiles.get(String(username || '').toLowerCase());

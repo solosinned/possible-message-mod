@@ -44,9 +44,9 @@ const PREVIEW_MAX_REDIRECTS = 3;
 const PREVIEW_RATE_PER_MINUTE = 30;
 const LIVE_HEARTBEAT_MS = 25 * 1000;
 const FORUM_CHANNEL_ID = 'forum';
-const MANAGER_ROLES = new Set(['developer', 'owner']);
-const EMOJI_MANAGER_ROLES = new Set(['developer', 'owner', 'admin']);
-const STAFF_ROLES = new Set(['developer', 'owner', 'admin', 'moderator']);
+const MANAGER_ROLES = new Set(['developer', 'owner', 'coowner']);
+const EMOJI_MANAGER_ROLES = new Set(['developer', 'owner', 'coowner', 'manager', 'admin']);
+const STAFF_ROLES = new Set(['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod']);
 
 const DEFAULT_ROLES = [
     { id: 'gamers', name: 'Gamers', color: '#7c9cf5', mentionable: true },

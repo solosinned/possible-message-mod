@@ -26,11 +26,48 @@ const MAX_MUSIC_BYTES = 6 * 1024 * 1024;
 const MAX_BIO_LENGTH = 160;
 const OWNER_USERNAME = (process.env.OWNER_USERNAME || 'solosinned').toLowerCase();
 const DEVELOPER_USERNAMES = new Set(['solosinned', OWNER_USERNAME]);
-const ACCOUNT_ROLES = new Set(['member', 'moderator', 'admin', 'owner', 'developer']);
-const STAFF_ROLES = new Set(['developer', 'owner', 'admin', 'moderator']);
+// Ranks from highest to lowest. Staff can only act on accounts ranked below them.
+const ROLE_ORDER = {
+    developer: 0, owner: 1, coowner: 2, manager: 3, admin: 4,
+    headmod: 5, seniormod: 6, moderator: 7, trialmod: 8, member: 9
+};
+const ACCOUNT_ROLES = new Set(Object.keys(ROLE_ORDER));
+const STAFF_ROLES = new Set(Object.keys(ROLE_ORDER).filter(role => role !== 'member'));
+// Owner tools (the full account directory) vs. the Staff actions panel.
+const OWNER_TOOL_ROLES = new Set(['developer', 'owner', 'coowner']);
+const STAFF_PANEL_ROLES = new Set(['manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod']);
+// What each rank can do from the Staff actions panel.
+const STAFF_PERMISSIONS = (() => {
+    const trialmod = ['warn', 'mute'];
+    const moderator = [...trialmod, 'unmute'];
+    const seniormod = [...moderator, 'timeout', 'untimeout'];
+    const headmod = [...seniormod, 'ghost', 'unghost'];
+    const manager = [...headmod, 'ban', 'unban', 'role'];
+    return Object.fromEntries(Object.entries({ trialmod, moderator, seniormod, headmod, admin: headmod, manager })
+        .map(([role, actions]) => [role, new Set(actions)]));
+})();
+// Trial mods can only mute for up to an hour.
+const TRIAL_MOD_MAX_MINUTES = 60;
+
+function roleRank(role) {
+    return ROLE_ORDER[role] ?? ROLE_ORDER.member;
+}
+
+// True when `role` is `minimum` or higher.
+function roleAtLeast(role, minimum) {
+    return roleRank(role) <= ROLE_ORDER[minimum];
+}
+
+// Developer accounts are untouchable, owners only answer to developers, and
+// co-owners only to owners and developers.
+function rankProtected(actor, target) {
+    if (target.role === 'developer') return true;
+    if (target.role === 'owner') return actor.role !== 'developer';
+    if (target.role === 'coowner') return !['developer', 'owner'].includes(actor.role);
+    return false;
+}
 // Images, videos and files unlock at this much lifetime XP (staff are exempt).
 const MEDIA_UNLOCK_XP = 1500;
-const ROLE_ORDER = { developer: 0, owner: 1, admin: 2, moderator: 3, member: 4 };
 const MAX_ANNOUNCEMENTS = 100;
 const MAX_ANNOUNCEMENT_TITLE_LENGTH = 100;
 const MAX_ANNOUNCEMENT_BODY_LENGTH = 1000;
@@ -856,7 +893,7 @@ function memberDirectoryProfile(account) {
 }
 
 function compareMembersByRole(a, b) {
-    return (ROLE_ORDER[a.role] ?? 4) - (ROLE_ORDER[b.role] ?? 4)
+    return roleRank(a.role) - roleRank(b.role)
         || a.username.localeCompare(b.username);
 }
 
@@ -1967,9 +2004,10 @@ function touchMessage(state, message) {
 }
 
 function canModerateMessage(state, actor, message) {
-    if (!['developer', 'owner', 'admin'].includes(actor.role)) return false;
+    // Senior mods and up can remove messages from lower ranks.
+    if (!roleAtLeast(actor.role, 'seniormod')) return false;
     const author = state.accounts.get(message.author.toLowerCase());
-    if (author) return (ROLE_ORDER[actor.role] ?? Infinity) < (ROLE_ORDER[author.role] ?? ROLE_ORDER.member);
+    if (author) return roleRank(actor.role) < roleRank(author.role);
     return message.kind !== 'system';
 }
 
@@ -2764,7 +2802,7 @@ async function createChatServer({
         })) return;
 
         // ---- Community features ------------------------------------------
-        const isCommunityManager = ['owner', 'developer'].includes(signedInAccount.role);
+        const isCommunityManager = OWNER_TOOL_ROLES.has(signedInAccount.role);
 
         if (request.method === 'GET' && pathname === '/api/vortex/channel') {
             const bridge = state.vortexBridge;
@@ -3319,7 +3357,7 @@ async function createChatServer({
                     }
                     const account = state.accounts.get(appeal.userId);
                     if (body.decision === 'accepted' && account
-                        && (account.role === 'developer' || (account.role === 'owner' && signedInAccount.role !== 'developer'))) {
+                        && rankProtected(signedInAccount, account)) {
                         sendJson(response, 403, { error: 'Your role cannot unban that account.' });
                         return;
                     }
@@ -3556,11 +3594,11 @@ async function createChatServer({
         const isStaffRoute = pathname.startsWith('/api/staff/');
         if (pathname.startsWith('/api/admin/') || isStaffRoute) {
             if (isStaffRoute
-                ? !['admin', 'moderator'].includes(signedInAccount.role)
-                : !['owner', 'developer'].includes(signedInAccount.role)) {
+                ? !STAFF_PANEL_ROLES.has(signedInAccount.role)
+                : !OWNER_TOOL_ROLES.has(signedInAccount.role)) {
                 sendJson(response, 403, {
                     error: isStaffRoute
-                        ? 'Admin or moderator access is required for staff actions.'
+                        ? 'A staff rank is required for staff actions.'
                         : 'Owner access is required for developer tools.'
                 });
                 return;
@@ -3571,7 +3609,7 @@ async function createChatServer({
                 const accounts = [...state.accounts.values()]
                     .filter(account => !isStaffRoute || (
                         !account.banned
-                        && ROLE_ORDER[account.role] > ROLE_ORDER[signedInAccount.role]
+                        && roleRank(account.role) > roleRank(signedInAccount.role)
                     ))
                     .map(isStaffRoute ? staffAccount : adminAccount)
                     .sort(compareMembersByRole);
@@ -3594,27 +3632,29 @@ async function createChatServer({
                 try {
                     const body = keepUnchangedMedia(await readJson(request));
                     const action = body.action;
-                    if (isStaffRoute && !['admin', 'moderator'].includes(signedInAccount.role)) {
-                        sendJson(response, 403, { error: 'Staff access is required.' });
-                        return;
-                    }
-                    if (isStaffRoute && ROLE_ORDER[target.role] <= ROLE_ORDER[signedInAccount.role]) {
+                    if (roleRank(target.role) <= roleRank(signedInAccount.role) && signedInAccount.role !== 'developer'
+                        && (isStaffRoute || (target.username.toLowerCase() !== session.userId && rankProtected(signedInAccount, target)))) {
                         sendJson(response, 403, { error: 'Staff can only take action on accounts with a lower rank.' });
                         return;
                     }
-                    const staffPermissions = {
-                        moderator: new Set(['warn', 'mute', 'unmute']),
-                        admin: new Set(['warn', 'mute', 'unmute', 'ghost', 'unghost', 'timeout', 'untimeout'])
-                    };
-                    if (isStaffRoute && !staffPermissions[signedInAccount.role].has(action)) {
-                        sendJson(response, 403, { error: 'Your staff role cannot perform that action.' });
+                    if (isStaffRoute && !STAFF_PERMISSIONS[signedInAccount.role]?.has(action)) {
+                        sendJson(response, 403, { error: 'Your staff rank cannot perform that action.' });
+                        return;
+                    }
+                    if (signedInAccount.role === 'trialmod' && action === 'mute' && Number(body.minutes) > TRIAL_MOD_MAX_MINUTES) {
+                        sendJson(response, 403, { error: `Trial mods can mute for up to ${TRIAL_MOD_MAX_MINUTES} minutes.` });
                         return;
                     }
                     const previous = { ...target, warnings: [...target.warnings] };
                     if (action === 'role') {
-                        const cannotChangeTargetRole = target.role === 'developer'
-                            || target.role === 'owner' && signedInAccount.role !== 'developer';
-                        if (!['member', 'moderator', 'admin', 'owner'].includes(body.role) || cannotChangeTargetRole) {
+                        // Ranks can be handed out up to just below your own (owners can
+                        // name other owners; only developers make developers elsewhere).
+                        const actorRank = roleRank(signedInAccount.role);
+                        const canAssign = ACCOUNT_ROLES.has(body.role) && body.role !== 'developer'
+                            && (signedInAccount.role === 'developer'
+                                || signedInAccount.role === 'owner' && body.role !== 'developer'
+                                || roleRank(body.role) > actorRank);
+                        if (!canAssign || rankProtected(signedInAccount, target)) {
                             sendJson(response, 400, { error: 'That account rank cannot be changed by your role.' });
                             return;
                         }
@@ -3675,8 +3715,7 @@ async function createChatServer({
                         target.warnings.push({ reason, by: signedInAccount.username, createdAt: new Date().toISOString() });
                         target.warnings = target.warnings.slice(-50);
                     } else if (action === 'ban' || action === 'unban') {
-                        if (target.role === 'developer'
-                            || target.role === 'owner' && signedInAccount.role !== 'developer') {
+                        if (rankProtected(signedInAccount, target)) {
                             sendJson(response, 400, { error: 'That account cannot be banned by your role.' });
                             return;
                         }
@@ -4708,7 +4747,7 @@ async function createChatServer({
         }
 
         if (pathname === '/api/reports' && request.method === 'GET') {
-            if (!['developer', 'owner', 'admin', 'moderator'].includes(signedInAccount.role)) {
+            if (!STAFF_ROLES.has(signedInAccount.role)) {
                 sendJson(response, 403, { error: 'Staff access is required to review reports.' });
                 return;
             }
@@ -4723,7 +4762,7 @@ async function createChatServer({
 
         const reportMatch = pathname.match(/^\/api\/reports\/(\d+)$/);
         if (request.method === 'PATCH' && reportMatch) {
-            if (!['developer', 'owner', 'admin', 'moderator'].includes(signedInAccount.role)) {
+            if (!STAFF_ROLES.has(signedInAccount.role)) {
                 sendJson(response, 403, { error: 'Staff access is required to review reports.' });
                 return;
             }
@@ -5134,8 +5173,8 @@ async function createChatServer({
                     }
                 } else {
                     const role = state.accounts.get(session.userId)?.role;
-                    if (!['developer', 'owner', 'admin'].includes(role)) {
-                        sendJson(response, 403, { error: 'Only administrators and above can pin messages.' });
+                    if (!roleAtLeast(role, 'headmod')) {
+                        sendJson(response, 403, { error: 'Only head mods and above can pin messages.' });
                         return;
                     }
                     message.pinned = !message.pinned;
