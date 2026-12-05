@@ -298,7 +298,7 @@ test('serves the chat app with security headers and no external chat integration
     assert.match(page, /function refreshReports/);
     assert.match(page, /id="member-rank-filter"/);
     assert.match(page, /row\.dataset\.memberKey = username\.toLowerCase\(\)/);
-    assert.match(page, /top\.append\(name, rank, customRoles\)/);
+    assert.match(page, /top\.append\(name\);[\s\S]{0,300}top\.append\(rank, customRoles\)/);
     assert.match(page, /row\.append\(avatar, main, dot\)/);
     assert.doesNotMatch(page, /nameplate/);
     assert.match(page, /const existingRows = new Map/);

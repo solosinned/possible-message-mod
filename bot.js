@@ -8,6 +8,7 @@ const { createSupabaseClients, SupabaseStore } = require('./supabase-store.js');
 const features = require('./features.js');
 const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
+const fun = require('./orbit-fun.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -834,13 +835,15 @@ function publicProfile(account) {
         },
         progress: features.progressSummary(account),
         createdAt: account.createdAt || null,
-        ...plus.profileFields(account, currentExtras)
+        ...plus.profileFields(account, currentExtras),
+        ...(currentState ? fun.profileFields(currentState, account) : {})
     };
 }
 
 // publicProfile has no state argument; the plus fields only need the role list.
 let currentExtras = null;
 let currentLastfm = null;
+let currentState = null;
 // What members are playing in Orbit's own SoundCloud player: userId -> track.
 const sitePlaying = new Map();
 const SITE_PLAYING_TTL_MS = 150 * 1000;
@@ -888,7 +891,7 @@ function parseMood(value) {
 }
 
 function memberDirectoryProfile(account) {
-    const { music, banner, showcase, kudos, birthday, achievements, invitesCount, ...profile } = publicProfile(account);
+    const { music, banner, showcase, kudos, birthday, achievements, invitesCount, anthem, guestbookCount, ...profile } = publicProfile(account);
     return profile;
 }
 
@@ -1478,6 +1481,8 @@ async function runScheduledWork(state, now = Date.now()) {
                 }
             }
         }
+
+        await fun.tick(state, now);
 
         const qotd = state.extras.settings.qotd;
         const qotdHour = Number.isInteger(qotd.hourUtc) ? qotd.hourUtc : 15;
@@ -2111,6 +2116,23 @@ async function createChatServer({
         saveAccounts: (keys = null) => withAuthLock(state, () => saveAccounts(state, userStorePath, keys))
     };
     plus.attach(state, plusDeps);
+    currentState = state;
+    fun.attach(state, {
+        ...plusDeps,
+        liveSend: plus.liveSend,
+        queueXpGift: plus.queueXpGift,
+        hasUnlimitedXp: plus.hasUnlimitedXp,
+        spendableXp: plus.spendableXp,
+        shopItems: plus.SHOP_ITEMS,
+        ownerToolRoles: OWNER_TOOL_ROLES,
+        isStaff: role => STAFF_ROLES.has(role),
+        validAudiusId,
+        audiusStreamUrl,
+        birthdayMatches,
+        onlineUserIds: current => new Set([...current.sessions.values()]
+            .filter(item => Date.now() - item.lastSeenAt < 45000)
+            .map(item => item.userId))
+    });
     if (importingJson) {
         for (const account of state.accounts.values()) {
             delete account.salt;
@@ -2800,6 +2822,9 @@ async function createChatServer({
         if (await plus.handle({
             request, response, pathname, state, session, sessionId, account: signedInAccount, deps: plusDeps
         })) return;
+        if (await fun.handle({
+            request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps
+        })) return;
 
         // ---- Community features ------------------------------------------
         const isCommunityManager = OWNER_TOOL_ROLES.has(signedInAccount.role);
@@ -2869,9 +2894,14 @@ async function createChatServer({
                 const index = list.findIndex(item => item.username.toLowerCase() === session.userId);
                 return index < 0 ? null : index + 1;
             };
+            const listeners = eligible
+                .map(account => ({ ...entry(account), listenSeconds: fun.weeklyListenSeconds(account, now) }))
+                .filter(item => item.listenSeconds >= 60)
+                .sort((a, b) => b.listenSeconds - a.listenSeconds || a.username.localeCompare(b.username));
             sendJson(response, 200, {
                 weekly: weekly.slice(0, 10),
                 allTime: allTime.slice(0, 10),
+                listeners: listeners.slice(0, 10),
                 me: { ...entry(signedInAccount), weeklyRank: rankOf(weekly), allTimeRank: rankOf(allTime) },
                 week: features.weekKey(now)
             });
@@ -2910,6 +2940,8 @@ async function createChatServer({
         if (request.method === 'POST' && pathname === '/api/me/playing') {
             try {
                 const body = await readJson(request);
+                const previousReport = sitePlaying.get(session.userId);
+                if (previousReport) fun.recordListening(state, signedInAccount, (Date.now() - previousReport.at) / 1000);
                 if (!body.playing) {
                     sitePlaying.delete(session.userId);
                     sendJson(response, 200, { ok: true });
@@ -5550,6 +5582,13 @@ async function createChatServer({
                     }
                 }
                 const progress = features.awardMessageXp(currentAccount, now);
+                // XP events multiply message XP.
+                const multiplier = fun.messageXpMultiplier(state, now);
+                if (progress.gained && multiplier > 1) {
+                    const bonus = features.addXp(currentAccount, progress.gained * (multiplier - 1), now);
+                    progress.gained *= multiplier;
+                    progress.levelUp = bonus.levelUp || progress.levelUp;
+                }
                 features.updateStreak(currentAccount, now);
                 const unlocked = await markMessageCount(state, currentAccount, message);
                 recordStat(state, { kind: 'message', userId: session.userId, channelId: channel.id, now });
@@ -5570,6 +5609,7 @@ async function createChatServer({
                 }
                 if (message.attachment) attachmentIndex(state).set(message.attachment.id, { channelId: channel.id, messageId: message.id });
                 plus.afterChannelMessage(state, currentAccount, message, channel);
+                if (!message.recipientUserId) fun.afterChannelMessage(state, currentAccount);
                 sendJson(response, 201, {
                     message,
                     progress: { gained: progress.gained, levelUp: progress.levelUp },

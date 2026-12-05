@@ -468,7 +468,8 @@
         .staff-actions-open::before { width: 14px; height: 14px; }
         .staff-actions-open:hover { color: var(--fg); background: var(--hover); }
         .staff-guide-open { margin-top: 6px; }
-        .staff-guide-dialog .feature-dialog-content { width: min(860px, calc(100vw - 32px)); }
+        .feature-dialog.staff-guide-dialog { width: min(860px, calc(100% - 32px)); max-width: 860px; }
+        .staff-guide-dialog .staff-guide { padding: 16px 20px 20px; }
         .staff-guide { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 18px; min-height: 0; overflow: auto; }
         .staff-guide-ranks { display: grid; align-content: start; gap: 4px; }
         .staff-guide-ranks button { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--fg-2); background: transparent; text-align: left; font-size: var(--t-sm); font-weight: 600; }
@@ -1602,6 +1603,89 @@
         .daily-burst { animation: daily-pop .5s var(--ease) both; }
         @keyframes daily-pop { 0% { transform: scale(.94); } 55% { transform: scale(1.03); } 100% { transform: none; } }
 
+        /* Events: XP events, quests, giveaways, mystery boxes, update logs */
+        .event-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 20px; border-bottom: 1px solid var(--accent-line); color: var(--fg); background: linear-gradient(90deg, var(--accent-soft), transparent 80%); font-size: var(--t-md); }
+        .event-banner[hidden] { display: none; }
+        .event-banner-part { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+        .event-banner-part strong { font-weight: 600; }
+        .event-banner-part small { color: var(--fg-3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+        .event-banner .fun-progress { width: 120px; }
+        .event-banner button { margin-left: auto; min-height: 26px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: transparent; font-size: var(--t-sm); }
+        .event-banner button:hover { color: var(--fg); background: var(--hover); }
+        .fun-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
+        .fun-card.is-live { border-color: var(--accent-line); box-shadow: inset 0 0 0 1px var(--accent-line); }
+        .fun-card h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--fg); font-size: var(--t-lg); font-weight: 600; }
+        .fun-card h3 .fun-tag { margin-left: auto; padding: 2px 8px; border-radius: 999px; color: var(--accent-text); background: var(--accent-soft); font-size: var(--t-xs); font-weight: 600; }
+        .fun-card p { margin: 0; color: var(--fg-2); font-size: var(--t-md); line-height: 1.5; }
+        .fun-progress { position: relative; height: 8px; overflow: hidden; border-radius: 999px; background: var(--sunken); }
+        .fun-progress span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #8fd08a)); transition: width .4s var(--ease); }
+        .fun-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--fg-3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+        .fun-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .fun-actions button, .fun-form button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised); font-size: var(--t-md); }
+        .fun-actions button.primary, .fun-form button.primary { border-color: transparent; color: var(--accent-fg); background: var(--accent); }
+        .fun-actions button:disabled, .fun-form button:disabled { opacity: .55; cursor: not-allowed; }
+        .fun-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; align-items: end; padding: 10px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
+        .fun-form label { display: grid; gap: 4px; color: var(--fg-3); font-size: var(--t-sm); }
+        .fun-form .wide { grid-column: 1 / -1; }
+        .fun-form input, .fun-form select, .fun-form textarea { min-height: 32px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); font: inherit; font-size: var(--t-md); }
+        .fun-form textarea { min-height: 90px; resize: vertical; }
+        .fun-form-title { grid-column: 1 / -1; margin: 0; color: var(--fg-2); font-size: var(--t-sm); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+        .giveaway-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+        .giveaway-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); }
+        .giveaway-row .giveaway-main { display: grid; gap: 2px; min-width: 0; flex: 1; }
+        .giveaway-row strong { color: var(--fg); font-weight: 600; }
+        .giveaway-row small { color: var(--fg-3); font-size: var(--t-sm); }
+        .giveaway-row.is-ended { opacity: .75; }
+        .mystery-box-card { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+        .mystery-box { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 14px; background: linear-gradient(135deg, #8b6cf0, #e7a65a); font-size: 32px; box-shadow: 0 6px 20px color-mix(in srgb, #8b6cf0 35%, transparent); }
+        .mystery-box.is-opening { animation: box-shake .7s ease-in-out; }
+        @keyframes box-shake { 0%, 100% { transform: none; } 20% { transform: rotate(-8deg) scale(1.05); } 40% { transform: rotate(8deg) scale(1.08); } 60% { transform: rotate(-6deg) scale(1.1); } 80% { transform: rotate(4deg) scale(1.04); } }
+        .mystery-result { padding: 10px 12px; border-radius: var(--r-md); color: var(--fg); background: var(--accent-soft); font-weight: 600; animation: daily-pop .5s var(--ease) both; }
+        .feature-dialog.update-log-dialog { width: min(520px, calc(100% - 32px)); }
+        .update-log-body { display: grid; gap: 12px; padding: 16px 20px 20px; }
+        .update-log-body ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+        .update-log-body li { display: flex; gap: 10px; color: var(--fg-2); font-size: var(--t-md); line-height: 1.45; }
+        .update-log-body li::before { content: '✦'; color: var(--accent); }
+        .update-log-body footer { display: flex; justify-content: flex-end; }
+        .update-log-body footer button { min-height: 34px; padding: 0 18px; border: 0; border-radius: var(--r-sm); color: var(--accent-fg); background: var(--accent); font-weight: 600; }
+        .update-log-date { color: var(--fg-3); font-size: var(--t-sm); }
+        .birthday-cake { margin-left: 2px; font-size: .95em; line-height: 1; }
+        @media (max-width: 640px) { .event-banner { padding: 7px 12px; } .event-banner .fun-progress { width: 80px; } }
+
+        /* Listening parties, anthems, guestbook */
+        .party-panel { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
+        .party-panel[hidden] { display: none; }
+        .party-panel.is-joined { border-color: var(--accent-line); box-shadow: inset 0 0 0 1px var(--accent-line); }
+        .party-panel h3 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--fg); font-size: var(--t-md); font-weight: 600; }
+        .party-panel p { margin: 0; color: var(--fg-3); font-size: var(--t-sm); line-height: 1.45; }
+        .party-panel .fun-actions button { min-height: 28px; font-size: var(--t-sm); }
+        .party-queue { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: 160px; overflow-y: auto; }
+        .party-queue li { display: flex; gap: 6px; min-width: 0; padding: 4px 6px; border-radius: var(--r-xs); color: var(--fg-2); font-size: var(--t-sm); }
+        .party-queue li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+        .party-queue li small { color: var(--fg-3); }
+        .music-anthem-row { display: flex; justify-content: flex-end; }
+        .music-anthem-row button { min-height: 26px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: transparent; font-size: var(--t-sm); }
+        .music-anthem-row button:hover { color: var(--fg); background: var(--hover); }
+        .profile-anthem { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); }
+        .profile-anthem img { width: 40px; height: 40px; border-radius: var(--r-sm); object-fit: cover; background: var(--raised); }
+        .profile-anthem-text { display: grid; min-width: 0; flex: 1; }
+        .profile-anthem-text strong { overflow: hidden; color: var(--fg); font-size: var(--t-md); text-overflow: ellipsis; white-space: nowrap; }
+        .profile-anthem-text span { overflow: hidden; color: var(--fg-3); font-size: var(--t-sm); text-overflow: ellipsis; white-space: nowrap; }
+        .profile-anthem button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; color: var(--accent-fg); background: var(--accent); font-size: 14px; }
+        .profile-guestbook { display: grid; gap: 8px; margin-top: 16px; }
+        .profile-guestbook-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 220px; overflow-y: auto; }
+        .profile-guestbook-list li { display: grid; gap: 2px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--sunken); }
+        .profile-guestbook-list li header { display: flex; align-items: center; gap: 8px; color: var(--fg-3); font-size: var(--t-xs); }
+        .profile-guestbook-list li header strong { color: var(--fg); font-size: var(--t-sm); }
+        .profile-guestbook-list li header button { margin-left: auto; padding: 0 4px; border: 0; color: var(--fg-3); background: transparent; font-size: var(--t-xs); }
+        .profile-guestbook-list li p { margin: 0; color: var(--fg-2); font-size: var(--t-sm); line-height: 1.45; overflow-wrap: anywhere; }
+        .profile-guestbook form { display: flex; gap: 6px; }
+        .profile-guestbook input { flex: 1; min-width: 0; min-height: 32px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); }
+        .profile-guestbook form button { min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-sm); color: var(--accent-fg); background: var(--accent); font-size: var(--t-sm); font-weight: 600; }
+        .tip-presets { display: flex; gap: 6px; flex-wrap: wrap; }
+        .tip-presets button { min-height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: transparent; }
+        .tip-presets button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+
         /* XP shop */
         .shop-balance { display: flex; align-items: baseline; gap: 6px; }
         .shop-balance strong { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -1929,6 +2013,7 @@
                     <button id="channel-join-open" type="button" data-icon="link">Join with invite</button>
                     <button id="onboarding-open" type="button" data-icon="compass">Getting started</button>
                     <button id="leaderboard-open" type="button" data-icon="trophy">Leaderboard</button>
+                    <button id="events-open" type="button" data-icon="zap">Events</button>
                 </div>
                 <button class="staff-actions-open" id="staff-actions-open" type="button" data-icon="shield" hidden>Staff actions</button>
                 <button class="staff-actions-open staff-guide-open" id="staff-guide-open" type="button" data-icon="compass" hidden>Staff guide</button>
@@ -1978,6 +2063,7 @@
                             <div class="music-now-artist" id="music-now-artist"></div>
                         </div>
                     </div>
+                    <div class="music-anthem-row" id="music-anthem-row" hidden><button type="button" id="music-anthem">♫ Set as my profile anthem</button></div>
                     <div class="music-frame" id="music-frame"></div>
                     <div class="music-progress" id="music-progress" hidden>
                         <span id="music-time">0:00</span>
@@ -1990,6 +2076,7 @@
                         <button id="music-next" type="button" aria-label="Next track" title="Next">⏭</button>
                         <button id="music-stop" type="button" aria-label="Stop and remove the player" title="Stop" data-icon="x"></button>
                     </div>
+                    <section class="party-panel" id="party-panel" aria-label="Listening party" hidden></section>
                     <label class="check-row music-share">
                         <input id="music-share" type="checkbox" checked>
                         <span>Show what I’m playing<small>Under your name in the member list and on your profile</small></span>
@@ -2020,6 +2107,7 @@
             </div>
         </aside>
         <section class="chat" aria-label="Chat">
+            <div class="event-banner" id="event-banner" role="status" hidden></div>
             <div class="maintenance-banner" id="maintenance-banner" role="status" hidden>
                 <span data-icon="alert" aria-hidden="true"></span>
                 <span id="maintenance-text"></span>
@@ -2657,6 +2745,7 @@
             <div class="segmented" role="tablist" aria-label="Leaderboard period">
                 <button type="button" role="tab" data-board="weekly" aria-selected="true">This week</button>
                 <button type="button" role="tab" data-board="allTime" aria-selected="false">All time</button>
+                <button type="button" role="tab" data-board="listeners" aria-selected="false">Top listeners</button>
             </div>
             <ol class="leaderboard-list" id="leaderboard-list"></ol>
             <footer class="leaderboard-me" id="leaderboard-me"></footer>
@@ -2766,6 +2855,39 @@
                 <button class="feature-dialog-close" data-close-dialog="daily-dialog" type="button">Close</button>
             </header>
             <div class="plus-body" id="daily-body"></div>
+        </div>
+    </dialog>
+    <dialog class="announcement-dialog" id="tip-dialog" aria-labelledby="tip-title">
+        <form class="announcement-form" id="tip-form">
+            <h2 id="tip-title">Tip XP</h2>
+            <p id="tip-hint">Send some of your XP. They get a pop-up to claim it.</p>
+            <div class="tip-presets" id="tip-presets"></div>
+            <label for="tip-amount">Amount (XP)</label>
+            <input id="tip-amount" type="number" min="5" max="100" value="25" required>
+            <label for="tip-note">Note <span>Optional</span></label>
+            <input id="tip-note" type="text" maxlength="100" placeholder="Thanks for the help!">
+            <div class="announcement-error" id="tip-error" role="alert"></div>
+            <div class="announcement-actions"><button type="button" id="tip-cancel">Cancel</button><button class="primary" type="submit">Send tip</button></div>
+        </form>
+    </dialog>
+    <dialog class="feature-dialog" id="events-dialog" aria-labelledby="events-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="events-title">Events</h2><p>XP boosts, server quests, giveaways and mystery boxes.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="events-dialog" type="button">Close</button>
+            </header>
+            <div class="plus-body" id="events-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog update-log-dialog" id="update-log-dialog" aria-labelledby="update-log-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="update-log-title">What’s new</h2><p class="update-log-date" id="update-log-date"></p></div>
+            </header>
+            <div class="update-log-body">
+                <ul id="update-log-items"></ul>
+                <footer><button type="button" id="update-log-close">Nice!</button></footer>
+            </div>
         </div>
     </dialog>
     <dialog class="feature-dialog" id="shop-dialog" aria-labelledby="shop-title">
@@ -2888,6 +3010,9 @@
         // Sidebar music player state (see loadMusic).
         const SC_ORIGIN = 'https://w.soundcloud.com';
         const SOUNDCLOUD_LINK = /^https:\/\/(?:www\.|m\.|on\.)?soundcloud\.com\/\S+$/i;
+        // Listening party state (see loadParty).
+        const funState = { data: null, timer: null, shownUpdate: null };
+        const partyState = { channelId: null, data: null, fetchedAt: 0, joined: false, syncing: false, timer: null, loadSeq: 0 };
         const music = { frame: null, audio: null, engine: null, url: '', sound: null, playing: false, queue: [], queueIndex: -1, heartbeat: null, stopTimer: null, searchEnabled: null, searchTimer: null, searchSeq: 0 };
         const AUDIUS_STREAM = /^https:\/\/api\.audius\.co\/v1\/tracks\/[A-Za-z0-9]{1,24}\/stream\?app_name=Orbit$/;
         // Pending XP-gift and kudos pop-ups (see showNextReward).
@@ -4314,6 +4439,7 @@
         async function loadChannel() {
             const channelId = appState.channel;
             if (appState.voice.channel && appState.voice.channel !== channelId) void leaveVoice();
+            if (!partyState.joined && !document.getElementById('music-view').hidden) setTimeout(loadParty, 0);
             appState.activeDm = null;
             appState.activeThreadId = null;
             stopTyping();
@@ -4725,7 +4851,13 @@
                 dot.className = offline ? 'online-dot offline-dot' : `online-dot${status === 'online' ? '' : ` ${status}`}`;
                 const main = el('span', 'member-main');
                 const top = el('span', 'member-top');
-                top.append(name, rank, customRoles);
+                top.append(name);
+                if (user.birthdayToday) {
+                    const cake = el('span', 'birthday-cake', '🎂');
+                    cake.title = 'Birthday today!';
+                    top.append(cake);
+                }
+                top.append(rank, customRoles);
                 main.append(top, el('span', 'member-sub'));
                 row.append(avatar, main, dot);
                 return row;
@@ -5214,8 +5346,7 @@
         }
 
         function stopProfileMusic() {
-            const audio = document.querySelector('#profile-dialog audio');
-            if (audio) {
+            for (const audio of document.querySelectorAll('#profile-dialog audio')) {
                 audio.pause();
                 audio.currentTime = 0;
             }
@@ -5267,6 +5398,11 @@
             const name = document.createElement('div');
             name.className = 'profile-card-name';
             name.textContent = profile.nickname || profile.username || requestedUsername;
+            if (profile.birthdayToday) {
+                const cake = el('span', 'birthday-cake', ' 🎂');
+                cake.title = 'Birthday today!';
+                name.append(cake);
+            }
             if (profile.nickname) name.append(el('span', 'profile-card-username', `@${profile.username}`));
             const rankIcon = document.createElement('span');
             setRankIcon(rankIcon, normalizedMemberRole(profile), 'profile-rank', true);
@@ -8449,11 +8585,17 @@
                 const head = el('div', 'profile-kudos-head');
                 head.append(el('span', 'profile-section-label', 'Kudos'));
                 if (!ownProfile) {
+                    const buttons = el('div', 'fun-actions');
                     const give = el('button', 'btn profile-kudos-give', 'Give kudos');
                     give.type = 'button';
                     give.dataset.icon = 'heart';
                     give.addEventListener('click', () => openKudos(profile));
-                    head.append(give);
+                    const tip = el('button', 'btn profile-kudos-give profile-tip', 'Tip XP');
+                    tip.type = 'button';
+                    tip.dataset.icon = 'gift';
+                    tip.addEventListener('click', () => openTip(profile));
+                    buttons.append(give, tip);
+                    head.append(buttons);
                 }
                 kudos.append(head);
                 if (recent.length) {
@@ -8470,9 +8612,160 @@
                 }
                 fragment.append(kudos);
             }
+            if (profile.anthem) fragment.append(renderAnthem(profile));
+            fragment.append(renderGuestbook(profile, ownProfile));
             appendPlusProfile(fragment, profile);
             return fragment;
         }
+
+        // Profile anthem: a song that plays (quietly) when someone opens the profile.
+        function renderAnthem(profile) {
+            const anthem = profile.anthem;
+            const wrap = el('section', 'profile-anthem');
+            wrap.setAttribute('aria-label', 'Profile anthem');
+            const art = el('img');
+            art.alt = '';
+            art.referrerPolicy = 'no-referrer';
+            if (anthem.artwork) art.src = anthem.artwork;
+            else art.hidden = true;
+            art.addEventListener('error', () => { art.hidden = true; });
+            const text = el('div', 'profile-anthem-text');
+            text.append(el('span', '', 'Profile anthem'), el('strong', '', anthem.title), el('span', '', anthem.artist || ''));
+            const audio = new Audio();
+            audio.preload = 'none';
+            audio.volume = 0.35;
+            const toggle = el('button', '', '▶');
+            toggle.type = 'button';
+            toggle.setAttribute('aria-label', `Play ${anthem.title}`);
+            const setPlaying = playing => {
+                toggle.textContent = playing ? '❚❚' : '▶';
+                toggle.setAttribute('aria-label', `${playing ? 'Pause' : 'Play'} ${anthem.title}`);
+            };
+            audio.addEventListener('play', () => setPlaying(true));
+            audio.addEventListener('pause', () => setPlaying(false));
+            toggle.addEventListener('click', () => {
+                if (!audio.src) audio.src = anthem.stream;
+                if (audio.paused) audio.play().catch(() => showToast('Couldn’t play the anthem.'));
+                else audio.pause();
+            });
+            wrap.append(art, text, toggle, audio);
+            // Auto-play unless the viewer's own music is on (browsers may still block it).
+            if (AUDIUS_STREAM.test(anthem.stream || '') && !music.playing && localStorage.getItem('orbit-anthems') !== 'off') {
+                setTimeout(() => {
+                    if (!wrap.isConnected) return;
+                    audio.src = anthem.stream;
+                    audio.play().catch(() => {});
+                }, 400);
+            }
+            return wrap;
+        }
+
+        function renderGuestbook(profile, ownProfile) {
+            const section = el('section', 'profile-guestbook');
+            const head = el('div', 'profile-kudos-head');
+            head.append(el('span', 'profile-section-label', `Guestbook${profile.guestbookCount ? ` · ${profile.guestbookCount}` : ''}`));
+            section.append(head);
+            const list = el('ul', 'profile-guestbook-list');
+            const fill = entries => {
+                list.replaceChildren();
+                if (!entries.length) list.append(el('li', 'profile-muted', ownProfile ? 'Nobody has signed your guestbook yet.' : 'Be the first to sign!'));
+                for (const entry of entries) {
+                    const item = el('li');
+                    const top = el('header');
+                    const who = el('strong', '', displayName(entry.from));
+                    top.append(who, el('span', '', formatDate(entry.at)));
+                    if (entry.canDelete) {
+                        const remove = el('button', '', 'Remove');
+                        remove.type = 'button';
+                        remove.addEventListener('click', async () => {
+                            try {
+                                const result = await request(`/api/fun/guestbook/${encodeURIComponent(profile.username)}/${entry.id}`, { method: 'DELETE' });
+                                fill(result.entries);
+                            } catch (error) { showToast(error.message); }
+                        });
+                        top.append(remove);
+                    }
+                    item.append(top, el('p', '', entry.text));
+                    list.append(item);
+                }
+            };
+            list.append(el('li', 'profile-muted', 'Loading…'));
+            section.append(list);
+            request(`/api/fun/guestbook/${encodeURIComponent(profile.username)}`).then(result => fill(result.entries)).catch(() => list.replaceChildren());
+            if (!ownProfile) {
+                const form = el('form');
+                const input = el('input');
+                input.maxLength = 200;
+                input.placeholder = `Sign ${displayName(profile.username)}’s guestbook`;
+                input.setAttribute('aria-label', 'Guestbook message');
+                const send = el('button', '', 'Sign');
+                send.type = 'submit';
+                form.append(input, send);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    if (!input.value.trim()) return;
+                    send.disabled = true;
+                    try {
+                        const result = await request(`/api/fun/guestbook/${encodeURIComponent(profile.username)}`, { method: 'POST', body: JSON.stringify({ text: input.value }) });
+                        input.value = '';
+                        fill(result.entries);
+                        showToast('Signed!');
+                    } catch (error) { showToast(error.message); } finally { send.disabled = false; }
+                });
+                section.append(form);
+            }
+            return section;
+        }
+
+        // XP tips: members send some of their own XP; it arrives as a claimable gift.
+        let tipTarget = null;
+        function openTip(profile) {
+            tipTarget = profile.username;
+            const tips = funState.data?.tips || { sentToday: 0, dailyLimit: 200, min: 5, max: 100 };
+            const left = Math.max(0, tips.dailyLimit - tips.sentToday);
+            document.getElementById('tip-title').textContent = `Tip XP to ${displayName(profile.username)}`;
+            document.getElementById('tip-hint').textContent = `Send ${tips.min}–${tips.max} XP from your balance. You can tip ${left} more XP today.`;
+            const amount = document.getElementById('tip-amount');
+            amount.min = String(tips.min);
+            amount.max = String(Math.max(tips.min, Math.min(tips.max, left)));
+            amount.value = String(Math.min(25, Math.max(tips.min, left)));
+            const presets = document.getElementById('tip-presets');
+            presets.replaceChildren(...[10, 25, 50, 100].map(value => {
+                const button = el('button', '', `${value} XP`);
+                button.type = 'button';
+                button.setAttribute('aria-pressed', String(Number(amount.value) === value));
+                button.disabled = value > left;
+                button.addEventListener('click', () => {
+                    amount.value = String(value);
+                    presets.querySelectorAll('button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+                });
+                return button;
+            }));
+            document.getElementById('tip-note').value = '';
+            document.getElementById('tip-error').textContent = '';
+            document.getElementById('tip-dialog').showModal();
+        }
+        document.getElementById('tip-cancel').addEventListener('click', () => document.getElementById('tip-dialog').close());
+        document.getElementById('tip-form').addEventListener('submit', async event => {
+            event.preventDefault();
+            const submit = event.currentTarget.querySelector('button[type="submit"]');
+            submit.disabled = true;
+            try {
+                const result = await request('/api/fun/tip', { method: 'POST', body: JSON.stringify({
+                    username: tipTarget,
+                    amount: Number(document.getElementById('tip-amount').value),
+                    note: document.getElementById('tip-note').value
+                }) });
+                plusState.balance = result.balance;
+                if (funState.data) funState.data.tips.sentToday = result.sentToday;
+                document.getElementById('tip-dialog').close();
+                showToast(`Sent ${document.getElementById('tip-amount').value} XP to ${displayName(tipTarget)}.`);
+            } catch (error) {
+                document.getElementById('tip-error').textContent = error.message;
+            } finally {
+                submit.disabled = false;
+            }
+        });
 
         let kudosTarget = null;
         function openKudos(profile) {
@@ -8680,8 +8973,13 @@
             list.replaceChildren();
             const entries = leaderboardData?.[leaderboardPeriod] || [];
             document.querySelectorAll('[data-board]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.board === leaderboardPeriod)));
+            const listening = leaderboardPeriod === 'listeners';
+            document.getElementById('leaderboard-subtitle').textContent = listening
+                ? 'Time spent listening in Orbit’s music player this week (with “Show what I’m playing” on).'
+                : 'Earn XP by chatting. One message a minute counts.';
             if (!entries.length) {
-                list.append(el('li', 'leaderboard-empty', leaderboardPeriod === 'weekly' ? 'No XP earned this week yet. Say hi in a channel to get on the board.' : 'No XP earned yet.'));
+                list.append(el('li', 'leaderboard-empty', listening ? 'Nobody has listened this week yet. Open the music player and press play.'
+                    : leaderboardPeriod === 'weekly' ? 'No XP earned this week yet. Say hi in a channel to get on the board.' : 'No XP earned yet.'));
             }
             entries.forEach((entry, index) => {
                 const item = el('li', `leaderboard-row${entry.username.toLowerCase() === appState.user?.name.toLowerCase() ? ' is-me' : ''}`);
@@ -8692,7 +8990,12 @@
                 const name = el('span', 'leaderboard-name');
                 name.append(el('strong', '', entry.nickname || entry.username));
                 name.append(el('span', '', `Level ${entry.level}${entry.streak ? ` · 🔥 ${entry.streak}` : ''}`));
-                item.append(name, el('span', 'leaderboard-xp', `${(leaderboardPeriod === 'weekly' ? entry.weeklyXp : entry.xp).toLocaleString()} XP`));
+                const formatListen = seconds => {
+                    const minutes = Math.floor(seconds / 60);
+                    return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
+                };
+                item.append(name, el('span', 'leaderboard-xp', listening ? `🎧 ${formatListen(entry.listenSeconds)}`
+                    : `${(leaderboardPeriod === 'weekly' ? entry.weeklyXp : entry.xp).toLocaleString()} XP`));
                 makeProfileTrigger(item, entry.username);
                 item.addEventListener('click', () => openProfile(entry.username));
                 item.addEventListener('keydown', event => {
@@ -8702,7 +9005,10 @@
             });
             const me = leaderboardData?.me;
             const footer = document.getElementById('leaderboard-me');
-            if (me) {
+            if (me && listening) {
+                const index = entries.findIndex(entry => entry.username.toLowerCase() === appState.user?.name.toLowerCase());
+                footer.textContent = index >= 0 ? `You’re #${index + 1} this week.` : 'Play music to get on the board.';
+            } else if (me) {
                 const rank = leaderboardPeriod === 'weekly' ? me.weeklyRank : me.allTimeRank;
                 footer.textContent = `You: Level ${me.level} · ${(leaderboardPeriod === 'weekly' ? me.weeklyXp : me.xp).toLocaleString()} XP${rank ? ` · #${rank}` : ''}${me.streak ? ` · 🔥 ${me.streak}-day streak` : ''}`;
             }
@@ -9639,6 +9945,44 @@
                     analytics.days.map(day => [day.day, day.messages, day.dms, day.activeUsers, day.signups])));
                 grid.append(messagesCard);
 
+                // Online members over the last day, sampled every 15 minutes.
+                const onlineCard = el('section', 'analytics-card wide');
+                onlineCard.append(el('h4', '', 'Members online, last 24 hours'), el('p', 'analytics-note', 'Checked every 15 minutes'));
+                try {
+                    const { samples } = await request('/api/fun/online-history');
+                    const dayAgo = Date.now() - 24 * 3600000;
+                    const recent = samples.filter(([time]) => time >= dayAgo);
+                    if (recent.length < 2) {
+                        onlineCard.append(el('p', 'analytics-note', 'Not enough data yet. Check back in an hour.'));
+                    } else {
+                        const timeLabel = time => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(time));
+                        const step = Math.ceil(recent.length / 6);
+                        onlineCard.append(barChart({
+                            values: recent.map(([, count]) => count),
+                            labels: recent.map(([time], index) => index % step === 0 ? timeLabel(time) : ''),
+                            tooltips: recent.map(([time, count]) => `${timeLabel(time)}: ${count} online`),
+                            label: 'Members online over the last 24 hours',
+                            height: 110
+                        }));
+                        const peak = recent.reduce((best, sample) => sample[1] > best[1] ? sample : best, recent[0]);
+                        onlineCard.append(el('p', 'analytics-note', `Peak: ${peak[1]} online at ${timeLabel(peak[0])}`));
+                    }
+                } catch {
+                    onlineCard.append(el('p', 'analytics-note', 'Online history isn’t available.'));
+                }
+                grid.append(onlineCard);
+
+                const activeCard = el('section', 'analytics-card wide');
+                activeCard.append(el('h4', '', 'Active members per day'));
+                activeCard.append(barChart({
+                    values: analytics.days.map(day => day.activeUsers),
+                    labels: dayAxis,
+                    tooltips: analytics.days.map(day => `${dayLabelFor(day.day)}: ${day.activeUsers} active · ${day.signups} new`),
+                    label: 'Active members per day',
+                    height: 96
+                }));
+                grid.append(activeCard);
+
                 const hoursCard = el('section', 'analytics-card');
                 const hourOffset = -new Date().getTimezoneOffset() / 60;
                 const localHours = Array.from({ length: 24 }, (_, hour) => analytics.hours[((hour - hourOffset) % 24 + 24) % 24] || 0);
@@ -10030,6 +10374,7 @@
                     emoji: result.emoji || { emoji: [], stickers: [] },
                     daily: result.daily,
                     balance: result.balance || 0,
+                    unlimited: Boolean(result.unlimited),
                     totpEnabled: Boolean(result.totpEnabled),
                     pushEnabled: Boolean(result.pushEnabled)
                 });
@@ -10496,6 +10841,8 @@
             if (shop.unlimited) balance.append('You have ', el('strong', '', '∞ XP'), ' to spend. Developers shop for free and stay off the leaderboards.');
             else balance.append('You have ', el('strong', '', `${shop.balance.toLocaleString()} XP`), ' to spend.');
             body.append(balance);
+            plusState.unlimited = shop.unlimited;
+            body.append(el('h3', 'plus-section-title', 'Mystery box'), mysteryBoxCard(() => loadShop()));
             const slots = [['nameEffect', 'Name animations'], ['nameColor', 'Name colors'], ['nameFont', 'Name fonts'], ['ring', 'Avatar rings']];
             for (const [slot, label] of slots) {
                 body.append(el('h3', 'plus-section-title', label));
@@ -10543,6 +10890,365 @@
         }
 
         document.getElementById('shop-open').addEventListener('click', () => openPlusDialog('shop-dialog', loadShop));
+
+        // ---- Events: XP events, quests, giveaways, mystery boxes, update logs --------------
+
+
+        async function loadFun() {
+            if (!appState.user) return;
+            try {
+                funState.data = await request('/api/fun');
+                funState.data.clockOffset = funState.data.now - Date.now();
+                renderEventBanner();
+                if (document.getElementById('events-dialog').open) renderEvents();
+                maybeShowUpdateLog();
+                if (typeof renderPartyPanel === 'function') renderPartyPanel();
+            } catch (error) {
+                if (!/Please sign in/.test(error.message)) console.warn(`Could not load events: ${error.message}`);
+            }
+        }
+
+        function funTimeLeft(iso) {
+            const until = Date.parse(iso) - (funState.data?.clockOffset || 0);
+            return until > Date.now() ? formatRemaining(until) : 'ending…';
+        }
+
+        function funProgress(value, goal) {
+            const bar = el('div', 'fun-progress');
+            bar.setAttribute('role', 'progressbar');
+            bar.setAttribute('aria-valuemin', '0');
+            bar.setAttribute('aria-valuemax', String(goal));
+            bar.setAttribute('aria-valuenow', String(Math.min(value, goal)));
+            const fill = el('span');
+            fill.style.width = `${Math.min(100, value / Math.max(1, goal) * 100)}%`;
+            bar.append(fill);
+            return bar;
+        }
+
+        function renderEventBanner() {
+            const banner = document.getElementById('event-banner');
+            const data = funState.data;
+            const parts = [];
+            if (data?.xpEvent) {
+                const part = el('span', 'event-banner-part');
+                part.append(el('span', '', '⚡'), el('strong', '', /^(Double|Triple) XP$/.test(data.xpEvent.title) ? data.xpEvent.title : `${data.xpEvent.title} · ${data.xpEvent.multiplier}× XP`), el('small', '', funTimeLeft(data.xpEvent.endsAt)));
+                parts.push(part);
+            }
+            if (data?.quest?.status === 'active') {
+                const part = el('span', 'event-banner-part');
+                part.append(el('span', '', '🗺️'), el('strong', '', data.quest.title), funProgress(data.quest.progress, data.quest.goal),
+                    el('small', '', `${data.quest.progress.toLocaleString()} / ${data.quest.goal.toLocaleString()}`));
+                parts.push(part);
+            }
+            const open = (data?.giveaways || []).filter(item => item.status === 'open');
+            if (open.length) {
+                const part = el('span', 'event-banner-part');
+                part.append(el('span', '', '🎁'), el('strong', '', open.length === 1 ? `Giveaway: ${open[0].title}` : `${open.length} giveaways`));
+                parts.push(part);
+            }
+            banner.hidden = !parts.length;
+            if (!parts.length) return banner.replaceChildren();
+            const button = el('button', '', 'View');
+            button.type = 'button';
+            button.addEventListener('click', openEvents);
+            banner.replaceChildren(...parts, button);
+        }
+
+        function openEvents() {
+            openPlusDialog('events-dialog', async () => {
+                if (!funState.data) document.getElementById('events-body').replaceChildren(el('p', 'plus-empty', 'Loading…'));
+                await loadFun();
+                renderEvents();
+            });
+        }
+
+        function funField(label, input, wide = false) {
+            const wrap = el('label', wide ? 'wide' : '');
+            wrap.append(label, input);
+            return wrap;
+        }
+
+        function funInput(type, attributes = {}) {
+            const input = el(type === 'textarea' ? 'textarea' : type === 'select' ? 'select' : 'input');
+            if (type !== 'textarea' && type !== 'select') input.type = type;
+            for (const [key, value] of Object.entries(attributes)) {
+                if (key === 'options') value.forEach(([optionValue, text]) => input.append(new Option(text, optionValue)));
+                else input.setAttribute(key, value);
+            }
+            return input;
+        }
+
+        function renderEvents() {
+            const body = document.getElementById('events-body');
+            const data = funState.data;
+            if (!data) return;
+            const ownerTools = OWNER_TOOL_ROLES.includes(appState.profile?.role);
+            const developer = appState.profile?.role === 'developer';
+            body.replaceChildren();
+
+            // XP event
+            const xpCard = el('section', `fun-card${data.xpEvent ? ' is-live' : ''}`);
+            const xpTitle = el('h3', '', '⚡ XP event');
+            if (data.xpEvent) xpTitle.append(el('span', 'fun-tag', 'Live'));
+            xpCard.append(xpTitle);
+            if (data.xpEvent) {
+                xpCard.append(el('p', '', `${data.xpEvent.title}: messages earn ${data.xpEvent.multiplier}× XP.`), el('div', 'fun-meta', funTimeLeft(data.xpEvent.endsAt)));
+                if (ownerTools) {
+                    const actions = el('div', 'fun-actions');
+                    actions.append(plusButton('End event', async () => {
+                        await request('/api/fun/xp-event', { method: 'DELETE' });
+                        await loadFun();
+                    }));
+                    xpCard.append(actions);
+                }
+            } else {
+                xpCard.append(el('p', '', 'No XP boost right now. Keep an eye out for double and triple XP events.'));
+            }
+            if (ownerTools && !data.xpEvent) {
+                const form = el('form', 'fun-form');
+                const multiplier = funInput('select', { options: [['2', 'Double XP (2×)'], ['3', 'Triple XP (3×)']] });
+                const duration = funInput('select', { options: [['30', '30 minutes'], ['60', '1 hour'], ['120', '2 hours'], ['360', '6 hours'], ['1440', '1 day'], ['4320', '3 days']] });
+                duration.value = '60';
+                const title = funInput('text', { maxlength: '60', placeholder: 'Weekend boost (optional)' });
+                const start = el('button', 'primary', 'Start event');
+                start.type = 'submit';
+                form.append(el('p', 'fun-form-title', 'Start an XP event'), funField('Boost', multiplier), funField('How long', duration), funField('Name', title), start);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    start.disabled = true;
+                    try {
+                        await request('/api/fun/xp-event', { method: 'POST', body: JSON.stringify({ multiplier: Number(multiplier.value), minutes: Number(duration.value), title: title.value }) });
+                        showToast('XP event started.');
+                        await loadFun();
+                    } catch (error) { showToast(error.message); } finally { start.disabled = false; }
+                });
+                xpCard.append(form);
+            }
+            body.append(xpCard);
+
+            // Server quest
+            const quest = data.quest;
+            const questCard = el('section', `fun-card${quest?.status === 'active' ? ' is-live' : ''}`);
+            const questTitle = el('h3', '', '🗺️ Server quest');
+            if (quest) questTitle.append(el('span', 'fun-tag', quest.status === 'active' ? 'Active' : quest.status === 'complete' ? 'Complete' : 'Ended'));
+            questCard.append(questTitle);
+            if (quest) {
+                questCard.append(el('p', '', `${quest.title}: send ${quest.goal.toLocaleString()} messages together. Everyone who helps gets ${quest.reward} XP.`));
+                questCard.append(funProgress(quest.progress, quest.goal));
+                const meta = el('div', 'fun-meta');
+                meta.append(el('span', '', `${Math.min(quest.progress, quest.goal).toLocaleString()} / ${quest.goal.toLocaleString()} messages`),
+                    el('span', '', `${quest.contributorCount} helping`), el('span', '', `You: ${quest.mine}`));
+                if (quest.status === 'active') meta.append(el('span', '', funTimeLeft(quest.endsAt)));
+                questCard.append(meta);
+                if (ownerTools && quest.status === 'active') {
+                    const actions = el('div', 'fun-actions');
+                    actions.append(plusButton('End quest', async () => {
+                        if (!confirm('End this quest without rewards?')) return;
+                        await request('/api/fun/quest', { method: 'DELETE' });
+                        await loadFun();
+                    }));
+                    questCard.append(actions);
+                }
+            } else {
+                questCard.append(el('p', '', 'No quest running. Quests are server-wide goals that reward everyone who chips in.'));
+            }
+            if (ownerTools && quest?.status !== 'active') {
+                const form = el('form', 'fun-form');
+                const title = funInput('text', { maxlength: '80', required: '', placeholder: 'Chat marathon' });
+                const goal = funInput('number', { min: '10', max: '100000', value: '500', required: '' });
+                const reward = funInput('number', { min: '10', max: '5000', value: '100', required: '' });
+                const hours = funInput('select', { options: [['6', '6 hours'], ['24', '1 day'], ['72', '3 days'], ['168', '1 week']] });
+                hours.value = '24';
+                const start = el('button', 'primary', 'Start quest');
+                start.type = 'submit';
+                form.append(el('p', 'fun-form-title', 'Start a quest'), funField('Name', title, true), funField('Message goal', goal), funField('XP reward each', reward), funField('Time limit', hours), start);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    start.disabled = true;
+                    try {
+                        await request('/api/fun/quest', { method: 'POST', body: JSON.stringify({ title: title.value, goal: Number(goal.value), reward: Number(reward.value), hours: Number(hours.value) }) });
+                        showToast('Quest started.');
+                        await loadFun();
+                    } catch (error) { showToast(error.message); } finally { start.disabled = false; }
+                });
+                questCard.append(form);
+            }
+            body.append(questCard);
+
+            // Giveaways
+            const giveCard = el('section', `fun-card${data.giveaways.some(item => item.status === 'open') ? ' is-live' : ''}`);
+            giveCard.append(el('h3', '', '🎁 Giveaways'));
+            const list = el('ul', 'giveaway-list');
+            if (!data.giveaways.length) list.append(el('li', 'plus-empty', 'No giveaways yet.'));
+            for (const giveaway of data.giveaways) {
+                const open = giveaway.status === 'open';
+                const row = el('li', `giveaway-row${open ? '' : ' is-ended'}`);
+                const main = el('div', 'giveaway-main');
+                main.append(el('strong', '', giveaway.title),
+                    el('small', '', open
+                        ? `${giveaway.prize.toLocaleString()} XP · ${giveaway.winners} winner${giveaway.winners === 1 ? '' : 's'} · ${giveaway.entrantCount} entered · ${funTimeLeft(giveaway.endsAt)}`
+                        : giveaway.winnerNames.length ? `Won by ${giveaway.winnerNames.join(', ')} · ${giveaway.prize.toLocaleString()} XP each` : 'Ended with no entries'));
+                row.append(main);
+                if (open) {
+                    row.append(plusButton(giveaway.entered ? 'Leave' : 'Enter', async () => {
+                        const result = await request(`/api/fun/giveaways/${giveaway.id}/enter`, { method: 'POST', body: '{}' });
+                        Object.assign(giveaway, result.giveaway);
+                        showToast(giveaway.entered ? 'You’re in! Good luck.' : 'You left the giveaway.');
+                        renderEvents();
+                    }, giveaway.entered ? '' : 'primary'));
+                    if (ownerTools) {
+                        row.append(plusButton('Draw now', async () => {
+                            await request(`/api/fun/giveaways/${giveaway.id}/end`, { method: 'POST', body: '{}' });
+                            await loadFun();
+                        }));
+                    }
+                } else if (ownerTools) {
+                    row.append(plusButton('Remove', async () => {
+                        await request(`/api/fun/giveaways/${giveaway.id}`, { method: 'DELETE' });
+                        await loadFun();
+                    }));
+                }
+                list.append(row);
+            }
+            giveCard.append(list);
+            if (ownerTools) {
+                const form = el('form', 'fun-form');
+                const title = funInput('text', { maxlength: '80', required: '', placeholder: '1,000 XP giveaway' });
+                const prize = funInput('number', { min: '1', max: '10000', value: '250', required: '' });
+                const winners = funInput('number', { min: '1', max: '10', value: '1', required: '' });
+                const minutes = funInput('select', { options: [['10', '10 minutes'], ['30', '30 minutes'], ['60', '1 hour'], ['360', '6 hours'], ['1440', '1 day'], ['4320', '3 days']] });
+                minutes.value = '60';
+                const channel = funInput('select', { options: Object.entries(channelDetails).filter(([id]) => id !== 'vortex-global').map(([id, item]) => [id, `#${item.name}`]) });
+                channel.value = appState.activeDm || !channelDetails[appState.channel] || appState.channel === 'vortex-global' ? 'general' : appState.channel;
+                const start = el('button', 'primary', 'Start giveaway');
+                start.type = 'submit';
+                form.append(el('p', 'fun-form-title', 'New giveaway'), funField('Name', title, true), funField('XP prize each', prize), funField('Winners', winners), funField('Ends in', minutes), funField('Announce in', channel), start);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    start.disabled = true;
+                    try {
+                        await request('/api/fun/giveaways', { method: 'POST', body: JSON.stringify({ title: title.value, prize: Number(prize.value), winners: Number(winners.value), minutes: Number(minutes.value), channel: channel.value }) });
+                        showToast('Giveaway started.');
+                        await loadFun();
+                    } catch (error) { showToast(error.message); } finally { start.disabled = false; }
+                });
+                giveCard.append(form);
+            }
+            body.append(giveCard);
+
+            body.append(mysteryBoxCard(() => renderEvents()));
+
+            // Update log + gifts (developers)
+            if (developer) {
+                const devCard = el('section', 'fun-card');
+                devCard.append(el('h3', '', '🛠️ Developer'));
+                const logForm = el('form', 'fun-form');
+                const logTitle = funInput('text', { maxlength: '80', required: '', placeholder: 'December update' });
+                const logItems = funInput('textarea', { required: '', placeholder: 'One change per line\nNew staff ranks\nGiveaways and quests' });
+                const post = el('button', 'primary', 'Post update log');
+                post.type = 'submit';
+                logForm.append(el('p', 'fun-form-title', 'Update log (pops up once for everyone)'), funField('Title', logTitle, true), funField('Changes', logItems, true), post);
+                logForm.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    post.disabled = true;
+                    try {
+                        await request('/api/fun/update-log', { method: 'POST', body: JSON.stringify({ title: logTitle.value, items: logItems.value }) });
+                        showToast('Update log posted. Everyone sees it once.');
+                        logForm.reset();
+                        await loadFun();
+                    } catch (error) { showToast(error.message); } finally { post.disabled = false; }
+                });
+                if (data.latestUpdateLog) {
+                    devCard.append(el('p', '', `Latest: ${data.latestUpdateLog.title} (${formatDate(data.latestUpdateLog.at)})`));
+                }
+                const giftForm = el('form', 'fun-form');
+                const amount = funInput('number', { min: '1', max: '5000', value: '50', required: '' });
+                const note = funInput('text', { maxlength: '120', placeholder: 'Thanks for hanging out!' });
+                const gift = el('button', 'primary', 'Gift everyone online');
+                gift.type = 'submit';
+                giftForm.append(el('p', 'fun-form-title', 'Gift XP to everyone online'), funField('XP each', amount), funField('Note', note), gift);
+                giftForm.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    gift.disabled = true;
+                    try {
+                        const result = await request('/api/fun/gift-online', { method: 'POST', body: JSON.stringify({ amount: Number(amount.value), note: note.value }) });
+                        showToast(result.gifted ? `Sent ${amount.value} XP to ${result.gifted} member${result.gifted === 1 ? '' : 's'} online.` : 'Nobody else is online right now.');
+                    } catch (error) { showToast(error.message); } finally { gift.disabled = false; }
+                });
+                devCard.append(logForm, giftForm);
+                body.append(devCard);
+            }
+        }
+
+        function mysteryBoxCard(onDone) {
+            const box = funState.data?.mysteryBox || { cost: 200, openedToday: 0, dailyLimit: 10 };
+            const card = el('section', 'fun-card mystery-box-card');
+            const art = el('div', 'mystery-box', '🎁');
+            art.setAttribute('aria-hidden', 'true');
+            const main = el('div');
+            main.style.display = 'grid';
+            main.style.gap = '8px';
+            main.append(el('h3', '', 'Mystery box'), el('p', '', `${box.cost} XP for a surprise: up to 600 XP back or a random shop item you don’t own yet.`),
+                el('div', 'fun-meta', `${box.openedToday} / ${box.dailyLimit} opened today`));
+            const result = el('div', 'mystery-result');
+            result.hidden = true;
+            const actions = el('div', 'fun-actions');
+            const button = plusButton(`Open for ${box.cost} XP`, async () => {
+                art.classList.remove('is-opening');
+                void art.offsetWidth;
+                art.classList.add('is-opening');
+                const opened = await request('/api/fun/mystery-box', { method: 'POST', body: '{}' });
+                await new Promise(resolve => setTimeout(resolve, 700));
+                art.textContent = opened.prize.kind === 'item' ? '✨' : opened.prize.jackpot ? '💎' : '⭐';
+                result.textContent = opened.prize.kind === 'item'
+                    ? `You got ${opened.prize.item.name}! Equip it in the XP shop.`
+                    : `${opened.prize.jackpot ? 'Jackpot! ' : ''}+${opened.prize.xp} XP`;
+                result.hidden = false;
+                plusState.balance = opened.balance;
+                if (funState.data) funState.data.mysteryBox.openedToday = opened.openedToday;
+                refreshOwnProfile();
+                setTimeout(() => onDone?.(), 2600);
+            }, 'primary', 'gift');
+            if (!plusState.unlimited && typeof plusState.balance === 'number' && plusState.balance < box.cost) {
+                button.disabled = true;
+                button.title = `You need ${box.cost - plusState.balance} more XP.`;
+            }
+            if (box.openedToday >= box.dailyLimit) {
+                button.disabled = true;
+                button.title = 'Come back tomorrow for more boxes.';
+            }
+            actions.append(button);
+            main.append(actions, result);
+            card.append(art, main);
+            return card;
+        }
+
+        function maybeShowUpdateLog() {
+            const log = funState.data?.updateLog;
+            const dialog = document.getElementById('update-log-dialog');
+            if (!log || funState.shownUpdate === log.id || dialog.open || document.querySelector('dialog[open]')) return;
+            funState.shownUpdate = log.id;
+            document.getElementById('update-log-title').textContent = log.title;
+            document.getElementById('update-log-date').textContent = `Update · ${formatDate(log.at, 'long')}`;
+            document.getElementById('update-log-items').replaceChildren(...log.items.map(item => el('li', '', item)));
+            dialog.dataset.logId = log.id;
+            dialog.showModal();
+        }
+        document.getElementById('update-log-close').addEventListener('click', () => {
+            const dialog = document.getElementById('update-log-dialog');
+            dialog.close();
+        });
+        document.getElementById('update-log-dialog').addEventListener('close', () => {
+            const id = document.getElementById('update-log-dialog').dataset.logId;
+            if (id) request('/api/fun/update-log/seen', { method: 'POST', body: JSON.stringify({ id }) }).catch(() => {});
+            if (funState.data) funState.data.updateLog = null;
+        });
+        document.getElementById('events-open').addEventListener('click', openEvents);
+        // Keep countdowns fresh.
+        setInterval(() => {
+            if (!funState.data) return;
+            renderEventBanner();
+        }, 30000);
 
         // ---- Invite friends ----------------------------------------------------------------
 
@@ -11119,6 +11825,7 @@
             if (open) home.removeAttribute('aria-current');
             else home.setAttribute('aria-current', 'true');
             if (open && music.searchEnabled === null) loadMusicStatus();
+            if (open) loadParty();
             if (open && !music.frame) document.getElementById('music-url').focus();
         }
 
@@ -11182,10 +11889,12 @@
                     const text = el('span', 'music-result-text');
                     text.append(el('span', 'music-result-title', result.title), el('span', 'music-result-artist', result.artist || ''));
                     button.append(art, text, el('span', 'music-result-time', formatTrackTime(result.duration)));
+                    if (partyState.joined) button.title = `Add ${result.title} to the party queue`;
                     button.addEventListener('click', () => {
                         showMusicResults([]);
                         document.getElementById('music-url').value = '';
-                        playAudius(result, results, index);
+                        if (partyState.joined) queuePartyTrack(result);
+                        else playAudius(result, results, index);
                     });
                     return button;
                 }));
@@ -11213,7 +11922,200 @@
             document.getElementById('music-progress').hidden = music.engine !== 'audius';
             document.getElementById('music-toggle').dataset.icon = music.playing ? 'pause' : 'play';
             document.getElementById('music-open').classList.toggle('playing', music.playing);
+            document.getElementById('music-anthem-row').hidden = music.engine !== 'audius' || !currentAudiusTrack();
             renderMusicRecent();
+            renderPartyPanel();
+        }
+
+        function currentAudiusTrack() {
+            const track = music.engine === 'audius' ? music.queue[music.queueIndex] : null;
+            return track && track.id === music.sound?.id ? track : null;
+        }
+
+        document.getElementById('music-anthem').addEventListener('click', async () => {
+            const track = currentAudiusTrack();
+            if (!track) return;
+            try {
+                await request('/api/fun/anthem', { method: 'PUT', body: JSON.stringify({ track: { id: track.id, title: track.title, artist: track.artist, duration: Math.round(track.duration || musicAudio().duration || 0), artwork: track.artwork || null } }) });
+                showToast(`${track.title} is now your profile anthem.`);
+            } catch (error) {
+                showToast(error.message);
+            }
+        });
+
+        // ---- Listening parties: everyone in a channel hears the same song at the same time ----
+
+
+        function partyChannelId() {
+            if (partyState.joined) return partyState.channelId;
+            if (appState.activeDm || appState.channel === 'vortex-global') return null;
+            return appState.channel;
+        }
+
+        async function loadParty() {
+            const channelId = partyChannelId();
+            if (!appState.user || !channelId) {
+                partyState.data = null;
+                renderPartyPanel();
+                return;
+            }
+            const seq = ++partyState.loadSeq;
+            try {
+                const result = await request(`/api/fun/party/${encodeURIComponent(channelId)}`);
+                if (seq !== partyState.loadSeq) return;
+                partyState.channelId = channelId;
+                partyState.data = result.party;
+                partyState.fetchedAt = Date.now();
+                if (partyState.joined) {
+                    const me = appState.user.name.toLowerCase();
+                    if (!result.party || !result.party.listeners.some(name => name.toLowerCase() === me)) {
+                        partyState.joined = false;
+                        clearInterval(partyState.timer);
+                        if (!result.party) showToast('The listening party ended.');
+                    } else {
+                        syncParty();
+                    }
+                }
+                renderPartyPanel();
+            } catch {
+                // Try again on the next event or poll.
+            }
+        }
+
+        function partyTrack(track) {
+            return { id: track.id, title: track.title, artist: track.artist, artwork: track.artwork, duration: track.duration, stream: track.stream };
+        }
+
+        function syncParty() {
+            const current = partyState.data?.current;
+            if (!current) {
+                if (music.playing && music.engine === 'audius') musicAudio().pause();
+                return;
+            }
+            const offset = (partyState.data.now - current.startedAt) / 1000 + (Date.now() - partyState.fetchedAt) / 1000;
+            const audio = musicAudio();
+            if (music.sound?.id !== current.id || music.engine !== 'audius') {
+                partyState.syncing = true;
+                try {
+                    playAudius(partyTrack(current));
+                } finally {
+                    partyState.syncing = false;
+                }
+                const seek = () => { if (offset > 1) audio.currentTime = Math.min(offset, current.duration - 1); };
+                if (audio.readyState >= 1) seek();
+                else audio.addEventListener('loadedmetadata', seek, { once: true });
+            } else if (Math.abs(audio.currentTime - offset) > 3 && offset < current.duration) {
+                audio.currentTime = offset;
+            }
+            if (audio.paused) audio.play().catch(() => {});
+        }
+
+        async function partyAction(action, body = {}) {
+            const channelId = partyChannelId();
+            const path = `/api/fun/party/${encodeURIComponent(channelId)}${action ? `/${action}` : ''}`;
+            const result = await request(path, { method: action === 'end' ? 'DELETE' : 'POST', body: JSON.stringify(body) });
+            partyState.channelId = channelId;
+            partyState.data = result.party;
+            partyState.fetchedAt = Date.now();
+            return result;
+        }
+
+        async function joinParty() {
+            try {
+                await partyAction('join');
+                partyState.joined = true;
+                clearInterval(partyState.timer);
+                partyState.timer = setInterval(loadParty, 15000);
+                syncParty();
+                renderPartyPanel();
+            } catch (error) { showToast(error.message); }
+        }
+
+        function leaveParty(quiet = false) {
+            if (!partyState.joined) return;
+            const channelId = partyState.channelId;
+            partyState.joined = false;
+            clearInterval(partyState.timer);
+            request(`/api/fun/party/${encodeURIComponent(channelId)}/leave`, { method: 'POST', body: '{}' }).catch(() => {});
+            if (!quiet) showToast('You left the listening party.');
+            setTimeout(loadParty, 300);
+            renderPartyPanel();
+        }
+
+        async function startParty() {
+            const track = currentAudiusTrack();
+            if (!track) return showToast('Play a song from the search first.');
+            try {
+                await request(`/api/fun/party/${encodeURIComponent(partyChannelId())}`, { method: 'POST', body: JSON.stringify({ track: { id: track.id, title: track.title, artist: track.artist, artwork: track.artwork || null, duration: Math.round(track.duration || musicAudio().duration || 0) } }) });
+                partyState.joined = true;
+                partyState.channelId = partyChannelId();
+                clearInterval(partyState.timer);
+                partyState.timer = setInterval(loadParty, 15000);
+                await loadParty();
+                showToast('Listening party started. Others in this channel can join.');
+            } catch (error) { showToast(error.message); }
+        }
+
+        async function queuePartyTrack(track) {
+            try {
+                await partyAction('queue', { track: { id: track.id, title: track.title, artist: track.artist, artwork: track.artwork || null, duration: Math.round(track.duration || 0) } });
+                showToast(`Queued ${track.title}.`);
+                syncParty();
+                renderPartyPanel();
+            } catch (error) { showToast(error.message); }
+        }
+
+        function onPartyEvent(data) {
+            if (data.channelId !== partyChannelId()) return;
+            clearTimeout(partyState.eventTimer);
+            partyState.eventTimer = setTimeout(loadParty, 250);
+        }
+
+        function renderPartyPanel() {
+            const panel = document.getElementById('party-panel');
+            if (!panel) return;
+            const channelId = partyChannelId();
+            const party = partyState.channelId === channelId ? partyState.data : null;
+            const canStart = Boolean(channelId && currentAudiusTrack());
+            panel.hidden = !channelId || (!party && !canStart);
+            panel.classList.toggle('is-joined', partyState.joined);
+            if (panel.hidden) return panel.replaceChildren();
+            const channelName = channelDetails[channelId]?.name || channelId;
+            const title = el('h3', '', `🎧 Listening party · #${channelName}`);
+            const actions = el('div', 'fun-actions');
+            const parts = [title];
+            if (!party) {
+                parts.push(el('p', '', 'Play this song for everyone in the channel, in sync. Others can join and add songs to the queue.'));
+                actions.append(plusButton('Start a party', startParty, 'primary'));
+            } else {
+                const now = party.current;
+                parts.push(el('p', '', now
+                    ? `${now.title}${now.artist ? ` — ${now.artist}` : ''} · hosted by ${party.host} · ${party.listeners.length} listening`
+                    : `Waiting for the next song · hosted by ${party.host}`));
+                const me = appState.user?.name.toLowerCase();
+                const isHost = party.host.toLowerCase() === me;
+                const staff = isStaffRole(appState.profile?.role);
+                if (partyState.joined) {
+                    if (party.queue.length) {
+                        const queue = el('ol', 'party-queue');
+                        queue.append(...party.queue.map(track => {
+                            const item = el('li');
+                            item.append(el('span', '', track.title), el('small', '', track.addedBy));
+                            return item;
+                        }));
+                        parts.push(el('p', '', 'Up next'), queue);
+                    } else {
+                        parts.push(el('p', '', 'Search above to add songs to the queue.'));
+                    }
+                    if (isHost || staff) actions.append(plusButton('Skip', async () => { await partyAction('skip'); syncParty(); renderPartyPanel(); }));
+                    actions.append(plusButton('Leave', () => leaveParty()));
+                    if (isHost || staff) actions.append(plusButton('End party', async () => { await partyAction('end'); partyState.joined = false; clearInterval(partyState.timer); renderPartyPanel(); }));
+                } else {
+                    actions.append(plusButton('Join party', joinParty, 'primary'));
+                }
+            }
+            parts.push(actions);
+            panel.replaceChildren(...parts);
         }
 
         function renderMusicRecent() {
@@ -11266,6 +12168,10 @@
             });
             audio.addEventListener('ended', () => {
                 if (music.engine !== 'audius') return;
+                if (partyState.joined) {
+                    setTimeout(loadParty, 1800);
+                    return;
+                }
                 if (music.queueIndex >= 0 && music.queueIndex < music.queue.length - 1) {
                     skipAudius(1);
                 } else {
@@ -11299,6 +12205,8 @@
 
         function playAudius(track, queue = null, index = -1) {
             if (!track || !AUDIUS_STREAM.test(track.stream || '')) return;
+            // Picking your own song steps out of a listening party.
+            if (partyState.joined && !partyState.syncing) leaveParty(true);
             const keepQueue = queue === null && music.queue.includes(track);
             stopMusic(false);
             if (queue) {
@@ -12366,6 +13274,12 @@
             on('xpGift', gift => showXpGifts([gift]));
             on('kudos', item => showKudosAlerts([item]));
             on('customRoles', () => loadPlus());
+            on('fun', () => {
+                clearTimeout(funState.timer);
+                funState.timer = setTimeout(loadFun, 300 + Math.random() * 700);
+            });
+            on('guestbook', data => showToast(`${data.from} signed your guestbook.`));
+            on('party', data => { if (typeof onPartyEvent === 'function') onPartyEvent(data); });
             on('watch', data => {
                 if (!appState.activeDm && data.channel === appState.channel) refreshWatch();
             });
@@ -12398,6 +13312,7 @@
 
         function plusSignedIn() {
             loadPlus();
+            loadFun();
             startLive();
             if (pushSupported() && Notification.permission === 'granted') {
                 // Keep this device's subscription on the account after sign-in.
@@ -12418,7 +13333,9 @@
             document.getElementById('watch-frame').replaceChildren();
             document.getElementById('group-list').replaceChildren();
             document.getElementById('daily-badge').hidden = true;
-            for (const id of ['daily-dialog', 'shop-dialog', 'invite-friends-dialog', 'roles-dialog', 'group-dialog', 'security-dialog', 'gallery-dialog', 'watch-dialog']) {
+            funState.data = null;
+            document.getElementById('event-banner').hidden = true;
+            for (const id of ['events-dialog', 'update-log-dialog', 'daily-dialog', 'shop-dialog', 'invite-friends-dialog', 'roles-dialog', 'group-dialog', 'security-dialog', 'gallery-dialog', 'watch-dialog']) {
                 const dialog = document.getElementById(id);
                 if (dialog.open) dialog.close();
             }

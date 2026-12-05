@@ -228,7 +228,9 @@ function normalizeExtras(extras, raw = null) {
         forumTags: Array.isArray(plus.forumTags) && plus.forumTags.every(tag => typeof tag === 'string')
             ? plus.forumTags : [...DEFAULT_FORUM_TAGS],
         vapid: plainObject(plus.vapid) && typeof plus.vapid.publicKey === 'string' && typeof plus.vapid.privateKey === 'string'
-            ? plus.vapid : null
+            ? plus.vapid : null,
+        // Events, giveaways, quests and update logs (orbit-fun.js keeps it tidy).
+        fun: plainObject(plus.fun) ? plus.fun : {}
     };
     if (!Array.isArray(extras.plus.automod.blockedWords)) extras.plus.automod.blockedWords = [];
     const audit = plainObject(source?.audit) ? source.audit : {};
