@@ -1766,6 +1766,13 @@ function checkAuthLimit(state, key) {
     return true;
 }
 
+// A readable one-time password for developer resets (no look-alike characters).
+function generateTemporaryPassword() {
+    const alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const pick = count => Array.from({ length: count }, () => alphabet[crypto.randomInt(alphabet.length)]).join('');
+    return `${pick(4)}-${pick(4)}-${pick(4)}`;
+}
+
 async function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
     const derived = await scrypt(password, salt, 64);
     return { salt, passwordHash: derived.toString('hex') };
@@ -2154,7 +2161,7 @@ async function createChatServer({
     } else if (state.supabaseStore && (state.supabaseStore.legacyState || state.supabaseStore.needsSave)) {
         await state.supabaseStore.save(state);
     }
-    const server = http.createServer(async (request, response) => {
+    const handleRequest = async (request, response) => {
         const pathname = new URL(request.url || '/', 'http://localhost').pathname;
         // Profile, role and status changes show in the member list right away;
         // chat traffic doesn't rebuild it (the 2-second cache covers that).
@@ -3685,6 +3692,42 @@ async function createChatServer({
                     }
                     if (signedInAccount.role === 'trialmod' && action === 'mute' && Number(body.minutes) > TRIAL_MOD_MAX_MINUTES) {
                         sendJson(response, 403, { error: `Trial mods can mute for up to ${TRIAL_MOD_MAX_MINUTES} minutes.` });
+                        return;
+                    }
+                    if (action === 'password') {
+                        // Developers can set a new password for someone who forgot theirs.
+                        // The old password is never shown (it's only stored as a hash).
+                        const targetId = target.username.toLowerCase();
+                        if (isStaffRoute || signedInAccount.role !== 'developer') {
+                            sendJson(response, 403, { error: 'Only developers can reset passwords.' });
+                            return;
+                        }
+                        if (targetId === session.userId || target.role === 'developer') {
+                            sendJson(response, 403, { error: 'Developer passwords can only be changed by their owner (use Forgot password).' });
+                            return;
+                        }
+                        const generated = body.password === undefined || body.password === null || body.password === '';
+                        const password = generated ? generateTemporaryPassword() : body.password;
+                        if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+                            sendJson(response, 400, { error: 'Password must be between 8 and 128 characters.' });
+                            return;
+                        }
+                        if (state.supabaseClients) {
+                            if (!target.authUserId) {
+                                sendJson(response, 409, { error: 'This account came from older data and has no sign-in yet. Ask them to sign up again with the same username and email.' });
+                                return;
+                            }
+                            const { error: updateError } = await state.supabaseClients.admin.auth.admin.updateUserById(target.authUserId, { password });
+                            if (updateError) throw new Error(`Could not reset the password: ${updateError.message}`);
+                        } else {
+                            await updateAccountFields(state, target, await hashPassword(password), userStorePath);
+                        }
+                        // Sign them out everywhere so only the new password works.
+                        for (const [id, activeSession] of state.sessions) {
+                            if (activeSession.userId === targetId) state.sessions.delete(id);
+                        }
+                        console.log(`${signedInAccount.username} reset the password for ${target.username}.`);
+                        sendJson(response, 200, { ok: true, username: target.username, password, generated });
                         return;
                     }
                     const previous = { ...target, warnings: [...target.warnings] };
@@ -5641,6 +5684,22 @@ async function createChatServer({
         }
 
         sendJson(response, 405, { error: 'Method not allowed.' });
+    };
+    // Any request that throws gets a JSON error (the page always expects JSON)
+    // instead of crashing the server or leaving the request hanging.
+    const server = http.createServer((request, response) => {
+        handleRequest(request, response).catch(error => {
+            console.error(`${request.method} ${request.url} failed: ${error?.stack || error}`);
+            if (response.headersSent || response.writableEnded) {
+                response.destroy();
+                return;
+            }
+            try {
+                sendJson(response, 500, { error: 'Something went wrong. Please try again.' });
+            } catch {
+                response.destroy();
+            }
+        });
     });
 
     state.activityTimer = setInterval(() => {
@@ -5700,6 +5759,10 @@ async function main() {
 }
 
 if (require.main === module) {
+    // A stray rejected promise shouldn't take the whole server (and everyone's chat) down.
+    process.on('unhandledRejection', error => {
+        console.error(`Unhandled rejection: ${error?.stack || error}`);
+    });
     main().catch(error => {
         console.error(error.message);
         process.exitCode = 1;

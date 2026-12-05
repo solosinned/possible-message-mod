@@ -424,6 +424,13 @@
         .music-recent button { display: block; width: 100%; padding: 6px 8px; overflow: hidden; border: 0; border-radius: var(--r-sm); color: var(--fg-2); background: transparent; font-size: var(--t-md); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
         .music-recent button:hover { color: var(--fg); background: var(--hover); }
         .music-open-mobile { display: none !important; }
+        .dev-reset-result { display: grid; gap: 8px; }
+        .dev-reset-result[hidden], #dev-reset-fields[hidden], #dev-reset-submit[hidden] { display: none !important; }
+        .dev-reset-result p { margin: 0; color: var(--fg-2); font-size: var(--t-md); }
+        .dev-reset-value { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); }
+        .dev-reset-value code { flex: 1; color: var(--fg); font-size: 16px; letter-spacing: .04em; user-select: all; overflow-wrap: anywhere; }
+        .dev-reset-value button { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised); }
+        .dev-reset-result .dev-reset-hint { color: var(--fg-3); font-size: var(--t-sm); }
         .apps-mark { color: var(--fg-2); }
         .apps-mark [data-icon]::before { width: 20px; height: 20px; }
         .apps-mark[hidden], #staff-apps-open-mobile[hidden] { display: none !important; }
@@ -2459,6 +2466,27 @@
             </div>
         </form>
     </dialog>
+    <dialog class="announcement-dialog" id="dev-reset-dialog" aria-labelledby="dev-reset-title">
+        <form class="announcement-form" id="dev-reset-form">
+            <h2 id="dev-reset-title">Reset password</h2>
+            <p id="dev-reset-description">Set a new password for this member. You can’t see their current password. This replaces it and signs them out everywhere.</p>
+            <div id="dev-reset-fields">
+                <label for="dev-reset-input">New password <span>Leave empty to make a random one</span>
+                    <input id="dev-reset-input" type="text" minlength="8" maxlength="128" autocomplete="off" spellcheck="false" placeholder="At least 8 characters">
+                </label>
+            </div>
+            <div class="dev-reset-result" id="dev-reset-result" hidden>
+                <p>New password for <strong id="dev-reset-name"></strong>:</p>
+                <div class="dev-reset-value"><code id="dev-reset-value"></code><button type="button" id="dev-reset-copy" data-icon="copy">Copy</button></div>
+                <p class="dev-reset-hint">Send it to them privately. They can pick their own later with “Forgot password?” on the sign-in screen. It won’t be shown again.</p>
+            </div>
+            <div class="announcement-error" id="dev-reset-error" role="alert"></div>
+            <div class="announcement-buttons">
+                <button type="button" data-close-dialog="dev-reset-dialog" id="dev-reset-cancel">Cancel</button>
+                <button class="primary" id="dev-reset-submit" type="submit">Reset password</button>
+            </div>
+        </form>
+    </dialog>
     <dialog class="announcement-dialog" id="poll-dialog" aria-labelledby="poll-dialog-title">
         <form class="announcement-form" id="poll-form">
             <h2 id="poll-dialog-title">Create a poll</h2>
@@ -3097,7 +3125,19 @@
                 ...options,
                 headers: { 'Content-Type': 'application/json', ...options.headers }
             });
-            const result = await response.json();
+            // A proxy error page (e.g. while Orbit restarts after an update) isn't JSON.
+            const text = await response.text();
+            let result;
+            try {
+                result = text ? JSON.parse(text) : {};
+            } catch {
+                const failure = new Error(response.status >= 500 || !response.ok
+                    ? 'Orbit is restarting or busy. Try again in a moment.'
+                    : 'Orbit sent an unexpected reply. Try again in a moment.');
+                failure.status = response.status;
+                failure.data = {};
+                throw failure;
+            }
             if (!response.ok) {
                 const failure = new Error(result.error || `Request failed (${response.status}).`);
                 failure.status = response.status;
@@ -4386,8 +4426,8 @@
                     method: 'POST',
                     body: JSON.stringify({ channel, typing })
                 });
-            } catch (error) {
-                showToast(error.message);
+            } catch {
+                // The typing indicator is best-effort; don't interrupt someone mid-sentence.
             }
         }
 
@@ -5048,7 +5088,9 @@
                     headers: appState.usersEtag ? { 'If-None-Match': appState.usersEtag } : {}
                 });
                 if (response.status === 304) return;
-                const result = await response.json();
+                // While Orbit restarts the proxy answers with an HTML page; try again on the next refresh.
+                const result = await response.json().catch(() => null);
+                if (!result) return;
                 if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
                 appState.usersEtag = response.headers.get('ETag') || null;
                 const users = [...result.users, { name: 'Orbit' }]
@@ -6269,6 +6311,59 @@
             return result;
         }
 
+        // Developer password reset: sets a new password; the old one is never shown.
+        const passwordReset = { username: null };
+        function openPasswordReset(username) {
+            passwordReset.username = username;
+            document.getElementById('dev-reset-title').textContent = `Reset ${username}'s password`;
+            document.getElementById('dev-reset-input').value = '';
+            document.getElementById('dev-reset-fields').hidden = false;
+            document.getElementById('dev-reset-result').hidden = true;
+            document.getElementById('dev-reset-error').textContent = '';
+            document.getElementById('dev-reset-submit').hidden = false;
+            document.getElementById('dev-reset-submit').disabled = false;
+            document.getElementById('dev-reset-cancel').textContent = 'Cancel';
+            document.getElementById('dev-reset-dialog').showModal();
+            document.getElementById('dev-reset-input').focus();
+        }
+        document.getElementById('dev-reset-form').addEventListener('submit', async event => {
+            event.preventDefault();
+            const submit = document.getElementById('dev-reset-submit');
+            const error = document.getElementById('dev-reset-error');
+            const value = document.getElementById('dev-reset-input').value;
+            if (value && value.length < 8) {
+                error.textContent = 'Password must be at least 8 characters.';
+                return;
+            }
+            if (!confirm(`Reset ${passwordReset.username}'s password? They'll be signed out everywhere.`)) return;
+            submit.disabled = true;
+            error.textContent = '';
+            try {
+                const result = await adminAction(passwordReset.username, 'password', value ? { password: value } : {}, false);
+                document.getElementById('dev-reset-input').value = '';
+                document.getElementById('dev-reset-fields').hidden = true;
+                document.getElementById('dev-reset-name').textContent = result.username;
+                document.getElementById('dev-reset-value').textContent = result.password;
+                document.getElementById('dev-reset-result').hidden = false;
+                submit.hidden = true;
+                document.getElementById('dev-reset-cancel').textContent = 'Done';
+            } catch (failure) {
+                error.textContent = failure.message;
+                submit.disabled = false;
+            }
+        });
+        document.getElementById('dev-reset-copy').addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(document.getElementById('dev-reset-value').textContent);
+                showToast('Password copied.');
+            } catch {
+                showToast('Select the password and copy it.');
+            }
+        });
+        document.getElementById('dev-reset-dialog').addEventListener('close', () => {
+            document.getElementById('dev-reset-value').textContent = '';
+        });
+
         // ---- Staff / developer panel -------------------------------------
         // Accounts are fetched once per open (and after each action) and then
         // filtered, sorted and rendered client-side so search feels instant
@@ -6703,6 +6798,9 @@
             }
             if (!staffOnly && !isSelf && myRole === 'developer') {
                 profileButtons.push(adminActionButton('Gift XP', () => openGiftDialog(account.username)));
+                if (account.role !== 'developer') {
+                    profileButtons.push(adminActionButton('Reset password', () => openPasswordReset(account.username)));
+                }
             }
             if (!staffOnly) {
                 profileButtons.push(adminActionButton('Edit profile', () => {
