@@ -480,7 +480,7 @@ test('Last.fm now playing shows for online members who link their username', asy
     let list = (await bob.get('/api/users')).json;
     assert.equal(list.lastfmEnabled, true);
     let entry = list.users.find(user => user.username === 'Alice');
-    assert.deepEqual(entry.nowPlaying, { track: 'Blinding Lights', artist: 'The Weeknd', url: 'https://www.last.fm/music/The+Weeknd/_/Blinding+Lights' });
+    assert.deepEqual(entry.nowPlaying, { track: 'Blinding Lights', artist: 'The Weeknd', url: 'https://www.last.fm/music/The+Weeknd/_/Blinding+Lights', source: 'lastfm' });
     assert.equal((await bob.get('/api/profile/Alice')).json.profile.nowPlaying.track, 'Blinding Lights');
     const lookups = calls.filter(call => call.method === 'user.getrecenttracks').length;
     await bob.get('/api/users');
@@ -494,6 +494,22 @@ test('Last.fm now playing shows for online members who link their username', asy
     assert.equal(entry.nowPlaying, null, 'it disappears when they stop playing');
     await alice.put('/api/profile/me', { lastfm: '' });
     assert.equal((await bob.get('/api/profile/Alice')).json.profile.lastfm, '');
+});
+
+test('the site SoundCloud player shares what members are playing', async t => {
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    const page = await fetch(baseUrl);
+    assert.match(page.headers.get('content-security-policy'), /frame-src [^;]*https:\/\/w\.soundcloud\.com/);
+    assert.equal((await alice.post('/api/me/playing', { playing: true, track: 'Song', artist: 'Band', url: 'https://evil.example/x' })).status, 400, 'only SoundCloud links');
+    assert.equal((await alice.post('/api/me/playing', { playing: true, track: '', artist: 'Band', url: 'https://soundcloud.com/band/song' })).status, 400);
+    assert.equal((await alice.post('/api/me/playing', { playing: true, track: 'Late Night Drive', artist: 'lofi girl', url: 'https://soundcloud.com/lofi/late-night-drive' })).status, 200);
+    const entry = (await bob.get('/api/users')).json.users.find(user => user.username === 'Alice');
+    assert.deepEqual(entry.nowPlaying, { track: 'Late Night Drive', artist: 'lofi girl', url: 'https://soundcloud.com/lofi/late-night-drive', source: 'soundcloud' });
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.nowPlaying.source, 'soundcloud');
+    assert.equal((await alice.post('/api/me/playing', { playing: false })).status, 200);
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.nowPlaying, null, 'it clears when they stop');
 });
 
 test('two-factor sign-in, recovery codes and signed-in sessions', async t => {

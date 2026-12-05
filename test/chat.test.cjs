@@ -338,7 +338,7 @@ test('serves the chat app with security headers and no external chat integration
     assert.match(page, /profile-rank-label/);
     assert.doesNotMatch(page, /Upload your own avatar decoration/);
     assert.match(page, /prefers-reduced-motion: reduce/);
-    assert.doesNotMatch(page, /https?:\/\/(?!www\.w3\.org\/2000\/svg|www\.youtube-nocookie\.com['/])/);
+    assert.doesNotMatch(page, /https?:\/\/(?!www\.w3\.org\/2000\/svg|www\.youtube-nocookie\.com['/]|w\.soundcloud\.com['/])/);
 });
 
 test('loads every Supabase row in pages despite row caps and statement timeouts', async () => {

@@ -756,7 +756,7 @@ function publicProfile(account) {
         nowListening: account.nowListening || '',
         mood: activeMood(account),
         lastfm: account.lastfmUser || '',
-        nowPlaying: currentLastfm?.current(account.lastfmUser) || null,
+        nowPlaying: currentNowPlaying(account),
         showcase: account.showcase || null,
         kudos: {
             count: account.kudos?.count || 0,
@@ -771,6 +771,20 @@ function publicProfile(account) {
 // publicProfile has no state argument; the plus fields only need the role list.
 let currentExtras = null;
 let currentLastfm = null;
+// What members are playing in Orbit's own SoundCloud player: userId -> track.
+const sitePlaying = new Map();
+const SITE_PLAYING_TTL_MS = 150 * 1000;
+const SOUNDCLOUD_URL = /^https:\/\/(?:www\.|m\.|on\.)?soundcloud\.com\/[^\s"'<>]{1,400}$/;
+
+// The site player wins over Last.fm; both only count while fresh.
+function currentNowPlaying(account) {
+    const entry = sitePlaying.get(account.username.toLowerCase());
+    if (entry && Date.now() - entry.at < SITE_PLAYING_TTL_MS) {
+        return { track: entry.track, artist: entry.artist, url: entry.url, source: 'soundcloud' };
+    }
+    const lastfm = currentLastfm?.current(account.lastfmUser);
+    return lastfm ? { ...lastfm, source: 'lastfm' } : null;
+}
 
 const MOOD_TEXT_LENGTH = 60;
 const MOOD_CLEAR_MINUTES = new Set([0, 30, 60, 240, 1440, 10080]);
@@ -2012,7 +2026,7 @@ async function createChatServer({
         const pathname = new URL(request.url || '/', 'http://localhost').pathname;
         response.setHeader('X-Frame-Options', 'DENY');
         response.setHeader('Referrer-Policy', 'same-origin');
-        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
 
         if (request.method === 'GET' && pathname === '/') {
             response.writeHead(200, {
@@ -2742,6 +2756,30 @@ async function createChatServer({
                 me: { ...entry(signedInAccount), weeklyRank: rankOf(weekly), allTimeRank: rankOf(allTime) },
                 week: features.weekKey(now)
             });
+            return;
+        }
+
+        // The site's SoundCloud player reports what's playing (and heartbeats while it plays).
+        if (request.method === 'POST' && pathname === '/api/me/playing') {
+            try {
+                const body = await readJson(request);
+                if (!body.playing) {
+                    sitePlaying.delete(session.userId);
+                    sendJson(response, 200, { ok: true });
+                    return;
+                }
+                const track = features.cleanDisplayText(typeof body.track === 'string' ? body.track.slice(0, 120) : '', 120);
+                const artist = features.cleanDisplayText(typeof body.artist === 'string' ? body.artist.slice(0, 80) : '', 80);
+                const url = typeof body.url === 'string' ? body.url.trim() : '';
+                if (!track || artist === null || !SOUNDCLOUD_URL.test(url)) {
+                    sendJson(response, 400, { error: 'That doesn’t look like a SoundCloud track.' });
+                    return;
+                }
+                sitePlaying.set(session.userId, { track, artist, url, at: Date.now() });
+                sendJson(response, 200, { ok: true });
+            } catch (error) {
+                sendJson(response, error.statusCode || 400, { error: error.message });
+            }
             return;
         }
 

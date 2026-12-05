@@ -121,3 +121,7 @@ Run the tests with `npm test`.
 ## Last.fm "now playing"
 
 Members can link their Last.fm username in Edit profile. While they're online, what they're playing shows under their name in the member list and on their profile. Spotify, Apple Music, YouTube Music and others can send plays to Last.fm (on last.fm: Settings → Applications → Spotify). To switch it on, create a free API key at https://www.last.fm/api/account/create and set it as `LASTFM_API_KEY` in your hosting environment. Without the key, the Last.fm field is shown but nothing is looked up.
+
+## Music player (SoundCloud)
+
+The headphones button in the left rail (under the server icon) turns the channel sidebar into a music player; on phones it's under You → Music. Members paste a SoundCloud track, playlist or artist link and it keeps playing while they chat. What they're playing shows under their name in the member list (in orange) and on their profile, where others can press "Listen along on Orbit". It uses SoundCloud's embedded player, so no API key is needed. Members can turn off "Show what I'm playing" in the player.
