@@ -48,7 +48,7 @@ The latest 200 channel messages and direct-message history per conversation are 
 ## Community features
 
 - **Levels and XP:** members earn 15–25 XP for chatting, at most once a minute, and a weekly and all-time leaderboard ranks them. Daily streaks count consecutive days with a message.
-- **Profiles:** nickname, time zone (shows local time), birthday (month and day; a wish is posted on the day), "now listening", a showcased message, and kudos (one per person per day). Getting kudos pops up an announcement with a Close button.
+- **Profiles:** nickname, time zone (shows local time), birthday (month and day; a wish is posted on the day), "now listening", a mood (an emoji and a short line, like a custom status, that can clear itself after a set time), live "now playing" from Last.fm, a showcased message, and kudos (one per person per day). Getting kudos pops up an announcement with a Close button.
 - **Chat commands:** `/roll 2d6`, `/coinflip`, `/8ball`, `/shrug`, `/me`, and `/trivia`. Results are generated on the server, and dice rolls can't be edited. In trivia, the first correct answer wins 50 XP; the person who started a round can't answer it, and a channel can start a new round once a minute.
 - **Polls and events:** polls can be anonymous, end automatically, and hide results until they end. Events take RSVPs, and everyone going is @mentioned 15 minutes before the start.
 - **Messaging:** voice messages (up to 2 minutes), scheduled messages, DM read receipts (shown only when both people allow them), and per-channel notification levels.
@@ -117,3 +117,7 @@ The account named `solosinned` (or the username configured with `OWNER_USERNAME`
 Channel messages support emoji reactions, threaded replies, pins, editing and deletion, search by text or author, and live typing indicators. Developers, owners, and admins can pin messages; authors can edit or delete their own messages, while staff above an author's rank can delete them. Message changes synchronize through polling. Announcements support update, event, and urgent categories. Member lists show rank-colored badges and can be filtered by username or rank; each browser can choose a Violet, Ocean, Rose, or Orange theme from the bottom of the channel list, saved locally. Menus and new cards animate into view, and animations respect the browser's reduced-motion preference.
 
 Run the tests with `npm test`.
+
+## Last.fm "now playing"
+
+Members can link their Last.fm username in Edit profile. While they're online, what they're playing shows under their name in the member list and on their profile. Spotify, Apple Music, YouTube Music and others can send plays to Last.fm (on last.fm: Settings → Applications → Spotify). To switch it on, create a free API key at https://www.last.fm/api/account/create and set it as `LASTFM_API_KEY` in your hosting environment. Without the key, the Last.fm field is shown but nothing is looked up.

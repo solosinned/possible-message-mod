@@ -1010,6 +1010,21 @@
         .member .avatar { width: 30px; height: 30px; font-size: var(--t-md); }
         .member-list .member, .offline-list .member { animation: member-enter .2s ease var(--member-delay, 0ms) backwards; }
         .member-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .member-main { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 1px; }
+        .member-top { display: flex; align-items: center; gap: 9px; min-width: 0; }
+        .member-sub { display: flex; flex-direction: column; min-width: 0; color: var(--fg-3); font-size: var(--t-xs, 11.5px); line-height: 1.35; }
+        .member-sub[hidden] { display: none; }
+        .member-mood, .member-playing { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .member-playing { display: flex; align-items: center; gap: 4px; color: var(--success); }
+        .member-playing-icon { flex: none; }
+        .member-playing-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .profile-mood { display: inline-flex; max-width: 100%; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 10px; border-radius: 999px; color: var(--fg-2); background: var(--hover); font-size: var(--t-md); overflow-wrap: anywhere; }
+        .profile-playing a { color: inherit; }
+        .mood-row { display: grid; grid-template-columns: 64px 1fr; gap: 8px; }
+        .mood-row input:first-child { text-align: center; font-size: 18px; }
+        .mood-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+        .mood-presets button { padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--fg-2); background: transparent; font-size: var(--t-sm); }
+        .mood-presets button:hover { color: var(--fg); background: var(--hover); }
         .member-name[class*="cos-effect-"] { margin-block: -6px; padding: 6px 4px; margin-inline: -4px; }
         .member.offline { color: var(--fg-3); }
         .member.offline .avatar { opacity: .45; filter: grayscale(.5); }
@@ -4490,7 +4505,11 @@
                 const dot = document.createElement('span');
                 const status = ['online', 'away', 'busy'].includes(user.status) ? user.status : 'online';
                 dot.className = offline ? 'online-dot offline-dot' : `online-dot${status === 'online' ? '' : ` ${status}`}`;
-                row.append(avatar, name, rank, customRoles, dot);
+                const main = el('span', 'member-main');
+                const top = el('span', 'member-top');
+                top.append(name, rank, customRoles);
+                main.append(top, el('span', 'member-sub'));
+                row.append(avatar, main, dot);
                 return row;
             };
 
@@ -4521,6 +4540,7 @@
                 setRankIcon(rank, role, 'member-role');
                 const customRoles = row.querySelector('.member-custom-roles');
                 if (customRoles) setMessageCustomRoles(customRoles, user, 2);
+                setMemberSubtitle(row.querySelector('.member-sub'), user, offline);
                 const status = ['online', 'away', 'busy'].includes(user.status) ? user.status : 'online';
                 row.querySelector('.online-dot').className = offline
                     ? 'online-dot offline-dot'
@@ -4574,6 +4594,34 @@
             }
         }
 
+        // The line under a member's name: their mood, then what they're playing.
+        function moodLabel(mood) {
+            return mood ? [mood.emoji, mood.text].filter(Boolean).join(' ') : '';
+        }
+
+        function playingLabel(playing) {
+            return playing ? [playing.track, playing.artist].filter(Boolean).join(' — ') : '';
+        }
+
+        function setMemberSubtitle(element, user, offline) {
+            if (!element) return;
+            const parts = [];
+            const mood = offline ? '' : moodLabel(user.mood);
+            const playing = offline ? '' : playingLabel(user.nowPlaying);
+            const key = `${mood}\n${playing}`;
+            if (element.dataset.key === key) return;
+            element.dataset.key = key;
+            if (mood) parts.push(el('span', 'member-mood', mood));
+            if (playing) {
+                const line = el('span', 'member-playing');
+                line.append(el('span', 'member-playing-icon', '♫'), el('span', 'member-playing-text', playing));
+                parts.push(line);
+            }
+            element.replaceChildren(...parts);
+            element.hidden = !parts.length;
+            element.title = [mood, playing && `Listening to ${playing}`].filter(Boolean).join('\n');
+        }
+
         async function refreshUsers() {
             if (!appState.user) return;
             try {
@@ -4581,6 +4629,7 @@
                 const users = [...result.users, { name: 'Orbit' }]
                     .map(user => ({ ...user, username: user.username || user.name }));
                 const offlineUsers = result.offlineUsers || [];
+                appState.lastfmEnabled = Boolean(result.lastfmEnabled);
                 appState.members = { online: users, offline: offlineUsers };
                 appState.memberProfiles = new Map([...users, ...offlineUsers]
                     .map(user => [String(user.username || user.name).toLowerCase(), user]));
@@ -5002,10 +5051,12 @@
             const statusText = document.createElement('span');
             statusText.textContent = profile.status;
             status.append(dot, statusText);
+            const moodPill = profile.mood ? el('div', 'profile-mood', moodLabel(profile.mood)) : null;
+            if (moodPill && profile.mood.expiresAt) moodPill.title = `Clears ${new Date(profile.mood.expiresAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
             const bio = document.createElement('div');
             bio.className = 'profile-card-bio';
             bio.textContent = profile.bio || 'No bio yet.';
-            body.append(head, name, rank, status, bio, renderProfileExtras(profile, ownProfile));
+            body.append(head, name, rank, status, ...(moodPill ? [moodPill] : []), bio, renderProfileExtras(profile, ownProfile));
             if (profile.music) {
                 const musicWrap = document.createElement('div');
                 musicWrap.className = 'profile-card-music';
@@ -7935,7 +7986,26 @@
                 if (time) addDetail('Local time', time, profile.timezone.replace(/_/g, ' '));
             }
             if (profile.birthday) addDetail('Birthday', `🎂 ${formatBirthday(profile.birthday)}`);
-            if (profile.nowListening) addDetail('Listening to', `🎧 ${profile.nowListening}`);
+            if (profile.nowPlaying) {
+                const wrap = el('div', 'profile-playing');
+                wrap.append(el('dt', '', 'Listening to now'));
+                const dd = el('dd');
+                const text = `🎵 ${playingLabel(profile.nowPlaying)}`;
+                if (profile.nowPlaying.url) {
+                    const link = el('a', '', text);
+                    link.href = profile.nowPlaying.url;
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    dd.append(link);
+                } else {
+                    dd.textContent = text;
+                }
+                dd.title = 'Live from Last.fm';
+                wrap.append(dd);
+                details.append(wrap);
+            } else if (profile.nowListening) {
+                addDetail('Listening to', `🎧 ${profile.nowListening}`);
+            }
             if (details.children.length) fragment.append(details);
 
             if (profile.showcase) {
@@ -8025,6 +8095,46 @@
             listening.placeholder = 'Artist – song, a playlist, a podcast…';
             listening.value = profile.nowListening || '';
 
+            const moodEmoji = el('input');
+            moodEmoji.maxLength = 16;
+            moodEmoji.placeholder = '😊';
+            moodEmoji.setAttribute('aria-label', 'Mood emoji');
+            moodEmoji.value = profile.mood?.emoji || '';
+            const moodText = el('input');
+            moodText.maxLength = 60;
+            moodText.placeholder = 'What’s your mood?';
+            moodText.setAttribute('aria-label', 'Mood text');
+            moodText.value = profile.mood?.text || '';
+            const moodRow = el('div', 'mood-row');
+            moodRow.append(moodEmoji, moodText);
+            const moodPresets = el('div', 'mood-presets');
+            for (const [emoji, text] of [['😊', 'Happy'], ['😴', 'Sleepy'], ['🎮', 'Gaming'], ['📚', 'Studying'], ['🎧', 'Vibing'], ['🤒', 'Sick'], ['😤', 'Busy'], ['💤', 'AFK']]) {
+                const preset = el('button', '', `${emoji} ${text}`);
+                preset.type = 'button';
+                preset.addEventListener('click', () => { moodEmoji.value = emoji; moodText.value = text; });
+                moodPresets.append(preset);
+            }
+            const moodClear = el('select');
+            moodClear.setAttribute('aria-label', 'Clear mood after');
+            for (const [value, label] of [['0', 'Don’t clear'], ['30', '30 minutes'], ['60', '1 hour'], ['240', '4 hours'], ['1440', 'Today (24 hours)'], ['10080', 'This week']]) {
+                moodClear.append(new Option(label, value));
+            }
+            const moodRemove = el('button', 'btn', 'Clear mood');
+            moodRemove.type = 'button';
+            moodRemove.addEventListener('click', () => { moodEmoji.value = ''; moodText.value = ''; });
+            const moodControls = el('div', 'field-pair');
+            moodControls.append(moodClear, moodRemove);
+            const moodField = el('div');
+            moodField.append(moodRow, moodPresets, moodControls);
+            const originalMood = JSON.stringify([profile.mood?.emoji || '', profile.mood?.text || '']);
+
+            const lastfm = el('input');
+            lastfm.maxLength = 15;
+            lastfm.placeholder = 'Your Last.fm username';
+            lastfm.autocomplete = 'off';
+            lastfm.spellcheck = false;
+            lastfm.value = profile.lastfm || '';
+
             const birthdayRow = el('div', 'field-pair');
             const month = el('select');
             month.setAttribute('aria-label', 'Birthday month');
@@ -8058,7 +8168,23 @@
 
             wrap.append(
                 field('Nickname', nickname, 'Shown instead of your username. People can still @mention your username.'),
-                field('Now listening', listening),
+                field('Mood', moodField, 'Shows under your name in the member list and on your profile.'),
+                field('Last.fm', lastfm, appState.lastfmEnabled
+                    ? 'Shows what you’re playing under your name. Connect Spotify (or another app) to Last.fm first. See the help below.'
+                    : 'Live “now playing” isn’t switched on for this site yet.'),
+                (() => {
+                    const help = el('details', 'profile-edit-note');
+                    help.append(el('summary', '', 'How do I connect Spotify?'));
+                    const steps = el('ol');
+                    for (const step of [
+                        'Make a free account at last.fm.',
+                        'On last.fm, open Settings → Applications and connect Spotify (or turn on scrobbling in your music app).',
+                        'Play a song, then type your Last.fm username here and save.'
+                    ]) steps.append(el('li', '', step));
+                    help.append(steps);
+                    return help;
+                })(),
+                field('Now listening', listening, 'Shown when Last.fm isn’t playing anything.'),
                 (() => { const label = field('Birthday', birthdayRow, 'Only the month and day. We post a birthday wish on the day.'); return label; })(),
                 field('Time zone', timezone, 'Shows your local time on your profile.'),
                 receiptsLabel
@@ -8084,11 +8210,18 @@
                     const values = {
                         nickname: nickname.value.trim(),
                         nowListening: listening.value.trim(),
+                        lastfm: lastfm.value.trim(),
                         timezone: timezone.value || null,
                         birthday: month.value && day.value ? `${month.value}-${day.value}` : null,
                         readReceipts: receipts.checked
                     };
                     if (removeShowcase) values.showcase = null;
+                    const moodNow = JSON.stringify([moodEmoji.value.trim(), moodText.value.trim()]);
+                    if (moodNow !== originalMood || moodClear.value !== '0') {
+                        values.mood = moodEmoji.value.trim() || moodText.value.trim()
+                            ? { emoji: moodEmoji.value.trim(), text: moodText.value.trim(), clearAfter: Number(moodClear.value) }
+                            : null;
+                    }
                     return values;
                 },
                 validate() {

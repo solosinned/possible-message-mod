@@ -12,13 +12,13 @@ const PASSWORD = 'safe-password-123';
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function startServer(t, setup = () => {}) {
+async function startServer(t, setup = () => {}, options = {}) {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-plus-'));
     t.after(() => fs.rm(directory, { recursive: true, force: true }));
     const state = createChatState();
     setup(state);
     const server = await createChatServer({
-        host: '127.0.0.1', port: 0, userStorePath: path.join(directory, 'users.json'), state, supabaseClients: null
+        host: '127.0.0.1', port: 0, userStorePath: path.join(directory, 'users.json'), state, supabaseClients: null, ...options
     });
     t.after(() => new Promise(resolve => server.close(() => resolve())));
     return { baseUrl: `http://127.0.0.1:${server.address().port}`, state };
@@ -426,6 +426,74 @@ test('kudos pop up for the receiver until they close them', async t => {
     assert.deepEqual((await alice.get('/api/me/plus')).json.kudos, [], 'the giver gets no pop-up');
     assert.equal((await bob.post(`/api/me/kudos/${inbox[0].id}/seen`)).status, 200);
     assert.deepEqual((await bob.get('/api/me/plus')).json.kudos, []);
+});
+
+test('moods show in the member list and on profiles, and can clear themselves', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    assert.equal((await alice.put('/api/profile/me', { mood: { emoji: 'abc', text: 'hi' } })).status, 400, 'the emoji must be an emoji');
+    assert.equal((await alice.put('/api/profile/me', { mood: { emoji: '😊', text: 'x'.repeat(61) } })).status, 400);
+    assert.equal((await alice.put('/api/profile/me', { mood: { emoji: '😊', text: 'Happy', clearAfter: 7 } })).status, 400);
+    const saved = await alice.put('/api/profile/me', { mood: { emoji: '🎮', text: 'Gaming', clearAfter: 60 } });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.json.profile.mood.text, 'Gaming');
+    const list = (await bob.get('/api/users')).json;
+    const entry = list.users.find(user => user.username === 'Alice');
+    assert.deepEqual([entry.mood.emoji, entry.mood.text], ['🎮', 'Gaming']);
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.mood.emoji, '🎮');
+    state.accounts.get('alice').mood.expiresAt = new Date(Date.now() - 1000).toISOString();
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.mood, null, 'an expired mood is gone');
+    await alice.put('/api/profile/me', { mood: { emoji: '😴', text: '' } });
+    assert.equal(state.accounts.get('alice').mood.expiresAt, null);
+    await alice.put('/api/profile/me', { mood: null });
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.mood, null);
+});
+
+test('Last.fm now playing shows for online members who link their username', async t => {
+    const { LastfmTracker } = require('../lastfm.js');
+    const calls = [];
+    let playing = true;
+    const fakeFetch = async url => {
+        const params = new URL(url).searchParams;
+        calls.push(Object.fromEntries(params));
+        if (params.get('method') === 'user.getinfo') {
+            return params.get('user') === 'nobody_here'
+                ? new Response(JSON.stringify({ error: 6, message: 'User not found' }), { status: 404 })
+                : new Response(JSON.stringify({ user: { name: params.get('user') } }));
+        }
+        return new Response(JSON.stringify({ recenttracks: { track: [{
+            name: 'Blinding Lights', artist: { '#text': 'The Weeknd' }, url: 'https://www.last.fm/music/The+Weeknd/_/Blinding+Lights',
+            ...(playing ? { '@attr': { nowplaying: 'true' } } : {})
+        }] } }));
+    };
+    let clock = Date.now();
+    const lastfm = new LastfmTracker({ apiKey: 'test-key', fetchImpl: fakeFetch, now: () => clock });
+    const { baseUrl } = await startServer(t, () => {}, { lastfm });
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    assert.equal((await alice.put('/api/profile/me', { lastfm: 'bad name!' })).status, 400);
+    assert.equal((await alice.put('/api/profile/me', { lastfm: 'nobody_here' })).status, 400, 'unknown Last.fm accounts are refused');
+    assert.equal((await alice.put('/api/profile/me', { lastfm: 'AliceMusic' })).status, 200);
+    assert.equal(calls.at(-1)?.api_key, 'test-key');
+    await sleep(50);
+    let list = (await bob.get('/api/users')).json;
+    assert.equal(list.lastfmEnabled, true);
+    let entry = list.users.find(user => user.username === 'Alice');
+    assert.deepEqual(entry.nowPlaying, { track: 'Blinding Lights', artist: 'The Weeknd', url: 'https://www.last.fm/music/The+Weeknd/_/Blinding+Lights' });
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.nowPlaying.track, 'Blinding Lights');
+    const lookups = calls.filter(call => call.method === 'user.getrecenttracks').length;
+    await bob.get('/api/users');
+    await sleep(20);
+    assert.equal(calls.filter(call => call.method === 'user.getrecenttracks').length, lookups, 'lookups are rate limited');
+    playing = false;
+    clock += 31000;
+    await bob.get('/api/users');
+    await sleep(50);
+    entry = (await bob.get('/api/users')).json.users.find(user => user.username === 'Alice');
+    assert.equal(entry.nowPlaying, null, 'it disappears when they stop playing');
+    await alice.put('/api/profile/me', { lastfm: '' });
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.lastfm, '');
 });
 
 test('two-factor sign-in, recovery codes and signed-in sessions', async t => {
