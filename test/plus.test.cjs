@@ -398,15 +398,34 @@ test('developers have unlimited XP, stay off leaderboards and can gift XP', asyn
     const before = state.accounts.get('alice').xp;
     const gift = await dev.post('/api/admin/accounts/alice', { action: 'giftXp', amount: 1500, note: 'Welcome!' });
     assert.equal(gift.status, 200);
-    assert.equal(state.accounts.get('alice').xp, before + 1500);
+    assert.equal(state.accounts.get('alice').xp, before, 'gifted XP waits until it is claimed');
     assert.equal(state.extras.audit.items.at(-1).action, 'member.giftXp');
     const plusInfo = (await alice.get('/api/me/plus')).json;
     assert.deepEqual(plusInfo.gifts.map(item => [item.amount, item.from, item.note]), [[1500, 'solosinned', 'Welcome!']]);
-    assert.equal((await alice.post('/api/me/gifts/seen')).status, 200);
+    const giftId = plusInfo.gifts[0].id;
+    assert.match(giftId, /^[a-f0-9]{12}$/);
+    const claim = await alice.post(`/api/me/gifts/${giftId}/claim`);
+    assert.equal(claim.status, 200);
+    assert.equal(claim.json.gained, 1500);
+    assert.equal(state.accounts.get('alice').xp, before + 1500);
+    assert.equal((await alice.post(`/api/me/gifts/${giftId}/claim`)).status, 404, 'a gift is claimed only once');
+    assert.equal(state.accounts.get('alice').xp, before + 1500);
     assert.deepEqual((await alice.get('/api/me/plus')).json.gifts, []);
     const pending = Buffer.concat([Buffer.alloc(4), Buffer.from('ftypisom'), Buffer.alloc(16)]);
     const upload = await fetch(`${baseUrl}/api/uploads`, { method: 'POST', headers: { Cookie: alice.cookie, 'X-File-Name': 'a.mp4' }, body: pending });
     assert.equal(upload.status, 201, 'a 1,500 XP gift unlocks media');
+});
+
+test('kudos pop up for the receiver until they close them', async t => {
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    assert.equal((await alice.post('/api/kudos', { username: 'Bob', note: 'Great help!' })).status, 201);
+    const inbox = (await bob.get('/api/me/plus')).json.kudos;
+    assert.deepEqual(inbox.map(item => [item.from, item.note]), [['Alice', 'Great help!']]);
+    assert.deepEqual((await alice.get('/api/me/plus')).json.kudos, [], 'the giver gets no pop-up');
+    assert.equal((await bob.post(`/api/me/kudos/${inbox[0].id}/seen`)).status, 200);
+    assert.deepEqual((await bob.get('/api/me/plus')).json.kudos, []);
 });
 
 test('two-factor sign-in, recovery codes and signed-in sessions', async t => {

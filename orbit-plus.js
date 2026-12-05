@@ -255,6 +255,14 @@ function ensureAccount(account) {
     if (!Array.isArray(account.interestRoles)) account.interestRoles = [];
     if (!Array.isArray(account.customRoles)) account.customRoles = [];
     if (!Array.isArray(account.xpGifts)) account.xpGifts = [];
+    // Gifts from before claiming existed were already added to their XP.
+    for (const gift of account.xpGifts) {
+        if (plainObject(gift) && typeof gift.id !== 'string') {
+            gift.id = crypto.randomBytes(6).toString('hex');
+            gift.credited = true;
+        }
+    }
+    if (!Array.isArray(account.kudosInbox)) account.kudosInbox = [];
     if (!plainObject(account.achievements)) account.achievements = {};
     if (!Number.isFinite(account.spentXp) || account.spentXp < 0) account.spentXp = 0;
     if (!Array.isArray(account.owned)) account.owned = [];
@@ -1248,7 +1256,8 @@ async function handle(ctx) {
     const routes = [
         ['/api/live', liveRoute],
         ['/api/me/plus', meRoute],
-        ['/api/me/gifts', giftsSeenRoute],
+        ['/api/me/gifts', giftsRoute],
+        ['/api/me/kudos', kudosInboxRoute],
         ['/api/invites', inviteRoute],
         ['/api/daily', dailyRoute],
         ['/api/shop', shopRoute],
@@ -1300,13 +1309,73 @@ function liveRoute(ctx) {
     return true;
 }
 
-// Gifts wait on the account until the member has seen them.
-async function giftsSeenRoute(ctx) {
-    if (!method(ctx, 'POST') || ctx.pathname !== '/api/me/gifts/seen') return false;
-    ensureAccount(ctx.account);
-    if (ctx.account.xpGifts.length) await saveAccount(ctx, ctx.account, { xpGifts: [] });
+// XP gifts wait on the account until the member claims them; only then is the
+// XP added. POST /api/me/gifts/<id>/claim takes one, /api/me/gifts/seen takes all.
+async function giftsRoute(ctx) {
+    const { account, deps, response } = ctx;
+    if (!method(ctx, 'POST')) return false;
+    const match = /^\/api\/me\/gifts\/(?:([a-f0-9]{12})\/claim|seen)$/.exec(ctx.pathname);
+    if (!match) return false;
+    ensureAccount(account);
+    const claiming = match[1] ? account.xpGifts.filter(gift => gift.id === match[1]) : account.xpGifts.slice();
+    if (match[1] && !claiming.length) throw httpError(404, 'That gift was already claimed.');
+    const before = structuredClone({ xpGifts: account.xpGifts, xp: account.xp, weeklyXp: account.weeklyXp, weeklyXpWeek: account.weeklyXpWeek, achievements: account.achievements });
+    let gained = 0;
+    let levelUp = null;
+    for (const gift of claiming) {
+        if (gift.credited) continue;
+        const result = features.addXp(account, Math.max(0, Math.floor(Number(gift.amount) || 0)));
+        gained += result.gained;
+        levelUp = result.levelUp || levelUp;
+    }
+    const ids = new Set(claiming.map(gift => gift.id));
+    account.xpGifts = account.xpGifts.filter(gift => !ids.has(gift.id));
+    const unlocked = claiming.length ? evaluateAchievements(account) : [];
+    if (claiming.length) {
+        try {
+            await deps.saveAccountsNow();
+        } catch (error) {
+            Object.assign(account, before);
+            throw error;
+        }
+    }
+    deps.sendJson(response, 200, { ok: true, gained, levelUp, xp: account.xp, balance: spendableXp(account), achievements: unlocked });
+    return true;
+}
+
+// Kudos announcements wait until the member closes them.
+async function kudosInboxRoute(ctx) {
+    const { account } = ctx;
+    if (!method(ctx, 'POST')) return false;
+    const match = /^\/api\/me\/kudos\/(?:([a-f0-9]{12})\/)?seen$/.exec(ctx.pathname);
+    if (!match) return false;
+    ensureAccount(account);
+    const next = match[1] ? account.kudosInbox.filter(item => item.id !== match[1]) : [];
+    if (next.length !== account.kudosInbox.length) await saveAccount(ctx, account, { kudosInbox: next });
     ctx.deps.sendJson(ctx.response, 200, { ok: true });
     return true;
+}
+
+// Queues a kudos announcement; it pops up live (sent once saved) or on next visit.
+function queueKudos(account, kudos) {
+    ensureAccount(account);
+    const item = { id: crypto.randomBytes(6).toString('hex'), from: kudos.from, note: kudos.note || '', at: kudos.at };
+    account.kudosInbox = [...account.kudosInbox, item].slice(-20);
+    return item;
+}
+
+// Queues an XP gift; the XP is added when the member claims it.
+function queueXpGift(state, account, gift) {
+    ensureAccount(account);
+    const item = {
+        id: crypto.randomBytes(6).toString('hex'),
+        amount: gift.amount,
+        from: gift.from,
+        note: gift.note || '',
+        at: new Date().toISOString()
+    };
+    account.xpGifts = [...account.xpGifts, item];
+    return item;
 }
 
 function meRoute(ctx) {
@@ -1317,7 +1386,8 @@ function meRoute(ctx) {
         daily: dailyStatus(account),
         balance: spendableXp(account),
         unlimited: hasUnlimitedXp(account),
-        gifts: account.xpGifts.slice(-10),
+        gifts: account.xpGifts,
+        kudos: account.kudosInbox,
         roles: state.extras.plus.roles,
         myRoles: account.interestRoles,
         customRoles: customRoleList(state),
@@ -2074,6 +2144,8 @@ module.exports = {
     applyInvite,
     notifyChanges,
     liveSend,
+    queueKudos,
+    queueXpGift,
     channelAudience,
     shutdown,
     publicSessionId,

@@ -2742,10 +2742,12 @@ async function createChatServer({
                 const result = await withAuthLock(state, async () => {
                     const previousTarget = structuredClone(target.kudos || { count: 0, recent: [], given: {} });
                     const previousGiver = structuredClone(signedInAccount.kudos || { count: 0, recent: [], given: {} });
+                    const previousInbox = target.kudosInbox;
+                    const entry = { from: signedInAccount.username, note, at: new Date(now).toISOString() };
                     target.kudos = { count: 0, recent: [], given: {}, ...target.kudos };
                     target.kudos.count += 1;
-                    target.kudos.recent = [...(target.kudos.recent || []), { from: signedInAccount.username, note, at: new Date(now).toISOString() }]
-                        .slice(-features.KUDOS_LOG_LIMIT);
+                    target.kudos.recent = [...(target.kudos.recent || []), entry].slice(-features.KUDOS_LOG_LIMIT);
+                    const announcement = plus.queueKudos(target, entry);
                     signedInAccount.kudos = { count: 0, recent: [], given: {}, ...signedInAccount.kudos };
                     // Drop cooldown entries that have expired so this map stays small.
                     signedInAccount.kudos.given = Object.fromEntries(Object.entries({ ...signedInAccount.kudos.given, [targetId]: now })
@@ -2753,10 +2755,12 @@ async function createChatServer({
                     plus.evaluateAchievements(target);
                     try {
                         await saveAccounts(state, userStorePath);
+                        plus.liveSend(state, [targetId], 'kudos', announcement);
                         return { kudos: { count: target.kudos.count } };
                     } catch (error) {
                         target.kudos = previousTarget;
                         signedInAccount.kudos = previousGiver;
+                        target.kudosInbox = previousInbox;
                         console.error(`Could not save kudos: ${error.message}`);
                         return null;
                     }
@@ -3503,10 +3507,13 @@ async function createChatServer({
                             sendJson(response, 400, { error: 'Gift between 1 and 100,000 XP.' });
                             return;
                         }
-                        const gift = features.addXp(target, amount);
-                        body.levelUp = gift.levelUp;
-                        target.xpGifts = [...(Array.isArray(target.xpGifts) ? target.xpGifts : []),
-                            { amount, from: signedInAccount.username, note, at: new Date().toISOString() }].slice(-10);
+                        const pending = Array.isArray(target.xpGifts) ? target.xpGifts : [];
+                        if (pending.length >= 50) {
+                            sendJson(response, 400, { error: `${target.username} has 50 unclaimed gifts. Wait for them to claim some first.` });
+                            return;
+                        }
+                        // The XP is added when they press "Claim".
+                        plus.queueXpGift(state, target, { amount, from: signedInAccount.username, note });
                     } else if (action === 'unghost') {
                         target.ghosted = false;
                         target.ghostedUntil = null;
@@ -3541,7 +3548,7 @@ async function createChatServer({
                     });
                     if (action === 'giftXp') {
                         plus.liveSend(state, [target.username.toLowerCase()], 'xpGift', target.xpGifts.at(-1));
-                        sendJson(response, 200, { ok: true, xp: target.xp, levelUp: body.levelUp || null });
+                        sendJson(response, 200, { ok: true, pending: true });
                         return;
                     }
                     if (action === 'ban') {

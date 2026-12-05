@@ -1222,6 +1222,19 @@
         .announcement-alert-meta { margin-top: 16px; color: var(--fg-3); font-size: var(--t-sm); }
         .announcement-alert button { display: flex; align-items: center; min-height: 34px; margin: 20px 0 0 auto; padding: 0 16px; border: 0; border-radius: var(--r-sm); color: var(--accent-fg); background: var(--accent); font-size: var(--t-md); font-weight: 600; }
         .announcement-alert button:hover { background: var(--accent-hover); }
+        .announcement-alert button:disabled { opacity: .6; cursor: default; }
+        .reward-alert { width: min(420px, calc(100% - 32px)); text-align: center; }
+        .reward-alert .announcement-alert-content { padding: 28px 24px 24px; }
+        .reward-alert-icon { font-size: 48px; line-height: 1; margin-bottom: 12px; }
+        .reward-alert[open] .reward-alert-icon { animation: reward-pop .5s var(--ease) both .1s; }
+        .reward-alert-amount { margin: 4px 0 8px; color: var(--accent-text); font-size: 36px; font-weight: 800; letter-spacing: -.02em; }
+        .reward-alert-amount[hidden], .reward-alert-note[hidden] { display: none; }
+        .reward-alert-note { margin-top: 6px; font-style: italic; }
+        .reward-alert button { margin: 20px auto 0; min-width: 140px; justify-content: center; }
+        .reward-alert .announcement-error:empty { display: none; }
+        .reward-alert .announcement-error { margin-top: 12px; }
+        @keyframes reward-pop { 0% { transform: scale(.4) rotate(-12deg); opacity: 0; } 70% { transform: scale(1.15) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+        @media (prefers-reduced-motion: reduce) { .reward-alert[open] .reward-alert-icon { animation: none; } }
 
         .admin-dialog { width: min(1040px, calc(100% - 32px)); max-width: 1040px; height: min(86vh, 820px); max-height: min(86vh, 820px); overflow: hidden; border-radius: var(--r-lg); }
         .admin-dialog[open] { animation: tool-panel-enter .22s cubic-bezier(.2,.8,.2,1) both; }
@@ -2150,7 +2163,7 @@
     <dialog class="announcement-dialog" id="gift-dialog" aria-labelledby="gift-dialog-title">
         <form class="announcement-form" id="gift-form">
             <h2 id="gift-dialog-title">Gift XP</h2>
-            <p id="gift-dialog-description">Give XP to a member. It counts toward their level and the leaderboard.</p>
+            <p id="gift-dialog-description">Give XP to a member. It pops up on their screen, and they get the XP when they press Claim.</p>
             <label for="gift-amount">Amount
                 <input id="gift-amount" type="number" min="1" max="100000" step="1" value="500" required>
             </label>
@@ -2384,6 +2397,18 @@
             <img class="announcement-alert-image" id="announcement-alert-image" alt="" hidden>
             <div class="announcement-alert-meta" id="announcement-alert-meta"></div>
             <button id="announcement-alert-close" type="button">Got it</button>
+        </div>
+    </dialog>
+    <dialog class="announcement-alert reward-alert" id="reward-alert" aria-labelledby="reward-alert-title">
+        <div class="announcement-alert-content">
+            <div class="reward-alert-icon" id="reward-alert-icon" aria-hidden="true"></div>
+            <div class="announcement-alert-kicker" id="reward-alert-kicker"></div>
+            <h2 id="reward-alert-title"></h2>
+            <div class="reward-alert-amount" id="reward-alert-amount" hidden></div>
+            <div class="announcement-alert-body reward-alert-note" id="reward-alert-note" hidden></div>
+            <div class="announcement-alert-meta" id="reward-alert-meta"></div>
+            <div class="announcement-error" id="reward-alert-error" role="alert"></div>
+            <button id="reward-alert-action" type="button"></button>
         </div>
     </dialog>
     <dialog class="feature-dialog" id="message-search-dialog" aria-labelledby="message-search-title">
@@ -2691,6 +2716,10 @@
             'off-topic': { name: 'off-topic', topic: 'Games, music, and everything else.' },
             'vortex-global': { name: 'vortex-global', topic: 'Live chat shared with Vortex. Connect Vortex to join in.' }
         };
+        // Pending XP-gift and kudos pop-ups (see showNextReward).
+        const rewardQueue = [];
+        const rewardSeen = new Set();
+        let rewardCurrent = null;
         const appState = { user: null, profile: null, onboarding: { completed: false, steps: [], interests: [], notifications: 'mentions' }, onboardingQueue: Promise.resolve(), memberProfiles: new Map(), members: { online: [], offline: [] }, channel: 'general', channels: [], channelUnread: new Map(), blockedUsers: new Set(), channelCanInvite: false, hasMoreMessages: false, loadingOlder: false, activeDm: null, activeThreadId: null, threadReplyTarget: null, editingMessage: null, reportingMessage: null, typingChannel: null, replyTarget: null, selectedImage: null, selectedAttachment: null, dmSeen: new Map(), dmUnread: new Set(), dmsInitialized: false, dmPolling: false, pingAudioContext: null, lastMessageId: 0, lastMessageRevision: 0, polling: false, channelLoading: false, authMode: 'login', announcements: [], lastAnnouncementId: 0, readAnnouncementId: 0, announcementPolling: false, typingPolling: false, voice: { channel: null, stream: null, peers: new Map(), cursor: 0, polling: false, interval: null }, vortex: { linked: false }, vortexPending: null };
         const messageList = document.getElementById('message-list');
         const messageScroll = document.getElementById('message-scroll');
@@ -3147,6 +3176,10 @@
                 appState.lastAnnouncementId = 0;
                 appState.readAnnouncementId = 0;
                 appState.announcementAlertId = 0;
+                rewardQueue.length = 0;
+                rewardSeen.clear();
+                rewardCurrent = null;
+                if (document.getElementById('reward-alert').open) document.getElementById('reward-alert').close();
                 if (document.getElementById('announcement-alert').open) {
                     document.getElementById('announcement-alert').close();
                 }
@@ -5641,7 +5674,7 @@
                     body: JSON.stringify({ action: 'giftXp', amount, note: document.getElementById('gift-note').value })
                 });
                 dialog.close();
-                showToast(`Gifted ${amount.toLocaleString()} XP to ${username}.${result.levelUp ? ` They reached level ${result.levelUp}!` : ''}`);
+                showToast(`Sent ${amount.toLocaleString()} XP to ${username}. It pops up for them to claim.`);
                 if (document.getElementById('admin-dialog').open) loadAdminAccounts().catch(() => {});
             } catch (requestError) {
                 error.textContent = requestError.message;
@@ -5650,19 +5683,96 @@
             }
         });
 
-        // Shows XP gifts once, then tells the server they've been seen.
-        async function showXpGifts(gifts) {
-            if (!gifts?.length) return;
-            for (const gift of gifts) {
-                showToast(`🎁 ${gift.from} gifted you ${Number(gift.amount).toLocaleString()} XP!${gift.note ? ` “${gift.note}”` : ''}`);
+        // XP gifts and kudos pop up one at a time. Gifts stay until claimed
+        // (the XP is added on claim); kudos stay until closed.
+
+        function queueRewards(kind, items) {
+            for (const item of items || []) {
+                const key = `${kind}:${item.id}`;
+                if (!item?.id || rewardSeen.has(key)) continue;
+                rewardSeen.add(key);
+                rewardQueue.push({ kind, item });
             }
-            try {
-                await request('/api/me/gifts/seen', { method: 'POST', body: '{}' });
-            } catch {
-                // They'll show again next time; that's fine.
-            }
-            refreshOwnProfile();
+            showNextReward();
         }
+
+        function showXpGifts(gifts) {
+            queueRewards('gift', gifts);
+        }
+
+        function showKudosAlerts(items) {
+            queueRewards('kudos', items);
+        }
+
+        function showNextReward() {
+            const dialog = document.getElementById('reward-alert');
+            if (rewardCurrent || !rewardQueue.length) return;
+            rewardCurrent = rewardQueue.shift();
+            const { kind, item } = rewardCurrent;
+            const gift = kind === 'gift';
+            document.getElementById('reward-alert-icon').textContent = gift ? '🎁' : '💖';
+            document.getElementById('reward-alert-kicker').textContent = gift ? 'XP gift' : 'Kudos';
+            document.getElementById('reward-alert-title').textContent = gift
+                ? `${item.from} sent you a gift!`
+                : `${item.from} gave you kudos!`;
+            const amount = document.getElementById('reward-alert-amount');
+            amount.hidden = !gift;
+            amount.textContent = gift ? `+${Number(item.amount).toLocaleString()} XP` : '';
+            const note = document.getElementById('reward-alert-note');
+            note.hidden = !item.note;
+            note.textContent = item.note ? `“${item.note}”` : '';
+            const when = item.at ? new Date(item.at) : null;
+            document.getElementById('reward-alert-meta').textContent = when && !Number.isNaN(when.getTime())
+                ? when.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+                : '';
+            document.getElementById('reward-alert-error').textContent = '';
+            const action = document.getElementById('reward-alert-action');
+            action.disabled = false;
+            action.textContent = gift ? 'Claim' : 'Close';
+            if (!dialog.open) dialog.showModal();
+            action.focus();
+        }
+
+        function finishReward() {
+            const dialog = document.getElementById('reward-alert');
+            rewardCurrent = null;
+            if (rewardQueue.length) showNextReward();
+            else if (dialog.open) dialog.close();
+        }
+
+        document.getElementById('reward-alert-action').addEventListener('click', async () => {
+            if (!rewardCurrent) return;
+            const { kind, item } = rewardCurrent;
+            const action = document.getElementById('reward-alert-action');
+            if (kind === 'kudos') {
+                request(`/api/me/kudos/${encodeURIComponent(item.id)}/seen`, { method: 'POST', body: '{}' }).catch(() => {});
+                finishReward();
+                return;
+            }
+            action.disabled = true;
+            action.textContent = 'Claiming…';
+            try {
+                const result = await request(`/api/me/gifts/${encodeURIComponent(item.id)}/claim`, { method: 'POST', body: '{}' });
+                showToast(`+${Number(result.gained || item.amount).toLocaleString()} XP claimed!${result.levelUp ? ` You reached level ${result.levelUp}!` : ''}`);
+                if (typeof result.balance === 'number') plusState.balance = result.balance;
+                finishReward();
+                refreshOwnProfile();
+            } catch (error) {
+                if (/already claimed/i.test(error.message)) {
+                    finishReward();
+                    return;
+                }
+                document.getElementById('reward-alert-error').textContent = error.message;
+                action.disabled = false;
+                action.textContent = 'Claim';
+            }
+        });
+
+        // Esc only closes kudos; a gift waits for "Claim".
+        document.getElementById('reward-alert').addEventListener('cancel', event => {
+            event.preventDefault();
+            if (rewardCurrent?.kind === 'kudos') document.getElementById('reward-alert-action').click();
+        });
 
         async function adminAction(username, action, extra = {}, refresh = true) {
             const isStaff = ['admin', 'moderator'].includes(appState.profile?.role);
@@ -9368,6 +9478,7 @@
                 rerenderMessageTexts();
                 refreshMessageRoles();
                 showXpGifts(result.gifts);
+                showKudosAlerts(result.kudos);
             } catch (error) {
                 if (!/Please sign in/.test(error.message)) console.warn(`Could not load extras: ${error.message}`);
             }
@@ -11296,6 +11407,7 @@
             on('channels', () => refreshChannels().catch(() => {}));
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
+            on('kudos', item => showKudosAlerts([item]));
             on('customRoles', () => loadPlus());
             on('watch', data => {
                 if (!appState.activeDm && data.channel === appState.channel) refreshWatch();
