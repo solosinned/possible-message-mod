@@ -512,6 +512,54 @@ test('the site SoundCloud player shares what members are playing', async t => {
     assert.equal((await bob.get('/api/profile/Alice')).json.profile.nowPlaying, null, 'it clears when they stop');
 });
 
+test('music search finds SoundCloud songs once the app keys are set', async t => {
+    const { SoundcloudSearch } = require('../soundcloud.js');
+    const off = await startServer(t);
+    const carol = await join(off.baseUrl, 'Carol');
+    assert.equal((await carol.get('/api/music')).json.searchEnabled, false);
+    assert.equal((await carol.get('/api/music/search?q=drake')).status, 503, 'search is off without keys');
+
+    const calls = [];
+    let tokens = 0;
+    const fakeFetch = async (url, options = {}) => {
+        calls.push({ url, headers: options.headers || {} });
+        if (url === 'https://secure.soundcloud.com/oauth/token') {
+            tokens += 1;
+            assert.equal(options.method, 'POST');
+            assert.equal(options.headers.Authorization, `Basic ${Buffer.from('cid:secret').toString('base64')}`);
+            assert.equal(options.body, 'grant_type=client_credentials');
+            return new Response(JSON.stringify({ access_token: `token-${tokens}`, expires_in: 3600 }));
+        }
+        const parsed = new URL(url);
+        assert.equal(parsed.origin + parsed.pathname, 'https://api.soundcloud.com/tracks');
+        assert.equal(options.headers.Authorization, `OAuth token-${tokens}`);
+        return new Response(JSON.stringify({ collection: [
+            { kind: 'track', title: 'Late Night Drive', user: { username: 'lofi girl' }, permalink_url: 'https://soundcloud.com/lofigirl/late-night-drive',
+                artwork_url: 'https://i1.sndcdn.com/artworks-abc-large.jpg', duration: 185000, access: 'playable' },
+            { kind: 'track', title: 'Preview only', user: { username: 'label' }, permalink_url: 'https://soundcloud.com/label/x', access: 'preview' },
+            { kind: 'track', title: 'Sneaky', user: { username: 'x' }, permalink_url: 'javascript:alert(1)', access: 'playable' },
+            { kind: 'track', title: 'Odd art', user: { username: 'y' }, permalink_url: 'https://soundcloud.com/y/odd', artwork_url: 'https://evil.example/a.jpg', access: 'playable' }
+        ] }));
+    };
+    const soundcloud = new SoundcloudSearch({ clientId: 'cid', clientSecret: 'secret', fetchImpl: fakeFetch });
+    const { baseUrl } = await startServer(t, () => {}, { soundcloud });
+    const alice = await join(baseUrl, 'Alice');
+    assert.equal((await alice.get('/api/music')).json.searchEnabled, true);
+    const found = await alice.get('/api/music/search?q=late%20night');
+    assert.equal(found.status, 200);
+    assert.deepEqual(found.json.results, [
+        { title: 'Late Night Drive', artist: 'lofi girl', url: 'https://soundcloud.com/lofigirl/late-night-drive', artwork: 'https://i1.sndcdn.com/artworks-abc-large.jpg', duration: 185 },
+        { title: 'Odd art', artist: 'y', url: 'https://soundcloud.com/y/odd', artwork: null, duration: null }
+    ], 'previews and bad links are dropped, art only from SoundCloud');
+    assert.equal(new URL(calls.at(-1).url).searchParams.get('q'), 'late night');
+    const searchesBefore = calls.length;
+    await alice.get('/api/music/search?q=Late%20Night');
+    assert.equal(calls.length, searchesBefore, 'repeat searches come from the cache');
+    await alice.get('/api/music/search?q=something%20else');
+    assert.equal(tokens, 1, 'the access token is reused');
+    assert.deepEqual((await alice.get('/api/music/search?q=a')).json.results, [], 'one letter is too short to search');
+});
+
 test('two-factor sign-in, recovery codes and signed-in sessions', async t => {
     const { baseUrl, state } = await startServer(t);
     const alice = await join(baseUrl, 'Alice');

@@ -402,6 +402,17 @@
         .music-controls .music-toggle { width: 42px; height: 42px; border: 0; color: var(--accent-fg); background: var(--accent); }
         .music-controls .music-toggle:hover { color: var(--accent-fg); background: var(--accent-hover); }
         .music-share { font-size: var(--t-md); }
+        .music-results { display: flex; flex-direction: column; gap: 2px; margin-top: -4px; }
+        .music-results[hidden] { display: none; }
+        .music-results-status { padding: 6px 4px; color: var(--fg-3); font-size: var(--t-sm); }
+        .music-result { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 6px; border: 0; border-radius: var(--r-sm); color: var(--fg-2); background: transparent; text-align: left; }
+        .music-result:hover, .music-result:focus-visible { color: var(--fg); background: var(--hover); }
+        .music-result-art { width: 40px; height: 40px; border-radius: 4px; object-fit: cover; background: linear-gradient(135deg, #ff7a33, #8b7cf6); }
+        .music-result-text { display: flex; min-width: 0; flex-direction: column; }
+        .music-result-title, .music-result-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .music-result-title { color: var(--fg); font-size: var(--t-md); font-weight: 500; }
+        .music-result-artist, .music-result-time { color: var(--fg-3); font-size: var(--t-sm); }
+        .music-result-time { font-variant-numeric: tabular-nums; }
         .music-recent { display: flex; flex-direction: column; gap: 2px; }
         .music-recent button { display: block; width: 100%; padding: 6px 8px; overflow: hidden; border: 0; border-radius: var(--r-sm); color: var(--fg-2); background: transparent; font-size: var(--t-md); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
         .music-recent button:hover { color: var(--fg); background: var(--hover); }
@@ -1918,11 +1929,12 @@
                 <div class="workspace-name music-head"><span id="music-heading">Music</span><button class="music-back" id="music-back" type="button">Channels</button></div>
                 <div class="music-content">
                     <form class="music-form" id="music-form">
-                        <input id="music-url" type="url" inputmode="url" autocomplete="off" placeholder="Paste a SoundCloud link" aria-label="SoundCloud link">
-                        <button class="primary" type="submit">Play</button>
+                        <input id="music-url" type="search" autocomplete="off" spellcheck="false" placeholder="Paste a SoundCloud link" aria-label="Search for a song or paste a SoundCloud link" aria-controls="music-results">
+                        <button class="primary" id="music-submit" type="submit">Play</button>
                     </form>
                     <p class="music-hint" id="music-hint">Paste a link to a SoundCloud track, playlist or artist. It keeps playing while you chat.</p>
                     <div class="announcement-error" id="music-error" role="alert"></div>
+                    <div class="music-results" id="music-results" role="list" aria-live="polite" hidden></div>
                     <div class="music-now" id="music-now" hidden>
                         <div class="music-now-label">Now playing</div>
                         <div class="music-now-title" id="music-now-title"></div>
@@ -2811,7 +2823,7 @@
         // Sidebar music player state (see loadMusic).
         const SC_ORIGIN = 'https://w.soundcloud.com';
         const SOUNDCLOUD_LINK = /^https:\/\/(?:www\.|m\.|on\.)?soundcloud\.com\/\S+$/i;
-        const music = { frame: null, url: '', sound: null, playing: false, heartbeat: null, stopTimer: null };
+        const music = { frame: null, url: '', sound: null, playing: false, heartbeat: null, stopTimer: null, searchEnabled: null, searchTimer: null, searchSeq: 0 };
         // Pending XP-gift and kudos pop-ups (see showNextReward).
         const rewardQueue = [];
         const rewardSeen = new Set();
@@ -10785,7 +10797,81 @@
             home.classList.toggle('active', !open);
             if (open) home.removeAttribute('aria-current');
             else home.setAttribute('aria-current', 'true');
+            if (open && music.searchEnabled === null) loadMusicStatus();
             if (open && !music.frame) document.getElementById('music-url').focus();
+        }
+
+        async function loadMusicStatus() {
+            try {
+                music.searchEnabled = Boolean((await request('/api/music')).searchEnabled);
+            } catch {
+                music.searchEnabled = false;
+            }
+            const input = document.getElementById('music-url');
+            input.placeholder = music.searchEnabled ? 'Search for a song…' : 'Paste a SoundCloud link';
+            document.getElementById('music-submit').textContent = music.searchEnabled ? 'Search' : 'Play';
+            if (!music.frame) {
+                document.getElementById('music-hint').textContent = music.searchEnabled
+                    ? 'Search SoundCloud for any song, or paste a link. It keeps playing while you chat.'
+                    : 'Paste a link to a SoundCloud track, playlist or artist. It keeps playing while you chat.';
+            }
+        }
+
+        function formatTrackTime(seconds) {
+            if (!Number.isFinite(seconds) || seconds <= 0) return '';
+            const hours = Math.floor(seconds / 3600);
+            const minutes = Math.floor(seconds % 3600 / 60);
+            const rest = String(seconds % 60).padStart(2, '0');
+            return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+        }
+
+        function showMusicResults(content) {
+            const list = document.getElementById('music-results');
+            list.replaceChildren(...content);
+            list.hidden = !content.length;
+        }
+
+        async function searchMusic(query) {
+            const q = query.trim();
+            const seq = ++music.searchSeq;
+            if (q.length < 2) {
+                showMusicResults([]);
+                return;
+            }
+            document.getElementById('music-error').textContent = '';
+            showMusicResults([el('div', 'music-results-status', 'Searching…')]);
+            try {
+                const { results } = await request(`/api/music/search?q=${encodeURIComponent(q)}`);
+                if (seq !== music.searchSeq) return;
+                if (!results.length) {
+                    showMusicResults([el('div', 'music-results-status', `No songs found for “${q}”.`)]);
+                    return;
+                }
+                showMusicResults(results.map(result => {
+                    const button = el('button', 'music-result');
+                    button.type = 'button';
+                    button.setAttribute('role', 'listitem');
+                    button.title = `Play ${result.title}`;
+                    const art = el('img', 'music-result-art');
+                    art.alt = '';
+                    art.loading = 'lazy';
+                    art.referrerPolicy = 'no-referrer';
+                    if (result.artwork) art.src = result.artwork;
+                    art.addEventListener('error', () => art.removeAttribute('src'));
+                    const text = el('span', 'music-result-text');
+                    text.append(el('span', 'music-result-title', result.title), el('span', 'music-result-artist', result.artist || ''));
+                    button.append(art, text, el('span', 'music-result-time', formatTrackTime(result.duration)));
+                    button.addEventListener('click', () => {
+                        showMusicResults([]);
+                        loadMusic(result.url);
+                    });
+                    return button;
+                }));
+            } catch (error) {
+                if (seq !== music.searchSeq) return;
+                showMusicResults([]);
+                document.getElementById('music-error').textContent = error.message;
+            }
         }
 
         function scSend(method, value) {
@@ -10919,7 +11005,20 @@
         document.getElementById('music-back').addEventListener('click', () => setMusicMode(false));
         document.getElementById('music-form').addEventListener('submit', event => {
             event.preventDefault();
-            loadMusic(document.getElementById('music-url').value);
+            const value = document.getElementById('music-url').value.trim();
+            clearTimeout(music.searchTimer);
+            if (/^https?:\/\//i.test(value) || !music.searchEnabled) loadMusic(value);
+            else searchMusic(value);
+        });
+        // Results pop up as you type (links skip the search).
+        document.getElementById('music-url').addEventListener('input', event => {
+            clearTimeout(music.searchTimer);
+            const value = event.target.value.trim();
+            if (!music.searchEnabled || /^https?:\/\//i.test(value)) {
+                if (!value) showMusicResults([]);
+                return;
+            }
+            music.searchTimer = setTimeout(() => searchMusic(value), 350);
         });
         document.getElementById('music-toggle').addEventListener('click', () => scSend('toggle'));
         document.getElementById('music-prev').addEventListener('click', () => scSend('prev'));

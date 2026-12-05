@@ -124,4 +124,6 @@ Members can link their Last.fm username in Edit profile. While they're online, w
 
 ## Music player (SoundCloud)
 
-The headphones button in the left rail (under the server icon) turns the channel sidebar into a music player; on phones it's under You → Music. Members paste a SoundCloud track, playlist or artist link and it keeps playing while they chat. What they're playing shows under their name in the member list (in orange) and on their profile, where others can press "Listen along on Orbit". It uses SoundCloud's embedded player, so no API key is needed. Members can turn off "Show what I'm playing" in the player.
+The headphones button in the left rail (under the server icon) turns the channel sidebar into a music player; on phones it's under You → Music. Members paste a SoundCloud track, playlist or artist link and it keeps playing while they chat. What they're playing shows under their name in the member list (in orange) and on their profile, where others can press "Listen along on Orbit". It uses SoundCloud's embedded player. Members can turn off "Show what I'm playing" in the player.
+
+**Song search:** to let members search for songs (results pop up as they type), register an app at https://soundcloud.com/you/apps and set `SOUNDCLOUD_CLIENT_ID` and `SOUNDCLOUD_CLIENT_SECRET` in your hosting environment. Without them, the player still works with pasted links. Searches are cached for 10 minutes and limited to 20 a minute per member.

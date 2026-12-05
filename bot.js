@@ -9,6 +9,7 @@ const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
+const { SoundcloudSearch } = require('./soundcloud.js');
 const vortexSdk = require('@vortex-chat/sdk');
 const { Vortex, VortexError } = vortexSdk;
 
@@ -1923,9 +1924,11 @@ async function createChatServer({
     supabaseClients = createSupabaseClients(),
     vortexClient = null,
     vortexBridgeChannelId = state.vortexBridgeChannelId,
-    lastfm = new LastfmTracker({ apiKey: process.env.LASTFM_API_KEY })
+    lastfm = new LastfmTracker({ apiKey: process.env.LASTFM_API_KEY }),
+    soundcloud = new SoundcloudSearch({ clientId: process.env.SOUNDCLOUD_CLIENT_ID, clientSecret: process.env.SOUNDCLOUD_CLIENT_SECRET })
 } = {}) {
     state.supabaseClients = supabaseClients;
+    state.soundcloud = soundcloud;
     state.lastfm = lastfm;
     currentLastfm = lastfm;
     if (vortexClient) state.vortexClient = vortexClient;
@@ -2756,6 +2759,34 @@ async function createChatServer({
                 me: { ...entry(signedInAccount), weeklyRank: rankOf(weekly), allTimeRank: rankOf(allTime) },
                 week: features.weekKey(now)
             });
+            return;
+        }
+
+        if (request.method === 'GET' && pathname === '/api/music') {
+            sendJson(response, 200, { searchEnabled: Boolean(state.soundcloud?.enabled) });
+            return;
+        }
+
+        // Song search for the music player (SoundCloud API, needs the app keys).
+        if (request.method === 'GET' && pathname === '/api/music/search') {
+            if (!state.soundcloud?.enabled) {
+                sendJson(response, 503, { error: 'Song search isn’t switched on yet. Paste a SoundCloud link instead.', code: 'SEARCH_OFF' });
+                return;
+            }
+            const now = Date.now();
+            session.musicSearches = (session.musicSearches || []).filter(time => now - time < 60000);
+            if (session.musicSearches.length >= 20) {
+                sendJson(response, 429, { error: 'You’re searching a lot. Wait a moment and try again.' });
+                return;
+            }
+            session.musicSearches.push(now);
+            try {
+                const query = new URL(request.url || '/', 'http://localhost').searchParams.get('q') || '';
+                sendJson(response, 200, { results: await state.soundcloud.search(query) });
+            } catch (error) {
+                if (!error.statusCode) console.error(`Music search failed: ${error.message}`);
+                sendJson(response, error.statusCode || 502, { error: error.statusCode ? error.message : 'Search failed. Please try again.' });
+            }
             return;
         }
 
