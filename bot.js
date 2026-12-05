@@ -7,6 +7,7 @@ const { createSupabaseClients, SupabaseStore } = require('./supabase-store.js');
 const features = require('./features.js');
 const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
+const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const vortexSdk = require('@vortex-chat/sdk');
 const { Vortex, VortexError } = vortexSdk;
 
@@ -24,6 +25,8 @@ const OWNER_USERNAME = (process.env.OWNER_USERNAME || 'solosinned').toLowerCase(
 const DEVELOPER_USERNAMES = new Set(['solosinned', OWNER_USERNAME]);
 const ACCOUNT_ROLES = new Set(['member', 'moderator', 'admin', 'owner', 'developer']);
 const STAFF_ROLES = new Set(['developer', 'owner', 'admin', 'moderator']);
+// Images, videos and files unlock at this much lifetime XP (staff are exempt).
+const MEDIA_UNLOCK_XP = 1500;
 const ROLE_ORDER = { developer: 0, owner: 1, admin: 2, moderator: 3, member: 4 };
 const MAX_ANNOUNCEMENTS = 100;
 const MAX_ANNOUNCEMENT_TITLE_LENGTH = 100;
@@ -1004,7 +1007,7 @@ function loadStoredMessages(state, stored, messageStorePath = 'Supabase app data
     for (const channel of stored.privateChannels) {
         if (!channel || typeof channel.id !== 'string' || !/^private-[a-f0-9]{12}$/.test(channel.id)
             || typeof channel.name !== 'string' || typeof channel.topic !== 'string'
-            || typeof channel.owner !== 'string' || !Array.isArray(channel.members)
+            || (channel.owner !== null && typeof channel.owner !== 'string') || !Array.isArray(channel.members)
             || channel.members.some(member => typeof member !== 'string')) {
             throw new Error(`Message store at ${messageStorePath} contains an invalid private channel.`);
         }
@@ -1399,10 +1402,62 @@ function getChannel(state, channelId) {
     return CHANNELS.find(channel => channel.id === channelId) || state.privateChannels.get(channelId) || null;
 }
 
+// Developers can see every private channel (not group DMs) without joining.
+function isDeveloperId(state, userId) {
+    return state.accounts.get(userId)?.role === 'developer';
+}
+
 function canAccessChannel(state, channelId, userId) {
     if (CHANNELS.some(channel => channel.id === channelId)) return true;
-    return state.privateChannels.get(channelId)?.members.includes(userId) || false;
+    const channel = state.privateChannels.get(channelId);
+    if (!channel) return false;
+    return channel.members.includes(userId) || (!channel.group && isDeveloperId(state, userId));
 }
+
+function canSendMedia(account) {
+    return Boolean(account && (STAFF_ROLES.has(account.role) || (Number(account.xp) || 0) >= MEDIA_UNLOCK_XP));
+}
+
+const MEDIA_LOCKED_ERROR = `Images, videos and files unlock at ${MEDIA_UNLOCK_XP.toLocaleString('en-US')} XP. Keep chatting to earn more!`;
+
+// Where each attachment lives, so /files/<id> can check who may see it.
+function attachmentIndex(state) {
+    if (!state.attachmentIndex) {
+        state.attachmentIndex = new Map();
+        for (const [channelId, messages] of state.messages) {
+            for (const message of messages) {
+                if (message.attachment?.id) state.attachmentIndex.set(message.attachment.id, { channelId, messageId: message.id });
+            }
+        }
+        for (const [key, messages] of state.directMessages) {
+            for (const message of messages) {
+                if (message.attachment?.id) state.attachmentIndex.set(message.attachment.id, { dmKey: key, messageId: message.id });
+            }
+        }
+    }
+    return state.attachmentIndex;
+}
+
+function findAttachment(state, id, userId) {
+    const location = attachmentIndex(state).get(id);
+    if (!location) return null;
+    if (location.channelId) {
+        if (!canAccessChannel(state, location.channelId, userId)) return null;
+        const message = (state.messages.get(location.channelId) || []).find(item => item.id === location.messageId);
+        if (!message || message.deleted || message.attachment?.id !== id) return null;
+        if (message.recipientUserId && message.recipientUserId !== userId) return null;
+        return message.attachment;
+    }
+    if (!location.dmKey.split(':').includes(userId)) return null;
+    const message = (state.directMessages.get(location.dmKey) || []).find(item => item.id === location.messageId);
+    return message && !message.deleted && message.attachment?.id === id ? message.attachment : null;
+}
+
+function canManageChannel(state, channel, userId) {
+    return Boolean(channel && !channel.group && (channel.owner === userId || isDeveloperId(state, userId)));
+}
+
+const INVITE_CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{2,31}$/;
 
 function visibleChannel(state, channel, userId) {
     const visible = {
@@ -1411,7 +1466,13 @@ function visibleChannel(state, channel, userId) {
         topic: channel.topic,
         private: Boolean(state.privateChannels.has(channel.id))
     };
-    if (visible.private) visible.canInvite = channel.owner === userId && !channel.group;
+    if (visible.private) visible.canInvite = canManageChannel(state, channel, userId);
+    if (visible.private && !channel.group) {
+        visible.member = channel.members.includes(userId);
+        visible.owner = state.accounts.get(channel.owner)?.username || null;
+        visible.members = channel.members.map(id => state.accounts.get(id)?.username || id);
+        if (!visible.member) visible.devView = true;
+    }
     if (channel.forum) visible.forum = true;
     if (channel.group) {
         visible.group = true;
@@ -1836,6 +1897,11 @@ async function createChatServer({
             }
         }
     });
+    state.uploads = UploadStore.create({
+        supabaseUrl: state.supabaseClients ? process.env.SUPABASE_URL : null,
+        supabaseKey: state.supabaseClients ? process.env.SUPABASE_SECRET_KEY : null,
+        directory: userStorePath ? `${userStorePath}.uploads` : path.join(require('node:os').tmpdir(), 'orbit-uploads')
+    });
     let importingJson = false;
     if (state.supabaseClients) {
         state.supabaseStore = new SupabaseStore(state.supabaseClients.admin);
@@ -1963,6 +2029,23 @@ async function createChatServer({
         if (session) {
             trackActivity(state, session);
             state.sessions.touch?.(sessionId);
+        }
+        const fileMatch = pathname.match(/^\/files\/([a-f0-9]{24})$/);
+        if (fileMatch && ['GET', 'HEAD'].includes(request.method)) {
+            const meta = session ? findAttachment(state, fileMatch[1], session.userId) : null;
+            const download = new URL(request.url || '/', 'http://localhost').searchParams.get('download') === '1';
+            try {
+                if (meta && await state.uploads.serve(request, response, meta, download)) return;
+            } catch (error) {
+                console.error(`Could not serve file: ${error.message}`);
+                if (response.headersSent) {
+                    response.destroy();
+                    return;
+                }
+            }
+            response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+            response.end('Not found');
+            return;
         }
         if (pathname.startsWith('/media/')) {
             if (session && serveAccountMedia(state, request, response, pathname)) return;
@@ -2513,6 +2596,35 @@ async function createChatServer({
             sendJson(response, 403, { error: 'This account is banned from the chat.' }, {
                 'Set-Cookie': 'chat_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'
             });
+            return;
+        }
+
+        if (request.method === 'POST' && pathname === '/api/uploads') {
+            if (!canSendMedia(signedInAccount)) {
+                request.resume();
+                sendJson(response, 403, { error: MEDIA_LOCKED_ERROR, code: 'MEDIA_LOCKED', unlockXp: MEDIA_UNLOCK_XP });
+                return;
+            }
+            if (accountIsMuted(signedInAccount)) {
+                request.resume();
+                sendJson(response, 403, { error: 'Your account is muted.' });
+                return;
+            }
+            const now = Date.now();
+            session.uploadTimes = (session.uploadTimes || []).filter(time => now - time < 10 * 60000);
+            if (session.uploadTimes.length >= 20) {
+                request.resume();
+                sendJson(response, 429, { error: 'Too many uploads. Try again in a few minutes.' });
+                return;
+            }
+            session.uploadTimes.push(now);
+            try {
+                const upload = await state.uploads.accept(request, session.userId);
+                sendJson(response, 201, { upload });
+            } catch (error) {
+                if (!error.statusCode) console.error(`Upload failed: ${error.message}`);
+                sendJson(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'The file could not be uploaded. Please try again.' });
+            }
             return;
         }
 
@@ -3764,9 +3876,9 @@ async function createChatServer({
         if (request.method === 'POST' && pathname === '/api/channels/join') {
             try {
                 const body = await readJson(request);
-                const inviteCode = typeof body.inviteCode === 'string' ? body.inviteCode.trim() : '';
-                const channel = [...state.privateChannels.values()]
-                    .find(item => item.inviteCode === inviteCode);
+                const inviteCode = typeof body.inviteCode === 'string' ? body.inviteCode.trim().toLowerCase() : '';
+                const channel = inviteCode ? [...state.privateChannels.values()]
+                    .find(item => !item.group && String(item.inviteCode).toLowerCase() === inviteCode) : null;
                 if (!channel || !state.accounts.has(session.userId)) {
                     sendJson(response, 404, { error: 'That channel invite is invalid.' });
                     return;
@@ -3791,14 +3903,43 @@ async function createChatServer({
         }
 
         const channelInviteMatch = pathname.match(/^\/api\/channels\/(private-[a-f0-9]{12})\/invite$/);
-        if (request.method === 'POST' && channelInviteMatch) {
+        if (request.method === 'GET' && channelInviteMatch) {
             const channel = state.privateChannels.get(channelInviteMatch[1]);
-            if (!channel || channel.owner !== session.userId || channel.group) {
+            if (!canManageChannel(state, channel, session.userId)) {
                 sendJson(response, 404, { error: 'Channel invite management is unavailable.' });
                 return;
             }
+            sendJson(response, 200, { inviteCode: channel.inviteCode });
+            return;
+        }
+        if (request.method === 'POST' && channelInviteMatch) {
+            const channel = state.privateChannels.get(channelInviteMatch[1]);
+            if (!canManageChannel(state, channel, session.userId)) {
+                sendJson(response, 404, { error: 'Channel invite management is unavailable.' });
+                return;
+            }
+            let body = {};
+            try {
+                body = await readJson(request);
+            } catch {
+                body = {};
+            }
+            let nextCode = crypto.randomBytes(12).toString('hex');
+            if (typeof body?.code === 'string') {
+                nextCode = body.code.trim().toLowerCase();
+                if (!INVITE_CODE_PATTERN.test(nextCode)) {
+                    sendJson(response, 400, { error: 'Invite codes need 3–32 letters, numbers, dashes or underscores.' });
+                    return;
+                }
+                const taken = [...state.privateChannels.values()]
+                    .some(item => item !== channel && String(item.inviteCode).toLowerCase() === nextCode);
+                if (taken) {
+                    sendJson(response, 409, { error: 'That invite code is already used by another channel.' });
+                    return;
+                }
+            }
             const previousInviteCode = channel.inviteCode;
-            channel.inviteCode = crypto.randomBytes(12).toString('hex');
+            channel.inviteCode = nextCode;
             try {
                 await saveMessages(state, { privateChannels: [channel] });
             } catch (error) {
@@ -3808,6 +3949,29 @@ async function createChatServer({
                 return;
             }
             sendJson(response, 200, { inviteCode: channel.inviteCode });
+            return;
+        }
+
+        const channelLeaveMatch = pathname.match(/^\/api\/channels\/(private-[a-f0-9]{12})\/leave$/);
+        if (request.method === 'POST' && channelLeaveMatch) {
+            const channel = state.privateChannels.get(channelLeaveMatch[1]);
+            if (!channel || channel.group || !channel.members.includes(session.userId)) {
+                sendJson(response, 404, { error: 'You are not in that channel.' });
+                return;
+            }
+            const previous = { members: [...channel.members], owner: channel.owner };
+            channel.members = channel.members.filter(id => id !== session.userId);
+            // The owner hands the channel to the next member; an empty channel keeps no owner.
+            if (channel.owner === session.userId) channel.owner = channel.members[0] || null;
+            try {
+                await saveMessages(state, { privateChannels: [channel] });
+            } catch (error) {
+                Object.assign(channel, previous);
+                console.error(`Could not leave private channel: ${error.message}`);
+                sendJson(response, 500, { error: 'Could not leave the channel. Please try again.' });
+                return;
+            }
+            sendJson(response, 200, { left: channel.id });
             return;
         }
 
@@ -4471,7 +4635,7 @@ async function createChatServer({
                     latestMessage: {
                         id: latest.id,
                         author: latest.author,
-                        content: latest.content || (latest.image ? 'Image' : ''),
+                        content: latest.content || (latest.image ? 'Image' : latest.attachment ? (latest.attachment.kind === 'video' ? 'Video' : latest.attachment.name) : ''),
                         createdAt: latest.createdAt
                     },
                     latestIncomingMessageId: incoming?.id || 0
@@ -4536,13 +4700,23 @@ async function createChatServer({
                     sendJson(response, 400, { error: sticker ? 'Stickers can’t be combined with images or voice.' : 'That sticker no longer exists.' });
                     return;
                 }
+                const attachment = body.attachment === undefined || body.attachment === null ? null
+                    : state.uploads.peek(body.attachment, session.userId);
+                if (body.attachment !== undefined && body.attachment !== null && (!attachment || image || audio || sticker)) {
+                    sendJson(response, 400, { error: attachment ? 'Files can’t be combined with images, voice or stickers.' : 'That upload expired. Attach the file again.' });
+                    return;
+                }
+                if ((image || attachment) && !canSendMedia(signedInAccount)) {
+                    sendJson(response, 403, { error: MEDIA_LOCKED_ERROR, code: 'MEDIA_LOCKED', unlockXp: MEDIA_UNLOCK_XP });
+                    return;
+                }
                 if (!recipient || recipient.banned || accountIsGhosted(recipient) || recipientId === session.userId
                     || signedInAccount.blockedUsers.includes(recipientId)
                     || recipient.blockedUsers.includes(session.userId)) {
                     sendJson(response, 404, { error: 'That direct message recipient is unavailable.' });
                     return;
                 }
-                if ((!content && !image && !audio && !sticker) || content.length > MAX_MESSAGE_LENGTH) {
+                if ((!content && !image && !audio && !sticker && !attachment) || content.length > MAX_MESSAGE_LENGTH) {
                     sendJson(response, 400, { error: `Messages must contain text, an image, or a voice clip and no more than ${MAX_MESSAGE_LENGTH} characters.` });
                     return;
                 }
@@ -4594,6 +4768,7 @@ async function createChatServer({
                     image,
                     ...(audio ? { audio, audioDuration: Math.round(audioDuration * 10) / 10 } : {}),
                     ...(sticker ? { sticker: { id: sticker.id, name: sticker.name } } : {}),
+                    ...(attachment ? { attachment: state.uploads.claim(attachment.id, session.userId) || attachment } : {}),
                     replyTo,
                     kind: 'user',
                     createdAt: new Date().toISOString(),
@@ -4611,8 +4786,10 @@ async function createChatServer({
                 } catch (error) {
                     conversation.splice(0, conversation.length, ...previousConversation);
                     state.nextDirectMessageId = previousNextDirectMessageId;
+                    if (message.attachment) state.uploads.release(message.attachment, session.userId);
                     throw error;
                 }
+                if (message.attachment) attachmentIndex(state).set(message.attachment.id, { dmKey: key, messageId: message.id });
                 features.updateStreak(currentAccount, now);
                 const unlocked = await markMessageCount(state, currentAccount, message);
                 recordStat(state, { kind: 'dm', userId: session.userId, now });
@@ -4791,6 +4968,7 @@ async function createChatServer({
                     message.content = '';
                     message.image = null;
                     if (message.audio) message.audio = null;
+                    if (message.attachment) message.attachment = null;
                     if (message.trivia) message.trivia.closed = true;
                     message.pinned = false;
                     message.reactions = [];
@@ -4901,7 +5079,20 @@ async function createChatServer({
                     sendJson(response, 400, { error: sticker ? 'Stickers can’t be combined with images or voice, or sent to #vortex-global.' : 'That sticker no longer exists.' });
                     return;
                 }
-                if ((!content && !image && !audio && !sticker) || content.length > MAX_MESSAGE_LENGTH) {
+                const attachment = body.attachment === undefined || body.attachment === null ? null
+                    : state.uploads.peek(body.attachment, session.userId);
+                if (body.attachment !== undefined && body.attachment !== null
+                    && (!attachment || image || audio || sticker || channel.id === ORBIT_VORTEX_CHANNEL_ID)) {
+                    sendJson(response, 400, { error: !attachment ? 'That upload expired. Attach the file again.'
+                        : channel.id === ORBIT_VORTEX_CHANNEL_ID ? 'Files can’t be sent to #vortex-global.'
+                            : 'Files can’t be combined with images, voice or stickers.' });
+                    return;
+                }
+                if ((image || attachment) && !canSendMedia(signedInAccount)) {
+                    sendJson(response, 403, { error: MEDIA_LOCKED_ERROR, code: 'MEDIA_LOCKED', unlockXp: MEDIA_UNLOCK_XP });
+                    return;
+                }
+                if ((!content && !image && !audio && !sticker && !attachment) || content.length > MAX_MESSAGE_LENGTH) {
                     sendJson(response, 400, { error: `Messages must contain text, an image, or a voice clip and no more than ${MAX_MESSAGE_LENGTH} characters.` });
                     return;
                 }
@@ -4915,7 +5106,7 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'Voice messages can be up to 2 minutes and 1 MB, and can’t include an image.' });
                     return;
                 }
-                const command = content.startsWith('/') && !image && !audio ? features.runCommand(content) : null;
+                const command = content.startsWith('/') && !image && !audio && !attachment ? features.runCommand(content) : null;
                 if (command?.error) {
                     sendJson(response, 400, { error: command.error });
                     return;
@@ -5039,6 +5230,7 @@ async function createChatServer({
                     message.audioDuration = Math.round(audioDuration * 10) / 10;
                 }
                 if (sticker) message.sticker = { id: sticker.id, name: sticker.name };
+                if (attachment) message.attachment = state.uploads.claim(attachment.id, session.userId) || attachment;
                 if (forumPost) message.forum = forumPost;
                 message.replyTo = replyTo;
                 if (channel.id === ORBIT_VORTEX_CHANNEL_ID) {
@@ -5072,8 +5264,10 @@ async function createChatServer({
                     channelMessages.splice(0, channelMessages.length, ...previousMessages);
                     state.nextMessageId = previousNextMessageId;
                     state.messageRevisions.set(channel.id, previousRevision);
+                    if (message.attachment) state.uploads.release(message.attachment, session.userId);
                     throw error;
                 }
+                if (message.attachment) attachmentIndex(state).set(message.attachment.id, { channelId: channel.id, messageId: message.id });
                 plus.afterChannelMessage(state, currentAccount, message, channel);
                 sendJson(response, 201, {
                     message,
