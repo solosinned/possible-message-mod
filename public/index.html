@@ -424,6 +424,45 @@
         .music-recent button { display: block; width: 100%; padding: 6px 8px; overflow: hidden; border: 0; border-radius: var(--r-sm); color: var(--fg-2); background: transparent; font-size: var(--t-md); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
         .music-recent button:hover { color: var(--fg); background: var(--hover); }
         .music-open-mobile { display: none !important; }
+        .apps-mark { color: var(--fg-2); }
+        .apps-mark [data-icon]::before { width: 20px; height: 20px; }
+        .apps-mark[hidden], #staff-apps-open-mobile[hidden] { display: none !important; }
+        .apps-mark-count { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 5px; border: 2px solid var(--sunken); border-radius: 9px; color: #fff; background: var(--danger, #e5484d); font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
+        .staff-apps-dialog.feature-dialog { width: min(760px, calc(100% - 32px)); max-width: 760px; }
+        .app-form { display: grid; gap: 14px; }
+        .app-form label, .app-form fieldset { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; color: var(--fg); font-size: var(--t-md); font-weight: 500; }
+        .app-form .app-optional { color: var(--fg-3); font-weight: 400; }
+        .app-form input[type="text"], .app-form textarea { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); font: inherit; font-size: var(--t-md); font-weight: 400; }
+        .app-form textarea { min-height: 84px; resize: vertical; }
+        .app-form .app-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+        .app-form .app-choices label, .app-form .app-agree { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--panel); font-weight: 400; cursor: pointer; }
+        .app-form .app-agree { align-items: flex-start; }
+        .app-form .app-count { justify-self: end; color: var(--fg-3); font-size: var(--t-xs); font-weight: 400; font-variant-numeric: tabular-nums; }
+        .app-form button.primary { justify-self: start; min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--r-sm); color: var(--accent-fg); background: var(--accent); font-weight: 600; }
+        .app-form button.primary:disabled { opacity: .55; }
+        .app-status { padding: 2px 8px; border-radius: 999px; font-size: var(--t-xs); font-weight: 600; text-transform: capitalize; }
+        .app-status.pending { color: var(--accent-text); background: var(--accent-soft); }
+        .app-status.accepted { color: var(--success); background: color-mix(in srgb, var(--success) 15%, transparent); }
+        .app-status.denied { color: var(--danger, #e5484d); background: color-mix(in srgb, var(--danger, #e5484d) 15%, transparent); }
+        .app-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .app-filters button { min-height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: var(--raised); font-size: var(--t-sm); }
+        .app-filters button[aria-pressed="true"] { border-color: transparent; color: var(--accent-fg); background: var(--accent); }
+        .app-filters .app-toggle { margin-left: auto; }
+        .app-card summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+        .app-card summary::-webkit-details-marker { display: none; }
+        .app-card summary strong { color: var(--fg); font-size: var(--t-md); }
+        .app-card summary .fun-meta { margin-left: auto; }
+        .app-card[open] summary { margin-bottom: 10px; }
+        .app-answers { display: grid; gap: 10px; margin: 0; }
+        .app-answers dt { color: var(--fg-3); font-size: var(--t-sm); }
+        .app-answers dd { margin: 2px 0 0; color: var(--fg); font-size: var(--t-md); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .app-review { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .app-review input { flex: 1 1 200px; min-height: 32px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); font: inherit; font-size: var(--t-md); }
+        .app-review button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised); font-size: var(--t-md); }
+        .app-review button.accept { border-color: transparent; color: #fff; background: var(--success); }
+        .app-review button.deny { border-color: transparent; color: #fff; background: var(--danger, #e5484d); }
+        .app-review button:disabled { opacity: .55; }
+        .composer.locked button { pointer-events: none; }
         @media (max-width: 650px) { .music-open-mobile { display: flex !important; } }
         .member-playing.soundcloud { color: #ff7a33; }
         .member-playing.audius { color: #b18cff; }
@@ -1999,6 +2038,7 @@
             <div class="server-divider"></div>
             <button class="server-mark active" id="server-home" type="button" aria-label="Orbit community" aria-current="true">OC</button>
             <button class="server-mark music-mark" id="music-open" type="button" aria-label="Music" title="Music" aria-pressed="false"><span data-icon="headphones" aria-hidden="true"></span><span class="music-mark-eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
+            <button class="server-mark apps-mark" id="staff-apps-open" type="button" aria-label="Staff applications" title="Staff applications" hidden><span data-icon="shield" aria-hidden="true"></span><span class="apps-mark-count" id="staff-apps-count" hidden></span></button>
         </nav>
         <aside class="channels">
             <div class="workspace-name"><span>Orbit community</span><span aria-hidden="true" data-icon="chevron"></span></div>
@@ -2026,6 +2066,7 @@
                         <button id="roles-open" type="button" data-icon="tag">Interest roles</button>
                         <button id="security-open" type="button" data-icon="key">Security &amp; devices</button>
                         <button class="music-open-mobile" id="music-open-mobile" type="button" data-icon="headphones">Music</button>
+                        <button class="music-open-mobile" id="staff-apps-open-mobile" type="button" data-icon="shield" hidden>Staff applications</button>
                         <button id="install-app" type="button" data-icon="phone" hidden>Install Orbit</button>
                     </div>
                 </section>
@@ -2879,6 +2920,15 @@
             <div class="plus-body" id="events-body"></div>
         </div>
     </dialog>
+    <dialog class="feature-dialog staff-apps-dialog" id="staff-apps-dialog" aria-labelledby="staff-apps-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="staff-apps-title">Staff applications</h2><p id="staff-apps-subtitle">Want to help run Orbit? Tell us about yourself.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="staff-apps-dialog" type="button">Close</button>
+            </header>
+            <div class="plus-body" id="staff-apps-body"></div>
+        </div>
+    </dialog>
     <dialog class="feature-dialog update-log-dialog" id="update-log-dialog" aria-labelledby="update-log-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
@@ -3002,6 +3052,7 @@
         });
 
         const channelDetails = {
+            rules: { name: 'rules', topic: 'Read these before chatting. Only staff can post here.' },
             general: { name: 'general', topic: 'The place for everyday conversation.' },
             'ai-lab': { name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
             'off-topic': { name: 'off-topic', topic: 'Games, music, and everything else.' },
@@ -3012,6 +3063,8 @@
         const SOUNDCLOUD_LINK = /^https:\/\/(?:www\.|m\.|on\.)?soundcloud\.com\/\S+$/i;
         // Listening party state (see loadParty).
         const funState = { data: null, timer: null, shownUpdate: null };
+        // Staff applications (see loadStaffApps).
+        const staffAppsState = { data: null, filter: 'pending', timer: null };
         const partyState = { channelId: null, data: null, fetchedAt: 0, joined: false, syncing: false, timer: null, loadSeq: 0 };
         const music = { frame: null, audio: null, engine: null, url: '', sound: null, playing: false, queue: [], queueIndex: -1, heartbeat: null, stopTimer: null, searchEnabled: null, searchTimer: null, searchSeq: 0 };
         const AUDIUS_STREAM = /^https:\/\/api\.audius\.co\/v1\/tracks\/[A-Za-z0-9]{1,24}\/stream\?app_name=Orbit$/;
@@ -3204,6 +3257,12 @@
             staffButton.textContent = profile.role === 'developer' ? 'Developer tools'
                 : OWNER_TOOL_ROLES.includes(profile.role) ? 'Owner tools' : 'Staff actions';
             document.getElementById('staff-guide-open').hidden = !isStaffRole(profile.role);
+            document.getElementById('staff-apps-open').hidden = false;
+            document.getElementById('staff-apps-open-mobile').hidden = false;
+            if (staffAppsState.role !== profile.role) {
+                staffAppsState.role = profile.role;
+                loadStaffApps();
+            }
             document.getElementById('developer-tools-topbar').hidden = profile.role !== 'developer';
             document.getElementById('announcement-compose').hidden = profile.role !== 'developer';
             document.getElementById('reports-open').hidden = !isStaffRole(profile.role);
@@ -3263,6 +3322,7 @@
                 appState.channel = 'general';
             }
             renderChannelList();
+            if (appState.maintenance) applyMaintenance();
         }
 
         async function refreshUnread() {
@@ -3495,6 +3555,11 @@
                 document.getElementById('developer-tools-topbar').hidden = true;
                 document.getElementById('staff-actions-open').hidden = true;
                 document.getElementById('staff-guide-open').hidden = true;
+                document.getElementById('staff-apps-open').hidden = true;
+                document.getElementById('staff-apps-open-mobile').hidden = true;
+                document.getElementById('staff-apps-count').hidden = true;
+                staffAppsState.data = null;
+                staffAppsState.role = null;
                 document.getElementById('member-list').replaceChildren();
                 document.getElementById('offline-list').replaceChildren();
                 document.getElementById('dm-list').replaceChildren();
@@ -9401,12 +9466,17 @@
                 document.getElementById('maintenance-text').textContent = maintenance.message
                     + (maintenance.lockChat ? (isStaff ? ' Chat is read-only for members; staff can still post.' : ' Chat is read-only for now.') : '');
             }
-            const locked = maintenance.enabled && maintenance.lockChat && !isStaff;
+            const maintenanceLocked = maintenance.enabled && maintenance.lockChat && !isStaff;
+            const channel = !appState.activeDm && appState.channels?.find(item => item.id === appState.channel);
+            const staffOnly = Boolean(channel?.staffPost && !isStaff);
+            const locked = maintenanceLocked || staffOnly;
             const form = document.getElementById('message-form');
             form.classList.toggle('locked', locked);
             messageInput.disabled = locked;
-            if (locked) messageInput.placeholder = 'Chat is read-only during maintenance';
-            else if (messageInput.placeholder === 'Chat is read-only during maintenance') {
+            const lockedText = [/^Chat is read-only during maintenance$/, /^Only staff can post in #/];
+            if (maintenanceLocked) messageInput.placeholder = 'Chat is read-only during maintenance';
+            else if (staffOnly) messageInput.placeholder = `Only staff can post in #${channel.name}`;
+            else if (lockedText.some(pattern => pattern.test(messageInput.placeholder))) {
                 messageInput.placeholder = appState.activeDm ? `Message @${appState.activeDm}` : `Message #${channelDetails[appState.channel]?.name || appState.channel}`;
             }
         }
@@ -11244,6 +11314,232 @@
             if (funState.data) funState.data.updateLog = null;
         });
         document.getElementById('events-open').addEventListener('click', openEvents);
+
+        // ---- Staff applications --------------------------------------------------------------
+        // Members see the questionnaire (or the status of their application);
+        // staff see submitted applications instead. Managers and owners review them.
+
+        async function loadStaffApps() {
+            if (!appState.user) return;
+            try {
+                staffAppsState.data = await request('/api/fun/staff-apps');
+            } catch (error) {
+                if (!/Please sign in/.test(error.message)) console.warn(`Could not load staff applications: ${error.message}`);
+                return;
+            }
+            const count = document.getElementById('staff-apps-count');
+            const pending = staffAppsState.data.staff ? staffAppsState.data.pending : 0;
+            count.hidden = !pending;
+            count.textContent = pending > 99 ? '99+' : String(pending);
+            const label = staffAppsState.data.staff ? 'Staff applications' : 'Apply for staff';
+            document.getElementById('staff-apps-open').title = pending ? `${label} (${pending} waiting)` : label;
+            document.getElementById('staff-apps-open').setAttribute('aria-label', document.getElementById('staff-apps-open').title);
+            document.getElementById('staff-apps-open-mobile').textContent = staffAppsState.data.staff ? `Staff applications${pending ? ` (${pending})` : ''}` : 'Apply for staff';
+            if (document.getElementById('staff-apps-dialog').open) renderStaffApps();
+        }
+
+        function staffAppDate(value) {
+            const time = Date.parse(value);
+            return Number.isFinite(time) ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(time)) : '';
+        }
+
+        function staffAppStatus(status) {
+            return el('span', `app-status ${status}`, status);
+        }
+
+        function renderStaffApps() {
+            const data = staffAppsState.data;
+            const body = document.getElementById('staff-apps-body');
+            const subtitle = document.getElementById('staff-apps-subtitle');
+            body.replaceChildren();
+            if (!data) {
+                body.append(el('p', 'plus-empty', 'Loading…'));
+                return;
+            }
+            if (data.staff) {
+                subtitle.textContent = data.canReview ? 'Read applications and accept or deny them.' : 'Applications from members who want to join the team. Managers and owners make the call.';
+                renderStaffAppList(body, data);
+            } else {
+                subtitle.textContent = 'Want to help run Orbit? Tell us about yourself.';
+                renderStaffAppForm(body, data);
+            }
+        }
+
+        function renderStaffAppList(body, data) {
+            const filters = el('div', 'app-filters');
+            const counts = { pending: 0, accepted: 0, denied: 0 };
+            data.apps.forEach(app => { counts[app.status] = (counts[app.status] || 0) + 1; });
+            for (const [key, label] of [['pending', 'Waiting'], ['accepted', 'Accepted'], ['denied', 'Denied'], ['all', 'All']]) {
+                const button = el('button', '', `${label} (${key === 'all' ? data.apps.length : counts[key]})`);
+                button.type = 'button';
+                button.setAttribute('aria-pressed', String(staffAppsState.filter === key));
+                button.addEventListener('click', () => {
+                    staffAppsState.filter = key;
+                    renderStaffApps();
+                });
+                filters.append(button);
+            }
+            if (data.canToggle) {
+                filters.append(plusButton(data.open ? 'Close applications' : 'Open applications', async () => {
+                    await request('/api/fun/staff-apps/settings', { method: 'PUT', body: JSON.stringify({ open: !data.open }) });
+                    showToast(data.open ? 'Staff applications closed.' : 'Staff applications open.');
+                    await loadStaffApps();
+                }, 'app-toggle'));
+            }
+            body.append(filters);
+            if (!data.open) body.append(el('p', 'plus-empty', 'Applications are closed. Members can’t apply until they’re opened again.'));
+            const apps = data.apps.filter(app => staffAppsState.filter === 'all' || app.status === staffAppsState.filter);
+            if (!apps.length) {
+                body.append(el('p', 'plus-empty', staffAppsState.filter === 'pending' ? 'No applications waiting. Nice and quiet.' : 'Nothing here yet.'));
+                return;
+            }
+            const questions = new Map(data.questions.map(question => [question.id, question]));
+            for (const app of apps) {
+                const card = el('details', 'fun-card app-card');
+                if (apps.length === 1) card.open = true;
+                const summary = el('summary');
+                summary.append(el('strong', '', app.username), staffAppStatus(app.status), el('span', 'fun-meta', staffAppDate(app.submittedAt)));
+                card.append(summary);
+                const answers = el('dl', 'app-answers');
+                for (const question of data.questions) {
+                    if (question.type === 'agree') continue;
+                    const answer = app.answers?.[question.id];
+                    if (!answer && question.optional) continue;
+                    answers.append(el('dt', '', question.label), el('dd', '', answer || '—'));
+                }
+                for (const [id, answer] of Object.entries(app.answers || {})) {
+                    if (!questions.has(id) && typeof answer === 'string' && answer) answers.append(el('dt', '', id), el('dd', '', answer));
+                }
+                card.append(answers);
+                if (app.status !== 'pending') {
+                    const meta = el('div', 'fun-meta');
+                    meta.append(el('span', '', `${app.status === 'accepted' ? 'Accepted' : 'Denied'} by ${app.reviewedBy || 'staff'} · ${staffAppDate(app.reviewedAt)}`));
+                    if (app.note) meta.append(el('span', '', `Note: ${app.note}`));
+                    card.append(meta);
+                }
+                if (data.canReview) {
+                    const review = el('div', 'app-review');
+                    if (app.status === 'pending') {
+                        const note = el('input');
+                        note.type = 'text';
+                        note.maxLength = 300;
+                        note.placeholder = 'Note for the applicant (optional)';
+                        const decide = status => async () => {
+                            await request(`/api/fun/staff-apps/${app.id}/review`, { method: 'POST', body: JSON.stringify({ status, note: note.value }) });
+                            showToast(status === 'accepted' ? `Accepted ${app.username}. Give them Trial Mod from the staff panel.` : `Denied ${app.username}'s application.`);
+                            await loadStaffApps();
+                        };
+                        review.append(note, plusButton('Accept', decide('accepted'), 'accept'), plusButton('Deny', decide('denied'), 'deny'));
+                    }
+                    review.append(plusButton('Delete', async () => {
+                        if (!confirm(`Delete ${app.username}'s application?`)) return;
+                        await request(`/api/fun/staff-apps/${app.id}`, { method: 'DELETE' });
+                        await loadStaffApps();
+                    }));
+                    card.append(review);
+                }
+                body.append(card);
+            }
+        }
+
+        function renderStaffAppForm(body, data) {
+            const mine = data.mine;
+            if (mine) {
+                const card = el('section', 'fun-card');
+                const title = el('h3', '', 'Your application');
+                title.append(staffAppStatus(mine.status));
+                card.append(title);
+                const text = mine.status === 'pending' ? 'Thanks for applying! Staff will read it soon. You’ll see the result here.'
+                    : mine.status === 'accepted' ? 'You’ve been accepted. Welcome to the team! A manager will set your rank.'
+                        : 'This one wasn’t accepted. You can apply again 7 days after it was reviewed.';
+                card.append(el('p', '', text));
+                if (mine.note) card.append(el('p', '', `Note from staff: ${mine.note}`));
+                card.append(el('div', 'fun-meta', `Sent ${staffAppDate(mine.submittedAt)}`));
+                body.append(card);
+                const wait = mine.reviewedAt ? Date.parse(mine.reviewedAt) + 7 * 86400000 - Date.now() : Infinity;
+                if (mine.status === 'pending' || mine.status === 'accepted' || wait > 0) return;
+            }
+            if (!data.open) {
+                body.append(el('p', 'plus-empty', 'Staff applications are closed right now. Check back later!'));
+                return;
+            }
+            const form = el('form', 'app-form');
+            const inputs = new Map();
+            for (const question of data.questions) {
+                if (question.type === 'choice') {
+                    const set = el('fieldset');
+                    set.append(el('legend', '', question.label));
+                    const choices = el('div', 'app-choices');
+                    for (const option of question.options) {
+                        const label = el('label');
+                        const radio = el('input');
+                        radio.type = 'radio';
+                        radio.name = `app-${question.id}`;
+                        radio.value = option;
+                        radio.required = true;
+                        label.append(radio, option);
+                        choices.append(label);
+                    }
+                    set.append(choices);
+                    form.append(set);
+                    inputs.set(question.id, () => form.querySelector(`input[name="app-${question.id}"]:checked`)?.value || '');
+                    continue;
+                }
+                if (question.type === 'agree') {
+                    const label = el('label', 'app-agree');
+                    const box = el('input');
+                    box.type = 'checkbox';
+                    box.required = true;
+                    label.append(box, question.label);
+                    form.append(label);
+                    inputs.set(question.id, () => box.checked);
+                    continue;
+                }
+                const label = el('label');
+                const heading = el('span', '', question.label);
+                if (question.optional) heading.append(el('span', 'app-optional', ' (optional)'));
+                const input = question.type === 'long' ? el('textarea') : el('input');
+                if (question.type !== 'long') input.type = 'text';
+                input.maxLength = question.max;
+                input.required = !question.optional;
+                label.append(heading, input);
+                if (question.type === 'long') {
+                    const count = el('span', 'app-count', `0 / ${question.max}`);
+                    input.addEventListener('input', () => { count.textContent = `${input.value.length} / ${question.max}`; });
+                    label.append(count);
+                }
+                form.append(label);
+                inputs.set(question.id, () => input.value);
+            }
+            const submit = el('button', 'primary', 'Send application');
+            submit.type = 'submit';
+            form.append(submit);
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                submit.disabled = true;
+                try {
+                    const answers = Object.fromEntries([...inputs].map(([id, read]) => [id, read()]));
+                    await request('/api/fun/staff-apps', { method: 'POST', body: JSON.stringify({ answers }) });
+                    showToast('Application sent. Good luck!');
+                    await loadStaffApps();
+                } catch (error) {
+                    showToast(error.message);
+                    submit.disabled = false;
+                }
+            });
+            body.append(form);
+        }
+
+        async function openStaffApps() {
+            setChannelDrawer(false);
+            renderStaffApps();
+            const dialog = document.getElementById('staff-apps-dialog');
+            if (!dialog.open) dialog.showModal();
+            await loadStaffApps();
+            renderStaffApps();
+        }
+        document.getElementById('staff-apps-open').addEventListener('click', openStaffApps);
+        document.getElementById('staff-apps-open-mobile').addEventListener('click', openStaffApps);
         // Keep countdowns fresh.
         setInterval(() => {
             if (!funState.data) return;
@@ -13274,7 +13570,15 @@
             on('xpGift', gift => showXpGifts([gift]));
             on('kudos', item => showKudosAlerts([item]));
             on('customRoles', () => loadPlus());
-            on('fun', () => {
+            on('fun', data => {
+                if (data?.what === 'staffApps') {
+                    if (data.status && !isStaffRole(appState.profile?.role)) {
+                        showToast(data.status === 'accepted' ? 'Your staff application was accepted! 🎉' : 'Your staff application was reviewed. Open Staff applications to see the result.');
+                    }
+                    clearTimeout(staffAppsState.timer);
+                    staffAppsState.timer = setTimeout(loadStaffApps, 200 + Math.random() * 500);
+                    return;
+                }
                 clearTimeout(funState.timer);
                 funState.timer = setTimeout(loadFun, 300 + Math.random() * 700);
             });

@@ -69,6 +69,12 @@ The latest 200 channel messages and direct-message history per conversation are 
 
 Community data (settings, appeals, scheduled items and analytics) is stored as `extra:*` rows in Supabase, or in `users.json.extras.json` beside the local account store. Analytics only count activity from when this feature was deployed.
 
+## Rules and staff applications
+
+`#rules` is at the top of the channel list. Everyone can read it, but only staff can post there, so paste the server rules in as a staff member.
+
+The shield button under the music button opens **Staff applications**. Members fill in a short questionnaire (accounts must be 3 days old, one application at a time, and a 7-day wait after a denial). Staff who open it see the submitted applications instead of the form. Managers, co-owners, owners and developers can accept or deny each one with a note, and the applicant sees the result. Owner tools can also open or close applications. Accepting doesn't change anyone's rank; give them Trial Mod from the staff panel.
+
 ## Events and fun
 
 The Events button (and the banner over the chat) shows what's going on:

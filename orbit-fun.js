@@ -35,6 +35,26 @@ const ONLINE_SAMPLES_KEPT = 7 * 24 * 4;
 const LISTEN_REPORT_CAP_S = 150;
 const PARTY_QUEUE_LIMIT = 30;
 const PARTY_IDLE_MS = 10 * 60 * 1000;
+const STAFF_APPS_KEPT = 200;
+const STAFF_APP_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+const STAFF_APP_MIN_ACCOUNT_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+const STAFF_APP_REVIEW_ROLES = new Set(['developer', 'owner', 'coowner', 'manager']);
+const STAFF_APP_NOTE_LENGTH = 300;
+
+// The staff application questionnaire. Members answer every question that
+// isn't marked optional; 'agree' questions must be ticked.
+const STAFF_APP_QUESTIONS = [
+    { id: 'age', label: 'How old are you?', type: 'short', max: 20 },
+    { id: 'timezone', label: 'What’s your timezone, and when are you usually online?', type: 'short', max: 120 },
+    { id: 'activity', label: 'How active are you on Orbit?', type: 'choice', options: ['A few times a week', 'Every day', 'Several hours a day'] },
+    { id: 'why', label: 'Why do you want to be staff?', type: 'long', max: 800 },
+    { id: 'experience', label: 'Have you moderated anywhere before? Tell us about it.', type: 'long', max: 800 },
+    { id: 'spam', label: 'Someone keeps spamming #general and ignores a warning. What do you do?', type: 'long', max: 800 },
+    { id: 'argument', label: 'Two members are arguing and it’s getting personal. How do you handle it?', type: 'long', max: 800 },
+    { id: 'friend', label: 'A friend of yours breaks the rules. What do you do?', type: 'long', max: 800 },
+    { id: 'extra', label: 'Anything else we should know?', type: 'long', max: 800, optional: true },
+    { id: 'agree', label: 'I’ve read #rules and understand staff are held to a higher standard.', type: 'agree' }
+];
 
 // Mystery box odds: [weight, reward]. Item rewards fall back to XP when the
 // member already owns everything they could win.
@@ -76,6 +96,8 @@ function funState(state) {
     if (fun.quest !== null && !plainObject(fun.quest)) fun.quest = null;
     if (!Array.isArray(fun.updateLogs)) fun.updateLogs = [];
     if (!Array.isArray(fun.onlineSamples)) fun.onlineSamples = [];
+    if (!Array.isArray(fun.staffApps)) fun.staffApps = [];
+    if (typeof fun.staffAppsOpen !== 'boolean') fun.staffAppsOpen = true;
     return fun;
 }
 
@@ -340,6 +362,8 @@ async function handle(ctx) {
         [/^\/api\/fun\/guestbook\/([^/]{1,64})(?:\/([a-f0-9]{12}))?$/, guestbookRoute],
         [/^\/api\/fun\/anthem$/, anthemRoute],
         [/^\/api\/fun\/online-history$/, onlineHistoryRoute],
+        [/^\/api\/fun\/staff-apps(?:\/(settings))?$/, staffAppsRoute],
+        [/^\/api\/fun\/staff-apps\/([a-f0-9]{12})(?:\/(review))?$/, staffAppRoute],
         [/^\/api\/fun\/party\/([^/]{1,80})(?:\/(queue|skip|join|leave))?$/, partyRoute]
     ];
     for (const [pattern, route] of routes) {
@@ -782,6 +806,158 @@ function onlineHistoryRoute(ctx) {
     return true;
 }
 
+// ---- Staff applications ------------------------------------------------------------
+
+function canReviewStaffApps(role) {
+    return STAFF_APP_REVIEW_ROLES.has(role);
+}
+
+function staffAppView(app) {
+    return { ...app, answers: { ...app.answers } };
+}
+
+function cleanStaffAnswers(body) {
+    const raw = plainObject(body.answers) ? body.answers : {};
+    const answers = {};
+    for (const question of STAFF_APP_QUESTIONS) {
+        const value = raw[question.id];
+        if (question.type === 'agree') {
+            if (value !== true) throw httpError(400, 'Tick the box to confirm you’ve read the rules.');
+            answers[question.id] = true;
+            continue;
+        }
+        if (question.type === 'choice') {
+            if (!question.options.includes(value)) throw httpError(400, `Answer: ${question.label}`);
+            answers[question.id] = value;
+            continue;
+        }
+        const text = typeof value === 'string' ? value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim() : '';
+        if (text.length > question.max) throw httpError(400, `Keep “${question.label}” under ${question.max} characters.`);
+        if (!text && !question.optional) throw httpError(400, `Answer: ${question.label}`);
+        answers[question.id] = text;
+    }
+    return answers;
+}
+
+async function staffAppsRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    const fun = funState(state);
+    const viewer = userId(account);
+    const staff = d.isStaff(account.role);
+    if (match[1] === 'settings') {
+        if (request.method !== 'PUT') return false;
+        requireOwnerTools(ctx);
+        const body = await d.readJson(request);
+        if (typeof body.open !== 'boolean') throw httpError(400, 'Say whether applications are open.');
+        const previous = fun.staffAppsOpen;
+        fun.staffAppsOpen = body.open;
+        try {
+            await save(state);
+        } catch (error) {
+            fun.staffAppsOpen = previous;
+            throw error;
+        }
+        broadcast(state, 'staffApps');
+        d.sendJson(ctx.response, 200, { open: fun.staffAppsOpen });
+        return true;
+    }
+    if (request.method === 'GET') {
+        if (staff) {
+            const apps = fun.staffApps.slice().reverse().map(staffAppView);
+            d.sendJson(ctx.response, 200, {
+                staff: true,
+                canReview: canReviewStaffApps(account.role),
+                canToggle: d.ownerToolRoles.has(account.role),
+                open: fun.staffAppsOpen,
+                questions: STAFF_APP_QUESTIONS,
+                pending: apps.filter(app => app.status === 'pending').length,
+                apps
+            });
+        } else {
+            const mine = fun.staffApps.filter(app => app.userId === viewer).at(-1) || null;
+            d.sendJson(ctx.response, 200, {
+                staff: false,
+                open: fun.staffAppsOpen,
+                questions: STAFF_APP_QUESTIONS,
+                mine: mine ? { id: mine.id, status: mine.status, submittedAt: mine.submittedAt, reviewedAt: mine.reviewedAt || null, note: mine.status === 'pending' ? '' : mine.note || '' } : null
+            });
+        }
+        return true;
+    }
+    if (request.method !== 'POST') return false;
+    if (staff) throw httpError(400, 'You’re already on the staff team.');
+    if (!fun.staffAppsOpen) throw httpError(403, 'Staff applications are closed right now.');
+    if (d.accountIsMuted(account)) throw httpError(403, 'You can’t apply while muted.');
+    const created = Date.parse(account.createdAt || '');
+    if (Number.isFinite(created) && Date.now() - created < STAFF_APP_MIN_ACCOUNT_AGE_MS) {
+        throw httpError(403, 'Your account needs to be at least 3 days old to apply.');
+    }
+    const mine = fun.staffApps.filter(app => app.userId === viewer);
+    if (mine.some(app => app.status === 'pending')) throw httpError(409, 'Your application is still being reviewed.');
+    const lastDenied = mine.filter(app => app.status === 'denied').at(-1);
+    if (lastDenied && Date.now() - Date.parse(lastDenied.reviewedAt) < STAFF_APP_COOLDOWN_MS) {
+        throw httpError(429, 'You can apply again 7 days after your last application was reviewed.');
+    }
+    const body = await d.readJson(request);
+    const answers = cleanStaffAnswers(body);
+    const app = {
+        id: newId(),
+        userId: viewer,
+        username: account.username,
+        answers,
+        status: 'pending',
+        submittedAt: new Date().toISOString()
+    };
+    const previous = fun.staffApps;
+    fun.staffApps = [...previous, app].slice(-STAFF_APPS_KEPT);
+    try {
+        await save(state);
+    } catch (error) {
+        fun.staffApps = previous;
+        throw error;
+    }
+    const staffIds = [...state.accounts.values()].filter(member => d.isStaff(member.role)).map(userId);
+    if (staffIds.length) d.liveSend(state, staffIds, 'fun', { what: 'staffApps' });
+    d.sendJson(ctx.response, 201, { mine: { id: app.id, status: app.status, submittedAt: app.submittedAt, reviewedAt: null, note: '' } });
+    return true;
+}
+
+async function staffAppRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    if (!canReviewStaffApps(account.role)) throw httpError(403, 'Managers and owners review staff applications.');
+    const fun = funState(state);
+    const app = fun.staffApps.find(item => item.id === match[1]);
+    if (!app) throw httpError(404, 'That application could not be found.');
+    const previous = fun.staffApps;
+    if (request.method === 'POST' && match[2] === 'review') {
+        const body = await d.readJson(request);
+        if (body.status !== 'accepted' && body.status !== 'denied') throw httpError(400, 'Accept or deny the application.');
+        const note = cleanLine(body.note || '', STAFF_APP_NOTE_LENGTH);
+        if (note === null) throw httpError(400, `Keep the note under ${STAFF_APP_NOTE_LENGTH} characters.`);
+        fun.staffApps = previous.map(item => item.id === app.id ? {
+            ...item, status: body.status, note, reviewedBy: account.username, reviewedAt: new Date().toISOString()
+        } : item);
+    } else if (request.method === 'DELETE' && !match[2]) {
+        fun.staffApps = previous.filter(item => item.id !== app.id);
+    } else {
+        return false;
+    }
+    try {
+        await save(state);
+    } catch (error) {
+        fun.staffApps = previous;
+        throw error;
+    }
+    const updated = fun.staffApps.find(item => item.id === app.id);
+    if (updated) {
+        d.liveSend(state, [app.userId], 'fun', { what: 'staffApps', status: updated.status });
+    }
+    const staffIds = [...state.accounts.values()].filter(member => d.isStaff(member.role)).map(userId);
+    if (staffIds.length) d.liveSend(state, staffIds, 'fun', { what: 'staffApps' });
+    d.sendJson(ctx.response, 200, { app: updated ? staffAppView(updated) : null });
+    return true;
+}
+
 async function partyRoute(ctx, match) {
     const { state, account, request, deps: d } = ctx;
     let channelId;
@@ -876,5 +1052,6 @@ module.exports = {
     directoryFields,
     ensureFunAccount,
     funState,
-    advanceParty
+    advanceParty,
+    STAFF_APP_QUESTIONS
 };

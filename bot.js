@@ -215,6 +215,7 @@ function readStaticFile(pathname) {
     return STATIC_FILES.get(pathname);
 }
 const CHANNELS = [
+    { id: 'rules', name: 'rules', topic: 'Read these before chatting. Only staff can post here.', staffPost: true },
     { id: 'general', name: 'general', topic: 'The place for everyday conversation.' },
     { id: 'ai-lab', name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
     { id: 'off-topic', name: 'off-topic', topic: 'Games, music, and everything else.' },
@@ -1372,7 +1373,8 @@ async function runScheduledWork(state, now = Date.now()) {
             try {
                 if (item.channelId) {
                     if (!getChannel(state, item.channelId) || !canAccessChannel(state, item.channelId, item.userId)
-                        || item.channelId === ORBIT_VORTEX_CHANNEL_ID) continue;
+                        || item.channelId === ORBIT_VORTEX_CHANNEL_ID
+                        || (getChannel(state, item.channelId).staffPost && !STAFF_ROLES.has(account.role))) continue;
                     const message = await postChannelMessage(state, item.channelId, account.username, item.content, 'user', {
                         image: null, replyTo: null, scheduled: true
                     });
@@ -1601,6 +1603,10 @@ function visibleChannel(state, channel, userId) {
         if (!visible.member) visible.devView = true;
     }
     if (channel.forum) visible.forum = true;
+    if (channel.staffPost) {
+        visible.staffPost = true;
+        visible.readOnly = !STAFF_ROLES.has(state.accounts.get(userId)?.role);
+    }
     if (channel.group) {
         visible.group = true;
         visible.members = channel.members.map(id => state.accounts.get(id)?.username || id);
@@ -3070,6 +3076,10 @@ async function createChatServer({
                     }
                     if (body.channel === ORBIT_VORTEX_CHANNEL_ID) {
                         sendJson(response, 400, { error: 'Messages can’t be scheduled in #vortex-global.' });
+                        return;
+                    }
+                    if (getChannel(state, body.channel).staffPost && !STAFF_ROLES.has(state.accounts.get(session.userId)?.role)) {
+                        sendJson(response, 403, { error: 'Only staff can post there.' });
                         return;
                     }
                     item.channelId = body.channel;
@@ -5405,6 +5415,10 @@ async function createChatServer({
                 const sticker = body.sticker === undefined || body.sticker === null ? null : plus.findSticker(state, Number(body.sticker));
                 if (!channel || !canAccessChannel(state, body.channel, session.userId)) {
                     sendJson(response, 404, { error: 'Channel not found.' });
+                    return;
+                }
+                if (channel.staffPost && !STAFF_ROLES.has(signedInAccount?.role)) {
+                    sendJson(response, 403, { error: `Only staff can post in #${channel.name}.` });
                     return;
                 }
                 if (body.sticker !== undefined && body.sticker !== null

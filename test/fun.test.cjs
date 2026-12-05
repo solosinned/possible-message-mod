@@ -277,3 +277,80 @@ test('owners can see online history for the activity chart', async t => {
     assert.equal(history.status, 200);
     assert.ok(history.json.samples.length >= 1);
 });
+
+test('only staff can post in #rules', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const mod = await join(baseUrl, 'Morgan');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('morgan').role = 'trialmod';
+    const channels = (await alice.get('/api/channels')).json.channels;
+    const rules = channels.find(channel => channel.id === 'rules');
+    assert.equal(rules.readOnly, true);
+    assert.equal((await mod.get('/api/channels')).json.channels.find(channel => channel.id === 'rules').readOnly, false);
+    const blocked = await say(alice, 'rules', 'hi');
+    assert.equal(blocked.status, 403);
+    assert.match(blocked.json.error, /Only staff/);
+    assert.equal((await alice.post('/api/scheduled', { channel: 'rules', content: 'later', sendAt: new Date(Date.now() + 120000).toISOString() })).status, 403);
+    assert.equal((await say(mod, 'rules', '1. Be kind.')).status, 201);
+    const messages = (await alice.get('/api/messages?channel=rules')).json.messages;
+    assert.ok(messages.some(message => message.content === '1. Be kind.'));
+});
+
+test('staff applications: members apply, staff see the list, managers review', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const mod = await join(baseUrl, 'Morgan');
+    const boss = await join(baseUrl, 'Bossy');
+    const owner = await join(baseUrl, 'Olive');
+    state.accounts.get('morgan').role = 'moderator';
+    state.accounts.get('bossy').role = 'manager';
+    state.accounts.get('olive').role = 'owner';
+
+    const form = (await alice.get('/api/fun/staff-apps')).json;
+    assert.equal(form.staff, false);
+    assert.equal(form.mine, null);
+    assert.ok(form.questions.length >= 5);
+    const answers = {};
+    for (const question of fun.STAFF_APP_QUESTIONS) {
+        answers[question.id] = question.type === 'agree' ? true : question.type === 'choice' ? question.options[1] : 'An answer';
+    }
+    // New accounts must wait a few days.
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers })).status, 403);
+    aged(state, 'Alice');
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers: { ...answers, why: '' } })).status, 400);
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers: { ...answers, agree: false } })).status, 400);
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers: { ...answers, activity: 'Never' } })).status, 400);
+    const sent = await alice.post('/api/fun/staff-apps', { answers });
+    assert.equal(sent.status, 201);
+    assert.equal(sent.json.mine.status, 'pending');
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers })).status, 409);
+    // Staff can't apply, they see applications instead.
+    assert.equal((await mod.post('/api/fun/staff-apps', { answers })).status, 400);
+    const list = (await mod.get('/api/fun/staff-apps')).json;
+    assert.equal(list.staff, true);
+    assert.equal(list.canReview, false);
+    assert.equal(list.pending, 1);
+    assert.equal(list.apps[0].username, 'Alice');
+    assert.equal(list.apps[0].answers.why, 'An answer');
+    assert.equal(list.mine, undefined);
+    // Members can't read other applications.
+    assert.equal((await alice.get('/api/fun/staff-apps')).json.apps, undefined);
+    const id = list.apps[0].id;
+    assert.equal((await mod.post(`/api/fun/staff-apps/${id}/review`, { status: 'accepted' })).status, 403);
+    assert.equal((await alice.post(`/api/fun/staff-apps/${id}/review`, { status: 'accepted' })).status, 403);
+    const denied = await boss.post(`/api/fun/staff-apps/${id}/review`, { status: 'denied', note: 'Try again soon' });
+    assert.equal(denied.status, 200);
+    assert.equal(denied.json.app.reviewedBy, 'Bossy');
+    const mine = (await alice.get('/api/fun/staff-apps')).json.mine;
+    assert.equal(mine.status, 'denied');
+    assert.equal(mine.note, 'Try again soon');
+    // Cooldown after a denial.
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers })).status, 429);
+    // Owners can close applications; managers can't.
+    assert.equal((await boss.put('/api/fun/staff-apps/settings', { open: false })).status, 403);
+    assert.equal((await owner.put('/api/fun/staff-apps/settings', { open: false })).status, 200);
+    assert.equal((await alice.get('/api/fun/staff-apps')).json.open, false);
+    assert.equal((await owner.del(`/api/fun/staff-apps/${id}`)).status, 200);
+    assert.equal((await mod.get('/api/fun/staff-apps')).json.apps.length, 0);
+    assert.equal((await alice.post('/api/fun/staff-apps', { answers })).status, 403);
+});
