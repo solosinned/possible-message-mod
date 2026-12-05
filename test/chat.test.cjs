@@ -236,6 +236,14 @@ async function join(baseUrl, username, email = `${username.toLowerCase()}@exampl
     };
 }
 
+test('the page script has no syntax errors', async () => {
+    const vm = require('node:vm');
+    const page = await fs.readFile(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
+    assert.ok(scripts.length > 0);
+    for (const script of scripts) assert.doesNotThrow(() => new vm.Script(script), 'inline script compiles');
+});
+
 test('serves the chat app with security headers and no external chat integration', async t => {
     const baseUrl = await startServer(t);
     const response = await fetch(baseUrl);
@@ -805,7 +813,8 @@ test('logs out and clears the session cookie', async t => {
 });
 
 test('sends and retrieves private direct messages only within each conversation', async t => {
-    const baseUrl = await startServer(t);
+    const state = createChatState();
+    const baseUrl = await startServer(t, { state });
     const { cookie: aliceCookie } = await join(baseUrl, 'DirectAlice');
     const { cookie: bobCookie } = await join(baseUrl, 'DirectBob');
     const { cookie: eveCookie } = await join(baseUrl, 'DirectEve');
@@ -842,6 +851,7 @@ test('sends and retrieves private direct messages only within each conversation'
     await new Promise(resolve => setTimeout(resolve, 320));
     const imageBytes = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP')]);
     const image = `data:image/webp;base64,${imageBytes.toString('base64')}`;
+    state.accounts.get('directbob').xp = 1500;
     const replyResponse = await fetch(`${baseUrl}/api/dms`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Cookie: bobCookie },
@@ -867,8 +877,10 @@ test('sends and retrieves private direct messages only within each conversation'
 });
 
 test('supports image-only channel messages and replies with message context', async t => {
-    const baseUrl = await startServer(t);
+    const state = createChatState();
+    const baseUrl = await startServer(t, { state });
     const { cookie } = await join(baseUrl, 'ReplyUser');
+    state.accounts.get('replyuser').xp = 1500;
     const headers = { 'Content-Type': 'application/json', Cookie: cookie };
     const imageBytes = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP')]);
     const image = `data:image/webp;base64,${imageBytes.toString('base64')}`;
@@ -901,8 +913,10 @@ test('supports image-only channel messages and replies with message context', as
 });
 
 test('rejects invalid chat images and replies to missing messages', async t => {
-    const baseUrl = await startServer(t);
+    const state = createChatState();
+    const baseUrl = await startServer(t, { state });
     const { cookie } = await join(baseUrl, 'InvalidImageUser');
+    state.accounts.get('invalidimageuser').xp = 1500;
     const headers = { 'Content-Type': 'application/json', Cookie: cookie };
     const invalidImage = await fetch(`${baseUrl}/api/messages`, {
         method: 'POST',

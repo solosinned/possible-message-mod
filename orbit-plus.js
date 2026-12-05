@@ -68,16 +68,72 @@ const DEFAULT_AUTOMOD = {
 };
 
 const SHOP_ITEMS = [
+    // Name colors
     { id: 'name-rose', slot: 'nameColor', name: 'Rose name', description: 'A soft pink username.', cost: 300 },
     { id: 'name-sky', slot: 'nameColor', name: 'Sky name', description: 'A bright blue username.', cost: 300 },
     { id: 'name-mint', slot: 'nameColor', name: 'Mint name', description: 'A fresh green username.', cost: 300 },
+    { id: 'name-lavender', slot: 'nameColor', name: 'Lavender name', description: 'A calm purple username.', cost: 300 },
+    { id: 'name-peach', slot: 'nameColor', name: 'Peach name', description: 'A warm peach username.', cost: 300 },
+    { id: 'name-coral', slot: 'nameColor', name: 'Coral name', description: 'A punchy coral username.', cost: 400 },
+    { id: 'name-lime', slot: 'nameColor', name: 'Lime name', description: 'A zesty lime username.', cost: 400 },
+    { id: 'name-cyan', slot: 'nameColor', name: 'Cyan name', description: 'An electric cyan username.', cost: 400 },
+    { id: 'name-crimson', slot: 'nameColor', name: 'Crimson name', description: 'A deep red username.', cost: 500 },
     { id: 'name-gold', slot: 'nameColor', name: 'Gold name', description: 'A warm gold username.', cost: 600 },
+    { id: 'name-silver', slot: 'nameColor', name: 'Silver name', description: 'A cool metallic silver.', cost: 600 },
     { id: 'name-sunset', slot: 'nameColor', name: 'Sunset gradient', description: 'Orange fading into pink.', cost: 1200 },
     { id: 'name-aurora', slot: 'nameColor', name: 'Aurora gradient', description: 'Teal fading into lilac.', cost: 1200 },
+    { id: 'name-ocean', slot: 'nameColor', name: 'Ocean gradient', description: 'Deep blue into aqua.', cost: 1200 },
+    { id: 'name-candy', slot: 'nameColor', name: 'Cotton candy', description: 'Pink into baby blue.', cost: 1200 },
+    { id: 'name-forest', slot: 'nameColor', name: 'Forest gradient', description: 'Emerald into lime.', cost: 1200 },
+    { id: 'name-lava', slot: 'nameColor', name: 'Lava gradient', description: 'Red into molten orange.', cost: 1500 },
+    { id: 'name-galaxy', slot: 'nameColor', name: 'Galaxy gradient', description: 'Indigo, violet and pink.', cost: 1800 },
+    { id: 'name-pastel', slot: 'nameColor', name: 'Pastel rainbow', description: 'Every soft color at once.', cost: 2000 },
+    { id: 'name-midnight', slot: 'nameColor', name: 'Midnight chrome', description: 'Steel blue with a chrome edge.', cost: 2000 },
+
+    // Name animations
+    { id: 'effect-shimmer', slot: 'nameEffect', name: 'Shimmer', description: 'A light sweep across your name.', cost: 2000 },
+    { id: 'effect-glow', slot: 'nameEffect', name: 'Soft glow', description: 'Your name gently glows and fades.', cost: 1500 },
+    { id: 'effect-float', slot: 'nameEffect', name: 'Float', description: 'Your name drifts up and down.', cost: 1500 },
+    { id: 'effect-pulse', slot: 'nameEffect', name: 'Heartbeat', description: 'Your name pulses like a heartbeat.', cost: 1800 },
+    { id: 'effect-bounce', slot: 'nameEffect', name: 'Bounce', description: 'Your name hops every few seconds.', cost: 1800 },
+    { id: 'effect-swing', slot: 'nameEffect', name: 'Swing', description: 'Your name sways side to side.', cost: 1800 },
+    { id: 'effect-ghost', slot: 'nameEffect', name: 'Ghost', description: 'Your name fades in and out.', cost: 2000 },
+    { id: 'effect-wobble', slot: 'nameEffect', name: 'Wobble', description: 'A jelly-like wobble.', cost: 2200 },
+    { id: 'effect-shake', slot: 'nameEffect', name: 'Shake', description: 'A quick rattle now and then.', cost: 2200 },
+    { id: 'effect-sparkle', slot: 'nameEffect', name: 'Sparkle', description: 'Twinkling star glints.', cost: 2500 },
+    { id: 'effect-neon', slot: 'nameEffect', name: 'Neon sign', description: 'Glows and flickers like a neon sign.', cost: 3000 },
+    { id: 'effect-rainbow', slot: 'nameEffect', name: 'Rainbow flow', description: 'A rainbow that flows through your name.', cost: 3500 },
+    { id: 'effect-fire', slot: 'nameEffect', name: 'On fire', description: 'Flickering flames in your name.', cost: 3500 },
+    { id: 'effect-ocean', slot: 'nameEffect', name: 'Ocean wave', description: 'Rolling blue waves.', cost: 3500 },
+    { id: 'effect-toxic', slot: 'nameEffect', name: 'Toxic', description: 'A radioactive green pulse.', cost: 3500 },
+    { id: 'effect-candy', slot: 'nameEffect', name: 'Candy stripe', description: 'Sweet moving stripes.', cost: 4000 },
+    { id: 'effect-galaxy', slot: 'nameEffect', name: 'Galaxy swirl', description: 'Swirling cosmic colors.', cost: 4500 },
+    { id: 'effect-glitch', slot: 'nameEffect', name: 'Glitch', description: 'A broken-screen RGB glitch.', cost: 5000 },
+    { id: 'effect-matrix', slot: 'nameEffect', name: 'Matrix', description: 'Hacker-green code flicker.', cost: 5000 },
+    { id: 'effect-golden', slot: 'nameEffect', name: 'Golden legend', description: 'Shining gold with a gleam. The flex.', cost: 7500 },
+
+    // Name fonts
+    { id: 'font-mono', slot: 'nameFont', name: 'Code font', description: 'A typewriter-style monospace name.', cost: 500 },
+    { id: 'font-serif', slot: 'nameFont', name: 'Classic serif', description: 'An elegant serif name.', cost: 500 },
+    { id: 'font-rounded', slot: 'nameFont', name: 'Rounded', description: 'Soft, friendly rounded letters.', cost: 700 },
+    { id: 'font-caps', slot: 'nameFont', name: 'Small caps', description: 'Stylish small capitals.', cost: 700 },
+    { id: 'font-wide', slot: 'nameFont', name: 'Wide', description: 'Extra letter spacing.', cost: 700 },
+    { id: 'font-italic', slot: 'nameFont', name: 'Italic', description: 'A slanted, fancy name.', cost: 700 },
+    { id: 'font-heavy', slot: 'nameFont', name: 'Heavy', description: 'Extra bold and loud.', cost: 900 },
+    { id: 'font-script', slot: 'nameFont', name: 'Handwritten', description: 'A cursive, handwritten name.', cost: 1200 },
+
+    // Avatar rings
     { id: 'ring-ember', slot: 'ring', name: 'Ember ring', description: 'A glowing orange ring around your avatar.', cost: 800 },
     { id: 'ring-frost', slot: 'ring', name: 'Frost ring', description: 'An icy blue ring around your avatar.', cost: 800 },
+    { id: 'ring-rose', slot: 'ring', name: 'Rose ring', description: 'A soft pink ring.', cost: 800 },
+    { id: 'ring-emerald', slot: 'ring', name: 'Emerald ring', description: 'A rich green ring.', cost: 900 },
+    { id: 'ring-gold', slot: 'ring', name: 'Gold ring', description: 'A polished gold ring.', cost: 1200 },
     { id: 'ring-neon', slot: 'ring', name: 'Neon ring', description: 'A slowly shifting neon ring.', cost: 1500 },
-    { id: 'effect-shimmer', slot: 'nameEffect', name: 'Shimmer', description: 'A light sweep across your name.', cost: 2000 }
+    { id: 'ring-pulse', slot: 'ring', name: 'Pulse ring', description: 'A ring that breathes in and out.', cost: 2000 },
+    { id: 'ring-toxic', slot: 'ring', name: 'Toxic ring', description: 'A radioactive green glow.', cost: 2000 },
+    { id: 'ring-rainbow', slot: 'ring', name: 'Rainbow ring', description: 'A spinning rainbow ring.', cost: 3000 },
+    { id: 'ring-galaxy', slot: 'ring', name: 'Galaxy ring', description: 'A swirling cosmic ring.', cost: 3500 },
+    { id: 'ring-fire', slot: 'ring', name: 'Fire ring', description: 'A ring of flickering flames.', cost: 4000 }
 ];
 const SHOP_SLOTS = new Set(SHOP_ITEMS.map(item => item.slot));
 

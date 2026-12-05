@@ -232,6 +232,143 @@ test('group DMs are private to their members and capped at ten people', async t 
     assert.equal(big.status, 400);
 });
 
+test('developers see every private channel; invites can be custom; members can leave', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'solosinned');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    const carol = await join(baseUrl, 'Carol');
+    const created = await alice.post('/api/channels', { name: 'secret-club', topic: '' });
+    assert.equal(created.status, 201);
+    const id = created.json.channel.id;
+    assert.equal(created.json.channel.member, true);
+    assert.deepEqual(created.json.channel.members, ['Alice']);
+
+    const devChannel = (await dev.get('/api/channels')).json.channels.find(channel => channel.id === id);
+    assert.ok(devChannel, 'developers see private channels they are not in');
+    assert.equal(devChannel.devView, true);
+    assert.equal(devChannel.owner, 'Alice');
+    assert.equal(devChannel.canInvite, true);
+    assert.equal((await dev.get(`/api/messages?channel=${id}`)).status, 200);
+    assert.equal((await bob.get('/api/channels')).json.channels.some(channel => channel.id === id), false);
+    assert.equal((await bob.get(`/api/messages?channel=${id}`)).status, 404);
+
+    assert.equal((await bob.get(`/api/channels/${id}/invite`)).status, 404, 'only the owner or a developer manages invites');
+    assert.equal((await alice.post(`/api/channels/${id}/invite`, { code: 'no spaces!' })).status, 400);
+    const custom = await alice.post(`/api/channels/${id}/invite`, { code: 'Club-2026' });
+    assert.equal(custom.status, 200);
+    assert.equal(custom.json.inviteCode, 'club-2026');
+    assert.equal((await alice.get(`/api/channels/${id}/invite`)).json.inviteCode, 'club-2026', 'viewing the invite does not change it');
+    const other = await carol.post('/api/channels', { name: 'other-room', topic: '' });
+    assert.equal((await carol.post(`/api/channels/${other.json.channel.id}/invite`, { code: 'club-2026' })).status, 409, 'codes are unique');
+    assert.equal((await dev.post(`/api/channels/${id}/invite`, { code: 'dev-set' })).status, 200, 'developers can edit any invite');
+    assert.equal((await bob.post('/api/channels/join', { inviteCode: 'club-2026' })).status, 404, 'the old code stops working');
+    const joined = await bob.post('/api/channels/join', { inviteCode: 'DEV-SET' });
+    assert.equal(joined.status, 200);
+    assert.deepEqual(joined.json.channel.members, ['Alice', 'Bob']);
+
+    assert.equal((await dev.post(`/api/channels/${id}/leave`)).status, 404, 'a developer just viewing has nothing to leave');
+    const left = await alice.post(`/api/channels/${id}/leave`);
+    assert.equal(left.status, 200);
+    assert.equal(state.privateChannels.get(id).owner, 'bob', 'ownership passes on');
+    assert.equal((await alice.get(`/api/messages?channel=${id}`)).status, 404);
+    assert.equal((await bob.post(`/api/channels/${id}/leave`)).status, 200);
+    assert.equal(state.privateChannels.get(id).owner, null);
+    assert.ok((await dev.get('/api/channels')).json.channels.some(channel => channel.id === id), 'an empty channel stays visible to developers');
+
+    const group = await alice.post('/api/groups', { members: ['Bob', 'Carol'] });
+    assert.equal((await dev.get('/api/channels')).json.channels.some(channel => channel.id === group.json.channel.id), false, 'group DMs stay private');
+});
+
+async function upload(api, bytes, name) {
+    const response = await fetch(`${api.baseUrl}/api/uploads`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(name), Cookie: api.cookie },
+        body: bytes
+    });
+    return { status: response.status, json: await response.json() };
+}
+
+test('videos and files upload, unlock at 1,500 XP and only reach people who can see them', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = Object.assign(await join(baseUrl, 'Alice'), { baseUrl });
+    const bob = Object.assign(await join(baseUrl, 'Bob'), { baseUrl });
+    const carol = Object.assign(await join(baseUrl, 'Carol'), { baseUrl });
+    const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(200, 7)]);
+
+    const locked = await upload(alice, mp4, 'clip.mp4');
+    assert.equal(locked.status, 403);
+    assert.equal(locked.json.code, 'MEDIA_LOCKED');
+    assert.equal((await say(alice, 'general', 'pic', { image: PNG })).status, 403, 'images are locked too');
+
+    state.accounts.get('alice').xp = 1500;
+    const video = await upload(alice, mp4, 'my clip.mp4');
+    assert.equal(video.status, 201);
+    assert.equal(video.json.upload.kind, 'video');
+    assert.equal(video.json.upload.type, 'video/mp4');
+    assert.equal(video.json.upload.name, 'my clip.mp4');
+    assert.equal((await fetch(`${baseUrl}/files/${video.json.upload.id}`, { headers: { Cookie: bob.cookie } })).status, 404, 'not visible until sent');
+    assert.equal((await say(bob, 'general', 'steal', { attachment: video.json.upload.id })).status, 400, 'only the uploader can send it');
+
+    const sent = await say(alice, 'general', 'watch this', { attachment: video.json.upload.id });
+    assert.equal(sent.status, 201);
+    assert.deepEqual(sent.json.message.attachment, video.json.upload);
+    assert.equal((await say(alice, 'general', 'again', { attachment: video.json.upload.id })).status, 400, 'an upload is used once');
+    const full = await fetch(`${baseUrl}/files/${video.json.upload.id}`, { headers: { Cookie: bob.cookie } });
+    assert.equal(full.status, 200);
+    assert.equal(full.headers.get('content-type'), 'video/mp4');
+    assert.deepEqual(Buffer.from(await full.arrayBuffer()), mp4);
+    const ranged = await fetch(`${baseUrl}/files/${video.json.upload.id}`, { headers: { Cookie: bob.cookie, Range: 'bytes=4-11' } });
+    assert.equal(ranged.status, 206, 'videos can seek');
+    assert.equal(Buffer.from(await ranged.arrayBuffer()).toString('ascii'), 'ftypisom');
+    assert.equal((await fetch(`${baseUrl}/files/${video.json.upload.id}`)).status, 404, 'signed-out visitors get nothing');
+
+    // A file in a private channel stays inside it, and always downloads.
+    const room = await alice.post('/api/channels', { name: 'files-room', topic: '' });
+    const doc = await upload(alice, Buffer.from('<script>alert(1)</script>'), 'notes.html');
+    assert.equal(doc.json.upload.kind, 'file');
+    assert.equal((await say(alice, room.json.channel.id, 'notes', { attachment: doc.json.upload.id })).status, 201);
+    assert.equal((await fetch(`${baseUrl}/files/${doc.json.upload.id}`, { headers: { Cookie: bob.cookie } })).status, 404);
+    const download = await fetch(`${baseUrl}/files/${doc.json.upload.id}`, { headers: { Cookie: alice.cookie } });
+    assert.equal(download.status, 200);
+    assert.equal(download.headers.get('content-type'), 'application/octet-stream');
+    assert.match(download.headers.get('content-disposition'), /^attachment;/);
+
+    // DMs: only the two people in the conversation.
+    const dmFile = await upload(alice, mp4, 'dm.mp4');
+    await sleep(320);
+    const dm = await alice.post('/api/dms', { recipient: 'Bob', content: '', attachment: dmFile.json.upload.id });
+    assert.equal(dm.status, 201);
+    assert.equal((await fetch(`${baseUrl}/files/${dmFile.json.upload.id}`, { headers: { Cookie: bob.cookie } })).status, 200);
+    assert.equal((await fetch(`${baseUrl}/files/${dmFile.json.upload.id}`, { headers: { Cookie: carol.cookie } })).status, 404);
+
+    // Deleting the message removes access.
+    assert.equal((await alice.del(`/api/messages/${sent.json.message.id}?channel=general`)).status, 200);
+    assert.equal((await fetch(`${baseUrl}/files/${video.json.upload.id}`, { headers: { Cookie: bob.cookie } })).status, 404);
+
+    // Staff skip the XP requirement.
+    const dev = Object.assign(await join(baseUrl, 'solosinned'), { baseUrl });
+    assert.equal((await upload(dev, mp4, 'dev.mp4')).status, 201);
+});
+
+test('the XP shop has name animations, fonts and rings that show in the member list', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const shop = (await alice.get('/api/shop')).json;
+    const slots = new Map();
+    for (const item of shop.items) slots.set(item.slot, (slots.get(item.slot) || 0) + 1);
+    assert.ok(shop.items.length >= 50, 'lots of items');
+    assert.ok(slots.get('nameEffect') >= 15, 'lots of name animations');
+    assert.ok(slots.get('nameFont') >= 5);
+    assert.equal(new Set(shop.items.map(item => item.id)).size, shop.items.length, 'ids are unique');
+    state.accounts.get('alice').xp = 20000;
+    assert.equal((await alice.post('/api/shop/buy', { item: 'effect-rainbow' })).status, 200);
+    assert.equal((await alice.post('/api/shop/buy', { item: 'font-script' })).status, 200);
+    assert.equal((await alice.post('/api/shop/buy', { item: 'ring-galaxy' })).status, 200);
+    const me = (await alice.get('/api/users')).json.users.find(user => user.username === 'Alice');
+    assert.deepEqual(me.equipped, { nameEffect: 'effect-rainbow', nameFont: 'font-script', ring: 'ring-galaxy' });
+});
+
 test('two-factor sign-in, recovery codes and signed-in sessions', async t => {
     const { baseUrl, state } = await startServer(t);
     const alice = await join(baseUrl, 'Alice');
@@ -430,8 +567,9 @@ test('link previews only reach public addresses', async t => {
 });
 
 test('forum posts need a title and known tags; media gallery lists images', async t => {
-    const { baseUrl } = await startServer(t);
+    const { baseUrl, state } = await startServer(t);
     const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('alice').xp = 1500;
     const bob = await join(baseUrl, 'Bob');
     const channels = await alice.get('/api/channels');
     assert.equal(channels.json.channels.find(channel => channel.id === 'forum').forum, true);

@@ -109,6 +109,8 @@
             --i-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E");
             --i-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E");
             --i-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14'/%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+            --i-paperclip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21 12-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9'/%3E%3C/svg%3E");
+            --i-file: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5'/%3E%3C/svg%3E");
             --i-link: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'/%3E%3C/svg%3E");
             --i-compass: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z'/%3E%3C/svg%3E");
             --i-shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10'/%3E%3C/svg%3E");
@@ -248,6 +250,8 @@
         [data-icon="link"] { --icon: var(--i-link); }
         [data-icon="compass"] { --icon: var(--i-compass); }
         [data-icon="shield"] { --icon: var(--i-shield); }
+        [data-icon="paperclip"] { --icon: var(--i-paperclip); }
+        [data-icon="file"] { --icon: var(--i-file); }
         [data-icon="wrench"] { --icon: var(--i-wrench); }
         [data-icon="hash"] { --icon: var(--i-hash); }
         [data-icon="chevron"] { --icon: var(--i-chevron); }
@@ -373,6 +377,8 @@
         .channel-link { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin: 1px 0; padding: 0 8px; border: 0; border-radius: var(--r-sm); color: var(--muted); background: transparent; text-align: left; font-size: var(--t-base); }
         .channel-link > span:first-child { display: grid; place-items: center; width: 16px; color: var(--fg-3); font-size: 16px; line-height: 1; }
         .channel-link > span.channel-link-lock { font-size: 0; }
+        .channel-dev-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0 4px; padding: 0 8px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+        .channel-dev-heading small { color: #b69cff; font-size: 10px; letter-spacing: .02em; text-transform: none; }
         .channel-link > span.channel-link-lock::before { width: 13px; height: 13px; }
         .channel-link-name { overflow: hidden; color: inherit; text-overflow: ellipsis; white-space: nowrap; }
         .channel-link:hover { color: var(--fg); background: var(--hover); }
@@ -647,6 +653,16 @@
         .chat.dragging-file .composer { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
         .chat.dragging-file .message-scroll { outline: 2px dashed var(--accent-line); outline-offset: -10px; border-radius: var(--r-lg); }
         .message-image { cursor: zoom-in; }
+        .message-video { display: block; width: min(480px, 100%); max-height: 360px; margin-top: 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: #000; }
+        .message-file { display: flex; align-items: center; gap: 10px; width: min(380px, 100%); margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); color: var(--fg); background: var(--panel); text-decoration: none; }
+        .message-file:hover { border-color: var(--fg-3); background: var(--hover); }
+        .message-file::before { width: 22px; height: 22px; flex: none; color: var(--accent-text); }
+        .message-file-copy { display: grid; min-width: 0; }
+        .message-file-name { overflow: hidden; font-size: var(--t-md); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+        .message-file-size { color: var(--fg-3); font-size: var(--t-xs); }
+        .attach-image.locked, .composer-action.locked { opacity: .5; }
+        .upload-progress { display: block; width: 100%; height: 4px; overflow: hidden; border-radius: 2px; background: var(--line); }
+        .upload-progress > span { display: block; height: 100%; width: var(--progress, 0%); background: var(--accent); transition: width .15s ease; }
 
         /* ---- quick switcher ---- */
         .quick-switcher-open { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin: 0 0 16px; padding: 0 6px 0 9px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg-3); background: var(--sunken); text-align: left; font-size: var(--t-md); }
@@ -989,6 +1005,7 @@
         .member .avatar { width: 30px; height: 30px; font-size: var(--t-md); }
         .member-list .member, .offline-list .member { animation: member-enter .2s ease var(--member-delay, 0ms) backwards; }
         .member-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .member-name[class*="cos-effect-"] { margin-block: -6px; padding: 6px 4px; margin-inline: -4px; }
         .member.offline { color: var(--fg-3); }
         .member.offline .avatar { opacity: .45; filter: grayscale(.5); }
         .member-empty { padding: 4px 8px; color: var(--fg-3); font-size: var(--t-md); }
@@ -1479,23 +1496,103 @@
         .shop-item button { min-height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised); font-size: var(--t-sm); font-weight: 500; }
         .shop-item button.primary { border-color: transparent; color: var(--accent-fg); background: var(--accent); }
 
-        /* Cosmetics: name colors, avatar rings, effects */
+        /* Cosmetics: name colors, fonts, animations and avatar rings (also used in the member list) */
         .cos-name-rose { color: #f48fb1 !important; }
         .cos-name-sky { color: #6cb8f6 !important; }
         .cos-name-mint { color: #5fd3a8 !important; }
+        .cos-name-lavender { color: #b9a4f5 !important; }
+        .cos-name-peach { color: #ffb38a !important; }
+        .cos-name-coral { color: #ff7a6b !important; }
+        .cos-name-lime { color: #b6e35a !important; }
+        .cos-name-cyan { color: #3fe0f0 !important; }
+        .cos-name-crimson { color: #e5484d !important; }
         .cos-name-gold { color: #f2c35b !important; }
-        .cos-name-sunset, .cos-name-aurora { background-clip: text; -webkit-background-clip: text; color: transparent !important; }
+        .cos-name-silver { color: #cfd6e0 !important; }
+        [class*="cos-name-"].cos-grad { background-clip: text; -webkit-background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent; }
+        .cos-name-sunset, .cos-name-aurora, .cos-name-ocean, .cos-name-candy, .cos-name-forest, .cos-name-lava, .cos-name-galaxy, .cos-name-pastel, .cos-name-midnight { background-clip: text; -webkit-background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent; }
         .cos-name-sunset { background-image: linear-gradient(90deg, #ff9a62, #f25c94); }
         .cos-name-aurora { background-image: linear-gradient(90deg, #5ee7df, #b490ca); }
+        .cos-name-ocean { background-image: linear-gradient(90deg, #2f6bff, #3fe0f0); }
+        .cos-name-candy { background-image: linear-gradient(90deg, #ff9ad5, #8fd3ff); }
+        .cos-name-forest { background-image: linear-gradient(90deg, #1fae6b, #b6e35a); }
+        .cos-name-lava { background-image: linear-gradient(90deg, #e5293d, #ff9a3c); }
+        .cos-name-galaxy { background-image: linear-gradient(90deg, #6a5cff, #b45cff, #ff5cbc); }
+        .cos-name-pastel { background-image: linear-gradient(90deg, #ffadad, #ffd6a5, #fdffb6, #caffbf, #9bf6ff, #bdb2ff); }
+        .cos-name-midnight { background-image: linear-gradient(180deg, #e6eefc 0%, #7f9cc7 55%, #3a5a8c 100%); }
+
+        .cos-font-mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace !important; letter-spacing: -.02em; }
+        .cos-font-serif { font-family: Georgia, "Times New Roman", serif !important; }
+        .cos-font-rounded { font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif !important; }
+        .cos-font-caps { font-variant: small-caps; letter-spacing: .04em; }
+        .cos-font-wide { letter-spacing: .14em; }
+        .cos-font-italic { font-style: italic; }
+        .cos-font-heavy { font-weight: 800 !important; }
+        .cos-font-script { font-family: "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive !important; font-size: 1.12em; }
+
+        /* Animations that move the name need it to be a box. */
+        .cos-effect-float, .cos-effect-pulse, .cos-effect-bounce, .cos-effect-swing, .cos-effect-wobble, .cos-effect-shake { display: inline-block; max-width: 100%; vertical-align: bottom; }
         .cos-effect-shimmer { position: relative; background-size: 200% 100%; }
-        .cos-effect-shimmer:not(.cos-name-sunset):not(.cos-name-aurora) { background-image: linear-gradient(100deg, currentColor 40%, #fff 50%, currentColor 60%); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .cos-effect-shimmer:not([class*="cos-name-"]) { background-image: linear-gradient(100deg, currentColor 40%, #fff 50%, currentColor 60%); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
         .cos-effect-shimmer { animation: name-shimmer 3.2s linear infinite; }
-        .cos-name-sunset.cos-effect-shimmer, .cos-name-aurora.cos-effect-shimmer { background-size: 200% 100%; }
         @keyframes name-shimmer { from { background-position: 120% 0; } to { background-position: -80% 0; } }
+        .cos-effect-glow { animation: name-glow 2.4s ease-in-out infinite; }
+        @keyframes name-glow { 0%, 100% { text-shadow: 0 0 0 transparent; } 50% { text-shadow: 0 0 8px currentColor, 0 0 16px currentColor; } }
+        .cos-effect-float { animation: name-float 3s ease-in-out infinite; }
+        @keyframes name-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+        .cos-effect-pulse { animation: name-pulse 1.6s ease-in-out infinite; }
+        @keyframes name-pulse { 0%, 40%, 100% { transform: scale(1); } 15% { transform: scale(1.08); } 28% { transform: scale(.97); } }
+        .cos-effect-bounce { animation: name-bounce 2.6s ease infinite; }
+        @keyframes name-bounce { 0%, 60%, 100% { transform: translateY(0); } 20% { transform: translateY(-5px); } 35% { transform: translateY(0); } 45% { transform: translateY(-2px); } }
+        .cos-effect-swing { transform-origin: 50% 0; animation: name-swing 2.8s ease-in-out infinite; }
+        @keyframes name-swing { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+        .cos-effect-ghost { animation: name-ghost 3s ease-in-out infinite; }
+        @keyframes name-ghost { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+        .cos-effect-wobble { animation: name-wobble 2.4s ease-in-out infinite; }
+        @keyframes name-wobble { 0%, 60%, 100% { transform: none; } 10% { transform: scale(1.08, .92); } 20% { transform: scale(.94, 1.06); } 30% { transform: scale(1.03, .97); } 40% { transform: scale(.99, 1.01); } }
+        .cos-effect-shake { animation: name-shake 3.5s linear infinite; }
+        @keyframes name-shake { 0%, 86%, 100% { transform: translateX(0); } 88%, 92%, 96% { transform: translateX(-2px) rotate(-1deg); } 90%, 94%, 98% { transform: translateX(2px) rotate(1deg); } }
+        .cos-effect-sparkle { animation: name-sparkle 2s linear infinite; }
+        @keyframes name-sparkle { 0%, 100% { text-shadow: -4px -3px 0 rgb(255 255 255 / 0), 5px 2px 0 rgb(255 255 255 / 0); } 25% { text-shadow: -4px -3px 2px rgb(255 255 255 / .9), 5px 2px 0 rgb(255 255 255 / 0); } 60% { text-shadow: -4px -3px 0 rgb(255 255 255 / 0), 5px 2px 2px rgb(255 240 180 / .9); } }
+        .cos-effect-neon { animation: name-neon 3s linear infinite; }
+        @keyframes name-neon { 0%, 18%, 22%, 25%, 53%, 57%, 100% { text-shadow: 0 0 4px currentColor, 0 0 10px currentColor, 0 0 18px currentColor; opacity: 1; } 20%, 24%, 55% { text-shadow: none; opacity: .55; } }
+        .cos-effect-rainbow, .cos-effect-fire, .cos-effect-ocean, .cos-effect-candy, .cos-effect-galaxy, .cos-effect-golden { background-clip: text !important; -webkit-background-clip: text !important; color: transparent !important; -webkit-text-fill-color: transparent !important; }
+        .cos-effect-rainbow { background-image: linear-gradient(90deg, #ff5c5c, #ffb35c, #ffe75c, #5cff8a, #5cc8ff, #a35cff, #ff5c5c) !important; background-size: 200% 100% !important; animation: name-flow 3s linear infinite; }
+        .cos-effect-fire { background-image: linear-gradient(0deg, #ff3d00, #ff9100, #ffd54f, #ff9100, #ff3d00) !important; background-size: 100% 300% !important; animation: name-flame 1.4s linear infinite; text-shadow: 0 0 6px rgb(255 120 0 / .35); }
+        .cos-effect-ocean { background-image: linear-gradient(90deg, #1e3cff, #3fe0f0, #9ff4ff, #3fe0f0, #1e3cff) !important; background-size: 200% 100% !important; animation: name-flow 4s ease-in-out infinite; }
+        .cos-effect-candy { background-image: repeating-linear-gradient(45deg, #ff7ac8 0 6px, #fff 6px 12px) !important; background-size: 34px 34px !important; animation: name-stripe 1.2s linear infinite; }
+        .cos-effect-galaxy { background-image: linear-gradient(120deg, #3b2bff, #9d4bff, #ff4bd8, #4bc8ff, #3b2bff) !important; background-size: 300% 300% !important; animation: name-swirl 6s ease-in-out infinite; }
+        .cos-effect-golden { background-image: linear-gradient(100deg, #a8741a 0%, #f7d46b 30%, #fff6cf 45%, #f7d46b 60%, #a8741a 100%) !important; background-size: 250% 100% !important; animation: name-shimmer 2.6s linear infinite; filter: drop-shadow(0 0 4px rgb(247 212 107 / .45)); }
+        @keyframes name-flow { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+        @keyframes name-flame { from { background-position: 0 0%; } to { background-position: 0 150%; } }
+        @keyframes name-stripe { from { background-position: 0 0; } to { background-position: 34px 0; } }
+        @keyframes name-swirl { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+        .cos-effect-toxic { color: #7dff4f !important; animation: name-toxic 2s ease-in-out infinite; }
+        @keyframes name-toxic { 0%, 100% { text-shadow: 0 0 3px rgb(125 255 79 / .5); } 50% { text-shadow: 0 0 10px rgb(125 255 79 / .95), 0 0 20px rgb(125 255 79 / .5); } }
+        .cos-effect-glitch { animation: name-glitch 2.5s steps(1) infinite; }
+        @keyframes name-glitch { 0%, 100% { text-shadow: none; } 8% { text-shadow: 2px 0 #ff2bd6, -2px 0 #2bf2ff; } 10% { text-shadow: -2px 1px #ff2bd6, 2px -1px #2bf2ff; } 12% { text-shadow: none; } 55% { text-shadow: 1px 0 #ff2bd6, -1px 0 #2bf2ff; } 57% { text-shadow: none; } }
+        .cos-effect-matrix { color: #3dff7a !important; font-family: ui-monospace, Menlo, Consolas, monospace; animation: name-matrix 1.8s steps(1) infinite; text-shadow: 0 0 6px rgb(61 255 122 / .6); }
+        @keyframes name-matrix { 0%, 100% { opacity: 1; } 42% { opacity: .65; } 44% { opacity: 1; } 71% { opacity: .8; } }
+
         .avatar.cos-ring-ember { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #ff8a4c, 0 0 12px rgb(255 138 76 / .45); }
         .avatar.cos-ring-frost { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #8fd3ff, 0 0 12px rgb(143 211 255 / .4); }
+        .avatar.cos-ring-rose { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #f48fb1, 0 0 10px rgb(244 143 177 / .4); }
+        .avatar.cos-ring-emerald { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #1fae6b, 0 0 10px rgb(31 174 107 / .45); }
+        .avatar.cos-ring-gold { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #f2c35b, 0 0 14px rgb(242 195 91 / .5); }
         .avatar.cos-ring-neon { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #c76bff, 0 0 14px rgb(199 107 255 / .5); animation: neon-ring 4s linear infinite; }
         @keyframes neon-ring { 0%, 100% { filter: hue-rotate(0deg); } 50% { filter: hue-rotate(90deg); } }
+        .avatar.cos-ring-pulse { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #7c9cf5; animation: ring-pulse 2s ease-in-out infinite; }
+        @keyframes ring-pulse { 0%, 100% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #7c9cf5, 0 0 0 rgb(124 156 245 / 0); } 50% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #7c9cf5, 0 0 16px rgb(124 156 245 / .7); } }
+        .avatar.cos-ring-toxic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #7dff4f; animation: ring-toxic 2s ease-in-out infinite; }
+        @keyframes ring-toxic { 0%, 100% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #7dff4f, 0 0 6px rgb(125 255 79 / .4); } 50% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #7dff4f, 0 0 18px rgb(125 255 79 / .85); } }
+        .avatar.cos-ring-rainbow, .avatar.cos-ring-galaxy, .avatar.cos-ring-fire { overflow: visible; }
+        .avatar.cos-ring-rainbow::after, .avatar.cos-ring-galaxy::after, .avatar.cos-ring-fire::after { position: absolute; inset: -4px; pointer-events: none; border-radius: 50%; content: ""; animation: ring-spin 3s linear infinite; -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
+        .avatar.cos-ring-rainbow::after { background: conic-gradient(#ff5c5c, #ffb35c, #ffe75c, #5cff8a, #5cc8ff, #a35cff, #ff5c5c); }
+        .avatar.cos-ring-galaxy::after { background: conic-gradient(#3b2bff, #9d4bff, #ff4bd8, #4bc8ff, #3b2bff); animation-duration: 5s; filter: drop-shadow(0 0 4px rgb(157 75 255 / .6)); }
+        .avatar.cos-ring-fire::after { background: conic-gradient(#ff3d00, #ffd54f, #ff9100, #ff3d00, #ffd54f, #ff3d00); animation-duration: 1.6s; filter: drop-shadow(0 0 5px rgb(255 120 0 / .7)); }
+        @keyframes ring-spin { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) {
+            [class*="cos-effect-"], .avatar[class*="cos-ring-"], .avatar[class*="cos-ring-"]::after { animation: none !important; }
+        }
 
         /* Interest roles */
         .role-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1786,6 +1883,7 @@
                         </div>
                     </div>
                     <button class="topbar-tool" id="channel-invite-open" type="button" aria-label="Manage channel invite" data-icon="user-plus" data-tooltip="Invite people" hidden>Invite</button>
+                    <button class="topbar-tool" id="channel-leave" type="button" aria-label="Leave this private channel" data-icon="logout" data-tooltip="Leave channel" hidden>Leave</button>
                     <button class="topbar-tool" id="vortex-rules-open" type="button" aria-label="Channel rules" data-icon="shield" data-tooltip="Channel rules" hidden>Rules</button>
                     <button class="topbar-tool" id="voice-open" type="button" aria-label="Join voice chat" data-icon="headphones" data-tooltip="Voice">Voice</button>
                     <button class="topbar-tool" id="reports-open" type="button" aria-label="Review message reports" data-icon="flag" data-tooltip="Reports" hidden>Reports</button>
@@ -1854,11 +1952,14 @@
                 <div class="image-preview-wrap" id="image-preview-wrap" hidden>
                     <img class="image-preview" id="image-preview" alt="Selected image preview">
                     <span class="image-preview-name" id="image-preview-name"></span>
+                    <span class="upload-progress" id="upload-progress" hidden><span></span></span>
                     <button class="image-preview-remove" id="image-preview-remove" type="button">Remove</button>
                 </div>
                 <form class="composer" id="message-form">
                     <button class="attach-image" id="attach-image" type="button" aria-label="Attach an image" title="Attach an image" data-icon="image"></button>
                     <input class="image-file-input" id="image-file-input" type="file" accept="image/png,image/jpeg,image/webp">
+                    <button class="attach-image" id="attach-file" type="button" aria-label="Attach a video or file" title="Attach a video or file (up to 25 MB)" data-icon="paperclip"></button>
+                    <input class="image-file-input" id="attach-file-input" type="file">
                     <button class="composer-action" id="poll-open" type="button" aria-label="Create a poll" title="Create a poll" data-icon="poll" hidden>Poll</button>
                     <button class="composer-action" id="event-open" type="button" aria-label="Schedule an event" title="Schedule an event" data-icon="calendar" hidden>Event</button>
                     <div class="voice-recorder" id="voice-recorder" hidden>
@@ -2036,6 +2137,7 @@
             <div class="announcement-error" id="invite-error" role="alert"></div>
             <div class="announcement-buttons">
                 <button type="button" data-close-dialog="invite-dialog">Cancel</button>
+                <button type="button" id="invite-randomize" hidden>New random code</button>
                 <button class="primary" id="invite-submit" type="submit">Join channel</button>
             </div>
         </form>
@@ -2566,7 +2668,7 @@
             'off-topic': { name: 'off-topic', topic: 'Games, music, and everything else.' },
             'vortex-global': { name: 'vortex-global', topic: 'Live chat shared with Vortex. Connect Vortex to join in.' }
         };
-        const appState = { user: null, profile: null, onboarding: { completed: false, steps: [], interests: [], notifications: 'mentions' }, onboardingQueue: Promise.resolve(), memberProfiles: new Map(), members: { online: [], offline: [] }, channel: 'general', channels: [], channelUnread: new Map(), blockedUsers: new Set(), channelCanInvite: false, hasMoreMessages: false, loadingOlder: false, activeDm: null, activeThreadId: null, threadReplyTarget: null, editingMessage: null, reportingMessage: null, typingChannel: null, replyTarget: null, selectedImage: null, dmSeen: new Map(), dmUnread: new Set(), dmsInitialized: false, dmPolling: false, pingAudioContext: null, lastMessageId: 0, lastMessageRevision: 0, polling: false, channelLoading: false, authMode: 'login', announcements: [], lastAnnouncementId: 0, readAnnouncementId: 0, announcementPolling: false, typingPolling: false, voice: { channel: null, stream: null, peers: new Map(), cursor: 0, polling: false, interval: null }, vortex: { linked: false }, vortexPending: null };
+        const appState = { user: null, profile: null, onboarding: { completed: false, steps: [], interests: [], notifications: 'mentions' }, onboardingQueue: Promise.resolve(), memberProfiles: new Map(), members: { online: [], offline: [] }, channel: 'general', channels: [], channelUnread: new Map(), blockedUsers: new Set(), channelCanInvite: false, hasMoreMessages: false, loadingOlder: false, activeDm: null, activeThreadId: null, threadReplyTarget: null, editingMessage: null, reportingMessage: null, typingChannel: null, replyTarget: null, selectedImage: null, selectedAttachment: null, dmSeen: new Map(), dmUnread: new Set(), dmsInitialized: false, dmPolling: false, pingAudioContext: null, lastMessageId: 0, lastMessageRevision: 0, polling: false, channelLoading: false, authMode: 'login', announcements: [], lastAnnouncementId: 0, readAnnouncementId: 0, announcementPolling: false, typingPolling: false, voice: { channel: null, stream: null, peers: new Map(), cursor: 0, polling: false, interval: null }, vortex: { linked: false }, vortexPending: null };
         const messageList = document.getElementById('message-list');
         const messageScroll = document.getElementById('message-scroll');
         const messageInput = document.getElementById('message-input');
@@ -2727,8 +2829,11 @@
             document.getElementById('event-open').hidden = !canStart;
         }
 
+        const MEDIA_UNLOCK_XP = 1500;
+
         function updateOwnProfile(profile) {
             appState.profile = profile;
+            if (typeof updateMediaLock === 'function') updateMediaLock();
             if (typeof applyMaintenance === 'function') applyMaintenance();
             const avatar = document.getElementById('profile-avatar');
             setAvatar(avatar, profile.username, profile.avatar);
@@ -2758,9 +2863,17 @@
         function renderChannelList() {
             const list = document.getElementById('channel-list');
             list.replaceChildren();
-            for (const channel of appState.channels) {
+            const ordered = [...appState.channels.filter(channel => !channel.devView), ...appState.channels.filter(channel => channel.devView)];
+            let devHeading = false;
+            for (const channel of ordered) {
                 channelDetails[channel.id] = channel;
                 if (channel.group) continue;
+                if (channel.devView && !devHeading) {
+                    devHeading = true;
+                    const heading = el('div', 'channel-dev-heading');
+                    heading.append(el('span', '', 'All private channels'), el('small', '', 'Dev view'));
+                    list.append(heading);
+                }
                 const link = document.createElement('button');
                 link.type = 'button';
                 link.className = `channel-link${channel.id === appState.channel && !appState.activeDm ? ' active' : ''}`;
@@ -2769,7 +2882,8 @@
                 marker.setAttribute('aria-hidden', 'true');
                 if (channel.private || channel.forum) {
                     marker.className = 'channel-link-lock';
-                    marker.dataset.icon = channel.forum ? 'forum' : 'lock';
+                    marker.dataset.icon = channel.forum ? 'forum' : channel.devView ? 'shield' : 'lock';
+                    if (channel.devView) link.title = `Owner: ${channel.owner || 'nobody'} · ${channel.members?.length || 0} member${channel.members?.length === 1 ? '' : 's'}`;
                 } else {
                     marker.textContent = '#';
                 }
@@ -2818,13 +2932,23 @@
             }
         }
 
-        async function openInviteShare(code = '') {
+        async function openInviteShare(code = '', { manage = false } = {}) {
             const input = document.getElementById('invite-code');
             const description = document.getElementById('invite-dialog-description');
             const submit = document.getElementById('invite-submit');
             const error = document.getElementById('invite-error');
+            const title = document.getElementById('invite-dialog-title');
             error.textContent = '';
-            if (code) {
+            appState.inviteManage = manage;
+            document.getElementById('invite-randomize').hidden = !manage;
+            title.textContent = manage ? 'Channel invite' : code ? 'Invite people' : 'Join a private channel';
+            if (manage) {
+                input.value = code;
+                input.dataset.saved = code;
+                input.readOnly = false;
+                description.textContent = 'Share this code, or type your own (3–32 letters, numbers, - or _) and save it.';
+                submit.textContent = 'Save & copy';
+            } else if (code) {
                 input.value = code;
                 input.readOnly = true;
                 description.textContent = 'Share this invite code with people you want to add.';
@@ -3302,6 +3426,7 @@
                 image.loading = 'lazy';
                 content.append(image);
             }
+            if (message.attachment && !message.deleted) content.append(renderAttachment(message.attachment, message.author));
             if (message.channelId && !message.deleted) {
                 const reactions = document.createElement('div');
                 reactions.className = 'message-reactions';
@@ -3877,8 +4002,66 @@
             if (typeof plusState !== 'undefined') renderForumComposer();
         }
 
+        function mediaUnlocked() {
+            const profile = appState.profile;
+            return Boolean(profile && (['developer', 'owner', 'admin', 'moderator'].includes(profile.role) || (profile.progress?.xp || 0) >= MEDIA_UNLOCK_XP));
+        }
+
+        function mediaLockedMessage() {
+            const xp = appState.profile?.progress?.xp || 0;
+            return `Images, videos and files unlock at ${MEDIA_UNLOCK_XP.toLocaleString()} XP. You have ${xp.toLocaleString()} XP — keep chatting!`;
+        }
+
+        function updateMediaLock() {
+            const locked = !mediaUnlocked();
+            for (const id of ['attach-image', 'attach-file']) {
+                const button = document.getElementById(id);
+                button.classList.toggle('locked', locked);
+                button.title = locked ? `Unlocks at ${MEDIA_UNLOCK_XP.toLocaleString()} XP` : id === 'attach-image' ? 'Attach an image' : 'Attach a video or file (up to 25 MB)';
+            }
+        }
+
+        function formatBytes(size) {
+            if (size < 1024) return `${size} B`;
+            if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
+            return `${(size / 1024 / 1024).toFixed(1)} MB`;
+        }
+
+        function renderAttachment(attachment, author) {
+            const url = `/files/${encodeURIComponent(attachment.id)}`;
+            if (attachment.kind === 'video') {
+                const video = el('video', 'message-video');
+                video.controls = true;
+                video.preload = 'metadata';
+                video.playsInline = true;
+                video.src = url;
+                video.setAttribute('aria-label', `Video shared by ${author}: ${attachment.name}`);
+                return video;
+            }
+            if (attachment.kind === 'image') {
+                const image = el('img', 'message-image');
+                image.src = url;
+                image.alt = `Image shared by ${author}`;
+                image.loading = 'lazy';
+                return image;
+            }
+            const link = el('a', 'message-file');
+            link.href = `${url}?download=1`;
+            link.download = attachment.name;
+            link.dataset.icon = 'file';
+            const copy = el('span', 'message-file-copy');
+            copy.append(el('span', 'message-file-name', attachment.name), el('span', 'message-file-size', `${formatBytes(attachment.size || 0)} · Download`));
+            link.append(copy);
+            return link;
+        }
+
         function clearSelectedImage() {
             appState.selectedImage = null;
+            if (appState.selectedAttachment?.xhr) appState.selectedAttachment.xhr.abort();
+            appState.selectedAttachment = null;
+            document.getElementById('attach-file-input').value = '';
+            document.getElementById('upload-progress').hidden = true;
+            document.getElementById('image-preview').hidden = false;
             document.getElementById('image-file-input').value = '';
             document.getElementById('image-preview').removeAttribute('src');
             document.getElementById('image-preview-name').textContent = '';
@@ -3925,6 +4108,8 @@
             document.getElementById('channel-name').textContent = channel.name;
             document.getElementById('channel-topic').textContent = channel.topic;
             document.getElementById('channel-invite-open').hidden = !appState.channelCanInvite;
+            document.getElementById('channel-leave').hidden = !(channel.private && !channel.group && channel.member);
+            renderMemberLists();
             document.getElementById('unread-jump').hidden = !unread?.firstMessageId;
             document.getElementById('channel-mute-toggle').hidden = false;
             setMuteButton(unread?.muted);
@@ -4192,9 +4377,15 @@
         function renderMemberLists() {
             const search = memberSearch.value.trim().toLowerCase();
             const rankFilter = memberRankFilter.value;
+            // In a private channel, only list the people who are in it.
+            const privateChannel = !appState.activeDm ? channelDetails[appState.channel] : null;
+            const channelMembers = privateChannel?.private && !privateChannel.group && Array.isArray(privateChannel.members)
+                ? new Set(privateChannel.members.map(name => String(name).toLowerCase()))
+                : null;
             const matches = user => {
                 const username = String(user.username || user.name || '');
                 return username.toLowerCase().includes(search)
+                    && (!channelMembers || channelMembers.has(username.toLowerCase()))
                     && (rankFilter === 'all' || normalizedMemberRole(user) === rankFilter);
             };
             const sortedMembers = users => users
@@ -4209,6 +4400,7 @@
                 name.className = 'member-name';
                 name.textContent = user.nickname || username;
                 if (user.nickname) name.title = `@${username}`;
+                applyMemberCosmetics(name, user);
                 return name;
             };
 
@@ -4231,6 +4423,7 @@
                 avatar.className = 'avatar small';
                 setAvatar(avatar, username, user.avatar);
                 setAvatarDecoration(avatar, user.decoration);
+                setMemberRing(avatar, user);
                 avatar.dataset.name = username;
                 avatar.dataset.picture = user.avatar || '';
                 const name = createMemberName(user);
@@ -4262,10 +4455,12 @@
                 if (avatar.dataset.decoration !== (user.decoration || 'none')) {
                     setAvatarDecoration(avatar, user.decoration);
                 }
+                setMemberRing(avatar, user);
                 const name = row.querySelector('.member-name');
                 name.textContent = user.nickname || username;
                 if (user.nickname) name.title = `@${username}`;
                 else name.removeAttribute('title');
+                applyMemberCosmetics(name, user);
                 const rank = row.querySelector('.member-role');
                 setRankIcon(rank, role, 'member-role');
                 const customRoles = row.querySelector('.member-custom-roles');
@@ -4532,6 +4727,31 @@
             const input = document.getElementById('invite-code');
             const error = document.getElementById('invite-error');
             const submit = document.getElementById('invite-submit');
+            if (appState.inviteManage) {
+                submit.disabled = true;
+                error.textContent = '';
+                try {
+                    let code = input.value.trim();
+                    if (code.toLowerCase() !== input.dataset.saved) {
+                        const result = await request(`/api/channels/${encodeURIComponent(appState.channel)}/invite`, { method: 'POST', body: JSON.stringify({ code }) });
+                        code = result.inviteCode;
+                        input.value = code;
+                        input.dataset.saved = code;
+                    }
+                    try {
+                        await navigator.clipboard.writeText(code);
+                        showToast('Invite code saved and copied.');
+                    } catch {
+                        showToast('Invite code saved.');
+                    }
+                    document.getElementById('invite-dialog').close();
+                } catch (requestError) {
+                    error.textContent = requestError.message;
+                } finally {
+                    submit.disabled = false;
+                }
+                return;
+            }
             if (input.readOnly) {
                 try {
                     await navigator.clipboard.writeText(input.value);
@@ -4562,11 +4782,36 @@
         });
         document.getElementById('channel-invite-open').addEventListener('click', async () => {
             try {
-                const result = await request(`/api/channels/${encodeURIComponent(appState.channel)}/invite`, {
-                    method: 'POST',
-                    body: '{}'
-                });
-                await openInviteShare(result.inviteCode);
+                const result = await request(`/api/channels/${encodeURIComponent(appState.channel)}/invite`);
+                await openInviteShare(result.inviteCode, { manage: true });
+            } catch (error) {
+                showToast(error.message);
+            }
+        });
+        document.getElementById('invite-randomize').addEventListener('click', async event => {
+            const button = event.currentTarget;
+            const input = document.getElementById('invite-code');
+            button.disabled = true;
+            try {
+                const result = await request(`/api/channels/${encodeURIComponent(appState.channel)}/invite`, { method: 'POST', body: '{}' });
+                input.value = result.inviteCode;
+                input.dataset.saved = result.inviteCode;
+                showToast('New invite code made. The old one no longer works.');
+            } catch (error) {
+                document.getElementById('invite-error').textContent = error.message;
+            } finally {
+                button.disabled = false;
+            }
+        });
+        document.getElementById('channel-leave').addEventListener('click', async () => {
+            const channel = channelDetails[appState.channel];
+            if (!channel || !confirm(`Leave #${channel.name}? You’ll need an invite to come back.`)) return;
+            try {
+                await request(`/api/channels/${encodeURIComponent(channel.id)}/leave`, { method: 'POST', body: '{}' });
+                showToast(`You left #${channel.name}.`);
+                appState.channel = 'general';
+                await refreshChannels();
+                await loadChannel();
             } catch (error) {
                 showToast(error.message);
             }
@@ -6501,8 +6746,62 @@
         });
 
         document.getElementById('attach-image').addEventListener('click', () => {
+            if (!mediaUnlocked()) return showToast(mediaLockedMessage());
             document.getElementById('image-file-input').click();
         });
+        document.getElementById('attach-file').addEventListener('click', () => {
+            if (!mediaUnlocked()) return showToast(mediaLockedMessage());
+            document.getElementById('attach-file-input').click();
+        });
+        document.getElementById('attach-file-input').addEventListener('change', event => {
+            const file = event.target.files[0];
+            if (file) uploadAttachment(file);
+        });
+
+        // Uploads straight away with progress; the message only carries the upload id.
+        function uploadAttachment(file) {
+            if (file.size > 25 * 1024 * 1024) return showToast('Files can be up to 25 MB.');
+            clearSelectedImage();
+            const wrap = document.getElementById('image-preview-wrap');
+            const name = document.getElementById('image-preview-name');
+            const progress = document.getElementById('upload-progress');
+            document.getElementById('image-preview').hidden = true;
+            name.textContent = `${file.name} · uploading…`;
+            progress.hidden = false;
+            progress.style.setProperty('--progress', '0%');
+            wrap.hidden = false;
+            const xhr = new XMLHttpRequest();
+            const entry = { xhr, name: file.name, size: file.size, id: null };
+            appState.selectedAttachment = entry;
+            xhr.open('POST', '/api/uploads');
+            xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+            xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name || 'file'));
+            xhr.upload.addEventListener('progress', event => {
+                if (event.lengthComputable) progress.style.setProperty('--progress', `${Math.round(event.loaded / event.total * 100)}%`);
+            });
+            xhr.addEventListener('load', () => {
+                if (appState.selectedAttachment !== entry) return;
+                let data = null;
+                try { data = JSON.parse(xhr.responseText); } catch { data = null; }
+                if (xhr.status !== 201 || !data?.upload) {
+                    clearSelectedImage();
+                    showToast(data?.error || 'The file could not be uploaded.');
+                    return;
+                }
+                entry.xhr = null;
+                entry.id = data.upload.id;
+                entry.kind = data.upload.kind;
+                progress.hidden = true;
+                name.textContent = `${data.upload.name} · ${formatBytes(data.upload.size)} · ready`;
+                messageInput.focus();
+            });
+            xhr.addEventListener('error', () => {
+                if (appState.selectedAttachment !== entry) return;
+                clearSelectedImage();
+                showToast('The file could not be uploaded.');
+            });
+            xhr.send(file);
+        }
 
         document.getElementById('image-file-input').addEventListener('change', async event => {
             const file = event.target.files[0];
@@ -6516,7 +6815,8 @@
         document.getElementById('message-form').addEventListener('submit', async event => {
             event.preventDefault();
             const content = messageInput.value.trim();
-            if (!content && !appState.selectedImage) return;
+            if (appState.selectedAttachment && !appState.selectedAttachment.id) return showToast('Wait for the file to finish uploading.');
+            if (!content && !appState.selectedImage && !appState.selectedAttachment) return;
             const button = document.getElementById('send');
             if (button.disabled) return;
             const threadId = appState.activeThreadId;
@@ -6525,13 +6825,14 @@
             try {
                 const directMessageUser = appState.activeDm;
                 const image = appState.selectedImage?.data || null;
+                const attachment = appState.selectedAttachment?.id || null;
                 const replyToId = appState.replyTarget?.id || null;
                 const forumPost = directMessageUser ? null : forumPayload();
                 const result = await request(directMessageUser ? '/api/dms' : '/api/messages', {
                     method: 'POST',
                     body: JSON.stringify(directMessageUser
-                        ? { recipient: directMessageUser, content, image, replyToId }
-                        : { channel: appState.channel, content, image, replyToId, ...(forumPost ? { forumPost } : {}) })
+                        ? { recipient: directMessageUser, content, image, attachment, replyToId }
+                        : { channel: appState.channel, content, image, attachment, replyToId, ...(forumPost ? { forumPost } : {}) })
                 });
                 if (result.vortexCommand) {
                     messageInput.value = '';
@@ -6846,6 +7147,7 @@
 
         // Images: shared preparation for the file picker, paste, and drag-and-drop.
         async function prepareComposerImage(file) {
+            if (appState.selectedAttachment) clearSelectedImage();
             try {
                 if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
                     throw new Error('Choose a PNG, JPEG, or WebP image.');
@@ -6882,6 +7184,7 @@
             const file = [...(event.clipboardData?.files || [])].find(item => item.type.startsWith('image/'));
             if (!file) return;
             event.preventDefault();
+            if (!mediaUnlocked()) return showToast(mediaLockedMessage());
             prepareComposerImage(file);
         });
         const chatColumn = document.querySelector('.chat');
@@ -6905,9 +7208,11 @@
             event.preventDefault();
             dragDepth = 0;
             chatColumn.classList.remove('dragging-file');
-            const file = [...event.dataTransfer.files].find(item => item.type.startsWith('image/'));
-            if (file) prepareComposerImage(file);
-            else showToast('Drop a PNG, JPEG, or WebP image.');
+            if (!mediaUnlocked()) return showToast(mediaLockedMessage());
+            const file = event.dataTransfer.files[0];
+            if (!file) return;
+            if (['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) prepareComposerImage(file);
+            else uploadAttachment(file);
         });
 
         // Click any chat image to view it full size.
@@ -9161,8 +9466,26 @@
             for (const name of [...element.classList]) if (name.startsWith('cos-')) element.classList.remove(name);
             const equipped = appState.memberProfiles.get(String(username || '').toLowerCase())?.equipped;
             if (!equipped) return;
-            if (equipped.nameColor) element.classList.add(`cos-${equipped.nameColor}`);
-            if (equipped.nameEffect) element.classList.add(`cos-${equipped.nameEffect}`);
+            for (const slot of ['nameColor', 'nameEffect', 'nameFont']) {
+                if (typeof equipped[slot] === 'string' && /^[a-z0-9-]+$/.test(equipped[slot])) element.classList.add(`cos-${equipped[slot]}`);
+            }
+        }
+
+        function setMemberRing(avatar, user) {
+            for (const name of [...avatar.classList]) if (name.startsWith('cos-ring-')) avatar.classList.remove(name);
+            const ring = user?.equipped?.ring;
+            if (typeof ring === 'string' && /^ring-[a-z0-9-]+$/.test(ring)) avatar.classList.add(`cos-${ring}`);
+        }
+
+        // Member-list names wear the same shop cosmetics as names in chat.
+        function applyMemberCosmetics(element, user) {
+            const keep = [...element.classList].filter(name => !name.startsWith('cos-'));
+            element.className = keep.join(' ');
+            const equipped = user?.equipped;
+            if (!equipped) return;
+            for (const slot of ['nameColor', 'nameEffect', 'nameFont']) {
+                if (typeof equipped[slot] === 'string' && /^[a-z0-9-]+$/.test(equipped[slot])) element.classList.add(`cos-${equipped[slot]}`);
+            }
         }
 
         function applyRing(avatar, username) {
@@ -9410,7 +9733,7 @@
             const balance = el('p', 'shop-balance');
             balance.append('You have ', el('strong', '', `${shop.balance.toLocaleString()} XP`), ' to spend.');
             body.append(balance);
-            const slots = [['nameColor', 'Name colors'], ['ring', 'Avatar rings'], ['nameEffect', 'Name effects']];
+            const slots = [['nameEffect', 'Name animations'], ['nameColor', 'Name colors'], ['nameFont', 'Name fonts'], ['ring', 'Avatar rings']];
             for (const [slot, label] of slots) {
                 body.append(el('h3', 'plus-section-title', label));
                 const grid = el('div', 'shop-grid');
