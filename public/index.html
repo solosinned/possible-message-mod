@@ -1435,6 +1435,17 @@
         .admin-person-copy { min-width: 0; }
         .admin-username { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--t-base); font-weight: 600; }
         .admin-username > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .admin-alt-chip { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; padding: 0 6px; border-radius: 999px; color: var(--warning, #e0a43a); background: color-mix(in srgb, var(--warning, #e0a43a) 14%, transparent); font-size: 11px; font-weight: 600; }
+        .admin-alt-chip.strong { color: var(--danger); background: var(--danger-soft); }
+        .admin-alt-chip[data-icon]::before { width: 12px; height: 12px; }
+        .admin-alt-list { display: flex; flex-wrap: wrap; gap: 6px; }
+        .admin-alt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised); font-size: var(--t-sm); text-align: left; }
+        .admin-alt:hover { background: var(--hover); }
+        .admin-alt-tag { padding: 1px 6px; border-radius: 999px; color: var(--fg-2); background: var(--selected); font-size: 11px; font-weight: 600; }
+        .admin-alt-tag.device { color: var(--danger); background: var(--danger-soft); }
+        .admin-alt-tag.banned { color: #fff; background: var(--danger); }
+        .admin-alt-when { color: var(--fg-3); font-size: 11px; }
+        .admin-alt-note { margin: 6px 0 0; color: var(--fg-3); font-size: var(--t-xs); line-height: 1.4; }
         .admin-you { flex: 0 0 auto; padding: 0 5px; border-radius: var(--r-xs); color: var(--fg-2); background: var(--selected); font-size: 10px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
         .admin-email { overflow: hidden; color: var(--fg-3); font-size: var(--t-sm); text-overflow: ellipsis; white-space: nowrap; }
         .admin-dialog mark { border-radius: 2px; color: inherit; background: color-mix(in srgb, var(--warning) 35%, transparent); }
@@ -6375,8 +6386,13 @@
             rank: 'all',
             status: 'all',
             sort: 'rank',
-            expanded: new Set()
+            expanded: new Set(),
+            // Possible alt accounts by username (developers only).
+            alts: {}
         };
+        function adminAltsFor(account) {
+            return adminState.alts[account.username] || [];
+        }
         const adminSortOptions = {
             rank: { label: 'Sort: Rank', compare: (a, b) => memberRoleOrder.indexOf(normalizedMemberRole(a)) - memberRoleOrder.indexOf(normalizedMemberRole(b)) },
             name: { label: 'Sort: Name', compare: () => 0 },
@@ -6424,7 +6440,8 @@
             ['online', 'Online now', (account, online) => online.has(account.username.toLowerCase())],
             ['restricted', 'Restricted', account => adminRestrictions(account).some(item => item.kind !== 'banned')],
             ['warned', 'Warned', account => adminWarningCount(account) > 0],
-            ['banned', 'Banned', account => Boolean(account.banned), true]
+            ['banned', 'Banned', account => Boolean(account.banned), true],
+            ['alts', 'Possible alts', account => adminAltsFor(account).length > 0, true, true]
         ];
 
         function adminVisibleAccounts() {
@@ -6445,8 +6462,9 @@
             const summary = document.getElementById('admin-summary');
             const online = adminOnlineNames();
             summary.replaceChildren();
-            for (const [key, label, test, fullOnly] of adminStatusFilters) {
+            for (const [key, label, test, fullOnly, developerOnly] of adminStatusFilters) {
                 if (fullOnly && adminState.staffOnly) continue;
+                if (developerOnly && appState.profile?.role !== 'developer') continue;
                 const count = adminState.accounts.filter(account => test(account, online)).length;
                 const card = document.createElement('button');
                 card.type = 'button';
@@ -6528,8 +6546,13 @@
             message.textContent = '';
             if (!adminState.accounts.length) list.setAttribute('aria-busy', 'true');
             try {
-                const result = await request(adminState.staffOnly ? '/api/staff/members' : '/api/admin/accounts');
+                const developer = !adminState.staffOnly && appState.profile?.role === 'developer';
+                const [result, altResult] = await Promise.all([
+                    request(adminState.staffOnly ? '/api/staff/members' : '/api/admin/accounts'),
+                    developer ? request('/api/admin/alts').catch(() => null) : null
+                ]);
                 adminState.accounts = result.accounts;
+                adminState.alts = altResult?.alts || {};
                 renderAdminPanel();
             } catch (error) {
                 message.textContent = error.message;
@@ -6629,6 +6652,15 @@
                 you.className = 'admin-you';
                 you.textContent = 'You';
                 username.append(you);
+            }
+            const accountAlts = staffOnly ? [] : adminAltsFor(account);
+            if (accountAlts.length) {
+                const chip = document.createElement('span');
+                chip.className = `admin-alt-chip${accountAlts.some(alt => alt.device) ? ' strong' : ''}`;
+                chip.dataset.icon = 'link';
+                chip.textContent = `${accountAlts.length} possible alt${accountAlts.length === 1 ? '' : 's'}`;
+                chip.title = accountAlts.map(alt => `${alt.username} (${alt.device ? 'same device' : 'same network'})`).join('\n');
+                username.append(chip);
             }
             copy.append(username);
             if (!staffOnly && account.email) {
@@ -6816,6 +6848,43 @@
                 }
             }
             groups.append(adminActionGroup('Profile', profileButtons));
+            const accountAlts = adminState.staffOnly ? [] : adminAltsFor(account);
+            if (accountAlts.length) {
+                const group = document.createElement('div');
+                group.className = 'admin-action-group admin-alts';
+                const heading = document.createElement('h3');
+                heading.textContent = 'Possible alts';
+                const list = document.createElement('div');
+                list.className = 'admin-alt-list';
+                for (const alt of accountAlts) {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'admin-alt';
+                    item.title = `Show ${alt.username}`;
+                    const name = document.createElement('strong');
+                    name.textContent = alt.username;
+                    item.append(name);
+                    if (alt.device) item.append(Object.assign(document.createElement('span'), { className: 'admin-alt-tag device', textContent: 'Same device' }));
+                    if (alt.network) item.append(Object.assign(document.createElement('span'), { className: 'admin-alt-tag', textContent: 'Same network' }));
+                    if (alt.banned) item.append(Object.assign(document.createElement('span'), { className: 'admin-alt-tag banned', textContent: 'Banned' }));
+                    if (alt.lastSeen) item.append(Object.assign(document.createElement('span'), { className: 'admin-alt-when', textContent: `Seen together ${formatDate(alt.lastSeen)}` }));
+                    item.addEventListener('click', event => {
+                        event.stopPropagation();
+                        adminState.query = alt.username;
+                        adminState.status = 'all';
+                        adminState.expanded.add(alt.username.toLowerCase());
+                        const search = document.getElementById('admin-search');
+                        if (search) search.value = alt.username;
+                        renderAdminPanel();
+                    });
+                    list.append(item);
+                }
+                const note = document.createElement('p');
+                note.className = 'admin-alt-note';
+                note.textContent = 'Same device means they signed in from the same browser, so it’s very likely the same person. Same network can also be family, roommates or a shared Wi-Fi.';
+                group.append(heading, list, note);
+                groups.append(group);
+            }
             if (!staffOnly && plusState.customRoles.length) {
                 const chips = plusState.customRoles.map(role => {
                     const chip = customRoleChip(role, 'button');

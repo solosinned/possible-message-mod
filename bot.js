@@ -9,6 +9,7 @@ const features = require('./features.js');
 const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
 const fun = require('./orbit-fun.js');
+const alts = require('./orbit-alts.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -938,6 +939,21 @@ function staffAccount(account) {
         ghosted: accountIsGhosted(account, now),
         warningCount: account.warnings.length
     };
+}
+
+// Device and network notes for alt detection are saved in small batches.
+function queueAltSave(state, userId, userStorePath) {
+    state.altDirty ||= new Set();
+    state.altDirty.add(userId);
+    if (state.altSaveTimer) return;
+    state.altSaveTimer = setTimeout(() => {
+        state.altSaveTimer = null;
+        const keys = [...state.altDirty];
+        state.altDirty.clear();
+        withAuthLock(state, () => saveAccounts(state, userStorePath, keys))
+            .catch(error => console.error(`Could not save alt signals: ${error.message}`));
+    }, 5000);
+    state.altSaveTimer.unref?.();
 }
 
 function trackActivity(state, session, now = Date.now()) {
@@ -2130,6 +2146,8 @@ async function createChatServer({
     };
     plus.attach(state, plusDeps);
     currentState = state;
+    // Created once at startup so the first request doesn't trigger an extra save.
+    alts.ensureSecret(state, saveExtras);
     fun.attach(state, {
         ...plusDeps,
         liveSend: plus.liveSend,
@@ -2173,6 +2191,8 @@ async function createChatServer({
         response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
 
         if (request.method === 'GET' && pathname === '/') {
+            const deviceCookie = alts.ensureDeviceCookie(request);
+            if (deviceCookie) response.setHeader('Set-Cookie', deviceCookie);
             const baseHeaders = {
                 'Content-Type': 'text/html; charset=utf-8',
                 'Cache-Control': 'no-cache',
@@ -2233,6 +2253,9 @@ async function createChatServer({
         if (session) {
             trackActivity(state, session);
             state.sessions.touch?.(sessionId);
+            if (alts.record(state, session, state.accounts.get(session.userId), request, { saveExtras })) {
+                queueAltSave(state, session.userId, userStorePath);
+            }
         }
         const fileMatch = pathname.match(/^\/files\/([a-f0-9]{24})$/);
         if (fileMatch && ['GET', 'HEAD'].includes(request.method)) {
@@ -3650,6 +3673,14 @@ async function createChatServer({
                         ? 'A staff rank is required for staff actions.'
                         : 'Owner access is required for developer tools.'
                 });
+                return;
+            }
+            if (request.method === 'GET' && pathname === '/api/admin/alts') {
+                if (signedInAccount.role !== 'developer') {
+                    sendJson(response, 403, { error: 'Only developers can see connected accounts.' });
+                    return;
+                }
+                sendJson(response, 200, { alts: alts.findAlts(state), busyNetworkAccounts: alts.BUSY_NETWORK_ACCOUNTS });
                 return;
             }
             const accountsPath = isStaffRoute ? '/api/staff/members' : '/api/admin/accounts';
@@ -5715,6 +5746,8 @@ async function createChatServer({
     server.close = callback => {
         plus.shutdown(state);
         state.closing = true;
+        clearTimeout(state.altSaveTimer);
+        state.altSaveTimer = null;
         Promise.allSettled([flushSessions(state), state.activitySave]).finally(() => closeServer(callback));
         return server;
     };
