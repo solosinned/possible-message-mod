@@ -9,6 +9,7 @@ const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
+const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
 const vortexSdk = require('@vortex-chat/sdk');
 const { Vortex, VortexError } = vortexSdk;
 
@@ -775,12 +776,15 @@ let currentLastfm = null;
 const sitePlaying = new Map();
 const SITE_PLAYING_TTL_MS = 150 * 1000;
 const SOUNDCLOUD_URL = /^https:\/\/(?:www\.|m\.|on\.)?soundcloud\.com\/[^\s"'<>]{1,400}$/;
+const AUDIUS_URL = /^https:\/\/audius\.co\/[^\s"'<>]{1,300}$/;
 
 // The site player wins over Last.fm; both only count while fresh.
 function currentNowPlaying(account) {
     const entry = sitePlaying.get(account.username.toLowerCase());
     if (entry && Date.now() - entry.at < SITE_PLAYING_TTL_MS) {
-        return { track: entry.track, artist: entry.artist, url: entry.url, source: 'soundcloud' };
+        return entry.source === 'audius'
+            ? { track: entry.track, artist: entry.artist, url: entry.url, source: 'audius', id: entry.id, stream: audiusStreamUrl(entry.id) }
+            : { track: entry.track, artist: entry.artist, url: entry.url, source: 'soundcloud' };
     }
     const lastfm = currentLastfm?.current(account.lastfmUser);
     return lastfm ? { ...lastfm, source: 'lastfm' } : null;
@@ -1923,9 +1927,11 @@ async function createChatServer({
     supabaseClients = createSupabaseClients(),
     vortexClient = null,
     vortexBridgeChannelId = state.vortexBridgeChannelId,
-    lastfm = new LastfmTracker({ apiKey: process.env.LASTFM_API_KEY })
+    lastfm = new LastfmTracker({ apiKey: process.env.LASTFM_API_KEY }),
+    musicSearch = new AudiusSearch()
 } = {}) {
     state.supabaseClients = supabaseClients;
+    state.musicSearch = musicSearch;
     state.lastfm = lastfm;
     currentLastfm = lastfm;
     if (vortexClient) state.vortexClient = vortexClient;
@@ -2026,7 +2032,7 @@ async function createChatServer({
         const pathname = new URL(request.url || '/', 'http://localhost').pathname;
         response.setHeader('X-Frame-Options', 'DENY');
         response.setHeader('Referrer-Policy', 'same-origin');
-        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
 
         if (request.method === 'GET' && pathname === '/') {
             response.writeHead(200, {
@@ -2759,6 +2765,34 @@ async function createChatServer({
             return;
         }
 
+        if (request.method === 'GET' && pathname === '/api/music') {
+            sendJson(response, 200, { searchEnabled: Boolean(state.musicSearch?.enabled) });
+            return;
+        }
+
+        // Song search for the music player (Audius).
+        if (request.method === 'GET' && pathname === '/api/music/search') {
+            if (!state.musicSearch?.enabled) {
+                sendJson(response, 503, { error: 'Song search isn’t available. Paste a SoundCloud link instead.', code: 'SEARCH_OFF' });
+                return;
+            }
+            const now = Date.now();
+            session.musicSearches = (session.musicSearches || []).filter(time => now - time < 60000);
+            if (session.musicSearches.length >= 20) {
+                sendJson(response, 429, { error: 'You’re searching a lot. Wait a moment and try again.' });
+                return;
+            }
+            session.musicSearches.push(now);
+            try {
+                const query = new URL(request.url || '/', 'http://localhost').searchParams.get('q') || '';
+                sendJson(response, 200, { results: await state.musicSearch.search(query) });
+            } catch (error) {
+                if (!error.statusCode) console.error(`Music search failed: ${error.message}`);
+                sendJson(response, error.statusCode || 502, { error: error.statusCode ? error.message : 'Search failed. Please try again.' });
+            }
+            return;
+        }
+
         // The site's SoundCloud player reports what's playing (and heartbeats while it plays).
         if (request.method === 'POST' && pathname === '/api/me/playing') {
             try {
@@ -2771,11 +2805,17 @@ async function createChatServer({
                 const track = features.cleanDisplayText(typeof body.track === 'string' ? body.track.slice(0, 120) : '', 120);
                 const artist = features.cleanDisplayText(typeof body.artist === 'string' ? body.artist.slice(0, 80) : '', 80);
                 const url = typeof body.url === 'string' ? body.url.trim() : '';
-                if (!track || artist === null || !SOUNDCLOUD_URL.test(url)) {
-                    sendJson(response, 400, { error: 'That doesn’t look like a SoundCloud track.' });
+                const audius = body.source === 'audius';
+                const valid = audius
+                    ? validAudiusId(body.id) && (!url || AUDIUS_URL.test(url))
+                    : SOUNDCLOUD_URL.test(url);
+                if (!track || artist === null || !valid) {
+                    sendJson(response, 400, { error: 'That doesn’t look like a song from the music player.' });
                     return;
                 }
-                sitePlaying.set(session.userId, { track, artist, url, at: Date.now() });
+                sitePlaying.set(session.userId, audius
+                    ? { track, artist, url: url || null, source: 'audius', id: body.id, at: Date.now() }
+                    : { track, artist, url, source: 'soundcloud', at: Date.now() });
                 sendJson(response, 200, { ok: true });
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
