@@ -14,7 +14,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function startServer(t, setup = () => {}, options = {}) {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-plus-'));
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const state = createChatState();
     setup(state);
     const server = await createChatServer({
@@ -901,7 +901,7 @@ test('backups leave out 2FA secrets and push keys', async t => {
 
 test('sign-ins survive a restart and a rank change, and are stored only as hashes', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-sessions-'));
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const userStorePath = path.join(directory, 'users.json');
     const open = async () => {
         const server = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
@@ -943,4 +943,26 @@ test('sign-ins survive a restart and a rank change, and are stored only as hashe
     assert.equal(await who(base, member), 'memberone');
     assert.equal(await who(base, other), null, 'signing out stays signed out after a restart');
     assert.equal(await who(base, 'chat_session=not-a-real-token'), null);
+});
+
+test('the page and member list are compressed and revalidated so polling stays cheap', async t => {
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const page = await fetch(baseUrl, { headers: { 'Accept-Encoding': 'br' } });
+    assert.equal(page.headers.get('content-encoding'), 'br');
+    assert.match(await page.text(), /<html/);
+    const etag = page.headers.get('etag');
+    assert.ok(etag);
+    assert.equal((await fetch(baseUrl, { headers: { 'If-None-Match': etag } })).status, 304);
+
+    const first = await fetch(`${baseUrl}/api/users`, { headers: { Cookie: alice.cookie } });
+    const usersEtag = first.headers.get('etag');
+    assert.ok(usersEtag);
+    assert.equal((await first.json()).users[0].username, 'Alice');
+    const again = await fetch(`${baseUrl}/api/users`, { headers: { Cookie: alice.cookie, 'If-None-Match': usersEtag } });
+    assert.equal(again.status, 304, 'an unchanged member list is not sent again');
+    await alice.put('/api/profile/me', { bio: 'hello there' });
+    const changed = await fetch(`${baseUrl}/api/users`, { headers: { Cookie: alice.cookie, 'If-None-Match': usersEtag } });
+    assert.equal(changed.status, 200, 'a profile change shows right away');
+    assert.notEqual(changed.headers.get('etag'), usersEtag);
 });

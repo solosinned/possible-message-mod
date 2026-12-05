@@ -2,6 +2,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const { promisify } = require('node:util');
 const { createSupabaseClients, SupabaseStore } = require('./supabase-store.js');
 const features = require('./features.js');
@@ -129,6 +130,37 @@ const LOGIN_ATTEMPT_LIMIT = 10;
 const scrypt = promisify(crypto.scrypt);
 const DUMMY_PASSWORD_HASH = crypto.scryptSync('not-a-real-password', 'orbit-dummy-salt', 64);
 const PAGE = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+// The page is big, so it's compressed once at startup and revalidated by ETag.
+const PAGE_BYTES = Buffer.from(PAGE);
+const PAGE_ETAG = `"${crypto.createHash('sha1').update(PAGE_BYTES).digest('base64url')}"`;
+let pageEncodings = null;
+function pageEncoded() {
+    pageEncodings ||= {
+        br: zlib.brotliCompressSync(PAGE_BYTES, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: PAGE_BYTES.length } }),
+        gzip: zlib.gzipSync(PAGE_BYTES, { level: 9 })
+    };
+    return pageEncodings;
+}
+
+// Picks br or gzip from the request's Accept-Encoding, or null for none.
+function acceptedEncoding(request) {
+    const header = String(request?.headers?.['accept-encoding'] || '');
+    if (/\bbr\b/.test(header)) return 'br';
+    if (/\bgzip\b/.test(header)) return 'gzip';
+    return null;
+}
+
+// Compresses larger JSON bodies; small ones aren't worth it.
+function compressBody(request, body) {
+    const bytes = Buffer.from(body);
+    if (bytes.length < 1400) return { bytes, encoding: null };
+    const encoding = acceptedEncoding(request);
+    if (encoding === 'br') {
+        return { bytes: zlib.brotliCompressSync(bytes, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } }), encoding };
+    }
+    if (encoding === 'gzip') return { bytes: zlib.gzipSync(bytes, { level: 5 }), encoding };
+    return { bytes, encoding: null };
+}
 const STATIC_FILES = new Map();
 
 // Small files the PWA needs (service worker and icons), read once and cached.
@@ -903,7 +935,9 @@ async function markMessageCount(state, account, message = null) {
     const unlocked = message ? plus.progressAfterMessage(state, account, message) : [];
     state.activityDirty = true;
     state.activityDirtyAccounts.add(account.username.toLowerCase());
-    await persistActivity(state);
+    // Saved in the background so sending a message doesn't wait on it; a failed
+    // save marks the account dirty again and the next save retries it.
+    persistActivity(state).catch(() => {});
     return unlocked;
 }
 
@@ -1829,14 +1863,39 @@ function readJson(request) {
 }
 
 function sendJson(response, statusCode, payload, headers = {}) {
+    // Strips anonymous poll voters, hidden results and trivia answers for this viewer.
+    const body = JSON.stringify(payload, features.messagePrivacyReplacer(response.orbitViewer));
+    sendJsonBody(response, statusCode, body, headers);
+}
+
+const USERS_CACHE_MS = 2000;
+
+function sendUsersResponse(request, response, cached) {
+    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache', 'ETag': cached.etag, 'Vary': 'Accept-Encoding', 'X-Content-Type-Options': 'nosniff' };
+    if (String(request.headers['if-none-match'] || '') === cached.etag) {
+        response.writeHead(304, headers);
+        response.end();
+        return;
+    }
+    const key = acceptedEncoding(request) || 'identity';
+    cached.encoded[key] ||= compressBody(request, cached.body);
+    const { bytes, encoding } = cached.encoded[key];
+    response.writeHead(200, { ...headers, 'Content-Length': bytes.length, ...(encoding ? { 'Content-Encoding': encoding } : {}) });
+    response.end(bytes);
+}
+
+function sendJsonBody(response, statusCode, body, headers = {}) {
+    const { bytes, encoding } = compressBody(response.req, body);
     response.writeHead(statusCode, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
+        'Vary': 'Accept-Encoding',
+        'Content-Length': bytes.length,
+        ...(encoding ? { 'Content-Encoding': encoding } : {}),
         ...headers
     });
-    // Strips anonymous poll voters, hidden results and trivia answers for this viewer.
-    response.end(JSON.stringify(payload, features.messagePrivacyReplacer(response.orbitViewer)));
+    response.end(bytes);
 }
 
 function escapeHtml(value) {
@@ -1933,6 +1992,7 @@ async function createChatServer({
     state.supabaseClients = supabaseClients;
     state.musicSearch = musicSearch;
     state.lastfm = lastfm;
+    if (lastfm) lastfm.onChange = () => { state.usersCache = null; };
     currentLastfm = lastfm;
     if (vortexClient) state.vortexClient = vortexClient;
     state.vortexBridgeChannelId = vortexBridgeChannelId || '';
@@ -2009,8 +2069,8 @@ async function createChatServer({
         bannedLoginResponse: account => bannedLoginResponse(state, account),
         completeLogin: (request, account) => completeLogin(state, request, account),
         updateAccountFields: (account, changes) => updateAccountFields(state, account, changes, userStorePath),
-        saveAccountsNow: () => withAuthLock(state, () => saveAccounts(state, userStorePath)),
-        saveAccounts: () => withAuthLock(state, () => saveAccounts(state, userStorePath))
+        saveAccountsNow: (keys = null) => withAuthLock(state, () => saveAccounts(state, userStorePath, keys)),
+        saveAccounts: (keys = null) => withAuthLock(state, () => saveAccounts(state, userStorePath, keys))
     };
     plus.attach(state, plusDeps);
     if (importingJson) {
@@ -2030,17 +2090,32 @@ async function createChatServer({
     }
     const server = http.createServer(async (request, response) => {
         const pathname = new URL(request.url || '/', 'http://localhost').pathname;
+        // Profile, role and status changes show in the member list right away;
+        // chat traffic doesn't rebuild it (the 2-second cache covers that).
+        if (request.method !== 'GET' && request.method !== 'HEAD' && !/^\/api\/(?:messages|dms|typing|voice|live)\b/.test(pathname)) {
+            state.usersCache = null;
+        }
         response.setHeader('X-Frame-Options', 'DENY');
         response.setHeader('Referrer-Policy', 'same-origin');
         response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
 
         if (request.method === 'GET' && pathname === '/') {
-            response.writeHead(200, {
+            const baseHeaders = {
                 'Content-Type': 'text/html; charset=utf-8',
-                'Cache-Control': 'no-store',
+                'Cache-Control': 'no-cache',
+                'ETag': PAGE_ETAG,
+                'Vary': 'Accept-Encoding',
                 'X-Content-Type-Options': 'nosniff'
-            });
-            response.end(PAGE);
+            };
+            if (String(request.headers['if-none-match'] || '').split(/\s*,\s*/).includes(PAGE_ETAG)) {
+                response.writeHead(304, baseHeaders);
+                response.end();
+                return;
+            }
+            const encoding = acceptedEncoding(request);
+            const bytes = encoding ? pageEncoded()[encoding] : PAGE_BYTES;
+            response.writeHead(200, { ...baseHeaders, 'Content-Length': bytes.length, ...(encoding ? { 'Content-Encoding': encoding } : {}) });
+            response.end(bytes);
             return;
         }
 
@@ -2868,7 +2943,7 @@ async function createChatServer({
                         .filter(([, at]) => now - at < features.KUDOS_COOLDOWN_MS));
                     plus.evaluateAchievements(target);
                     try {
-                        await saveAccounts(state, userStorePath);
+                        await saveAccounts(state, userStorePath, [targetId, session.userId]);
                         plus.liveSend(state, [targetId], 'kudos', announcement);
                         return { kudos: { count: target.kudos.count } };
                     } catch (error) {
@@ -3363,7 +3438,7 @@ async function createChatServer({
                         const previousReadId = signedInAccount.announcementReadId || 0;
                         signedInAccount.announcementReadId = Math.max(previousReadId, body.id);
                         try {
-                            await saveAccounts(state, userStorePath);
+                            await saveAccounts(state, userStorePath, [session.userId]);
                         } catch (error) {
                             signedInAccount.announcementReadId = previousReadId;
                             throw error;
@@ -3768,7 +3843,7 @@ async function createChatServer({
                     const previous = account.onboarding;
                     account.onboarding = onboarding;
                     try {
-                        await saveAccounts(state, userStorePath);
+                        await saveAccounts(state, userStorePath, [session.userId]);
                         return { onboarding };
                     } catch (error) {
                         account.onboarding = previous;
@@ -3960,7 +4035,7 @@ async function createChatServer({
                     account.profileEffect = profileEffect;
                     Object.assign(account, extra);
                     try {
-                        await saveAccounts(state, userStorePath);
+                        await saveAccounts(state, userStorePath, [session.userId]);
                         return { profile: publicProfile(account), settings: { readReceipts: account.readReceipts !== false } };
                     } catch (error) {
                         Object.assign(account, previous);
@@ -4686,7 +4761,17 @@ async function createChatServer({
         }
 
         if (request.method === 'GET' && pathname === '/api/users') {
+            // Every open tab polls this, and the answer is the same for everyone,
+            // so it's built at most every couple of seconds and shared. Clients
+            // send the ETag back and get a tiny 304 when nothing changed.
             const now = Date.now();
+            const cached = state.usersCache;
+            if (cached && now - cached.at < USERS_CACHE_MS) {
+                // Last.fm lookups are rate limited on their own; a changed answer clears the cache.
+                state.lastfm?.refresh(cached.lastfmUsers);
+                sendUsersResponse(request, response, cached);
+                return;
+            }
             for (const [id, current] of state.sessions) {
                 if (now - current.lastSeenAt > SESSION_TTL_MS) state.sessions.delete(id);
             }
@@ -4697,7 +4782,8 @@ async function createChatServer({
                 .map(userId => state.accounts.get(userId))
                 .filter(account => account && !account.banned && !accountIsGhosted(account));
             // Look up what online members are playing; answers show on the next refresh.
-            state.lastfm?.refresh(onlineAccounts.map(account => account.lastfmUser).filter(Boolean));
+            const lastfmUsers = onlineAccounts.map(account => account.lastfmUser).filter(Boolean);
+            state.lastfm?.refresh(lastfmUsers);
             const users = onlineAccounts
                 .map(memberDirectoryProfile)
                 .sort(compareMembersByRole);
@@ -4705,7 +4791,10 @@ async function createChatServer({
                 .filter(account => !activeUserIds.has(account.username.toLowerCase()) && !account.banned && !accountIsGhosted(account))
                 .map(memberDirectoryProfile)
                 .sort(compareMembersByRole);
-            sendJson(response, 200, { users, offlineUsers, lastfmEnabled: Boolean(state.lastfm?.enabled) });
+            const body = JSON.stringify({ users, offlineUsers, lastfmEnabled: Boolean(state.lastfm?.enabled) });
+            const etag = `"${crypto.createHash('sha1').update(body).digest('base64url')}"`;
+            state.usersCache = cached?.etag === etag ? { ...cached, at: now, lastfmUsers } : { at: now, body, etag, encoded: {}, lastfmUsers };
+            sendUsersResponse(request, response, state.usersCache);
             return;
         }
 
@@ -5474,7 +5563,7 @@ async function createChatServer({
     server.close = callback => {
         plus.shutdown(state);
         state.closing = true;
-        flushSessions(state).finally(() => closeServer(callback));
+        Promise.allSettled([flushSessions(state), state.activitySave]).finally(() => closeServer(callback));
         return server;
     };
     server.once('close', () => {

@@ -4738,7 +4738,16 @@
         async function refreshUsers() {
             if (!appState.user) return;
             try {
-                const result = await request('/api/users');
+                // The server answers 304 when the list hasn't changed, so an
+                // unchanged list costs no download and no re-render.
+                const response = await fetch('/api/users', {
+                    cache: 'no-store',
+                    headers: appState.usersEtag ? { 'If-None-Match': appState.usersEtag } : {}
+                });
+                if (response.status === 304) return;
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
+                appState.usersEtag = response.headers.get('ETag') || null;
                 const users = [...result.users, { name: 'Orbit' }]
                     .map(user => ({ ...user, username: user.username || user.name }));
                 const offlineUsers = result.offlineUsers || [];
@@ -12264,12 +12273,14 @@
         setInterval(() => {
             pollTick += 1;
             const relaxed = liveIsHealthy();
+            // A hidden tab checks in rarely; the live connection still delivers.
+            if (document.hidden && pollTick % 10 !== 0) return;
             if (!relaxed || pollTick % 5 === 0) {
                 pollMessages();
                 refreshDirectMessages();
                 refreshAnnouncements();
             }
-            if (!relaxed || pollTick % 3 === 0) refreshUsers();
+            if (!relaxed || pollTick % 4 === 0) refreshUsers();
         }, 1500);
         setInterval(() => {
             refreshUnread();

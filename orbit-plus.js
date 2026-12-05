@@ -1333,7 +1333,7 @@ async function giftsRoute(ctx) {
     const unlocked = claiming.length ? evaluateAchievements(account) : [];
     if (claiming.length) {
         try {
-            await deps.saveAccountsNow();
+            await deps.saveAccountsNow([account.username.toLowerCase()]);
         } catch (error) {
             Object.assign(account, before);
             throw error;
@@ -1441,7 +1441,7 @@ async function dailyRoute(ctx) {
     const result = claimDaily(account);
     const unlocked = evaluateAchievements(account);
     try {
-        await deps.saveAccountsNow();
+        await deps.saveAccountsNow([account.username.toLowerCase()]);
     } catch (error) {
         Object.assign(account, before);
         throw error;
@@ -1468,7 +1468,7 @@ async function shopRoute(ctx) {
         equipItem(account, body.slot, body.item === null ? null : String(body.item || ''));
     }
     try {
-        await deps.saveAccountsNow();
+        await deps.saveAccountsNow([account.username.toLowerCase()]);
     } catch (error) {
         Object.assign(account, before);
         throw error;

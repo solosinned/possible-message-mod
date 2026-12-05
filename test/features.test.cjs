@@ -12,7 +12,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function startServer(t, options = {}) {
     const directory = options.directory || await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-features-'));
     const userStorePath = path.join(directory, 'users.json');
-    if (!options.directory) t.after(() => fs.rm(directory, { recursive: true, force: true }));
+    if (!options.directory) t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const state = options.state || createChatState();
     const server = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath, state, supabaseClients: null });
     t.after(() => new Promise(resolve => server.close(() => resolve())));
@@ -531,7 +531,7 @@ test('community data survives a restart', async t => {
     assert.ok(xp > 0);
 
     const second = await startServer(t, { directory: first.directory });
-    t.after(() => fs.rm(first.directory, { recursive: true, force: true }));
+    t.after(() => fs.rm(first.directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     const login = await client(second.baseUrl).post('/api/auth/login', { identifier: 'Alice', password: PASSWORD });
     const again = client(second.baseUrl, login.headers.get('set-cookie').split(';')[0]);
     assert.equal((await again.get('/api/scheduled')).json.scheduled.length, 1);
