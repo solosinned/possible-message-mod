@@ -12,13 +12,13 @@ const PASSWORD = 'safe-password-123';
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function startServer(t, setup = () => {}) {
+async function startServer(t, setup = () => {}, options = {}) {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-plus-'));
     t.after(() => fs.rm(directory, { recursive: true, force: true }));
     const state = createChatState();
     setup(state);
     const server = await createChatServer({
-        host: '127.0.0.1', port: 0, userStorePath: path.join(directory, 'users.json'), state, supabaseClients: null
+        host: '127.0.0.1', port: 0, userStorePath: path.join(directory, 'users.json'), state, supabaseClients: null, ...options
     });
     t.after(() => new Promise(resolve => server.close(() => resolve())));
     return { baseUrl: `http://127.0.0.1:${server.address().port}`, state };
@@ -398,15 +398,118 @@ test('developers have unlimited XP, stay off leaderboards and can gift XP', asyn
     const before = state.accounts.get('alice').xp;
     const gift = await dev.post('/api/admin/accounts/alice', { action: 'giftXp', amount: 1500, note: 'Welcome!' });
     assert.equal(gift.status, 200);
-    assert.equal(state.accounts.get('alice').xp, before + 1500);
+    assert.equal(state.accounts.get('alice').xp, before, 'gifted XP waits until it is claimed');
     assert.equal(state.extras.audit.items.at(-1).action, 'member.giftXp');
     const plusInfo = (await alice.get('/api/me/plus')).json;
     assert.deepEqual(plusInfo.gifts.map(item => [item.amount, item.from, item.note]), [[1500, 'solosinned', 'Welcome!']]);
-    assert.equal((await alice.post('/api/me/gifts/seen')).status, 200);
+    const giftId = plusInfo.gifts[0].id;
+    assert.match(giftId, /^[a-f0-9]{12}$/);
+    const claim = await alice.post(`/api/me/gifts/${giftId}/claim`);
+    assert.equal(claim.status, 200);
+    assert.equal(claim.json.gained, 1500);
+    assert.equal(state.accounts.get('alice').xp, before + 1500);
+    assert.equal((await alice.post(`/api/me/gifts/${giftId}/claim`)).status, 404, 'a gift is claimed only once');
+    assert.equal(state.accounts.get('alice').xp, before + 1500);
     assert.deepEqual((await alice.get('/api/me/plus')).json.gifts, []);
     const pending = Buffer.concat([Buffer.alloc(4), Buffer.from('ftypisom'), Buffer.alloc(16)]);
     const upload = await fetch(`${baseUrl}/api/uploads`, { method: 'POST', headers: { Cookie: alice.cookie, 'X-File-Name': 'a.mp4' }, body: pending });
     assert.equal(upload.status, 201, 'a 1,500 XP gift unlocks media');
+});
+
+test('kudos pop up for the receiver until they close them', async t => {
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    assert.equal((await alice.post('/api/kudos', { username: 'Bob', note: 'Great help!' })).status, 201);
+    const inbox = (await bob.get('/api/me/plus')).json.kudos;
+    assert.deepEqual(inbox.map(item => [item.from, item.note]), [['Alice', 'Great help!']]);
+    assert.deepEqual((await alice.get('/api/me/plus')).json.kudos, [], 'the giver gets no pop-up');
+    assert.equal((await bob.post(`/api/me/kudos/${inbox[0].id}/seen`)).status, 200);
+    assert.deepEqual((await bob.get('/api/me/plus')).json.kudos, []);
+});
+
+test('moods show in the member list and on profiles, and can clear themselves', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    assert.equal((await alice.put('/api/profile/me', { mood: { emoji: 'abc', text: 'hi' } })).status, 400, 'the emoji must be an emoji');
+    assert.equal((await alice.put('/api/profile/me', { mood: { emoji: '😊', text: 'x'.repeat(61) } })).status, 400);
+    assert.equal((await alice.put('/api/profile/me', { mood: { emoji: '😊', text: 'Happy', clearAfter: 7 } })).status, 400);
+    const saved = await alice.put('/api/profile/me', { mood: { emoji: '🎮', text: 'Gaming', clearAfter: 60 } });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.json.profile.mood.text, 'Gaming');
+    const list = (await bob.get('/api/users')).json;
+    const entry = list.users.find(user => user.username === 'Alice');
+    assert.deepEqual([entry.mood.emoji, entry.mood.text], ['🎮', 'Gaming']);
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.mood.emoji, '🎮');
+    state.accounts.get('alice').mood.expiresAt = new Date(Date.now() - 1000).toISOString();
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.mood, null, 'an expired mood is gone');
+    await alice.put('/api/profile/me', { mood: { emoji: '😴', text: '' } });
+    assert.equal(state.accounts.get('alice').mood.expiresAt, null);
+    await alice.put('/api/profile/me', { mood: null });
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.mood, null);
+});
+
+test('Last.fm now playing shows for online members who link their username', async t => {
+    const { LastfmTracker } = require('../lastfm.js');
+    const calls = [];
+    let playing = true;
+    const fakeFetch = async url => {
+        const params = new URL(url).searchParams;
+        calls.push(Object.fromEntries(params));
+        if (params.get('method') === 'user.getinfo') {
+            return params.get('user') === 'nobody_here'
+                ? new Response(JSON.stringify({ error: 6, message: 'User not found' }), { status: 404 })
+                : new Response(JSON.stringify({ user: { name: params.get('user') } }));
+        }
+        return new Response(JSON.stringify({ recenttracks: { track: [{
+            name: 'Blinding Lights', artist: { '#text': 'The Weeknd' }, url: 'https://www.last.fm/music/The+Weeknd/_/Blinding+Lights',
+            ...(playing ? { '@attr': { nowplaying: 'true' } } : {})
+        }] } }));
+    };
+    let clock = Date.now();
+    const lastfm = new LastfmTracker({ apiKey: 'test-key', fetchImpl: fakeFetch, now: () => clock });
+    const { baseUrl } = await startServer(t, () => {}, { lastfm });
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    assert.equal((await alice.put('/api/profile/me', { lastfm: 'bad name!' })).status, 400);
+    assert.equal((await alice.put('/api/profile/me', { lastfm: 'nobody_here' })).status, 400, 'unknown Last.fm accounts are refused');
+    assert.equal((await alice.put('/api/profile/me', { lastfm: 'AliceMusic' })).status, 200);
+    assert.equal(calls.at(-1)?.api_key, 'test-key');
+    await sleep(50);
+    let list = (await bob.get('/api/users')).json;
+    assert.equal(list.lastfmEnabled, true);
+    let entry = list.users.find(user => user.username === 'Alice');
+    assert.deepEqual(entry.nowPlaying, { track: 'Blinding Lights', artist: 'The Weeknd', url: 'https://www.last.fm/music/The+Weeknd/_/Blinding+Lights', source: 'lastfm' });
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.nowPlaying.track, 'Blinding Lights');
+    const lookups = calls.filter(call => call.method === 'user.getrecenttracks').length;
+    await bob.get('/api/users');
+    await sleep(20);
+    assert.equal(calls.filter(call => call.method === 'user.getrecenttracks').length, lookups, 'lookups are rate limited');
+    playing = false;
+    clock += 31000;
+    await bob.get('/api/users');
+    await sleep(50);
+    entry = (await bob.get('/api/users')).json.users.find(user => user.username === 'Alice');
+    assert.equal(entry.nowPlaying, null, 'it disappears when they stop playing');
+    await alice.put('/api/profile/me', { lastfm: '' });
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.lastfm, '');
+});
+
+test('the site SoundCloud player shares what members are playing', async t => {
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    const page = await fetch(baseUrl);
+    assert.match(page.headers.get('content-security-policy'), /frame-src [^;]*https:\/\/w\.soundcloud\.com/);
+    assert.equal((await alice.post('/api/me/playing', { playing: true, track: 'Song', artist: 'Band', url: 'https://evil.example/x' })).status, 400, 'only SoundCloud links');
+    assert.equal((await alice.post('/api/me/playing', { playing: true, track: '', artist: 'Band', url: 'https://soundcloud.com/band/song' })).status, 400);
+    assert.equal((await alice.post('/api/me/playing', { playing: true, track: 'Late Night Drive', artist: 'lofi girl', url: 'https://soundcloud.com/lofi/late-night-drive' })).status, 200);
+    const entry = (await bob.get('/api/users')).json.users.find(user => user.username === 'Alice');
+    assert.deepEqual(entry.nowPlaying, { track: 'Late Night Drive', artist: 'lofi girl', url: 'https://soundcloud.com/lofi/late-night-drive', source: 'soundcloud' });
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.nowPlaying.source, 'soundcloud');
+    assert.equal((await alice.post('/api/me/playing', { playing: false })).status, 200);
+    assert.equal((await bob.get('/api/profile/Alice')).json.profile.nowPlaying, null, 'it clears when they stop');
 });
 
 test('two-factor sign-in, recovery codes and signed-in sessions', async t => {

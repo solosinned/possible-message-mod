@@ -8,6 +8,7 @@ const features = require('./features.js');
 const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
+const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const vortexSdk = require('@vortex-chat/sdk');
 const { Vortex, VortexError } = vortexSdk;
 
@@ -753,6 +754,9 @@ function publicProfile(account) {
         timezone: account.timezone || null,
         birthday: account.birthday || null,
         nowListening: account.nowListening || '',
+        mood: activeMood(account),
+        lastfm: account.lastfmUser || '',
+        nowPlaying: currentNowPlaying(account),
         showcase: account.showcase || null,
         kudos: {
             count: account.kudos?.count || 0,
@@ -766,6 +770,49 @@ function publicProfile(account) {
 
 // publicProfile has no state argument; the plus fields only need the role list.
 let currentExtras = null;
+let currentLastfm = null;
+// What members are playing in Orbit's own SoundCloud player: userId -> track.
+const sitePlaying = new Map();
+const SITE_PLAYING_TTL_MS = 150 * 1000;
+const SOUNDCLOUD_URL = /^https:\/\/(?:www\.|m\.|on\.)?soundcloud\.com\/[^\s"'<>]{1,400}$/;
+
+// The site player wins over Last.fm; both only count while fresh.
+function currentNowPlaying(account) {
+    const entry = sitePlaying.get(account.username.toLowerCase());
+    if (entry && Date.now() - entry.at < SITE_PLAYING_TTL_MS) {
+        return { track: entry.track, artist: entry.artist, url: entry.url, source: 'soundcloud' };
+    }
+    const lastfm = currentLastfm?.current(account.lastfmUser);
+    return lastfm ? { ...lastfm, source: 'lastfm' } : null;
+}
+
+const MOOD_TEXT_LENGTH = 60;
+const MOOD_CLEAR_MINUTES = new Set([0, 30, 60, 240, 1440, 10080]);
+
+// A mood is an emoji and/or a short line, like a custom status. It can clear itself.
+function activeMood(account) {
+    const mood = account.mood;
+    if (!mood || typeof mood !== 'object') return null;
+    if (mood.expiresAt && Date.parse(mood.expiresAt) <= Date.now()) return null;
+    if (!mood.emoji && !mood.text) return null;
+    return { emoji: mood.emoji || '', text: mood.text || '', expiresAt: mood.expiresAt || null };
+}
+
+// Returns { mood } (null clears it) or { error }.
+function parseMood(value) {
+    if (value === null) return { mood: null };
+    if (!value || typeof value !== 'object') return { error: 'Choose a mood.' };
+    const emoji = typeof value.emoji === 'string' ? value.emoji.trim() : '';
+    if (emoji && (emoji.length > 16 || !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(emoji) || /[\p{L}\p{N}<>]/u.test(emoji))) {
+        return { error: 'Pick one emoji for your mood.' };
+    }
+    const text = features.cleanDisplayText(typeof value.text === 'string' ? value.text : '', MOOD_TEXT_LENGTH);
+    if (text === null) return { error: `Moods can be up to ${MOOD_TEXT_LENGTH} characters.` };
+    const minutes = Number(value.clearAfter ?? 0);
+    if (!MOOD_CLEAR_MINUTES.has(minutes)) return { error: 'Choose when your mood clears.' };
+    if (!emoji && !text) return { mood: null };
+    return { mood: { emoji, text, expiresAt: minutes ? new Date(Date.now() + minutes * 60000).toISOString() : null } };
+}
 
 function memberDirectoryProfile(account) {
     const { music, banner, showcase, kudos, birthday, achievements, invitesCount, ...profile } = publicProfile(account);
@@ -1875,9 +1922,12 @@ async function createChatServer({
     ownerBootstrapPassword = process.env.OWNER_BOOTSTRAP_PASSWORD,
     supabaseClients = createSupabaseClients(),
     vortexClient = null,
-    vortexBridgeChannelId = state.vortexBridgeChannelId
+    vortexBridgeChannelId = state.vortexBridgeChannelId,
+    lastfm = new LastfmTracker({ apiKey: process.env.LASTFM_API_KEY })
 } = {}) {
     state.supabaseClients = supabaseClients;
+    state.lastfm = lastfm;
+    currentLastfm = lastfm;
     if (vortexClient) state.vortexClient = vortexClient;
     state.vortexBridgeChannelId = vortexBridgeChannelId || '';
     state.vortexBridge = new VortexBridge({
@@ -1976,7 +2026,7 @@ async function createChatServer({
         const pathname = new URL(request.url || '/', 'http://localhost').pathname;
         response.setHeader('X-Frame-Options', 'DENY');
         response.setHeader('Referrer-Policy', 'same-origin');
-        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
 
         if (request.method === 'GET' && pathname === '/') {
             response.writeHead(200, {
@@ -2709,6 +2759,30 @@ async function createChatServer({
             return;
         }
 
+        // The site's SoundCloud player reports what's playing (and heartbeats while it plays).
+        if (request.method === 'POST' && pathname === '/api/me/playing') {
+            try {
+                const body = await readJson(request);
+                if (!body.playing) {
+                    sitePlaying.delete(session.userId);
+                    sendJson(response, 200, { ok: true });
+                    return;
+                }
+                const track = features.cleanDisplayText(typeof body.track === 'string' ? body.track.slice(0, 120) : '', 120);
+                const artist = features.cleanDisplayText(typeof body.artist === 'string' ? body.artist.slice(0, 80) : '', 80);
+                const url = typeof body.url === 'string' ? body.url.trim() : '';
+                if (!track || artist === null || !SOUNDCLOUD_URL.test(url)) {
+                    sendJson(response, 400, { error: 'That doesn’t look like a SoundCloud track.' });
+                    return;
+                }
+                sitePlaying.set(session.userId, { track, artist, url, at: Date.now() });
+                sendJson(response, 200, { ok: true });
+            } catch (error) {
+                sendJson(response, error.statusCode || 400, { error: error.message });
+            }
+            return;
+        }
+
         if (request.method === 'POST' && pathname === '/api/kudos') {
             try {
                 const body = await readJson(request);
@@ -2742,10 +2816,12 @@ async function createChatServer({
                 const result = await withAuthLock(state, async () => {
                     const previousTarget = structuredClone(target.kudos || { count: 0, recent: [], given: {} });
                     const previousGiver = structuredClone(signedInAccount.kudos || { count: 0, recent: [], given: {} });
+                    const previousInbox = target.kudosInbox;
+                    const entry = { from: signedInAccount.username, note, at: new Date(now).toISOString() };
                     target.kudos = { count: 0, recent: [], given: {}, ...target.kudos };
                     target.kudos.count += 1;
-                    target.kudos.recent = [...(target.kudos.recent || []), { from: signedInAccount.username, note, at: new Date(now).toISOString() }]
-                        .slice(-features.KUDOS_LOG_LIMIT);
+                    target.kudos.recent = [...(target.kudos.recent || []), entry].slice(-features.KUDOS_LOG_LIMIT);
+                    const announcement = plus.queueKudos(target, entry);
                     signedInAccount.kudos = { count: 0, recent: [], given: {}, ...signedInAccount.kudos };
                     // Drop cooldown entries that have expired so this map stays small.
                     signedInAccount.kudos.given = Object.fromEntries(Object.entries({ ...signedInAccount.kudos.given, [targetId]: now })
@@ -2753,10 +2829,12 @@ async function createChatServer({
                     plus.evaluateAchievements(target);
                     try {
                         await saveAccounts(state, userStorePath);
+                        plus.liveSend(state, [targetId], 'kudos', announcement);
                         return { kudos: { count: target.kudos.count } };
                     } catch (error) {
                         target.kudos = previousTarget;
                         signedInAccount.kudos = previousGiver;
+                        target.kudosInbox = previousInbox;
                         console.error(`Could not save kudos: ${error.message}`);
                         return null;
                     }
@@ -3503,10 +3581,13 @@ async function createChatServer({
                             sendJson(response, 400, { error: 'Gift between 1 and 100,000 XP.' });
                             return;
                         }
-                        const gift = features.addXp(target, amount);
-                        body.levelUp = gift.levelUp;
-                        target.xpGifts = [...(Array.isArray(target.xpGifts) ? target.xpGifts : []),
-                            { amount, from: signedInAccount.username, note, at: new Date().toISOString() }].slice(-10);
+                        const pending = Array.isArray(target.xpGifts) ? target.xpGifts : [];
+                        if (pending.length >= 50) {
+                            sendJson(response, 400, { error: `${target.username} has 50 unclaimed gifts. Wait for them to claim some first.` });
+                            return;
+                        }
+                        // The XP is added when they press "Claim".
+                        plus.queueXpGift(state, target, { amount, from: signedInAccount.username, note });
                     } else if (action === 'unghost') {
                         target.ghosted = false;
                         target.ghostedUntil = null;
@@ -3541,7 +3622,7 @@ async function createChatServer({
                     });
                     if (action === 'giftXp') {
                         plus.liveSend(state, [target.username.toLowerCase()], 'xpGift', target.xpGifts.at(-1));
-                        sendJson(response, 200, { ok: true, xp: target.xp, levelUp: body.levelUp || null });
+                        sendJson(response, 200, { ok: true, pending: true });
                         return;
                     }
                     if (action === 'ban') {
@@ -3767,6 +3848,28 @@ async function createChatServer({
                         return;
                     }
                     extra.nowListening = nowListening;
+                }
+                if (body.mood !== undefined) {
+                    const parsed = parseMood(body.mood);
+                    if (parsed.error) {
+                        sendJson(response, 400, { error: parsed.error });
+                        return;
+                    }
+                    extra.mood = parsed.mood;
+                }
+                if (body.lastfm !== undefined) {
+                    const lastfmUser = typeof body.lastfm === 'string' ? body.lastfm.trim() : '';
+                    if (lastfmUser && !validLastfmUsername(lastfmUser)) {
+                        sendJson(response, 400, { error: 'Enter your Last.fm username (2–15 letters, numbers, _ or -).' });
+                        return;
+                    }
+                    if (lastfmUser && lastfmUser.toLowerCase() !== (account.lastfmUser || '').toLowerCase()
+                        && await state.lastfm?.userExists(lastfmUser) === false) {
+                        sendJson(response, 400, { error: `There’s no Last.fm account called “${lastfmUser}”.` });
+                        return;
+                    }
+                    extra.lastfmUser = lastfmUser || null;
+                    if (lastfmUser) state.lastfm?.refresh([lastfmUser]);
                 }
                 if (body.readReceipts !== undefined) {
                     if (typeof body.readReceipts !== 'boolean') {
@@ -4550,16 +4653,19 @@ async function createChatServer({
             const activeUserIds = new Set([...state.sessions.values()]
                 .filter(current => now - current.lastSeenAt < 45000)
                 .map(current => current.userId));
-            const users = [...activeUserIds]
+            const onlineAccounts = [...activeUserIds]
                 .map(userId => state.accounts.get(userId))
-                .filter(account => account && !account.banned && !accountIsGhosted(account))
+                .filter(account => account && !account.banned && !accountIsGhosted(account));
+            // Look up what online members are playing; answers show on the next refresh.
+            state.lastfm?.refresh(onlineAccounts.map(account => account.lastfmUser).filter(Boolean));
+            const users = onlineAccounts
                 .map(memberDirectoryProfile)
                 .sort(compareMembersByRole);
             const offlineUsers = [...state.accounts.values()]
                 .filter(account => !activeUserIds.has(account.username.toLowerCase()) && !account.banned && !accountIsGhosted(account))
                 .map(memberDirectoryProfile)
                 .sort(compareMembersByRole);
-            sendJson(response, 200, { users, offlineUsers });
+            sendJson(response, 200, { users, offlineUsers, lastfmEnabled: Boolean(state.lastfm?.enabled) });
             return;
         }
 

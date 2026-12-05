@@ -48,14 +48,14 @@ The latest 200 channel messages and direct-message history per conversation are 
 ## Community features
 
 - **Levels and XP:** members earn 15–25 XP for chatting, at most once a minute, and a weekly and all-time leaderboard ranks them. Daily streaks count consecutive days with a message.
-- **Profiles:** nickname, time zone (shows local time), birthday (month and day; a wish is posted on the day), "now listening", a showcased message, and kudos (one per person per day).
+- **Profiles:** nickname, time zone (shows local time), birthday (month and day; a wish is posted on the day), "now listening", a mood (an emoji and a short line, like a custom status, that can clear itself after a set time), live "now playing" from Last.fm, a showcased message, and kudos (one per person per day). Getting kudos pops up an announcement with a Close button.
 - **Chat commands:** `/roll 2d6`, `/coinflip`, `/8ball`, `/shrug`, `/me`, and `/trivia`. Results are generated on the server, and dice rolls can't be edited. In trivia, the first correct answer wins 50 XP; the person who started a round can't answer it, and a channel can start a new round once a minute.
 - **Polls and events:** polls can be anonymous, end automatically, and hide results until they end. Events take RSVPs, and everyone going is @mentioned 15 minutes before the start.
 - **Messaging:** voice messages (up to 2 minutes), scheduled messages, DM read receipts (shown only when both people allow them), and per-channel notification levels.
 - **Appearance:** an accent color, compact mode, and text size, saved per device.
 - **Owner and developer tools** (Developer tools panel): analytics, ban appeals (banned members appeal from the sign-in screen after entering their password), maintenance mode with an optional read-only chat, question of the day, birthday settings, scheduled and expiring announcements, and a developer-only backup download without passwords or Vortex tokens.
 - **Invites:** every member gets an invite link. When someone joins with it and sends 3 messages, the inviter gets 100 XP and counts toward the Recruiter and Ambassador badges.
-- **Rewards:** a daily reward (25 XP, growing to 50 over six days in a row), 15 achievement badges shown on profiles, and an XP shop with about 60 items: name colors, 20 name animations, name fonts and avatar rings. They show in chat and in the member list. Spending XP never lowers your level. Developers have unlimited XP to spend, are left off the leaderboards, and can gift XP (Gift XP on a profile or in the member list).
+- **Rewards:** a daily reward (25 XP, growing to 50 over six days in a row), 15 achievement badges shown on profiles, and an XP shop with about 60 items: name colors, 20 name animations, name fonts and avatar rings. They show in chat and in the member list. Spending XP never lowers your level. Developers have unlimited XP to spend, are left off the leaderboards, and can gift XP (Gift XP on a profile or in the member list). A gift pops up on the member's screen, and the XP is added when they press Claim; unclaimed gifts wait until their next visit.
 - **Interest roles:** members pick roles like Gamers or Artists in **Interest roles**, and `@gamers` pings everyone in that role. Owners edit the list in Developer tools → Community.
 - **Custom roles:** owners and developers create roles with a color and an uploaded icon in Developer tools → Community, and give them out from the member list. They look like staff ranks but grant no permissions.
 - **Private channels:** the owner can set a custom invite code (or make a new random one), and members can leave. Developers see every private channel (not group DMs) under **All private channels**. In a private channel, the member list shows only the people in it.
@@ -117,3 +117,11 @@ The account named `solosinned` (or the username configured with `OWNER_USERNAME`
 Channel messages support emoji reactions, threaded replies, pins, editing and deletion, search by text or author, and live typing indicators. Developers, owners, and admins can pin messages; authors can edit or delete their own messages, while staff above an author's rank can delete them. Message changes synchronize through polling. Announcements support update, event, and urgent categories. Member lists show rank-colored badges and can be filtered by username or rank; each browser can choose a Violet, Ocean, Rose, or Orange theme from the bottom of the channel list, saved locally. Menus and new cards animate into view, and animations respect the browser's reduced-motion preference.
 
 Run the tests with `npm test`.
+
+## Last.fm "now playing"
+
+Members can link their Last.fm username in Edit profile. While they're online, what they're playing shows under their name in the member list and on their profile. Spotify, Apple Music, YouTube Music and others can send plays to Last.fm (on last.fm: Settings → Applications → Spotify). To switch it on, create a free API key at https://www.last.fm/api/account/create and set it as `LASTFM_API_KEY` in your hosting environment. Without the key, the Last.fm field is shown but nothing is looked up.
+
+## Music player (SoundCloud)
+
+The headphones button in the left rail (under the server icon) turns the channel sidebar into a music player; on phones it's under You → Music. Members paste a SoundCloud track, playlist or artist link and it keeps playing while they chat. What they're playing shows under their name in the member list (in orange) and on their profile, where others can press "Listen along on Orbit". It uses SoundCloud's embedded player, so no API key is needed. Members can turn off "Show what I'm playing" in the player.
