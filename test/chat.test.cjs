@@ -2127,3 +2127,29 @@ test('persists channel and DM history and secures private channels, reports, blo
     assert.equal((await (await api(base, developerAgainCookie, '/api/reports')).json()).reports.length, 1);
     assert.equal((await api(base, aliceAgainCookie, `/api/voice?channel=${channel.id}&after=0`)).status, 404);
 });
+
+test('a request that throws gets a JSON 500 instead of crashing the server', async t => {
+    const fs = require('node:fs/promises');
+    const os = require('node:os');
+    const path = require('node:path');
+    const { createChatState, createChatServer } = require('../bot.js');
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-crash-'));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+    const state = createChatState();
+    const server = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath: path.join(directory, 'users.json'), state, supabaseClients: null });
+    t.after(() => new Promise(resolve => server.close(() => resolve())));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const registered = await fetch(`${base}/api/auth/register`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'Crashy', email: 'crashy@example.com', password: 'safe-password-123' })
+    });
+    const cookie = registered.headers.get('set-cookie').split(';')[0];
+    state.accounts.get('crashy').blockedUsers = null;
+    state.typing.get('general').set('someone', Date.now() + 60000);
+    const broken = await fetch(`${base}/api/typing?channel=general`, { headers: { Cookie: cookie } });
+    assert.equal(broken.status, 500);
+    assert.match((await broken.json()).error, /Something went wrong/);
+    state.accounts.get('crashy').blockedUsers = [];
+    const fine = await fetch(`${base}/api/typing?channel=general`, { headers: { Cookie: cookie } });
+    assert.equal(fine.status, 200);
+});

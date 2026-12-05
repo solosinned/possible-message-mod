@@ -3097,7 +3097,19 @@
                 ...options,
                 headers: { 'Content-Type': 'application/json', ...options.headers }
             });
-            const result = await response.json();
+            // A proxy error page (e.g. while Orbit restarts after an update) isn't JSON.
+            const text = await response.text();
+            let result;
+            try {
+                result = text ? JSON.parse(text) : {};
+            } catch {
+                const failure = new Error(response.status >= 500 || !response.ok
+                    ? 'Orbit is restarting or busy. Try again in a moment.'
+                    : 'Orbit sent an unexpected reply. Try again in a moment.');
+                failure.status = response.status;
+                failure.data = {};
+                throw failure;
+            }
             if (!response.ok) {
                 const failure = new Error(result.error || `Request failed (${response.status}).`);
                 failure.status = response.status;
@@ -4386,8 +4398,8 @@
                     method: 'POST',
                     body: JSON.stringify({ channel, typing })
                 });
-            } catch (error) {
-                showToast(error.message);
+            } catch {
+                // The typing indicator is best-effort; don't interrupt someone mid-sentence.
             }
         }
 
@@ -5048,7 +5060,9 @@
                     headers: appState.usersEtag ? { 'If-None-Match': appState.usersEtag } : {}
                 });
                 if (response.status === 304) return;
-                const result = await response.json();
+                // While Orbit restarts the proxy answers with an HTML page; try again on the next refresh.
+                const result = await response.json().catch(() => null);
+                if (!result) return;
                 if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
                 appState.usersEtag = response.headers.get('ETag') || null;
                 const users = [...result.users, { name: 'Orbit' }]

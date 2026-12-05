@@ -2154,7 +2154,7 @@ async function createChatServer({
     } else if (state.supabaseStore && (state.supabaseStore.legacyState || state.supabaseStore.needsSave)) {
         await state.supabaseStore.save(state);
     }
-    const server = http.createServer(async (request, response) => {
+    const handleRequest = async (request, response) => {
         const pathname = new URL(request.url || '/', 'http://localhost').pathname;
         // Profile, role and status changes show in the member list right away;
         // chat traffic doesn't rebuild it (the 2-second cache covers that).
@@ -5641,6 +5641,22 @@ async function createChatServer({
         }
 
         sendJson(response, 405, { error: 'Method not allowed.' });
+    };
+    // Any request that throws gets a JSON error (the page always expects JSON)
+    // instead of crashing the server or leaving the request hanging.
+    const server = http.createServer((request, response) => {
+        handleRequest(request, response).catch(error => {
+            console.error(`${request.method} ${request.url} failed: ${error?.stack || error}`);
+            if (response.headersSent || response.writableEnded) {
+                response.destroy();
+                return;
+            }
+            try {
+                sendJson(response, 500, { error: 'Something went wrong. Please try again.' });
+            } catch {
+                response.destroy();
+            }
+        });
     });
 
     state.activityTimer = setInterval(() => {
@@ -5700,6 +5716,10 @@ async function main() {
 }
 
 if (require.main === module) {
+    // A stray rejected promise shouldn't take the whole server (and everyone's chat) down.
+    process.on('unhandledRejection', error => {
+        console.error(`Unhandled rejection: ${error?.stack || error}`);
+    });
     main().catch(error => {
         console.error(error.message);
         process.exitCode = 1;
