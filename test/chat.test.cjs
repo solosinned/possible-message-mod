@@ -298,7 +298,8 @@ test('serves the chat app with security headers and no external chat integration
     assert.match(page, /function refreshReports/);
     assert.match(page, /id="member-rank-filter"/);
     assert.match(page, /row\.dataset\.memberKey = username\.toLowerCase\(\)/);
-    assert.match(page, /row\.append\(avatar, name, rank, customRoles, dot\)/);
+    assert.match(page, /top\.append\(name, rank, customRoles\)/);
+    assert.match(page, /row\.append\(avatar, main, dot\)/);
     assert.doesNotMatch(page, /nameplate/);
     assert.match(page, /const existingRows = new Map/);
     assert.match(page, /element\.insertBefore\(row, element\.children\[index\] \|\| null\)/);
