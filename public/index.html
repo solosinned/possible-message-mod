@@ -661,6 +661,11 @@
         .message-file-name { overflow: hidden; font-size: var(--t-md); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
         .message-file-size { color: var(--fg-3); font-size: var(--t-xs); }
         .attach-image.locked, .composer-action.locked { opacity: .5; }
+        .profile-gift-button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin-left: 8px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised); font-weight: 500; }
+        .profile-gift-button::before { width: 14px; height: 14px; color: #f2c35b; }
+        .gift-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+        .gift-presets button { min-height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: var(--panel); font-size: var(--t-sm); font-weight: 600; }
+        .gift-presets button:hover { color: var(--fg); border-color: var(--fg-3); }
         .upload-progress { display: block; width: 100%; height: 4px; overflow: hidden; border-radius: 2px; background: var(--line); }
         .upload-progress > span { display: block; height: 100%; width: var(--progress, 0%); background: var(--accent); transition: width .15s ease; }
 
@@ -2139,6 +2144,24 @@
                 <button type="button" data-close-dialog="invite-dialog">Cancel</button>
                 <button type="button" id="invite-randomize" hidden>New random code</button>
                 <button class="primary" id="invite-submit" type="submit">Join channel</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog class="announcement-dialog" id="gift-dialog" aria-labelledby="gift-dialog-title">
+        <form class="announcement-form" id="gift-form">
+            <h2 id="gift-dialog-title">Gift XP</h2>
+            <p id="gift-dialog-description">Give XP to a member. It counts toward their level and the leaderboard.</p>
+            <label for="gift-amount">Amount
+                <input id="gift-amount" type="number" min="1" max="100000" step="1" value="500" required>
+            </label>
+            <div class="gift-presets" id="gift-presets"></div>
+            <label for="gift-note">Note <span>Optional, shown to them</span>
+                <input id="gift-note" maxlength="120" autocomplete="off" placeholder="Thanks for being awesome!">
+            </label>
+            <div class="announcement-error" id="gift-error" role="alert"></div>
+            <div class="announcement-buttons">
+                <button type="button" data-close-dialog="gift-dialog">Cancel</button>
+                <button class="primary" id="gift-submit" type="submit">Send gift</button>
             </div>
         </form>
     </dialog>
@@ -4924,6 +4947,13 @@
                 edit.addEventListener('click', () => renderProfileEditor(profile, !ownProfile));
                 head.append(edit);
             }
+            if (!ownProfile && appState.profile?.role === 'developer' && profile.username) {
+                const gift = el('button', 'profile-gift-button', 'Gift XP');
+                gift.type = 'button';
+                gift.dataset.icon = 'gift';
+                gift.addEventListener('click', () => openGiftDialog(profile.username));
+                head.append(gift);
+            }
             const name = document.createElement('div');
             name.className = 'profile-card-name';
             name.textContent = profile.nickname || profile.username || requestedUsername;
@@ -5577,6 +5607,63 @@
             return `${hours}h ${minutes % 60}m`;
         }
 
+        function openGiftDialog(username) {
+            const dialog = document.getElementById('gift-dialog');
+            dialog.dataset.username = username;
+            document.getElementById('gift-dialog-title').textContent = `Gift XP to ${username}`;
+            document.getElementById('gift-error').textContent = '';
+            document.getElementById('gift-note').value = '';
+            const amount = document.getElementById('gift-amount');
+            amount.value = '500';
+            const presets = document.getElementById('gift-presets');
+            presets.replaceChildren(...[100, 500, 1000, 1500, 5000].map(value => {
+                const button = el('button', '', `${value.toLocaleString()} XP`);
+                button.type = 'button';
+                button.addEventListener('click', () => { amount.value = String(value); amount.focus(); });
+                return button;
+            }));
+            if (!dialog.open) dialog.showModal();
+            amount.select();
+        }
+
+        document.getElementById('gift-form').addEventListener('submit', async event => {
+            event.preventDefault();
+            const dialog = document.getElementById('gift-dialog');
+            const submit = document.getElementById('gift-submit');
+            const error = document.getElementById('gift-error');
+            const username = dialog.dataset.username;
+            const amount = Number(document.getElementById('gift-amount').value);
+            submit.disabled = true;
+            error.textContent = '';
+            try {
+                const result = await request(`/api/admin/accounts/${encodeURIComponent(username)}`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'giftXp', amount, note: document.getElementById('gift-note').value })
+                });
+                dialog.close();
+                showToast(`Gifted ${amount.toLocaleString()} XP to ${username}.${result.levelUp ? ` They reached level ${result.levelUp}!` : ''}`);
+                if (document.getElementById('admin-dialog').open) loadAdminAccounts().catch(() => {});
+            } catch (requestError) {
+                error.textContent = requestError.message;
+            } finally {
+                submit.disabled = false;
+            }
+        });
+
+        // Shows XP gifts once, then tells the server they've been seen.
+        async function showXpGifts(gifts) {
+            if (!gifts?.length) return;
+            for (const gift of gifts) {
+                showToast(`🎁 ${gift.from} gifted you ${Number(gift.amount).toLocaleString()} XP!${gift.note ? ` “${gift.note}”` : ''}`);
+            }
+            try {
+                await request('/api/me/gifts/seen', { method: 'POST', body: '{}' });
+            } catch {
+                // They'll show again next time; that's fine.
+            }
+            refreshOwnProfile();
+        }
+
         async function adminAction(username, action, extra = {}, refresh = true) {
             const isStaff = ['admin', 'moderator'].includes(appState.profile?.role);
             const endpoint = isStaff ? '/api/staff/members/' : '/api/admin/accounts/';
@@ -6013,6 +6100,9 @@
                     document.getElementById('admin-dialog').close();
                     loadDirectMessage(account.username);
                 }));
+            }
+            if (!staffOnly && !isSelf && myRole === 'developer') {
+                profileButtons.push(adminActionButton('Gift XP', () => openGiftDialog(account.username)));
             }
             if (!staffOnly) {
                 profileButtons.push(adminActionButton('Edit profile', () => {
@@ -9277,6 +9367,7 @@
                 renderForumComposer();
                 rerenderMessageTexts();
                 refreshMessageRoles();
+                showXpGifts(result.gifts);
             } catch (error) {
                 if (!/Please sign in/.test(error.message)) console.warn(`Could not load extras: ${error.message}`);
             }
@@ -9731,7 +9822,8 @@
             plusState.balance = shop.balance;
             body.replaceChildren();
             const balance = el('p', 'shop-balance');
-            balance.append('You have ', el('strong', '', `${shop.balance.toLocaleString()} XP`), ' to spend.');
+            if (shop.unlimited) balance.append('You have ', el('strong', '', '∞ XP'), ' to spend. Developers shop for free and stay off the leaderboards.');
+            else balance.append('You have ', el('strong', '', `${shop.balance.toLocaleString()} XP`), ' to spend.');
             body.append(balance);
             const slots = [['nameEffect', 'Name animations'], ['nameColor', 'Name colors'], ['nameFont', 'Name fonts'], ['ring', 'Avatar rings']];
             for (const [slot, label] of slots) {
@@ -11203,6 +11295,7 @@
             });
             on('channels', () => refreshChannels().catch(() => {}));
             on('announcement', () => refreshAnnouncements());
+            on('xpGift', gift => showXpGifts([gift]));
             on('customRoles', () => loadPlus());
             on('watch', data => {
                 if (!appState.activeDm && data.channel === appState.channel) refreshWatch();

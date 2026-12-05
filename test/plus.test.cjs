@@ -369,6 +369,46 @@ test('the XP shop has name animations, fonts and rings that show in the member l
     assert.deepEqual(me.equipped, { nameEffect: 'effect-rainbow', nameFont: 'font-script', ring: 'ring-galaxy' });
 });
 
+test('developers have unlimited XP, stay off leaderboards and can gift XP', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'solosinned');
+    const alice = await join(baseUrl, 'Alice');
+    await join(baseUrl, 'Owner2');
+    state.accounts.get('owner2').role = 'owner';
+    const owner = client(baseUrl, (await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: 'Owner2', password: PASSWORD })
+    })).headers.get('set-cookie').split(';')[0]);
+
+    const shop = (await dev.get('/api/shop')).json;
+    assert.equal(shop.unlimited, true);
+    assert.equal((await dev.post('/api/shop/buy', { item: 'effect-golden' })).status, 200, 'developers can buy anything');
+    assert.equal(state.accounts.get('solosinned').spentXp || 0, 0, 'and it costs nothing');
+    assert.equal((await alice.get('/api/shop')).json.unlimited, false);
+
+    await say(dev, 'general', 'hi');
+    await say(alice, 'general', 'hi');
+    const board = (await alice.get('/api/leaderboard')).json;
+    assert.equal(board.allTime.some(entry => entry.username === 'solosinned'), false, 'developers are not ranked');
+    assert.ok(board.allTime.some(entry => entry.username === 'Alice'));
+
+    assert.equal((await owner.post('/api/admin/accounts/alice', { action: 'giftXp', amount: 500 })).status, 403, 'only developers gift XP');
+    assert.equal((await dev.post('/api/admin/accounts/alice', { action: 'giftXp', amount: 0 })).status, 400);
+    assert.equal((await dev.post('/api/admin/accounts/solosinned', { action: 'giftXp', amount: 5 })).status, 400);
+    const before = state.accounts.get('alice').xp;
+    const gift = await dev.post('/api/admin/accounts/alice', { action: 'giftXp', amount: 1500, note: 'Welcome!' });
+    assert.equal(gift.status, 200);
+    assert.equal(state.accounts.get('alice').xp, before + 1500);
+    assert.equal(state.extras.audit.items.at(-1).action, 'member.giftXp');
+    const plusInfo = (await alice.get('/api/me/plus')).json;
+    assert.deepEqual(plusInfo.gifts.map(item => [item.amount, item.from, item.note]), [[1500, 'solosinned', 'Welcome!']]);
+    assert.equal((await alice.post('/api/me/gifts/seen')).status, 200);
+    assert.deepEqual((await alice.get('/api/me/plus')).json.gifts, []);
+    const pending = Buffer.concat([Buffer.alloc(4), Buffer.from('ftypisom'), Buffer.alloc(16)]);
+    const upload = await fetch(`${baseUrl}/api/uploads`, { method: 'POST', headers: { Cookie: alice.cookie, 'X-File-Name': 'a.mp4' }, body: pending });
+    assert.equal(upload.status, 201, 'a 1,500 XP gift unlocks media');
+});
+
 test('two-factor sign-in, recovery codes and signed-in sessions', async t => {
     const { baseUrl, state } = await startServer(t);
     const alice = await join(baseUrl, 'Alice');
