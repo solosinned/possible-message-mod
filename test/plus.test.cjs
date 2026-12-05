@@ -1013,3 +1013,42 @@ test('new staff ranks each get their own powers and only act on lower ranks', as
     const roles = Object.fromEntries([...users.users, ...users.offlineUsers].map(user => [user.username, user.role]));
     assert.equal(roles.Hedda, 'headmod');
 });
+
+test('developers can reset a member password without seeing the old one', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devin');
+    const owner = await join(baseUrl, 'Olive');
+    const alice = await join(baseUrl, 'Alice');
+    const other = await join(baseUrl, 'Otherdev');
+    state.accounts.get('devin').role = 'developer';
+    state.accounts.get('olive').role = 'owner';
+    state.accounts.get('otherdev').role = 'developer';
+    const oldHash = state.accounts.get('alice').passwordHash;
+    // The admin account list never includes password data.
+    const listed = (await dev.get('/api/admin/accounts')).json.accounts.find(account => account.username === 'Alice');
+    assert.equal(listed.passwordHash, undefined);
+    assert.equal(listed.salt, undefined);
+    assert.equal((await owner.post('/api/admin/accounts/alice', { action: 'password' })).status, 403);
+    assert.equal((await dev.post('/api/admin/accounts/otherdev', { action: 'password' })).status, 403);
+    assert.equal((await dev.post('/api/admin/accounts/devin', { action: 'password' })).status, 403);
+    assert.equal((await dev.post('/api/admin/accounts/alice', { action: 'password', password: 'short' })).status, 400);
+    const generated = await dev.post('/api/admin/accounts/alice', { action: 'password' });
+    assert.equal(generated.status, 200);
+    assert.equal(generated.json.generated, true);
+    assert.match(generated.json.password, /^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/);
+    assert.notEqual(state.accounts.get('alice').passwordHash, oldHash);
+    // Alice was signed out, and only the new password works.
+    assert.equal((await alice.get('/api/me')).status, 401);
+    const login = password => fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: 'Alice', username: 'Alice', password })
+    });
+    assert.equal((await login(PASSWORD)).status, 401);
+    assert.equal((await login(generated.json.password)).status, 200);
+    const chosen = await dev.post('/api/admin/accounts/alice', { action: 'password', password: 'brand-new-pass-1' });
+    assert.equal(chosen.status, 200);
+    assert.equal(chosen.json.generated, false);
+    assert.equal((await login('brand-new-pass-1')).status, 200);
+    // Staff panel can't do it either.
+    assert.equal((await owner.post('/api/staff/members/alice', { action: 'password' })).status, 403);
+});
