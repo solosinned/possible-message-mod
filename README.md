@@ -75,6 +75,15 @@ Community data (settings, appeals, scheduled items and analytics) is stored as `
 
 The shield button under the music button opens **Staff applications**. Members fill in a short questionnaire (accounts must be 3 days old, one application at a time, and a 7-day wait after a denial). Staff who open it see the submitted applications instead of the form. Managers, co-owners, owners and developers can accept or deny each one with a note, and the applicant sees the result. Owner tools can also open or close applications. Accepting doesn't change anyone's rank; give them Trial Mod from the staff panel.
 
+## Possible alts (developers)
+
+Developer tools has a **Possible alts** filter, and each member's row shows accounts that look connected:
+
+- **Same device**: they used Orbit in the same browser (Orbit gives each browser a long-lived random ID). Very likely the same person.
+- **Same network**: they used the same IP address. This could also be family or roommates. A network shared by more than 6 accounts (a school, library or mobile carrier) is ignored.
+
+Raw IP addresses aren't stored, only keyed hashes. Someone who clears cookies and uses a VPN won't be linked. Only developers can see this.
+
 ## Events and fun
 
 The Events button (and the banner over the chat) shows what's going on:

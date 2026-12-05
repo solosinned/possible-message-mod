@@ -1052,3 +1052,48 @@ test('developers can reset a member password without seeing the old one', async 
     // Staff panel can't do it either.
     assert.equal((await owner.post('/api/staff/members/alice', { action: 'password' })).status, 403);
 });
+
+test('developers can see possible alt accounts by shared device or network', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const reg = async (username, { device, ip }) => {
+        const response = await fetch(`${baseUrl}/api/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Cookie: `orbit_device=${device}`, 'X-Forwarded-For': ip },
+            body: JSON.stringify({ username, email: `${username.toLowerCase()}@example.com`, password: PASSWORD })
+        });
+        assert.equal(response.status, 201, username);
+        const cookie = `${response.headers.get('set-cookie').split(';')[0]}; orbit_device=${device}`;
+        const get = url => fetch(`${baseUrl}${url}`, { headers: { Cookie: cookie, 'X-Forwarded-For': ip } });
+        await get('/api/me');
+        return { get };
+    };
+    const deviceA = 'a'.repeat(32);
+    const dev = await reg('Devin', { device: 'd'.repeat(32), ip: '10.0.0.1' });
+    state.accounts.get('devin').role = 'developer';
+    await reg('Mainacct', { device: deviceA, ip: '10.0.0.2' });
+    await reg('Altacct', { device: deviceA, ip: '10.0.0.3' });
+    const sibling = await reg('Sibling', { device: 'b'.repeat(32), ip: '10.0.0.2' });
+    // A busy network (like a school) doesn't link anyone.
+    for (let i = 0; i < 7; i++) await reg(`Student${i}`, { device: require('node:crypto').randomBytes(16).toString('hex'), ip: '10.9.9.9' });
+    // Let the batched save run so it doesn't race test cleanup.
+    await new Promise(resolve => setTimeout(resolve, 5300));
+    // The page load hands out a device cookie.
+    const page = await fetch(`${baseUrl}/`);
+    assert.match(page.headers.get('set-cookie') || '', /orbit_device=[a-f0-9]{32}/);
+
+    const result = await (await dev.get('/api/admin/alts')).json();
+    const main = result.alts.Mainacct;
+    assert.ok(main.find(alt => alt.username === 'Altacct' && alt.device && !alt.network));
+    assert.ok(main.find(alt => alt.username === 'Sibling' && alt.network && !alt.device));
+    assert.ok(result.alts.Altacct.find(alt => alt.username === 'Mainacct'));
+    assert.equal(result.alts.Student0, undefined);
+    assert.equal(result.alts.Devin, undefined);
+    // Raw IPs are never stored, only keyed hashes.
+    assert.ok(!JSON.stringify(state.accounts.get('mainacct').altSignals).includes('10.0.0.2'));
+    // Only developers can look, and alt data never shows up publicly.
+    assert.equal((await sibling.get('/api/admin/alts')).status, 403);
+    const users = await (await sibling.get('/api/users')).text();
+    assert.ok(!users.includes('altSignals'));
+    const profile = await (await sibling.get('/api/users/Mainacct')).text();
+    assert.ok(!profile.includes('altSignals'));
+});
