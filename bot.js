@@ -251,8 +251,8 @@ const PROFILE_ASSET_FILES = Object.fromEntries([
         pathname,
         path.join(__dirname, 'assets', 'discord stuff', 'animations and stuff#2', file)
     ]),
-    // Chat reaction sounds (hi, bye, woah, grr, cry, scared, evil).
-    ...['hi', 'bye', 'woah', 'grr', 'cry', 'scared', 'evil'].map(name => [
+    // Chat reaction sounds (hi, bye, woah, grr, cry, scared, evil, huss).
+    ...['hi', 'bye', 'woah', 'grr', 'cry', 'scared', 'evil', 'huss'].map(name => [
         `/sound-assets/${name}.mp3`,
         path.join(__dirname, 'assets', 'sounds', `${name}.mp3`)
     ]),

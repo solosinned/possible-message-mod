@@ -3140,7 +3140,7 @@
                     <output id="chat-sound-volume-value" for="chat-sound-volume">70%</output>
                     <button type="button" id="chat-sound-test">Test</button>
                 </div>
-                <small class="volume-note" id="chat-sound-note">The sounds that play when people say hi, bye, wow, grr and so on. Slide to 0 to turn them off.</small>
+                <small class="volume-note" id="chat-sound-note">The sounds that play when people say hi, bye, wow, grr, huss huss huss and so on. Slide to 0 to turn them off.</small>
             </fieldset>
             <div class="announcement-buttons">
                 <button type="button" id="appearance-reset">Reset</button>
@@ -13142,7 +13142,7 @@
         let chatSoundPlaying = null;
         function playSfx(data) {
             if (data?.builtin && builtinSounds[data.builtin]) return playBuiltinSound(data.builtin);
-            if (typeof data?.url !== 'string' || !/^\/(?:sounds\/[a-f0-9]{24}|sound-assets\/(?:hi|bye|woah|grr|cry|scared|evil)\.mp3)$/.test(data.url)) return;
+            if (typeof data?.url !== 'string' || !/^\/(?:sounds\/[a-f0-9]{24}|sound-assets\/(?:hi|bye|woah|grr|cry|scared|evil|huss)\.mp3)$/.test(data.url)) return;
             const chatSound = data.url.startsWith('/sound-assets/');
             const volume = chatSound ? chatSoundVolume() / 100 : 0.7;
             if (!volume) return;
