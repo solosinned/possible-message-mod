@@ -12138,7 +12138,7 @@
 
         function playSfx(data) {
             if (data?.builtin && builtinSounds[data.builtin]) return playBuiltinSound(data.builtin);
-            if (typeof data?.url !== 'string' || !/^\/(?:sounds\/[a-f0-9]{24}|sound-assets\/(?:hi|bye)\.mp3)$/.test(data.url)) return;
+            if (typeof data?.url !== 'string' || !/^\/(?:sounds\/[a-f0-9]{24}|sound-assets\/(?:hi|bye|woah|grr|cry|scared|evil)\.mp3)$/.test(data.url)) return;
             const audio = new Audio(data.url);
             audio.volume = 0.7;
             audio.play().catch(() => {});

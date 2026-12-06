@@ -152,9 +152,11 @@ const PROFILE_ASSET_FILES = Object.fromEntries([
         pathname,
         path.join(__dirname, 'assets', 'discord stuff', 'animations and stuff#2', file)
     ]),
-    // Greeting sounds played when someone says hi or bye in chat.
-    ['/sound-assets/hi.mp3', path.join(__dirname, 'assets', 'sounds', 'hi.mp3')],
-    ['/sound-assets/bye.mp3', path.join(__dirname, 'assets', 'sounds', 'bye.mp3')],
+    // Chat reaction sounds (hi, bye, woah, grr, cry, scared, evil).
+    ...['hi', 'bye', 'woah', 'grr', 'cry', 'scared', 'evil'].map(name => [
+        `/sound-assets/${name}.mp3`,
+        path.join(__dirname, 'assets', 'sounds', `${name}.mp3`)
+    ]),
     // Small animated WebP copies (160px) of every decoration. The originals are
     // 288px APNGs of 1–6 MB each; dozens of them on one screen made the page lag.
     ...Array.from({ length: PROFILE_DECORATION_FILES.length + PROFILE_EXTRA_DECORATION_FILES.length }, (_, index) => [
