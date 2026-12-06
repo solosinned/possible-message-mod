@@ -384,3 +384,17 @@ test('chat images are sent as links, not inside every messages reply', async t =
     // Stored data is unchanged.
     assert.ok(state.messages.get('general').some(item => item.image === PNG));
 });
+
+test('giveaway announcements carry a join button id', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const owner = await join(baseUrl, 'Olive');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('olive').role = 'owner';
+    const created = await owner.post('/api/fun/giveaways', { title: 'Button prize', prize: 50, winners: 1, minutes: 10, channel: 'general' });
+    await sleep(50);
+    const messages = (await alice.get('/api/messages?channel=general')).json.messages;
+    const announcement = messages.find(item => item.giveawayId === created.json.giveaway.id);
+    assert.ok(announcement, 'announcement has giveawayId');
+    assert.match(announcement.content, /Join giveaway/);
+    assert.equal((await alice.post(`/api/fun/giveaways/${announcement.giveawayId}/enter`)).json.giveaway.entered, true);
+});

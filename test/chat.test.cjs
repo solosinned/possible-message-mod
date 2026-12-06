@@ -1238,7 +1238,7 @@ test('serves animated profile assets and accepts them in profile settings', asyn
         headers: { 'Content-Type': 'application/json', Cookie: cookie },
         body: JSON.stringify({
             bio: '',
-            decoration: 'discord-decoration-41',
+            decoration: 'discord-decoration-2',
             profileEffect: 'discord-effect-video'
         })
     });
@@ -1246,7 +1246,7 @@ test('serves animated profile assets and accepts them in profile settings', asyn
     const ownProfile = await fetch(`${baseUrl}/api/profile/me`, { headers: { Cookie: cookie } });
 
     assert.equal(update.status, 200);
-    assert.equal(saved.profile.decoration, 'discord-decoration-41');
+    assert.equal(saved.profile.decoration, 'discord-decoration-2');
     assert.equal(saved.profile.profileEffect, 'discord-effect-video');
     assert.equal(Object.hasOwn(saved.profile, 'nameplate'), false);
     assert.deepEqual((await ownProfile.json()).profile, saved.profile);

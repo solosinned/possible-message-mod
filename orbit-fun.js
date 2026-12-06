@@ -491,7 +491,7 @@ async function giveawaysRoute(ctx, match) {
             fun.giveaways = fun.giveaways.filter(item => item !== giveaway);
             throw error;
         }
-        d.postChannelMessage(state, channelId, 'System', `🎁 Giveaway: **${title}**! ${winners} winner${winners === 1 ? '' : 's'} get${winners === 1 ? 's' : ''} ${prize} XP. Enter from the Events panel.`, 'system', { giveawayId: giveaway.id }).catch(() => {});
+        d.postChannelMessage(state, channelId, 'System', `🎁 Giveaway: **${title}**! ${winners} winner${winners === 1 ? '' : 's'} get${winners === 1 ? 's' : ''} ${prize} XP. Hit **Join giveaway** below to enter!`, 'system', { giveawayId: giveaway.id }).catch(() => {});
         broadcast(state, 'giveaways');
         d.sendJson(ctx.response, 201, { giveaway: giveawayView(giveaway, viewer) });
         return true;

@@ -1097,3 +1097,49 @@ test('developers can see possible alt accounts by shared device or network', asy
     const profile = await (await sibling.get('/api/users/Mainacct')).text();
     assert.ok(!profile.includes('altSignals'));
 });
+
+test('the staff channel is only for staff', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const mod = await join(baseUrl, 'Modder');
+    age(state, 'alice');
+    age(state, 'modder');
+    state.accounts.get('modder').role = 'trialmod';
+    const memberChannels = (await alice.get('/api/channels')).json.channels.map(item => item.id);
+    assert.ok(!memberChannels.includes('staff'));
+    const staffChannels = (await mod.get('/api/channels')).json.channels;
+    assert.ok(staffChannels.find(item => item.id === 'staff')?.staffOnly);
+    assert.equal((await say(mod, 'staff', 'secret staff plans')).status, 201);
+    assert.equal((await say(alice, 'staff', 'let me in')).status === 201, false);
+    assert.notEqual((await alice.get('/api/messages?channel=staff')).status, 200);
+    const modView = await mod.get('/api/messages?channel=staff');
+    assert.ok(modView.json.messages.some(item => item.content === 'secret staff plans'));
+    const search = JSON.stringify((await alice.get('/api/search?q=secret')).json);
+    assert.ok(!search.includes('secret staff plans'));
+    const unread = JSON.stringify((await alice.get('/api/unread')).json || {});
+    assert.ok(!unread.includes('"staff"'));
+});
+
+test('shop decorations must be bought before wearing them', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const dev = await join(baseUrl, 'Devon');
+    state.accounts.get('devon').role = 'developer';
+    // Free decorations still work.
+    assert.equal((await alice.put('/api/profile/me', { decoration: 'discord-decoration-2' })).status, 200);
+    const shop = (await alice.get('/api/shop')).json;
+    const web = shop.items.find(item => item.id === 'deco-8');
+    assert.equal(web.decoration, 'discord-decoration-8');
+    const locked = await alice.put('/api/profile/me', { decoration: 'discord-decoration-8' });
+    assert.equal(locked.status, 403);
+    assert.equal((await dev.put('/api/profile/me', { decoration: 'discord-decoration-8' })).status, 200, 'developers wear anything');
+    state.accounts.get('alice').xp = web.cost + 100;
+    const bought = await alice.post('/api/shop/buy', { item: 'deco-8' });
+    assert.equal(bought.status, 200);
+    assert.equal(bought.json.equipped.decoration, 'deco-8');
+    assert.equal(state.accounts.get('alice').decoration, 'discord-decoration-8');
+    assert.equal((await alice.put('/api/profile/me', { decoration: 'none' })).status, 200);
+    assert.equal((await alice.put('/api/profile/me', { decoration: 'discord-decoration-8' })).status, 200);
+    assert.equal((await alice.post('/api/shop/equip', { slot: 'decoration', item: null })).status, 200);
+    assert.equal(state.accounts.get('alice').decoration, 'none');
+});

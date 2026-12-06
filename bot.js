@@ -217,6 +217,7 @@ function readStaticFile(pathname) {
 }
 const CHANNELS = [
     { id: 'rules', name: 'rules', topic: 'Read these before chatting. Only staff can post here.', staffPost: true },
+    { id: plus.STAFF_CHANNEL_ID, name: 'staff', topic: 'Staff-only chat.', staffOnly: true },
     { id: 'general', name: 'general', topic: 'The place for everyday conversation.' },
     { id: 'ai-lab', name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
     { id: 'off-topic', name: 'off-topic', topic: 'Games, music, and everything else.' },
@@ -1553,7 +1554,8 @@ function isDeveloperId(state, userId) {
 }
 
 function canAccessChannel(state, channelId, userId) {
-    if (CHANNELS.some(channel => channel.id === channelId)) return true;
+    const builtIn = CHANNELS.find(channel => channel.id === channelId);
+    if (builtIn) return !builtIn.staffOnly || STAFF_ROLES.has(state.accounts.get(userId)?.role);
     const channel = state.privateChannels.get(channelId);
     if (!channel) return false;
     return channel.members.includes(userId) || (!channel.group && isDeveloperId(state, userId));
@@ -1619,6 +1621,7 @@ function visibleChannel(state, channel, userId) {
         if (!visible.member) visible.devView = true;
     }
     if (channel.forum) visible.forum = true;
+    if (channel.staffOnly) visible.staffOnly = true;
     if (channel.staffPost) {
         visible.staffPost = true;
         visible.readOnly = !STAFF_ROLES.has(state.accounts.get(userId)?.role);
@@ -4168,6 +4171,11 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'Choose a supported profile decoration.' });
                     return;
                 }
+                // Shop decorations need buying first (one already worn is kept).
+                if (decoration !== account.decoration && plus.decorationLocked(account, decoration)) {
+                    sendJson(response, 403, { error: 'That decoration is in the XP shop. Buy it there to wear it.' });
+                    return;
+                }
                 if (body.decorationImage !== undefined && body.decorationImage !== null) {
                     sendJson(response, 400, { error: 'Custom avatar decorations are not supported. Choose a preset instead.' });
                     return;
@@ -4177,6 +4185,7 @@ async function createChatServer({
                     return;
                 }
                 const extra = {};
+                if (decoration !== account.decoration) extra.equipped = plus.equippedForDecoration(account, decoration);
                 if (body.nickname !== undefined) {
                     const nickname = features.cleanDisplayText(body.nickname ?? '', features.MAX_NICKNAME_LENGTH);
                     if (nickname === null) {
@@ -4248,7 +4257,7 @@ async function createChatServer({
                         extra.showcase = null;
                     } else {
                         const channelId = typeof body.showcase?.channelId === 'string' ? body.showcase.channelId : '';
-                        const message = CHANNELS.some(channel => channel.id === channelId)
+                        const message = CHANNELS.some(channel => channel.id === channelId && !channel.staffOnly)
                             ? getChannelMessage(state, channelId, Number(body.showcase.messageId))
                             : null;
                         if (!message || message.deleted || message.kind !== 'user' || !message.content
