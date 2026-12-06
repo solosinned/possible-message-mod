@@ -867,7 +867,7 @@ test('sends and retrieves private direct messages only within each conversation'
     const aliceUpdated = await fetch(`${baseUrl}/api/dms/DirectBob`, { headers: { Cookie: aliceCookie } });
 
     assert.equal(replyResponse.status, 201);
-    assert.equal(reply.image, image);
+    assert.match(reply.image, /^\/media\/msg\/d\/directalice%3Adirectbob\/\d+\?v=\w+$/, 'DM images are sent as links');
     assert.deepEqual(reply.replyTo, {
         id: sentResult.message.id,
         author: 'DirectAlice',
@@ -903,7 +903,7 @@ test('supports image-only channel messages and replies with message context', as
 
     assert.equal(originalResponse.status, 201);
     assert.equal(replyResponse.status, 201);
-    assert.equal(reply.image, image);
+    assert.match(reply.image, /^\/media\/msg\/c\/general\/\d+\?v=\w+$/, 'chat images are sent as links');
     assert.deepEqual(reply.replyTo, {
         id: original.id,
         author: 'ReplyUser',

@@ -775,7 +775,7 @@ test('forum posts need a title and known tags; media gallery lists images', asyn
     const media = await bob.get('/api/media?channel=general');
     assert.equal(media.status, 200);
     assert.equal(media.json.items.length, 1);
-    assert.equal(media.json.items[0].image, PNG);
+    assert.match(media.json.items[0].image, /^\/media\/msg\/c\/general\/\d+\?v=\w+$/);
     assert.equal((await bob.get('/api/media?channel=private-000000000000')).status, 404);
 });
 

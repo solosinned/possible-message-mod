@@ -354,3 +354,33 @@ test('staff applications: members apply, staff see the list, managers review', a
     assert.equal((await mod.get('/api/fun/staff-apps')).json.apps.length, 0);
     assert.equal((await alice.post('/api/fun/staff-apps', { answers })).status, 403);
 });
+
+test('chat images are sent as links, not inside every messages reply', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    const eve = await join(baseUrl, 'Evelyn');
+    for (const name of ['alice', 'bobby', 'evelyn']) { state.accounts.get(name).xp = 5000; age(state, name); }
+    assert.equal((await say(alice, 'general', 'look', { image: PNG })).status, 201);
+    const listed = await bob.get('/api/messages?channel=general');
+    const message = listed.json.messages.find(item => item.content === 'look');
+    assert.match(message.image, /^\/media\/msg\/c\/general\/\d+\?v=\w+$/);
+    assert.ok(!JSON.stringify(listed.json).includes('base64'));
+    const image = await fetch(`${baseUrl}${message.image}`, { headers: { Cookie: bob.cookie } });
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), Buffer.from(PNG.split(',')[1], 'base64'));
+    assert.match(image.headers.get('cache-control'), /immutable/);
+    assert.equal((await fetch(`${baseUrl}${message.image}`)).status, 404);
+
+    // Direct message images are only visible to the two people in the chat.
+    await sleep(320);
+    assert.equal((await alice.post('/api/dms', { recipient: 'Bobby', content: 'secret pic', image: PNG })).status, 201);
+    const dm = (await bob.get('/api/dms/Alice')).json;
+    const dmMessage = (dm.messages || []).find(item => item.content === 'secret pic');
+    assert.match(dmMessage.image, /^\/media\/msg\/d\/alice%3Abobby\/\d+\?v=\w+$/);
+    assert.equal((await fetch(`${baseUrl}${dmMessage.image}`, { headers: { Cookie: alice.cookie } })).status, 200);
+    assert.equal((await fetch(`${baseUrl}${dmMessage.image}`, { headers: { Cookie: eve.cookie } })).status, 404);
+    // Stored data is unchanged.
+    assert.ok(state.messages.get('general').some(item => item.image === PNG));
+});
