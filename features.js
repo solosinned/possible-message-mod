@@ -129,21 +129,36 @@ const QUESTIONS_OF_THE_DAY = [
 
 // ---- Dates ---------------------------------------------------------------
 
+// Building an Intl formatter is slow, and these run on most requests, so each
+// time zone's formatter is made once and reused.
+const timezoneChecks = new Map();
+const dayFormatters = new Map();
+
 function validTimezone(value) {
     if (typeof value !== 'string' || value.length < 1 || value.length > 64) return false;
-    try {
-        new Intl.DateTimeFormat('en-US', { timeZone: value });
-        return true;
-    } catch {
-        return false;
+    let valid = timezoneChecks.get(value);
+    if (valid === undefined) {
+        try {
+            new Intl.DateTimeFormat('en-US', { timeZone: value });
+            valid = true;
+        } catch {
+            valid = false;
+        }
+        if (timezoneChecks.size > 500) timezoneChecks.clear();
+        timezoneChecks.set(value, valid);
     }
+    return valid;
 }
 
 function dayKey(time, timeZone = 'UTC') {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: validTimezone(timeZone) ? timeZone : 'UTC',
-        year: 'numeric', month: '2-digit', day: '2-digit'
-    }).formatToParts(new Date(time));
+    const zone = validTimezone(timeZone) ? timeZone : 'UTC';
+    let formatter = dayFormatters.get(zone);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' });
+        if (dayFormatters.size > 500) dayFormatters.clear();
+        dayFormatters.set(zone, formatter);
+    }
+    const parts = formatter.formatToParts(new Date(time));
     const get = type => parts.find(part => part.type === type).value;
     return `${get('year')}-${get('month')}-${get('day')}`;
 }

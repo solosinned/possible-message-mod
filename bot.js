@@ -151,6 +151,12 @@ const PROFILE_ASSET_FILES = Object.fromEntries([
     ...PROFILE_EXTRA_EFFECT_FILES.map(([pathname, file]) => [
         pathname,
         path.join(__dirname, 'assets', 'discord stuff', 'animations and stuff#2', file)
+    ]),
+    // Small animated WebP copies (160px) of every decoration. The originals are
+    // 288px APNGs of 1–6 MB each; dozens of them on one screen made the page lag.
+    ...Array.from({ length: PROFILE_DECORATION_FILES.length + PROFILE_EXTRA_DECORATION_FILES.length }, (_, index) => [
+        `/profile-assets/decoration-${index + 1}.webp`,
+        path.join(__dirname, 'assets', 'decorations', `decoration-${index + 1}.webp`)
     ])
 ]);
 const ONBOARDING_STEPS = new Set(['channels', 'profile', 'message']);
@@ -988,14 +994,27 @@ function persistActivity(state) {
     return state.activitySave;
 }
 
+const ACTIVITY_SAVE_DELAY_MS = 4000;
+
+function scheduleActivitySave(state) {
+    if (state.activitySaveTimer) return;
+    state.activitySaveTimer = setTimeout(() => {
+        state.activitySaveTimer = null;
+        persistActivity(state).catch(() => {});
+    }, state.activitySaveDelayMs ?? ACTIVITY_SAVE_DELAY_MS);
+    state.activitySaveTimer.unref?.();
+}
+
 async function markMessageCount(state, account, message = null) {
     account.messageCount += 1;
     const unlocked = message ? plus.progressAfterMessage(state, account, message) : [];
     state.activityDirty = true;
     state.activityDirtyAccounts.add(account.username.toLowerCase());
-    // Saved in the background so sending a message doesn't wait on it; a failed
+    // Saved in the background a few seconds later, together with everyone else's
+    // changes. Saving on every message made each send queue a write of every
+    // active member, which slowed chat down as more people came online. A failed
     // save marks the account dirty again and the next save retries it.
-    persistActivity(state).catch(() => {});
+    scheduleActivitySave(state);
     return unlocked;
 }
 
@@ -2328,7 +2347,7 @@ async function createChatServer({
                 return;
             }
             response.writeHead(200, {
-                'Content-Type': pathname.endsWith('.webm') ? 'video/webm' : 'image/png',
+                'Content-Type': pathname.endsWith('.webm') ? 'video/webm' : pathname.endsWith('.webp') ? 'image/webp' : 'image/png',
                 'Content-Length': size,
                 'Cache-Control': 'public, max-age=31536000, immutable',
                 'X-Content-Type-Options': 'nosniff'
@@ -5875,7 +5894,11 @@ async function createChatServer({
         state.closing = true;
         clearTimeout(state.altSaveTimer);
         state.altSaveTimer = null;
-        Promise.allSettled([flushSessions(state), state.activitySave]).finally(() => closeServer(callback));
+        // Write any activity still waiting for its batched save.
+        const pendingActivity = state.activitySaveTimer ? persistActivity(state) : state.activitySave;
+        clearTimeout(state.activitySaveTimer);
+        state.activitySaveTimer = null;
+        Promise.allSettled([flushSessions(state), pendingActivity]).finally(() => closeServer(callback));
         return server;
     };
     server.once('close', () => {
@@ -5911,6 +5934,8 @@ async function main() {
             shuttingDown = true;
             clearInterval(state.activityTimer);
             clearInterval(state.schedulerTimer);
+            clearTimeout(state.activitySaveTimer);
+            state.activitySaveTimer = null;
             void Promise.allSettled([persistActivity(state), state.extrasDirty ? saveExtras(state) : null]).finally(() => {
                 server.close();
             });

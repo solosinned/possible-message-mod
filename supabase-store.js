@@ -404,10 +404,11 @@ class SupabaseStore {
     save(state) {
         const rows = allRows(state);
         const prefixes = PARTITION_PREFIXES;
-        return this.enqueue(() => this.writeRows(rows, {
+        // A full save writes message rows too, so it holds both queues.
+        return this.enqueueMessages(() => this.enqueue(() => this.writeRows(rows, {
             removeMissingPrefixes: prefixes,
             removeLegacy: true
-        }));
+        })));
     }
 
     saveAccounts(state) {
@@ -500,7 +501,10 @@ class SupabaseStore {
                 serializedRow(rows, rowId('report', report.id), report);
             }
         }
-        return this.enqueue(() => this.writeRows(rows, {
+        // Messages have their own queue so sending one never waits behind a big
+        // account or settings save. They only touch message, report and private
+        // channel rows, which the other queue never writes.
+        return this.enqueueMessages(() => this.writeRows(rows, {
             removeMissingPrefixes: [
                 ...(changes.channels ? changes.channels.map(channelId => `message:${encodeURIComponent(channelId)}:`) : []),
                 ...(changes.reports ? ['report:'] : [])
@@ -517,7 +521,13 @@ class SupabaseStore {
         return this.enqueue(() => this.writeRows(rows, { removeMissingPrefixes: [prefix] }));
     }
 
-    enqueue(operation) {
+    enqueueMessages(operation) {
+        const result = (this.messageQueue || Promise.resolve()).then(operation);
+        this.messageQueue = result.catch(() => {});
+        return result;
+    }
+
+        enqueue(operation) {
         const result = this.saveQueue.then(operation);
         this.saveQueue = result.catch(() => {});
         return result;

@@ -427,6 +427,7 @@ test('creates an account including the former Orbit bot name and prevents duplic
 
 test('stores community data and XP in Supabase and restores them after a restart', async t => {
     const state = createChatState();
+    state.activitySaveDelayMs = 50;
     const supabase = createMockSupabaseClients();
     const baseUrl = await startServer(t, { state, supabaseClients: supabase.clients });
     const registration = await join(baseUrl, 'Alice');
@@ -442,6 +443,8 @@ test('stores community data and XP in Supabase and restores them after a restart
     assert.equal(message.status, 201);
     const xp = state.accounts.get('alice').xp;
     assert.ok(xp > 0);
+    // XP is saved in a batch shortly after the message.
+    await new Promise(resolve => setTimeout(resolve, 200));
     const rows = supabase.getStoredRows();
     assert.ok(rows.some(row => row.id === 'extra:scheduled'), 'community data is saved as its own rows');
     const activity = rows.find(row => row.id === 'accountActivity:alice');
@@ -464,6 +467,7 @@ test('stores community data and XP in Supabase and restores them after a restart
 
 test('uses Supabase Auth for passwords and persists account profiles in Postgres', async t => {
     const state = createChatState();
+    state.activitySaveDelayMs = 50;
     const supabase = createMockSupabaseClients();
     const baseUrl = await startServer(t, { state, supabaseClients: supabase.clients });
     const registration = await join(baseUrl, 'Alice');
@@ -476,10 +480,13 @@ test('uses Supabase Auth for passwords and persists account profiles in Postgres
         body: JSON.stringify({ channel: 'general', content: 'Stored in Supabase.' })
     });
     assert.equal(messageResponse.status, 201);
+    // Only the message is written while sending; activity follows in a batch.
+    assert.deepEqual(supabase.getUpsertedIdBatches().slice(batchesBeforeMessage), [['message:general:1']]);
+    await new Promise(resolve => setTimeout(resolve, 200));
     assert.equal(supabase.getUpsertCount(), upsertsBeforeMessage + 2);
     assert.deepEqual(
         supabase.getUpsertedIdBatches().slice(batchesBeforeMessage),
-        [['accountActivity:alice'], ['message:general:1']]
+        [['message:general:1'], ['accountActivity:alice']]
     );
     assert.equal(supabase.getStoredData().accounts[0].messageCount, 1);
     assert.equal(supabase.getStoredRows().some(row => row.id === 'main'), false);
