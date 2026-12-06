@@ -1710,7 +1710,8 @@ test('staff actions enforce separate moderator and admin permissions', async t =
     });
     assert.equal(timeoutResponse.status, 200);
     assert.ok((await timeoutResponse.json()).account.mutedUntil > Date.now());
-    assert.equal((await staffAction(adminCookie, 'StaffMember', { action: 'ban' })).status, 403);
+    // Admins can ban (but not change ranks).
+    assert.equal((await staffAction(adminCookie, 'StaffMember', { action: 'role', role: 'moderator' })).status, 403);
     assert.equal((await staffAction(adminCookie, 'solosinned', {
         action: 'warn', reason: 'Please keep chat respectful.'
     })).status, 403);

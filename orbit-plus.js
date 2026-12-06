@@ -1639,12 +1639,56 @@ async function communityRolesRoute(ctx) {
     return true;
 }
 
+const CUSTOM_ROLE_GIVER_ROLES = new Set(['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod']);
+const RANK_ORDER = ['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod', 'member'];
+
+function rankIndex(role) {
+    const index = RANK_ORDER.indexOf(role);
+    return index < 0 ? RANK_ORDER.length - 1 : index;
+}
+
+async function assignCustomRoles(ctx, rawName) {
+    const { account, state, deps, response } = ctx;
+    if (!CUSTOM_ROLE_GIVER_ROLES.has(account.role)) throw httpError(403, 'Senior mods and above can give custom roles.');
+    let key;
+    try {
+        key = decodeURIComponent(rawName).toLowerCase();
+    } catch {
+        throw httpError(400, 'Invalid account name.');
+    }
+    const target = state.accounts.get(key);
+    if (!target) throw httpError(404, 'Account not found.');
+    // Owners and developers can change anyone's; other staff only people ranked below them.
+    if (!MANAGER_ROLES.has(account.role) && rankIndex(target.role) <= rankIndex(account.role)) {
+        throw httpError(403, 'You can only give roles to people ranked below you.');
+    }
+    const body = await deps.readJson(ctx.request);
+    const valid = new Set(state.extras.plus.customRoles.map(role => role.id));
+    if (!Array.isArray(body.roles) || body.roles.length > MAX_CUSTOM_ROLES_PER_MEMBER
+        || body.roles.some(id => typeof id !== 'string' || !valid.has(id))) {
+        throw httpError(400, `Pick up to ${MAX_CUSTOM_ROLES_PER_MEMBER} roles from the list.`);
+    }
+    ensureAccount(target);
+    const wanted = [...new Set(body.roles)];
+    // Keep the member's own order for roles they already had; new ones go last.
+    const roles = [...target.customRoles.filter(id => wanted.includes(id)), ...wanted.filter(id => !target.customRoles.includes(id))];
+    const hiddenCustomRoles = target.hiddenCustomRoles.filter(id => roles.includes(id));
+    await saveAccount(ctx, target, { customRoles: roles, hiddenCustomRoles });
+    const names = state.extras.plus.customRoles.filter(role => roles.includes(role.id)).map(role => role.name);
+    recordAudit(state, { actor: account.username, action: 'member.customRoles', target: target.username, details: names.join(', ') || 'None' });
+    deps.sendJson(response, 200, { username: target.username, customRoles: roles });
+    return true;
+}
+
 async function customRolesRoute(ctx) {
     const { account, state, deps, response, pathname } = ctx;
     if (pathname === '/api/community/custom-roles' && method(ctx, 'GET')) {
         deps.sendJson(response, 200, { roles: customRoleList(state) });
         return true;
     }
+    // Senior mods and up hand out roles (to people ranked below them); only owners make roles.
+    const memberMatch = pathname.match(/^\/api\/community\/custom-roles\/members\/([^/]{1,80})$/);
+    if (memberMatch && method(ctx, 'PUT')) return assignCustomRoles(ctx, memberMatch[1]);
     if (!MANAGER_ROLES.has(account.role)) throw httpError(403, 'Owner or developer access is required.');
     if (pathname === '/api/community/custom-roles' && method(ctx, 'PUT')) {
         const body = await deps.readJson(ctx.request);
@@ -1678,33 +1722,6 @@ async function customRolesRoute(ctx) {
         recordAudit(state, { actor: account.username, action: 'customRoles.update', details: roles.map(role => role.name).join(', ') });
         liveSend(state, null, 'customRoles', {});
         deps.sendJson(response, 200, { roles: customRoleList(state) });
-        return true;
-    }
-    const memberMatch = pathname.match(/^\/api\/community\/custom-roles\/members\/([^/]{1,80})$/);
-    if (memberMatch && method(ctx, 'PUT')) {
-        let key;
-        try {
-            key = decodeURIComponent(memberMatch[1]).toLowerCase();
-        } catch {
-            throw httpError(400, 'Invalid account name.');
-        }
-        const target = state.accounts.get(key);
-        if (!target) throw httpError(404, 'Account not found.');
-        const body = await deps.readJson(ctx.request);
-        const valid = new Set(state.extras.plus.customRoles.map(role => role.id));
-        if (!Array.isArray(body.roles) || body.roles.length > MAX_CUSTOM_ROLES_PER_MEMBER
-            || body.roles.some(id => typeof id !== 'string' || !valid.has(id))) {
-            throw httpError(400, `Pick up to ${MAX_CUSTOM_ROLES_PER_MEMBER} roles from the list.`);
-        }
-        ensureAccount(target);
-        const wanted = [...new Set(body.roles)];
-        // Keep the member's own order for roles they already had; new ones go last.
-        const roles = [...target.customRoles.filter(id => wanted.includes(id)), ...wanted.filter(id => !target.customRoles.includes(id))];
-        const hiddenCustomRoles = target.hiddenCustomRoles.filter(id => roles.includes(id));
-        await saveAccount(ctx, target, { customRoles: roles, hiddenCustomRoles });
-        const names = state.extras.plus.customRoles.filter(role => roles.includes(role.id)).map(role => role.name);
-        recordAudit(state, { actor: account.username, action: 'member.customRoles', target: target.username, details: names.join(', ') || 'None' });
-        deps.sendJson(response, 200, { username: target.username, customRoles: roles });
         return true;
     }
     return false;

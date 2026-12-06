@@ -1251,3 +1251,81 @@ test('voice channels list who is in each call with their mic and screen-share st
     assert.deepEqual(after[1].members.map(member => member.username), ['Bob']);
     assert.equal((await bob.post('/api/voice/state', { channel: 'voice-lounge', muted: true })).status, 404);
 });
+
+test('DM and group calls ring the other people and tell the caller when declined', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    const cara = await join(baseUrl, 'Cara');
+    const sent = [];
+    const original = plus.liveSend;
+    plus.liveSend = (st, ids, event, data) => { sent.push({ ids, event, data }); return original(st, ids, event, data); };
+    t.after(() => { plus.liveSend = original; });
+    const room = 'dm:alice:bob';
+    assert.equal((await cara.post('/api/voice/join', { channel: room })).status, 404, 'outsiders cannot join a DM call');
+    assert.equal((await alice.post('/api/voice/join', { channel: 'dm:bob:alice' })).status, 404, 'room names are sorted');
+    assert.equal((await alice.post('/api/voice/ring', { channel: room })).status, 400, 'join before ringing');
+    assert.equal((await alice.post('/api/voice/join', { channel: room })).status, 200);
+    const ring = await alice.post('/api/voice/ring', { channel: room });
+    assert.equal(ring.json.ringing, 1);
+    const call = sent.find(item => item.event === 'call');
+    assert.deepEqual(call.ids, ['bob']);
+    assert.equal(call.data.kind, 'dm');
+    assert.equal(call.data.from, 'Alice');
+    assert.equal((await bob.post('/api/voice/decline', { channel: room })).status, 200);
+    assert.deepEqual(sent.find(item => item.event === 'callDeclined').ids, ['alice']);
+    // Blocking stops calls.
+    state.accounts.get('bob').blockedUsers = ['alice'];
+    assert.equal((await bob.post('/api/voice/join', { channel: room })).status, 404);
+    state.accounts.get('bob').blockedUsers = [];
+    // Leaving an unanswered call stops the ringing.
+    await alice.post('/api/voice/ring', { channel: room });
+    await alice.post('/api/voice/leave', { channel: room });
+    assert.deepEqual(sent.filter(item => item.event === 'callEnded').at(-1).ids, ['bob']);
+
+    // Group calls ring every member who isn't already in the call.
+    const group = await alice.post('/api/groups', { name: 'Trio', members: ['Bob', 'Cara'] });
+    const groupId = (group.json.channel || group.json.group || group.json).id;
+    assert.ok(groupId, `group created: ${JSON.stringify(group.json)}`);
+    assert.equal((await alice.post('/api/voice/join', { channel: groupId })).status, 200);
+    assert.equal((await bob.post('/api/voice/join', { channel: groupId })).status, 200);
+    sent.length = 0;
+    await alice.post('/api/voice/ring', { channel: groupId });
+    const groupCall = sent.find(item => item.event === 'call');
+    assert.deepEqual(groupCall.ids, ['cara']);
+    assert.equal(groupCall.data.kind, 'group');
+    assert.equal(groupCall.data.title, 'Trio');
+});
+
+test('senior mods and up give custom roles to lower ranks; senior mods pin; admins ban', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'solosinned');
+    const senna = await join(baseUrl, 'Senna');
+    const moss = await join(baseUrl, 'Moss');
+    const hedda = await join(baseUrl, 'Hedda');
+    const adam = await join(baseUrl, 'Adam');
+    await join(baseUrl, 'Patty');
+    const setRole = (name, role) => { state.accounts.get(name).role = role; };
+    setRole('senna', 'seniormod'); setRole('moss', 'moderator'); setRole('hedda', 'headmod'); setRole('adam', 'admin');
+    const [vip] = (await dev.put('/api/community/custom-roles', { roles: [{ name: 'VIP' }] })).json.roles;
+    const give = (api, who) => api.put(`/api/community/custom-roles/members/${who}`, { roles: [vip.id] });
+    assert.equal((await give(moss, 'patty')).status, 403, 'moderators cannot');
+    assert.equal((await give(senna, 'patty')).status, 200, 'senior mods can give to members');
+    assert.deepEqual(state.accounts.get('patty').customRoles, [vip.id]);
+    assert.equal((await give(senna, 'moss')).status, 200, 'and to lower staff');
+    assert.equal((await give(senna, 'hedda')).status, 403, 'not to higher ranks');
+    assert.equal((await senna.put('/api/community/custom-roles', { roles: [{ name: 'Nope' }] })).status, 403, 'only owners make roles');
+    const staffList = (await senna.get('/api/staff/members')).json;
+    const patty = (staffList.members || staffList.accounts || []).find(account => account.username === 'Patty');
+    assert.deepEqual(patty.customRoles, [vip.id], 'staff panel shows their roles');
+    // Pins: senior mods yes, moderators no.
+    const posted = await say(moss, 'general', 'pin me');
+    const pin = api => api.post(`/api/messages/${posted.json.message.id}/pin`, { channel: 'general' });
+    assert.equal((await pin(moss)).status, 403);
+    assert.equal((await pin(senna)).status, 200);
+    assert.equal(state.messages.get('general').find(message => message.id === posted.json.message.id).pinned, true);
+    // Admins can ban; head mods still can't.
+    assert.equal((await hedda.post('/api/staff/members/patty', { action: 'ban' })).status, 403);
+    assert.equal((await adam.post('/api/staff/members/patty', { action: 'ban' })).status, 200);
+    assert.equal(state.accounts.get('patty').banned, true);
+});
