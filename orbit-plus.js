@@ -175,6 +175,9 @@ function equippedForDecoration(account, decoration) {
 }
 // The built-in staff-only channel.
 const STAFF_CHANNEL_ID = 'staff';
+// A second staff channel only Admins and up can see.
+const STAFF_PRIVATE_CHANNEL_ID = 'staff-private';
+const STAFF_PRIVATE_ROLES = new Set(['developer', 'owner', 'coowner', 'manager', 'admin']);
 const SHOP_SLOTS = new Set(SHOP_ITEMS.map(item => item.slot));
 
 const ACHIEVEMENTS = [
@@ -970,8 +973,9 @@ function liveSend(state, userIds, event, data) {
 }
 
 function channelAudience(state, channelId) {
-    if (channelId === STAFF_CHANNEL_ID) {
-        return [...state.accounts.values()].filter(account => STAFF_ROLES.has(account.role)).map(account => account.username.toLowerCase());
+    if (channelId === STAFF_CHANNEL_ID || channelId === STAFF_PRIVATE_CHANNEL_ID) {
+        const roles = channelId === STAFF_CHANNEL_ID ? STAFF_ROLES : STAFF_PRIVATE_ROLES;
+        return [...state.accounts.values()].filter(account => roles.has(account.role)).map(account => account.username.toLowerCase());
     }
     const privateChannel = state.privateChannels.get(channelId);
     return privateChannel ? [...privateChannel.members] : null;
@@ -1404,7 +1408,7 @@ async function giftsRoute(ctx) {
     let gained = 0;
     let levelUp = null;
     for (const gift of claiming) {
-        if (gift.credited) continue;
+        if (gift.credited || gift.troll) continue;
         const result = features.addXp(account, Math.max(0, Math.floor(Number(gift.amount) || 0)));
         gained += result.gained;
         levelUp = result.levelUp || levelUp;
@@ -1420,7 +1424,9 @@ async function giftsRoute(ctx) {
             throw error;
         }
     }
-    deps.sendJson(response, 200, { ok: true, gained, levelUp, xp: account.xp, balance: spendableXp(account), achievements: unlocked });
+    // A troll gift only says so once it is claimed, so the client can play the jumpscare.
+    const troll = Boolean(match[1] && claiming.some(gift => gift.troll));
+    deps.sendJson(response, 200, { ok: true, gained, levelUp, xp: account.xp, balance: spendableXp(account), achievements: unlocked, ...(troll ? { troll: true } : {}) });
     return true;
 }
 
@@ -1474,10 +1480,16 @@ function queueXpGift(state, account, gift) {
         amount: gift.amount,
         from: gift.from,
         note: gift.note || '',
-        at: new Date().toISOString()
+        at: new Date().toISOString(),
+        ...(gift.troll ? { troll: true } : {})
     };
     account.xpGifts = [...account.xpGifts, item];
     return item;
+}
+
+// What the member's browser sees of a gift. A troll gift looks exactly like a real one.
+function giftView(gift) {
+    return { id: gift.id, amount: gift.amount, from: gift.from, note: gift.note || '', at: gift.at };
 }
 
 function meRoute(ctx) {
@@ -1488,7 +1500,7 @@ function meRoute(ctx) {
         daily: dailyStatus(account),
         balance: spendableXp(account),
         unlimited: hasUnlimitedXp(account),
-        gifts: account.xpGifts,
+        gifts: account.xpGifts.map(giftView),
         kudos: account.kudosInbox,
         warnings: account.warningInbox,
         roles: state.extras.plus.roles,
@@ -2226,6 +2238,8 @@ function auditRoute(ctx) {
 module.exports = {
     allMemberCustomRoles,
     STAFF_CHANNEL_ID,
+    STAFF_PRIVATE_CHANNEL_ID,
+    STAFF_PRIVATE_ROLES,
     decorationLocked,
     equippedForDecoration,
     INVITE_XP,
@@ -2275,6 +2289,7 @@ module.exports = {
     queueKudos,
     queueWarning,
     queueXpGift,
+    giftView,
     channelAudience,
     shutdown,
     publicSessionId,
