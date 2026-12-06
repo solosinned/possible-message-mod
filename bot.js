@@ -2362,6 +2362,21 @@ async function createChatServer({
                 queueAltSave(state, session.userId, userStorePath);
             }
         }
+        const soundMatch = pathname.match(/^\/sounds\/([a-f0-9]{24})$/);
+        if (soundMatch && ['GET', 'HEAD'].includes(request.method)) {
+            const meta = session ? fun.findSound(state, soundMatch[1]) : null;
+            try {
+                if (meta && await state.uploads.serve(request, response, meta, false)) return;
+            } catch (error) {
+                console.error(`Could not serve sound: ${error.message}`);
+                if (response.headersSent) {
+                    response.destroy();
+                    return;
+                }
+            }
+            sendJson(response, 404, { error: 'Not found.' });
+            return;
+        }
         const fileMatch = pathname.match(/^\/files\/([a-f0-9]{24})$/);
         if (fileMatch && ['GET', 'HEAD'].includes(request.method)) {
             const meta = session ? findAttachment(state, fileMatch[1], session.userId) : null;

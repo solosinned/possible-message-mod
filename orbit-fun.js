@@ -99,6 +99,7 @@ function funState(state) {
     if (!Array.isArray(fun.staffApps)) fun.staffApps = [];
     if (typeof fun.staffAppsOpen !== 'boolean') fun.staffAppsOpen = true;
     if (!plainObject(fun.spotlights)) fun.spotlights = {};
+    if (!Array.isArray(fun.sounds)) fun.sounds = [];
     return fun;
 }
 
@@ -366,6 +367,7 @@ async function handle(ctx) {
         [/^\/api\/fun\/tip$/, tipRoute],
         [/^\/api\/fun\/gift-online$/, giftOnlineRoute],
         [/^\/api\/fun\/dev\/(sudo|effect|rain|spotlight)$/, devCommandRoute],
+        [/^\/api\/fun\/sounds(?:\/([a-f0-9]{24}|builtin-[a-z]+)(?:\/(play))?)?$/, soundboardRoute],
         [/^\/api\/fun\/update-log(?:\/(seen))?$/, updateLogRoute],
         [/^\/api\/fun\/guestbook\/([^/]{1,64})(?:\/([a-f0-9]{12}))?$/, guestbookRoute],
         [/^\/api\/fun\/anthem$/, anthemRoute],
@@ -821,6 +823,97 @@ async function devCommandRoute(ctx, match) {
     return true;
 }
 
+// ---- Soundboard ----------------------------------------------------------------------
+// Developers play clips for everyone online. Listeners only get the sound, never who
+// played it. Uploaded clips live in file storage; only their details are kept here.
+
+const BUILTIN_SOUNDS = ['ding', 'boing', 'laser', 'alarm', 'drum', 'fanfare', 'airhorn', 'fart'];
+const MAX_SOUNDS = 40;
+const SOUND_COOLDOWN_MS = 800;
+
+function soundView(sound) {
+    return { id: sound.id, name: sound.name, emoji: sound.emoji || '🔊', size: sound.size, createdAt: sound.createdAt };
+}
+
+// Used by the /sounds/<id> file route: any signed-in member may fetch a clip.
+function findSound(state, id) {
+    const sound = (state.extras?.plus?.fun?.sounds || []).find(item => item.id === id);
+    return sound ? { id: sound.id, name: 'sound', size: sound.size, type: sound.type, kind: 'audio' } : null;
+}
+
+async function soundboardRoute(ctx, match) {
+    const { state, request, deps: d } = ctx;
+    requireDeveloper(ctx);
+    const fun = funState(state);
+    const [, id, action] = match;
+
+    if (!id && request.method === 'GET') {
+        d.sendJson(ctx.response, 200, { builtin: BUILTIN_SOUNDS, sounds: fun.sounds.map(soundView), max: MAX_SOUNDS });
+        return true;
+    }
+
+    if (!id && request.method === 'POST') {
+        if (fun.sounds.length >= MAX_SOUNDS) {
+            request.resume();
+            throw httpError(400, `You can keep ${MAX_SOUNDS} sounds. Delete one first.`);
+        }
+        let name = '';
+        try { name = decodeURIComponent(String(request.headers['x-sound-name'] || '')); } catch { name = ''; }
+        name = cleanLine(name, 40) || 'Sound';
+        let emoji = '';
+        try { emoji = decodeURIComponent(String(request.headers['x-sound-emoji'] || '')); } catch { emoji = ''; }
+        emoji = cleanLine(emoji, 8) || '🔊';
+        const meta = await state.uploads.acceptSound(request);
+        const sound = { id: meta.id, name, emoji, size: meta.size, type: meta.type, createdAt: new Date().toISOString() };
+        fun.sounds.push(sound);
+        try {
+            await d.saveExtras(state);
+        } catch (error) {
+            fun.sounds = fun.sounds.filter(item => item !== sound);
+            state.uploads.remove(meta.id);
+            throw error;
+        }
+        d.sendJson(ctx.response, 201, { sound: soundView(sound) });
+        return true;
+    }
+
+    if (id && !action && request.method === 'DELETE') {
+        const sound = fun.sounds.find(item => item.id === id);
+        if (!sound) throw httpError(404, 'Sound not found.');
+        fun.sounds = fun.sounds.filter(item => item !== sound);
+        try {
+            await d.saveExtras(state);
+        } catch (error) {
+            fun.sounds.push(sound);
+            throw error;
+        }
+        state.uploads.remove(sound.id);
+        d.sendJson(ctx.response, 200, { ok: true });
+        return true;
+    }
+
+    if (id && action === 'play' && request.method === 'POST') {
+        let payload;
+        if (id.startsWith('builtin-')) {
+            const name = id.slice('builtin-'.length);
+            if (!BUILTIN_SOUNDS.includes(name)) throw httpError(404, 'Sound not found.');
+            payload = { builtin: name };
+        } else {
+            const sound = fun.sounds.find(item => item.id === id);
+            if (!sound) throw httpError(404, 'Sound not found.');
+            payload = { url: `/sounds/${sound.id}` };
+        }
+        const now = Date.now();
+        if (now - (fun.lastSoundAt || 0) < SOUND_COOLDOWN_MS) throw httpError(429, 'One sound at a time.');
+        fun.lastSoundAt = now;
+        // No sender on purpose: it just plays.
+        d.liveSend(state, null, 'sfx', payload);
+        d.sendJson(ctx.response, 200, { ok: true, listeners: state.live?.clients?.size || 0 });
+        return true;
+    }
+    return false;
+}
+
 async function updateLogRoute(ctx, match) {
     const { state, account, request, deps: d } = ctx;
     if (request.method !== 'POST') return false;
@@ -1177,6 +1270,7 @@ module.exports = {
     recordListening,
     weeklyListenSeconds,
     profileFields,
+    findSound,
     directoryFields,
     ensureFunAccount,
     funState,
