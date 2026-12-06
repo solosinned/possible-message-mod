@@ -1697,6 +1697,18 @@
         .giveaway-row strong { color: var(--fg); font-weight: 600; }
         .giveaway-row small { color: var(--fg-3); font-size: var(--t-sm); }
         .giveaway-row.is-ended { opacity: .75; }
+        .forced-tag { padding: 1px 6px; border: 1px dashed var(--line); border-radius: 999px; color: var(--fg-3); font-size: var(--t-xs); }
+        .member.is-spotlight { background: linear-gradient(90deg, rgba(250, 204, 21, .16), transparent); box-shadow: inset 2px 0 0 #facc15; }
+        .member.is-spotlight .member-name { text-shadow: 0 0 10px rgba(250, 204, 21, .85); }
+        .member.is-spotlight .member-top::after { content: '🌟'; font-size: 12px; }
+        .dev-fall { position: fixed; inset: 0; z-index: 9999; overflow: hidden; pointer-events: none; }
+        .dev-confetti, .dev-emoji { position: absolute; top: -40px; animation: dev-fall linear forwards; }
+        .dev-confetti { width: 8px; height: 14px; border-radius: 2px; }
+        @keyframes dev-fall { to { transform: translate(var(--drift), 110vh) rotate(var(--spin)); } }
+        body.dev-shake { animation: dev-shake .8s cubic-bezier(.36, .07, .19, .97); }
+        @keyframes dev-shake { 10%, 90% { transform: translate(-2px, 1px); } 20%, 80% { transform: translate(4px, -2px); } 30%, 50%, 70% { transform: translate(-7px, 3px); } 40%, 60% { transform: translate(7px, -3px); } }
+        .dev-flip { transform: rotate(180deg); transition: transform .6s ease; }
+        #message-scroll, .message-scroll { transition: transform .6s ease; }
         .giveaway-join { justify-self: start; margin-top: 8px; padding: 8px 14px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; transition: transform .12s ease, background .12s ease; }
         .giveaway-join:hover:not(:disabled) { transform: translateY(-1px); background: var(--accent-line); }
         .giveaway-join.is-entered { border-color: var(--line); background: var(--panel); color: var(--fg); }
@@ -3897,6 +3909,11 @@
                 meta.append(roleBadge, customRoles);
             }
             meta.append(time);
+            if (message.forcedBy) {
+                const forced = el('span', 'forced-tag', `sent by ${message.forcedBy}`);
+                forced.title = 'A developer sent this using /sudo. Only you and staff can see this tag.';
+                meta.append(forced);
+            }
             if (message.editedAt) {
                 const edited = document.createElement('span');
                 edited.className = 'message-edited';
@@ -5052,9 +5069,9 @@
             const updateMember = (row, user, offline) => {
                 const username = String(user.username || user.name || 'Unknown');
                 const role = normalizedMemberRole(user);
-                row.className = `member${offline ? ' offline' : ''}`;
+                row.className = `member${offline ? ' offline' : ''}${user.spotlight ? ' is-spotlight' : ''}`;
                 row.dataset.profile = username;
-                row.setAttribute('aria-label', `View ${username}'s profile`);
+                row.setAttribute('aria-label', `View ${username}'s profile${user.spotlight ? ' (in the spotlight)' : ''}`);
                 const avatar = row.querySelector('.avatar');
                 const picture = user.avatar || '';
                 if (avatar.dataset.name !== username || avatar.dataset.picture !== picture) {
@@ -7944,6 +7961,10 @@
                 clearChatLocally();
                 return;
             }
+            if (appState.profile?.role === 'developer' && !appState.activeDm && content.startsWith('/')
+                && !appState.selectedImage && !appState.selectedAttachment && await runDevCommand(content)) {
+                return;
+            }
             if (appState.selectedAttachment && !appState.selectedAttachment.id) return showToast('Wait for the file to finish uploading.');
             if (!content && !appState.selectedImage && !appState.selectedAttachment) return;
             const button = document.getElementById('send');
@@ -9515,13 +9536,113 @@
             ['shrug', 'Append ¯\\_(ツ)_/¯', '/shrug'],
             ['clear', 'Clear the chat on your screen (only you)', '/clear']
         ];
+        const devSlashCommands = [
+            ['sudo', 'Dev: send a message as someone', '/sudo @name hello'],
+            ['confetti', 'Dev: confetti on everyone’s screen', '/confetti'],
+            ['emojirain', 'Dev: rain an emoji on everyone', '/emojirain 🎉'],
+            ['shake', 'Dev: shake everyone’s screen', '/shake'],
+            ['flip', 'Dev: flip everyone’s chat for 10s', '/flip'],
+            ['rain', 'Dev: split XP between people online', '/rain 500'],
+            ['spotlight', 'Dev: make someone’s name glow', '/spotlight @name 10']
+        ];
+
+        // Developer fun commands. Returns true when the text was one of them.
+        async function runDevCommand(content) {
+            const [, name, rest = ''] = /^\/([a-z]+)(?:\s+([\s\S]*))?$/i.exec(content) || [];
+            const command = String(name || '').toLowerCase();
+            const args = rest.trim();
+            const channel = appState.channel;
+            const done = () => {
+                messageInput.value = '';
+                messageInput.style.height = 'auto';
+                saveDraft();
+            };
+            const post = (path, body) => request(`/api/fun/dev/${path}`, { method: 'POST', body: JSON.stringify(body) });
+            try {
+                if (command === 'sudo' || command === 'forcespeak') {
+                    const match = /^@?([^\s]+)\s+([\s\S]+)$/.exec(args);
+                    if (!match) { showToast('Use /sudo @name message'); return true; }
+                    await post('sudo', { channel, username: match[1], content: match[2] });
+                    done();
+                    pollMessages();
+                    return true;
+                }
+                if (['confetti', 'shake', 'flip', 'emojirain'].includes(command)) {
+                    await post('effect', { effect: command, emoji: command === 'emojirain' ? (args || '🎉') : undefined });
+                    done();
+                    return true;
+                }
+                if (command === 'rain') {
+                    const amount = Number(args.replace(/[,\s]|xp$/gi, ''));
+                    if (!Number.isInteger(amount)) { showToast('Use /rain 500'); return true; }
+                    const result = await post('rain', { channel, amount });
+                    done();
+                    showToast(`${result.names.length} ${result.names.length === 1 ? 'person' : 'people'} caught ${result.each.toLocaleString()} XP.`);
+                    return true;
+                }
+                if (command === 'spotlight') {
+                    const match = /^@?([^\s]+)(?:\s+(\d+))?$/.exec(args);
+                    if (!match) { showToast('Use /spotlight @name [minutes] (0 turns it off)'); return true; }
+                    const result = await post('spotlight', { channel, username: match[1], minutes: match[2] === undefined ? 10 : Number(match[2]) });
+                    done();
+                    showToast(result.until ? `${result.username} is in the spotlight.` : `Spotlight off for ${result.username}.`);
+                    appState.usersEtag = null;
+                    refreshUsers();
+                    return true;
+                }
+            } catch (error) {
+                showToast(error.message);
+                return true;
+            }
+            return false;
+        }
+
+        // Screen effects sent by a developer to everyone.
+        function runDevEffect(data) {
+            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (data.effect === 'shake') {
+                if (reduced) return;
+                document.body.classList.remove('dev-shake');
+                void document.body.offsetWidth;
+                document.body.classList.add('dev-shake');
+                setTimeout(() => document.body.classList.remove('dev-shake'), 900);
+                return;
+            }
+            if (data.effect === 'flip') {
+                messageScroll.classList.add('dev-flip');
+                clearTimeout(runDevEffect.flipTimer);
+                runDevEffect.flipTimer = setTimeout(() => messageScroll.classList.remove('dev-flip'), 10000);
+                return;
+            }
+            if (reduced) return;
+            document.querySelectorAll('.dev-fall').forEach(layer => layer.remove());
+            const layer = el('div', 'dev-fall');
+            layer.setAttribute('aria-hidden', 'true');
+            const colors = ['#a78bfa', '#f472b6', '#facc15', '#34d399', '#60a5fa', '#fb923c'];
+            const count = data.effect === 'confetti' ? 140 : 60;
+            for (let index = 0; index < count; index += 1) {
+                const piece = el('span', data.effect === 'confetti' ? 'dev-confetti' : 'dev-emoji', data.effect === 'confetti' ? '' : data.emoji || '🎉');
+                piece.style.left = `${Math.random() * 100}%`;
+                piece.style.animationDelay = `${Math.random() * 1.2}s`;
+                piece.style.animationDuration = `${2.4 + Math.random() * 1.8}s`;
+                piece.style.setProperty('--spin', `${Math.round(Math.random() * 720 - 360)}deg`);
+                piece.style.setProperty('--drift', `${Math.round(Math.random() * 120 - 60)}px`);
+                if (data.effect === 'confetti') piece.style.background = colors[index % colors.length];
+                else piece.style.fontSize = `${18 + Math.random() * 18}px`;
+                layer.append(piece);
+            }
+            document.body.append(layer);
+            setTimeout(() => layer.remove(), 5000);
+        }
+
         function slashSuggestions() {
             const value = messageInput.value;
             const caret = messageInput.selectionStart;
             const match = /^\/([a-z0-9]*)$/i.exec(value.slice(0, caret));
             if (!match || value.includes('\n') || appState.activeDm) return null;
             const query = match[1].toLowerCase();
-            const items = slashCommands.filter(([name]) => name.startsWith(query));
+            const items = [...slashCommands, ...(appState.profile?.role === 'developer' ? devSlashCommands : [])]
+                .filter(([name]) => name.startsWith(query));
             return items.length ? items : null;
         }
 
@@ -13914,6 +14035,8 @@
             on('channels', () => refreshChannels().catch(() => {}));
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
+            on('devEffect', data => runDevEffect(data));
+            on('presence', () => { appState.usersEtag = null; setTimeout(refreshUsers, 2500); });
             on('kudos', item => showKudosAlerts([item]));
             on('customRoles', () => loadPlus());
             on('fun', data => {

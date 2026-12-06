@@ -398,3 +398,48 @@ test('giveaway announcements carry a join button id', async t => {
     assert.match(announcement.content, /Join giveaway/);
     assert.equal((await alice.post(`/api/fun/giveaways/${announcement.giveawayId}/enter`)).json.giveaway.entered, true);
 });
+
+test('developer fun commands: sudo, effects, rain and spotlight', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    const mod = await join(baseUrl, 'Modder');
+    state.accounts.get('devon').role = 'developer';
+    state.accounts.get('modder').role = 'moderator';
+    // Only developers.
+    assert.equal((await alice.post('/api/fun/dev/sudo', { channel: 'general', username: 'Bobby', content: 'hi' })).status, 403);
+    assert.equal((await mod.post('/api/fun/dev/effect', { effect: 'confetti' })).status, 403);
+    // Sudo posts as the member; only they and staff see who really sent it.
+    const sent = await dev.post('/api/fun/dev/sudo', { channel: 'general', username: '@alice', content: 'I love pineapple pizza' });
+    assert.equal(sent.status, 201);
+    const find = async api => (await api.get('/api/messages?channel=general')).json.messages.find(item => item.id === sent.json.id);
+    const asBob = await find(bob);
+    assert.equal(asBob.author, 'Alice');
+    assert.equal(asBob.content, 'I love pineapple pizza');
+    assert.equal(asBob.forcedBy, undefined);
+    assert.equal((await find(alice)).forcedBy, 'Devon');
+    assert.equal((await find(mod)).forcedBy, 'Devon');
+    assert.equal((await dev.post('/api/fun/dev/sudo', { channel: 'staff', username: 'alice', content: 'x' })).status, 400, 'not where they can’t post');
+    assert.equal((await dev.post('/api/fun/dev/sudo', { channel: 'general', username: 'nobody', content: 'x' })).status, 404);
+    assert.ok(state.extras.audit.items.some(item => item.action === 'dev.sudo' && item.target === 'Alice'));
+    // Effects.
+    assert.equal((await dev.post('/api/fun/dev/effect', { effect: 'confetti' })).status, 200);
+    assert.equal((await dev.post('/api/fun/dev/effect', { effect: 'shake' })).status, 429, 'cooldown');
+    assert.equal((await dev.post('/api/fun/dev/effect', { effect: 'nuke' })).status, 400);
+    // Rain splits XP between people online.
+    await alice.get('/api/users');
+    await bob.get('/api/users');
+    const rain = await dev.post('/api/fun/dev/rain', { channel: 'general', amount: 300 });
+    assert.equal(rain.status, 200);
+    assert.ok(rain.json.names.length >= 2);
+    assert.ok(!rain.json.names.includes('Devon'));
+    assert.equal(rain.json.each, Math.floor(300 / rain.json.names.length));
+    assert.equal((await dev.post('/api/fun/dev/rain', { channel: 'general', amount: 5 })).status, 400);
+    // Spotlight shows in the member directory and can be switched off.
+    assert.equal((await dev.post('/api/fun/dev/spotlight', { username: 'bobby', minutes: 5 })).status, 200);
+    const spotlit = async () => (await alice.get('/api/users')).json.users.find(user => user.username === 'Bobby').spotlight;
+    assert.equal(await spotlit(), true);
+    assert.equal((await dev.post('/api/fun/dev/spotlight', { username: 'bobby', minutes: 0 })).status, 200);
+    assert.equal(await spotlit(), false);
+});

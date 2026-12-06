@@ -1941,7 +1941,15 @@ function sendJson(response, statusCode, payload, headers = {}) {
     // and swaps stored chat images for links so they aren't re-sent with every poll.
     const privacy = features.messagePrivacyReplacer(response.orbitViewer);
     const state = response.orbitState;
+    const viewerName = String(response.orbitViewer || '').toLowerCase();
+    let viewerIsStaff = null;
     const replacer = state ? function replacer(key, value) {
+        // A /sudo message shows who really sent it only to the member it's pinned on and to staff.
+        if (key === 'forcedBy') {
+            if (viewerIsStaff === null) viewerIsStaff = STAFF_ROLES.has(state.accounts.get(viewerName)?.role);
+            const pinnedOn = String(this?.author || '').toLowerCase();
+            return viewerIsStaff || (viewerName && pinnedOn === viewerName) ? value : undefined;
+        }
         if (key === 'image' && typeof value === 'string' && value.startsWith('data:')) {
             const url = messageImageUrl(state, this, value);
             if (url) return url;
@@ -2248,6 +2256,7 @@ async function createChatServer({
         ...plusDeps,
         liveSend: plus.liveSend,
         queueXpGift: plus.queueXpGift,
+        recordAudit: plus.recordAudit,
         hasUnlimitedXp: plus.hasUnlimitedXp,
         spendableXp: plus.spendableXp,
         shopItems: plus.SHOP_ITEMS,

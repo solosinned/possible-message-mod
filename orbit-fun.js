@@ -98,6 +98,7 @@ function funState(state) {
     if (!Array.isArray(fun.onlineSamples)) fun.onlineSamples = [];
     if (!Array.isArray(fun.staffApps)) fun.staffApps = [];
     if (typeof fun.staffAppsOpen !== 'boolean') fun.staffAppsOpen = true;
+    if (!plainObject(fun.spotlights)) fun.spotlights = {};
     return fun;
 }
 
@@ -205,12 +206,18 @@ function profileFields(state, account, now = Date.now()) {
     return {
         anthem: account.anthem ? { ...account.anthem, stream: deps(state)?.audiusStreamUrl(account.anthem.id) || null } : null,
         guestbookCount: account.guestbook.length,
-        birthdayToday: Boolean(deps(state)?.birthdayMatches(account.birthday, now))
+        birthdayToday: Boolean(deps(state)?.birthdayMatches(account.birthday, now)),
+        spotlight: spotlighted(state, account, now)
     };
 }
 
 function directoryFields(state, account, now = Date.now()) {
-    return { birthdayToday: Boolean(deps(state)?.birthdayMatches(account.birthday, now)) };
+    return { birthdayToday: Boolean(deps(state)?.birthdayMatches(account.birthday, now)), spotlight: spotlighted(state, account, now) };
+}
+
+function spotlighted(state, account, now = Date.now()) {
+    const until = state.extras?.plus?.fun?.spotlights?.[userId(account)];
+    return Number.isFinite(until) && until > now;
 }
 
 // Time-based work, run by the scheduler every ~20 seconds.
@@ -358,6 +365,7 @@ async function handle(ctx) {
         [/^\/api\/fun\/mystery-box$/, mysteryBoxRoute],
         [/^\/api\/fun\/tip$/, tipRoute],
         [/^\/api\/fun\/gift-online$/, giftOnlineRoute],
+        [/^\/api\/fun\/dev\/(sudo|effect|rain|spotlight)$/, devCommandRoute],
         [/^\/api\/fun\/update-log(?:\/(seen))?$/, updateLogRoute],
         [/^\/api\/fun\/guestbook\/([^/]{1,64})(?:\/([a-f0-9]{12}))?$/, guestbookRoute],
         [/^\/api\/fun\/anthem$/, anthemRoute],
@@ -690,6 +698,126 @@ async function giftOnlineRoute(ctx) {
     }
     for (const [id, gift] of gifts) d.liveSend(state, [id], 'xpGift', gift);
     d.sendJson(ctx.response, 200, { ok: true, gifted: ids.length });
+    return true;
+}
+
+// ---- Developer fun commands ---------------------------------------------------------
+// /sudo, /confetti, /emojirain, /shake, /flip, /rain and /spotlight. Developers only.
+
+const DEV_EFFECTS = new Set(['confetti', 'emojirain', 'shake', 'flip']);
+const DEV_EFFECT_COOLDOWN_MS = 3000;
+const MAX_RAIN_XP = 50000;
+const RAIN_PEOPLE = 10;
+const SPOTLIGHT_MAX_MINUTES = 60;
+
+function findMember(state, name) {
+    const key = String(name || '').trim().replace(/^@/, '').toLowerCase();
+    return key ? state.accounts.get(key) || null : null;
+}
+
+function devChannel(ctx, channelId) {
+    const { state, account, deps: d } = ctx;
+    const channel = typeof channelId === 'string' ? d.getChannel(state, channelId) : null;
+    if (!channel || !d.canAccessChannel(state, channelId, userId(account))) throw httpError(404, 'Channel not found.');
+    if (channel.forum || channelId === 'vortex-global') throw httpError(400, 'That doesn’t work in this channel.');
+    return channel;
+}
+
+async function devCommandRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    requireDeveloper(ctx);
+    const body = await d.readJson(request);
+    const action = match[1];
+    const fun = funState(state);
+
+    if (action === 'sudo') {
+        const channel = devChannel(ctx, body.channel);
+        const target = findMember(state, body.username);
+        if (!target) throw httpError(404, 'No member has that username.');
+        if (!d.canAccessChannel(state, channel.id, userId(target))) throw httpError(400, `${target.username} can’t see this channel.`);
+        const content = typeof body.content === 'string' ? body.content.trim() : '';
+        if (!content || content.length > 1000) throw httpError(400, 'Write a message of up to 1000 characters.');
+        // The member it's pinned on, and staff, can see who really sent it.
+        const message = await d.postChannelMessage(state, channel.id, target.username, content, 'user', { forcedBy: account.username });
+        d.recordAudit(state, { actor: account.username, action: 'dev.sudo', target: target.username, details: `#${channel.name}: ${content}` });
+        d.sendJson(ctx.response, 201, { ok: true, id: message.id });
+        return true;
+    }
+
+    if (action === 'effect') {
+        const effect = String(body.effect || '');
+        if (!DEV_EFFECTS.has(effect)) throw httpError(400, 'Unknown effect.');
+        const now = Date.now();
+        if (now - (fun.lastDevEffectAt || 0) < DEV_EFFECT_COOLDOWN_MS) throw httpError(429, 'Give the last effect a few seconds.');
+        fun.lastDevEffectAt = now;
+        let emoji = '🎉';
+        if (effect === 'emojirain') {
+            emoji = cleanLine(body.emoji || '🎉', 16) || '🎉';
+            if (/[<>]/.test(emoji)) throw httpError(400, 'Pick an emoji.');
+        }
+        d.liveSend(state, null, 'devEffect', { effect, emoji, by: account.username });
+        d.sendJson(ctx.response, 200, { ok: true });
+        return true;
+    }
+
+    if (action === 'rain') {
+        const channel = devChannel(ctx, body.channel);
+        const amount = Number(body.amount);
+        if (!Number.isInteger(amount) || amount < 10 || amount > MAX_RAIN_XP) throw httpError(400, `Make it rain 10 to ${MAX_RAIN_XP.toLocaleString()} XP.`);
+        const pool = [...d.onlineUserIds(state)].filter(id => {
+            const member = state.accounts.get(id);
+            return id !== userId(account) && member && !member.banned && (member.xpGifts?.length || 0) < 50
+                && d.canAccessChannel(state, channel.id, id);
+        });
+        for (let index = pool.length - 1; index > 0; index -= 1) {
+            const swap = Math.floor(Math.random() * (index + 1));
+            [pool[index], pool[swap]] = [pool[swap], pool[index]];
+        }
+        const lucky = pool.slice(0, RAIN_PEOPLE);
+        if (!lucky.length) throw httpError(400, 'Nobody else is online to catch it.');
+        const each = Math.max(1, Math.floor(amount / lucky.length));
+        const gifts = lucky.map(id => [id, d.queueXpGift(state, state.accounts.get(id), { amount: each, from: account.username, note: '💸 Caught some XP in the rain!' })]);
+        try {
+            await d.saveAccountsNow(lucky);
+        } catch (error) {
+            for (const [id, gift] of gifts) {
+                const member = state.accounts.get(id);
+                member.xpGifts = member.xpGifts.filter(item => item.id !== gift.id);
+            }
+            throw error;
+        }
+        for (const [id, gift] of gifts) d.liveSend(state, [id], 'xpGift', gift);
+        const names = lucky.map(id => state.accounts.get(id).username);
+        d.postChannelMessage(state, channel.id, 'System', `💸 **${account.username}** made it rain! ${names.join(', ')} caught ${each.toLocaleString()} XP each.`, 'system').catch(() => {});
+        d.liveSend(state, null, 'devEffect', { effect: 'emojirain', emoji: '💸', by: account.username });
+        d.recordAudit(state, { actor: account.username, action: 'dev.rain', details: `${each} XP to ${names.join(', ')}` });
+        d.sendJson(ctx.response, 200, { ok: true, each, names });
+        return true;
+    }
+
+    // spotlight
+    const target = findMember(state, body.username);
+    if (!target) throw httpError(404, 'No member has that username.');
+    const minutes = body.minutes === undefined ? 10 : Number(body.minutes);
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > SPOTLIGHT_MAX_MINUTES) throw httpError(400, `Spotlight for 0 to ${SPOTLIGHT_MAX_MINUTES} minutes.`);
+    const before = { ...fun.spotlights };
+    const now = Date.now();
+    for (const [id, until] of Object.entries(fun.spotlights)) if (!(until > now)) delete fun.spotlights[id];
+    if (minutes === 0) delete fun.spotlights[userId(target)];
+    else fun.spotlights[userId(target)] = now + minutes * 60000;
+    try {
+        await d.saveExtras(state);
+    } catch (error) {
+        fun.spotlights = before;
+        throw error;
+    }
+    if (minutes && typeof body.channel === 'string' && d.canAccessChannel(state, body.channel, userId(account))) {
+        d.postChannelMessage(state, body.channel, 'System', `🌟 **${target.username}** is in the spotlight!`, 'system').catch(() => {});
+    }
+    state.usersCache = null;
+    d.liveSend(state, null, 'presence', {});
+    d.sendJson(ctx.response, 200, { ok: true, username: target.username, until: minutes ? new Date(fun.spotlights[userId(target)]).toISOString() : null });
     return true;
 }
 
