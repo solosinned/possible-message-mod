@@ -494,3 +494,31 @@ test('developer soundboard: upload, play for everyone anonymously, delete', asyn
     assert.equal((await dev.get('/api/fun/sounds')).json.sounds.length, 0);
     assert.equal((await fetch(`${baseUrl}/sounds/${sound.id}`, { headers: { Cookie: alice.cookie } })).status, 404);
 });
+
+test('saying hi or bye plays a greeting sound for everyone, with cooldowns', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    age(state, 'alice');
+    age(state, 'bobby');
+    const sent = [];
+    const original = state.funDeps.liveSend;
+    state.funDeps.liveSend = (current, ids, event, data) => { if (event === 'sfx') sent.push({ ids, data }); return original(current, ids, event, data); };
+    assert.equal((await say(alice, 'general', 'hellooo everyone')).status, 201);
+    assert.deepEqual(sent.at(-1), { ids: null, data: { url: '/sound-assets/hi.mp3' } });
+    assert.equal((await say(bob, 'general', 'this is it, chill')).status, 201);
+    assert.equal(sent.length, 1, 'ordinary words don’t trigger it');
+    // A few seconds between greetings, and 30s per person.
+    assert.equal((await say(bob, 'general', 'bye')).status, 201);
+    assert.equal(sent.length, 1, 'global cooldown');
+    state.extras.plus.fun.greetingTimes.last = 0;
+    assert.equal((await say(alice, 'general', 'ok bye')).status, 201);
+    assert.equal(sent.length, 1, 'per-person cooldown');
+    assert.equal((await say(bob, 'general', 'goodbye all')).status, 201);
+    assert.deepEqual(sent.at(-1).data, { url: '/sound-assets/bye.mp3' });
+    // The sound files are served.
+    const hi = await fetch(`${baseUrl}/sound-assets/hi.mp3`);
+    assert.equal(hi.status, 200);
+    assert.equal(hi.headers.get('content-type'), 'audio/mpeg');
+    assert.equal((await fetch(`${baseUrl}/sound-assets/bye.mp3`)).status, 200);
+});
