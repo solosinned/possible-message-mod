@@ -149,28 +149,22 @@ function giftXp(state, account, amount, from, note) {
 }
 
 // Saying hi or bye in chat plays a greeting sound for everyone who can see the channel.
+// Checked in this order; the first match picks the sound. Whole words only.
 const GREETING_PATTERNS = [
     ['bye', /(?:^|[^a-z])(?:good ?)?by+e+(?: ?by+e+)*(?![a-z])/i],
-    ['hi', /(?:^|[^a-z])(?:hi+|hel+o+|hii+ya)(?![a-z])/i]
+    ['hi', /(?:^|[^a-z])(?:hi+|hel+o+|hii+ya)(?![a-z])/i],
+    ['evil', /(?:^|[^a-z])(?:evil|m[uw]+a+h+a+(?:h+a+)*|😈)(?![a-z])/i],
+    ['scared', /(?:^|[^a-z])(?:a+h{2,}|a{3,}h*|scared|scary|😱|😨)(?![a-z])/i],
+    ['cry', /(?:^|[^a-z])(?:cry(?:ing)?|cri+|sob+|wa{2,}h+|😭|😢)(?![a-z])/i],
+    ['woah', /(?:^|[^a-z])(?:wo+a+h*|who+a+|wo+w+|😮|🤯)(?![a-z])/i],
+    ['grr', /(?:^|[^a-z])(?:gr{2,}|😠|😡)(?![a-z])/i]
 ];
-const GREETING_COOLDOWN_MS = 4000;
-const GREETING_PERSON_COOLDOWN_MS = 30000;
 
-function greetingSound(state, account, message, channel, now = Date.now()) {
+function greetingSound(state, account, message, channel) {
     if (!message || message.kind !== 'user' || typeof message.content !== 'string' || !channel) return null;
     const text = message.content.slice(0, 200);
     const match = GREETING_PATTERNS.find(([, pattern]) => pattern.test(text));
     if (!match) return null;
-    const fun = funState(state);
-    fun.greetingTimes ||= {};
-    const people = (state.greetingPeople ||= new Map());
-    const id = userId(account);
-    // One greeting every few seconds, and each person only every 30s, so it can't be spammed.
-    if (now - (fun.greetingTimes.last || 0) < GREETING_COOLDOWN_MS) return null;
-    if (now - (people.get(id) || 0) < GREETING_PERSON_COOLDOWN_MS) return null;
-    fun.greetingTimes.last = now;
-    people.set(id, now);
-    if (people.size > 2000) people.clear();
     const sound = match[0];
     deps(state).liveSend(state, deps(state).channelAudience?.(state, channel.id) || null, 'sfx', { url: `/sound-assets/${sound}.mp3` });
     return sound;
