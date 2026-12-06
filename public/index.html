@@ -1139,6 +1139,8 @@
            ========================================================== */
         .members { min-width: 0; overflow-y: auto; padding: 16px 8px; border-left: 1px solid var(--line); background: var(--side); }
         .members h2 { font-variant-numeric: tabular-nums; }
+        .member-role-heading { margin-top: 14px; padding-top: 0; font-variant-numeric: tabular-nums; }
+        .member-list > .member-role-heading:first-child { margin-top: 2px; }
         .member-filters { display: grid; gap: 6px; margin: 8px 0 16px; padding: 0 4px; }
         .member-filters input, .member-filters select { min-height: 30px; padding: 4px 8px; font-size: var(--t-sm); }
         .members .member-section-title { margin-top: 20px; }
@@ -4856,6 +4858,10 @@
             trialmod: 'Trial Mod',
             member: 'Member'
         };
+        const memberRolePlurals = {
+            developer: 'Developers', owner: 'Owner', coowner: 'Co-Owners', manager: 'Managers', admin: 'Admins',
+            headmod: 'Head Mods', seniormod: 'Senior Mods', moderator: 'Moderators', trialmod: 'Trial Mods', member: 'Members'
+        };
         // Mirrors the server's rank rules (bot.js); the server has the final say.
         const OWNER_TOOL_ROLES = ['developer', 'owner', 'coowner'];
         const STAFF_PANEL_ROLES = ['manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod'];
@@ -5077,16 +5083,35 @@
                     : `online-dot${status === 'online' ? '' : ` ${status}`}`;
             };
 
-            const updateList = (element, users, offline) => {
+            const updateList = (element, users, offline, grouped = false) => {
                 const existingRows = new Map([...element.querySelectorAll('.member')]
                     .map(row => [row.dataset.memberKey, row]));
-                const rows = users.map((user, index) => {
+                // Online members are split into one section per rank, each with a heading.
+                const existingHeaders = new Map([...element.querySelectorAll('.member-role-heading')]
+                    .map(heading => [heading.dataset.role, heading]));
+                const counts = new Map();
+                if (grouped) for (const user of users) {
+                    const role = normalizedMemberRole(user);
+                    counts.set(role, (counts.get(role) || 0) + 1);
+                }
+                const rows = [];
+                let lastRole = null;
+                users.forEach((user, index) => {
                     const username = String(user.username || user.name || 'Unknown');
                     const key = username.toLowerCase();
+                    const role = normalizedMemberRole(user);
+                    if (grouped && role !== lastRole) {
+                        lastRole = role;
+                        const heading = existingHeaders.get(role) || document.createElement('h3');
+                        heading.className = `member-section-title member-role-heading rank-${role}`;
+                        heading.dataset.role = role;
+                        heading.textContent = `${memberRolePlurals[role] || memberRoleLabels[role]} — ${counts.get(role)}`;
+                        rows.push(heading);
+                    }
                     const row = existingRows.get(key) || renderMember(user, offline, index);
                     updateMember(row, user, offline);
                     existingRows.delete(key);
-                    return row;
+                    rows.push(row);
                 });
                 let empty = element.querySelector('.member-empty');
                 if (!rows.length && (search || rankFilter !== 'all')) {
@@ -5110,7 +5135,7 @@
                 }
             };
 
-            updateList(document.getElementById('member-list'), onlineUsers, false);
+            updateList(document.getElementById('member-list'), onlineUsers, false, true);
             updateList(document.getElementById('offline-list'), offlineUsers, true);
         }
 
