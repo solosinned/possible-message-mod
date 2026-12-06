@@ -449,6 +449,30 @@
         .apps-mark { color: var(--fg-2); }
         .apps-mark [data-icon]::before { width: 20px; height: 20px; }
         .apps-mark[hidden], #staff-apps-open-mobile[hidden], #soundboard-open-mobile[hidden] { display: none !important; }
+        .troll-mark-emoji { font-size: 20px; line-height: 1; }
+        .troll-tabs { margin: 12px 20px 0; align-self: flex-start; }
+        .troll-form { display: grid; gap: 10px; }
+        .troll-form label { display: grid; gap: 4px; color: var(--fg-2); font-size: var(--t-sm); font-weight: 600; }
+        .troll-form input { min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--sunken); color: var(--fg); font: inherit; font-weight: 400; }
+        .troll-form input:focus { border-color: var(--accent-line); outline: none; }
+        .troll-form-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 10px; }
+        .troll-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .troll-actions button { height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r-sm, 8px); background: transparent; color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
+        .troll-actions button.primary { border-color: transparent; background: var(--accent, #8b7cf6); color: #fff; }
+        .troll-actions button:disabled { opacity: .6; cursor: default; }
+        .troll-people { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+        .troll-people li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); }
+        .troll-people li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+        .troll-people li button { height: 30px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm, 8px); background: transparent; color: var(--fg-2); font: inherit; cursor: pointer; }
+        .troll-people li button:hover { color: var(--danger, #f87171); border-color: currentColor; }
+        .troll-tabs ~ .plus-body[hidden] { display: none; }
+        dialog.jumpscare { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; place-items: center; background: #000; color: #fff; overflow: hidden; }
+        dialog.jumpscare[open] { display: grid; animation: jumpscare-shake .09s linear infinite; }
+        dialog.jumpscare::backdrop { background: #000; }
+        .jumpscare-sprite { width: min(100vw, 133.33vh); aspect-ratio: 4 / 3; background: url('/sound-assets/jumpscare.webp') 0 0 / 1400% 100% no-repeat; image-rendering: auto; }
+        .jumpscare.is-playing .jumpscare-sprite { animation: jumpscare-frames .7s steps(13, jump-none) forwards; }
+        @keyframes jumpscare-frames { from { background-position: 0 0; } to { background-position: 100% 0; } }
+        @keyframes jumpscare-shake { 0% { transform: translate(0, 0); } 25% { transform: translate(-6px, 4px); } 50% { transform: translate(5px, -5px); } 75% { transform: translate(-4px, -3px); } 100% { transform: translate(0, 0); } }
         .soundboard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
         .sound-pad { position: relative; display: grid; gap: 4px; place-items: center; min-height: 84px; padding: 12px 8px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--fg); font: inherit; cursor: pointer; transition: transform .1s ease, border-color .1s ease, background .1s ease; }
         .sound-pad:hover { border-color: var(--accent-line); background: var(--accent-soft); }
@@ -636,6 +660,10 @@
         .channel-unread { margin-left: auto; min-width: 18px; padding: 1px 6px; border-radius: 999px; color: var(--fg); background: var(--line-strong); font-size: var(--t-xs); font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
         .channel-unread.mention { color: #fff; background: #d6455d; }
         .channel-management { display: grid; gap: 1px; margin: 6px 0 0; }
+        .staff-section { margin-bottom: 8px; }
+        .staff-section[hidden] { display: none; }
+        .staff-section .staff-tools { margin: 2px 0 0; }
+        .staff-section .staff-tools button[hidden] { display: none; }
         .channel-management button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border: 0; border-radius: var(--r-sm); color: var(--fg-3); background: transparent; text-align: left; font-size: var(--t-md); }
         .channel-management button::before { width: 14px; height: 14px; margin: 0 1px; }
         .channel-management button:hover { color: var(--fg); background: var(--hover); }
@@ -661,6 +689,16 @@
         .staff-guide-ranks button:hover { color: var(--fg); background: var(--hover); }
         .staff-guide-ranks button[aria-selected="true"] { color: var(--fg); border-color: var(--line-strong); background: var(--raised); }
         .staff-guide-ranks .member-role { display: inline-grid; }
+        .staff-guide-tools-tab { margin-bottom: 6px; border-color: var(--line) !important; }
+        .staff-guide-tools-tab::before { width: 14px; height: 14px; }
+        .staff-guide-tools { display: grid; gap: 8px; }
+        .staff-tool { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); }
+        .staff-tool.is-locked { opacity: .55; }
+        .staff-tool h5 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: var(--fg); font-size: var(--t-base); }
+        .staff-tool-rank { margin-left: auto; padding: 1px 8px; border-radius: 999px; background: var(--hover); color: var(--fg-2); font-size: var(--t-xs); font-weight: 600; }
+        .staff-tool p { margin: 0 0 4px; color: var(--fg-2); font-size: var(--t-sm); line-height: 1.45; }
+        .staff-tool-where strong { color: var(--fg); }
+        .staff-tool ul { margin: 4px 0 0; padding-left: 18px; color: var(--fg-2); font-size: var(--t-sm); line-height: 1.45; }
         .staff-guide-ranks .staff-guide-you { margin-left: auto; color: var(--accent); font-size: var(--t-xs); font-weight: 600; }
         .staff-guide-body { display: grid; align-content: start; gap: 14px; min-width: 0; color: var(--fg-2); font-size: var(--t-sm); line-height: 1.55; }
         .staff-guide-body h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--fg); font-size: var(--t-lg); }
@@ -2257,7 +2295,7 @@
             <button class="server-mark music-mark" id="music-open" type="button" aria-label="Music" title="Music" aria-pressed="false"><span data-icon="music" aria-hidden="true"></span><span class="music-mark-eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
             <button class="server-mark voice-mark" id="voice-rail" type="button" aria-label="Voice channels" title="Voice channels" aria-pressed="false"><span data-icon="headphones" aria-hidden="true"></span><span class="voice-mark-count" id="voice-rail-count" hidden></span></button>
             <button class="server-mark apps-mark" id="staff-apps-open" type="button" aria-label="Staff applications" title="Staff applications" hidden><span data-icon="shield" aria-hidden="true"></span><span class="apps-mark-count" id="staff-apps-count" hidden></span></button>
-            <button class="server-mark apps-mark" id="soundboard-open" type="button" aria-label="Soundboard" title="Soundboard" hidden><span data-icon="volume" aria-hidden="true"></span></button>
+            <button class="server-mark apps-mark troll-mark" id="soundboard-open" type="button" aria-label="Troll menu" title="Troll menu" hidden><span class="troll-mark-emoji" aria-hidden="true">🎉</span></button>
         </nav>
         <aside class="channels">
             <div class="workspace-name"><span>Orbit community</span><span aria-hidden="true" data-icon="chevron"></span></div>
@@ -2269,6 +2307,16 @@
                 <div id="channel-list"></div>
                 <div class="group-title"><span>Voice channels</span></div>
                 <div class="voice-channel-list" id="voice-channel-list"></div>
+                <section class="staff-section" id="staff-section" aria-labelledby="staff-section-heading" hidden>
+                    <h2 class="group-title" id="staff-section-heading"><span>Staff</span></h2>
+                    <div id="staff-channel-list"></div>
+                    <div class="voice-channel-list" id="staff-voice-list"></div>
+                    <div class="channel-management staff-tools">
+                        <button id="staff-actions-open" type="button" data-icon="shield" hidden>Staff actions</button>
+                        <button id="staff-guide-open" type="button" data-icon="compass" hidden>Staff guide</button>
+                        <button id="staff-community-open" type="button" data-icon="sliders" hidden>Community</button>
+                    </div>
+                </section>
                 <div class="channel-management">
                     <button id="channel-create-open" type="button" data-icon="plus">Create private channel</button>
                     <button id="channel-join-open" type="button" data-icon="link">Join with invite</button>
@@ -2276,8 +2324,6 @@
                     <button id="leaderboard-open" type="button" data-icon="trophy">Leaderboard</button>
                     <button id="events-open" type="button" data-icon="zap">Events</button>
                 </div>
-                <button class="staff-actions-open" id="staff-actions-open" type="button" data-icon="shield" hidden>Staff actions</button>
-                <button class="staff-actions-open staff-guide-open" id="staff-guide-open" type="button" data-icon="compass" hidden>Staff guide</button>
                 <section class="you-section" aria-labelledby="you-heading">
                     <h2 class="group-title" id="you-heading"><span>You</span></h2>
                     <div class="channel-management">
@@ -2289,7 +2335,7 @@
                         <button class="music-open-mobile" id="music-open-mobile" type="button" data-icon="music">Music</button>
                         <button class="music-open-mobile" id="voice-open-mobile" type="button" data-icon="headphones">Voice channels</button>
                         <button class="music-open-mobile" id="staff-apps-open-mobile" type="button" data-icon="shield" hidden>Staff applications</button>
-                        <button class="music-open-mobile" id="soundboard-open-mobile" type="button" data-icon="volume" hidden>Soundboard</button>
+                        <button class="music-open-mobile troll-open-mobile" id="soundboard-open-mobile" type="button" hidden><span aria-hidden="true">🎉</span> Troll menu</button>
                         <button id="install-app" type="button" data-icon="phone" hidden>Install Orbit</button>
                     </div>
                 </section>
@@ -2831,7 +2877,7 @@
     <dialog class="feature-dialog staff-guide-dialog" id="staff-guide-dialog" aria-labelledby="staff-guide-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
-                <div><h2 id="staff-guide-title">Staff guide</h2><p>What every rank can do and what's expected of it.</p></div>
+                <div><h2 id="staff-guide-title">Staff guide</h2><p>What every rank can do, where each tool is, and how to use it.</p></div>
                 <button class="feature-dialog-close" type="button" data-close-dialog="staff-guide-dialog">Close</button>
             </header>
             <div class="staff-guide">
@@ -2913,6 +2959,8 @@
             <p class="moderation-target" id="moderation-target"></p>
             <label for="moderation-duration" id="moderation-duration-field">Duration
                 <select id="moderation-duration" required>
+                    <option value="1">1 minute</option>
+                    <option value="5">5 minutes</option>
                     <option value="10">10 minutes</option>
                     <option value="60">1 hour</option>
                     <option value="1440">1 day</option>
@@ -3223,12 +3271,20 @@
     <dialog class="feature-dialog" id="soundboard-dialog" aria-labelledby="soundboard-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
-                <div><h2 id="soundboard-title">Soundboard</h2><p>Plays for everyone online. Nobody sees who played it.</p></div>
+                <div><h2 id="soundboard-title">🎉 Troll menu</h2><p id="troll-subtitle">Prank people. Nobody sees who played a sound.</p></div>
                 <button class="feature-dialog-close" data-close-dialog="soundboard-dialog" type="button">Close</button>
             </header>
-            <div class="plus-body" id="soundboard-body"></div>
+            <div class="segmented troll-tabs" role="tablist" aria-label="Troll menu">
+                <button type="button" role="tab" data-troll-tab="gift" aria-selected="true">Troll gift</button>
+                <button type="button" role="tab" data-troll-tab="sounds" aria-selected="false">Soundboard</button>
+                <button type="button" role="tab" data-troll-tab="access" aria-selected="false" hidden>Who can use this</button>
+            </div>
+            <div class="plus-body" id="troll-gift-body" role="tabpanel"></div>
+            <div class="plus-body" id="soundboard-body" role="tabpanel" hidden></div>
+            <div class="plus-body" id="troll-access-body" role="tabpanel" hidden></div>
         </div>
     </dialog>
+    <dialog class="jumpscare" id="jumpscare" aria-label="Jumpscare"><div class="jumpscare-sprite"></div></dialog>
     <dialog class="feature-dialog update-log-dialog" id="update-log-dialog" aria-labelledby="update-log-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
@@ -3574,14 +3630,15 @@
             refreshMessageAvatars();
             refreshMessageRoles();
             const staffButton = document.getElementById('staff-actions-open');
-            staffButton.hidden = profile.role === 'developer' || !isStaffRole(profile.role);
+            staffButton.hidden = !isStaffRole(profile.role);
+            document.getElementById('staff-section').hidden = !isStaffRole(profile.role);
+            document.getElementById('staff-community-open').hidden = !OWNER_TOOL_ROLES.includes(profile.role);
             staffButton.textContent = profile.role === 'developer' ? 'Developer tools'
                 : OWNER_TOOL_ROLES.includes(profile.role) ? 'Owner tools' : 'Staff actions';
             document.getElementById('staff-guide-open').hidden = !isStaffRole(profile.role);
             document.getElementById('staff-apps-open').hidden = false;
             document.getElementById('staff-apps-open-mobile').hidden = false;
-            document.getElementById('soundboard-open').hidden = profile.role !== 'developer';
-            document.getElementById('soundboard-open-mobile').hidden = profile.role !== 'developer';
+            updateTrollButton();
             if (staffAppsState.role !== profile.role) {
                 staffAppsState.role = profile.role;
                 loadStaffApps();
@@ -3595,7 +3652,9 @@
 
         function renderChannelList() {
             const list = document.getElementById('channel-list');
+            const staffList = document.getElementById('staff-channel-list');
             list.replaceChildren();
+            staffList.replaceChildren();
             const ordered = [...appState.channels.filter(channel => !channel.devView), ...appState.channels.filter(channel => channel.devView)];
             let devHeading = false;
             for (const channel of ordered) {
@@ -3633,7 +3692,8 @@
                     badge.setAttribute('aria-label', `${unread.count} unread messages${unread.mentions ? `, ${unread.mentions} mentions` : ''}`);
                     link.append(badge);
                 }
-                list.append(link);
+                // Staff channels live in the Staff section.
+                (channel.staffOnly ? staffList : list).append(link);
             }
             renderGroupList();
             updateDocumentTitle();
@@ -4610,13 +4670,15 @@
         function renderVoiceSidebar() {
             const list = document.getElementById('voice-channel-list');
             const nodes = [];
+            const staffNodes = [];
             for (const room of voiceUi.rooms) {
+                const target = room.staffOnly ? staffNodes : nodes;
                 const link = el('button', `voice-channel-link${voiceUi.open && voiceUi.viewing === room.id ? ' active' : ''}`);
                 link.type = 'button';
                 link.dataset.icon = 'volume-2';
                 link.dataset.voiceRoom = room.id;
                 link.append(el('span', '', room.name));
-                nodes.push(link);
+                target.push(link);
                 if (room.members.length) {
                     const users = el('ul', 'voice-channel-users');
                     for (const member of room.members) {
@@ -4629,10 +4691,11 @@
                         else if (member.muted) item.append(voiceFlagIcon('mic-off', 'Muted'));
                         users.append(item);
                     }
-                    nodes.push(users);
+                    target.push(users);
                 }
             }
             list.replaceChildren(...nodes);
+            document.getElementById('staff-voice-list').replaceChildren(...staffNodes);
             const inCall = Boolean(appState.voice.channel);
             const total = voiceUi.rooms.reduce((sum, room) => sum + room.members.length, 0);
             const count = document.getElementById('voice-rail-count');
@@ -6217,14 +6280,16 @@
             }
         }
 
-        document.getElementById('channel-list').addEventListener('click', event => {
-            const link = event.target.closest('[data-channel]');
-            if (!link) return;
-            if (voiceUi.open) setVoiceStage(false);
-            appState.channel = link.dataset.channel;
-            setChannelDrawer(false);
-            loadChannel();
-        });
+        for (const id of ['channel-list', 'staff-channel-list']) {
+            document.getElementById(id).addEventListener('click', event => {
+                const link = event.target.closest('[data-channel]');
+                if (!link) return;
+                if (voiceUi.open) setVoiceStage(false);
+                appState.channel = link.dataset.channel;
+                setChannelDrawer(false);
+                loadChannel();
+            });
+        }
         function setChannelDrawer(open) {
             document.querySelector('.channels').classList.toggle('mobile-open', open);
             document.getElementById('channels-open').setAttribute('aria-expanded', String(open));
@@ -7259,6 +7324,8 @@
             const action = document.getElementById('reward-alert-action');
             action.disabled = false;
             action.textContent = gift ? 'Claim' : warning ? 'I understand' : 'Close';
+            // Any gift might be a troll gift, so the jumpscare is loaded before Claim is pressed.
+            if (gift) preloadJumpscare();
             if (!dialog.open) dialog.showModal();
             action.focus();
         }
@@ -7284,6 +7351,11 @@
             action.textContent = 'Claiming…';
             try {
                 const result = await request(`/api/me/gifts/${encodeURIComponent(item.id)}/claim`, { method: 'POST', body: '{}' });
+                if (result.troll) {
+                    finishReward();
+                    playJumpscare();
+                    return;
+                }
                 showToast(`+${Number(result.gained || item.amount).toLocaleString()} XP claimed!${result.levelUp ? ` You reached level ${result.levelUp}!` : ''}`);
                 if (typeof result.balance === 'number') plusState.balance = result.balance;
                 finishReward();
@@ -8133,12 +8205,111 @@
             }
         };
 
+        // Every staff tool: what it does, where it is, how to use it, and the lowest rank
+        // that has it. Rank pages list the ones that rank can use.
+        const STAFF_TOOLS = [
+            { name: 'Staff section', min: 'trialmod', where: 'Left sidebar, under Voice channels: the Staff heading.',
+              what: 'Your home base: #staff-general for the whole team, #staff-private for Admins and up, the Staff VC voice room, and buttons for Staff actions, the Staff guide and (Owner tools) Community.',
+              how: ['Talk cases through in #staff-general before acting on anything unclear.', 'Hop in Staff VC to sort out bigger problems by voice. Only staff can see or join it.'] },
+            { name: 'Delete messages', min: 'trialmod', where: 'Hover a message (or long-press on a phone) and press the trash icon.',
+              what: 'Removes a message for everyone. You can delete messages from members and from staff ranked below you, never from your own rank or higher.',
+              how: ['Delete slurs, NSFW, personal info, scams and spam straight away.', 'For a normal rule break, delete and then warn so it goes on their record.'] },
+            { name: 'Warn', min: 'trialmod', where: 'Staff actions → find the member → Warn.',
+              what: 'Shows the member a pop-up they have to accept, and saves the reason to their record so other staff can see it.',
+              how: ['Write the rule they broke and what they did, e.g. “Spamming caps in #general”.', 'Check their warning count first. Repeat offenders should get a mute instead.'] },
+            { name: 'Mute', min: 'trialmod', where: 'Staff actions → find the member → Mute.',
+              what: 'They can still read, but can’t send messages until it ends. Pick 1 minute, 5 minutes, 10 minutes, 1 hour, 1 day or 7 days (Trial Mods up to 1 hour).',
+              how: ['1 or 5 minutes is a quick cool-down for someone heated or spamming.', '10 minutes to 1 hour for ignoring a warning. Longer for serious or repeat problems.', 'Moderators and up can unmute early from the same place.'] },
+            { name: 'Reports', min: 'trialmod', where: 'The flag button (Reports) in the top bar of a channel.',
+              what: 'Messages members reported. Each one shows the message, who reported it and why.',
+              how: ['Open the message, decide, act (delete, warn, mute) and mark the report reviewed.', 'If it’s above your rank, leave it and post in #staff-general.'] },
+            { name: 'Polls and events', min: 'trialmod', where: 'The poll button next to the message box; Events in the left sidebar.',
+              what: 'Start a poll in the current channel, or see and join community events.',
+              how: ['Keep polls short and on-topic for the channel you post them in.'] },
+            { name: 'Time out', min: 'seniormod', where: 'Staff actions → find the member → Time out.',
+              what: 'Blocks them from chatting anywhere until it ends. Stronger than a mute, for serious or repeat problems.',
+              how: ['Use it when a mute didn’t work, or for harassment, raids or threats while you get a higher rank.'] },
+            { name: 'Pin messages', min: 'seniormod', where: 'Hover a message and press the pin icon. The pin list is in the channel top bar.',
+              what: 'Keeps important messages at the top of a channel.',
+              how: ['Pin rules updates, event info and announcements. Unpin old ones.'] },
+            { name: 'Give custom roles', min: 'seniormod', where: 'Staff actions → open a member → Custom roles.',
+              what: 'Hands out the custom roles the Owner made. You can only give them to people ranked below you. Roles are cosmetic and give no staff powers.',
+              how: ['Give roles for events, contests or helpers, not as favours.'] },
+            { name: 'Ghost', min: 'headmod', where: 'Staff actions → find the member → Ghost.',
+              what: 'Their messages are hidden from everyone else until it ends, but they don’t know. For trolls who feed off attention.',
+              how: ['Use sparingly and always write the reason. Tell the team in #staff-private or #staff-general.'] },
+            { name: 'Ban and unban', min: 'admin', where: 'Staff actions → find the member → Ban.',
+              what: 'Locks the account out of Orbit. They can send an appeal, which Owner tools can review.',
+              how: ['Only for real danger: raids, threats, scams, ban evasion, or someone who keeps going after every other step.', 'Post the reason in #staff-private.'] },
+            { name: 'Change ranks', min: 'manager', where: 'Staff actions → the rank dropdown on a member’s row.',
+              what: 'Promote or demote anyone below you, up to Admin (Managers) or Manager (Co-Owners).',
+              how: ['Promote Trial Mods after about two weeks of good moderation.', 'Demote staff who abuse their tools, and say why in #staff-private.'] },
+            { name: 'Community settings', min: 'coowner', where: 'Staff section → Community (or Owner tools → Community tab).',
+              what: 'Maintenance mode, question of the day, birthday posts, interest roles, custom roles, forum tags, and emoji.',
+              how: ['Turn on maintenance mode before a big change so people know what’s happening.'] },
+            { name: 'Analytics, appeals, safety and audit log', min: 'coowner', where: 'Owner tools → the tabs along the top.',
+              what: 'Activity charts, ban appeals, automod and safety settings, and a log of every staff action.',
+              how: ['Check the audit log if a staff member might be misusing their tools.', 'Answer appeals fairly; unban if they’ve learned.'] }
+        ];
+
+        function staffRankAtLeast(role, minimum) {
+            const index = memberRoleOrder.indexOf(role);
+            return index !== -1 && index <= memberRoleOrder.indexOf(minimum);
+        }
+
+        function staffToolCard(tool) {
+            const card = document.createElement('article');
+            card.className = 'staff-tool';
+            const title = document.createElement('h5');
+            title.textContent = tool.name;
+            const rank = document.createElement('span');
+            rank.className = 'staff-tool-rank';
+            rank.textContent = `${memberRoleLabels[tool.min]}+`;
+            title.append(rank);
+            const where = document.createElement('p');
+            where.className = 'staff-tool-where';
+            where.append(Object.assign(document.createElement('strong'), { textContent: 'Where: ' }), tool.where);
+            const what = Object.assign(document.createElement('p'), { textContent: tool.what });
+            card.append(title, where, what);
+            if (tool.how?.length) {
+                const list = document.createElement('ul');
+                list.append(...tool.how.map(text => Object.assign(document.createElement('li'), { textContent: text })));
+                card.append(list);
+            }
+            return card;
+        }
+
+        function renderStaffTools(role) {
+            const body = document.getElementById('staff-guide-body');
+            const heading = document.createElement('h3');
+            heading.textContent = 'Every tool, in detail';
+            const intro = document.createElement('p');
+            intro.className = 'staff-guide-summary';
+            intro.textContent = 'What each staff tool does, where to find it, how to use it well, and the lowest rank that has it.';
+            const mine = appState.profile?.role;
+            const cards = STAFF_TOOLS.map(tool => {
+                const card = staffToolCard(tool);
+                if (mine && !staffRankAtLeast(mine, tool.min)) card.classList.add('is-locked');
+                return card;
+            });
+            body.replaceChildren(heading, intro, ...cards);
+            body.setAttribute('aria-label', 'Every staff tool');
+        }
+
         function renderStaffGuide(role) {
             const ranks = document.getElementById('staff-guide-ranks');
             const body = document.getElementById('staff-guide-body');
             const mine = appState.profile?.role;
             const order = memberRoleOrder.filter(value => STAFF_GUIDE[value]).reverse();
-            ranks.replaceChildren(...order.map(value => {
+            const toolsButton = document.createElement('button');
+            toolsButton.type = 'button';
+            toolsButton.setAttribute('role', 'tab');
+            toolsButton.className = 'staff-guide-tools-tab';
+            toolsButton.dataset.icon = 'wrench';
+            toolsButton.setAttribute('aria-selected', String(role === 'tools'));
+            toolsButton.append(Object.assign(document.createElement('span'), { textContent: 'Every tool, in detail' }));
+            toolsButton.addEventListener('click', () => renderStaffGuide('tools'));
+            ranks.replaceChildren(toolsButton, ...order.map(value => {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.setAttribute('role', 'tab');
@@ -8157,6 +8328,7 @@
                 button.addEventListener('click', () => renderStaffGuide(value));
                 return button;
             }));
+            if (role === 'tools') return renderStaffTools();
             const guide = STAFF_GUIDE[role];
             const heading = document.createElement('h3');
             const badge = document.createElement('span');
@@ -8176,10 +8348,15 @@
                 wrap.append(h, list);
                 return wrap;
             };
+            const toolsWrap = document.createElement('section');
+            toolsWrap.className = 'staff-guide-tools';
+            toolsWrap.append(Object.assign(document.createElement('h4'), { textContent: 'Your tools and where to find them' }),
+                ...STAFF_TOOLS.filter(tool => staffRankAtLeast(role, tool.min)).map(staffToolCard));
             const parts = [heading, summary,
                 section('You can', guide.can, 'staff-guide-can'),
                 section('You can\'t', guide.cant, 'staff-guide-cant'),
                 section('Your job', guide.duties),
+                toolsWrap,
                 section('Rules for all staff', STAFF_GUIDE_RULES)];
             if (guide.promotion) {
                 const wrap = document.createElement('section');
@@ -8200,6 +8377,13 @@
         });
 
         document.getElementById('staff-actions-open').addEventListener('click', openAdminPanel);
+        // Community settings (Owner tools): opens the panel straight on the Community tab.
+        document.getElementById('staff-community-open').addEventListener('click', async () => {
+            setChannelDrawer(false);
+            const opening = openAdminPanel();
+            setAdminTab('community');
+            await opening;
+        });
         document.getElementById('developer-tools-topbar').addEventListener('click', openAdminPanel);
         document.getElementById('admin-close').addEventListener('click', () => document.getElementById('admin-dialog').close());
         document.getElementById('notification-toggle').addEventListener('click', () => {
@@ -8350,12 +8534,14 @@
             const tab = event.target.closest('[data-voice-room]');
             if (tab) setVoiceStage(true, tab.dataset.voiceRoom);
         });
-        document.getElementById('voice-channel-list').addEventListener('click', event => {
-            const link = event.target.closest('[data-voice-room]');
-            if (!link) return;
-            setChannelDrawer(false);
-            setVoiceStage(true, link.dataset.voiceRoom);
-        });
+        for (const id of ['voice-channel-list', 'staff-voice-list']) {
+            document.getElementById(id).addEventListener('click', event => {
+                const link = event.target.closest('[data-voice-room]');
+                if (!link) return;
+                setChannelDrawer(false);
+                setVoiceStage(true, link.dataset.voiceRoom);
+            });
+        }
         document.getElementById('voice-grid').addEventListener('click', event => {
             const tile = event.target.closest('[data-tile]');
             if (!tile) return;
@@ -11284,7 +11470,7 @@
 
         function configureAdminTabs() {
             const role = appState.profile?.role;
-            const manager = ['owner', 'developer'].includes(role);
+            const manager = OWNER_TOOL_ROLES.includes(role);
             document.getElementById('admin-tabs').hidden = !manager;
             document.querySelectorAll('[data-admin-tab][data-dev-only]').forEach(tab => { tab.hidden = role !== 'developer'; });
             if (!manager || (adminTab !== 'members' && document.querySelector(`[data-admin-tab="${adminTab}"]`)?.hidden)) adminTab = 'members';
@@ -12417,6 +12603,7 @@
                 syncGiveawayJoins();
                 if (document.getElementById('events-dialog').open) renderEvents();
                 maybeShowUpdateLog();
+                updateTrollButton();
                 if (typeof renderPartyPanel === 'function') renderPartyPanel();
             } catch (error) {
                 if (!/Please sign in/.test(error.message)) console.warn(`Could not load events: ${error.message}`);
@@ -13225,7 +13412,7 @@
             for (const sound of data.sounds) {
                 mineGrid.append(soundPad(sound.emoji, sound.name,
                     () => playSoundFor(sound.id, () => playSfx({ url: `/sounds/${sound.id}` })),
-                    async () => {
+                    appState.profile?.role !== 'developer' ? null : async () => {
                         await request(`/api/fun/sounds/${sound.id}`, { method: 'DELETE' });
                         sfxState.data.sounds = sfxState.data.sounds.filter(item => item.id !== sound.id);
                         renderSoundboard();
@@ -13282,6 +13469,12 @@
                     submit.textContent = 'Upload sound';
                 }
             });
+            if (appState.profile?.role !== 'developer') {
+                body.replaceChildren(preview,
+                    el('h3', 'plus-section-title', 'Built-in'), builtGrid,
+                    el('h3', 'plus-section-title', 'Sounds'), data.sounds.length ? mineGrid : el('p', 'plus-empty', 'No uploaded sounds yet.'));
+                return;
+            }
             body.replaceChildren(preview,
                 el('h3', 'plus-section-title', 'Built-in'), builtGrid,
                 el('h3', 'plus-section-title', `Your sounds (${data.sounds.length}/${data.max})`), mineGrid,
@@ -13289,19 +13482,225 @@
                 el('p', 'soundboard-hint', 'MP3, OGG, WAV, M4A or FLAC, up to 3 MB. People hear sounds once they’ve clicked somewhere on Orbit.'));
         }
 
-        async function openSoundboard() {
-            if (!appState.user) return;
-            setChannelDrawer(false);
-            sfxContext();
-            const dialog = document.getElementById('soundboard-dialog');
+        // ---- Troll menu ------------------------------------------------------------------
+        // Developers always have it; a developer can give it to (and take it from) anyone.
+
+        function canTroll() {
+            return appState.profile?.role === 'developer' || Boolean(funState.data?.trollAccess);
+        }
+
+        function updateTrollButton() {
+            const allowed = Boolean(appState.user) && canTroll();
+            document.getElementById('soundboard-open').hidden = !allowed;
+            document.getElementById('soundboard-open-mobile').hidden = !allowed;
+        }
+
+        let trollTab = 'gift';
+        function setTrollTab(tab) {
+            const developer = appState.profile?.role === 'developer';
+            if (tab === 'access' && !developer) tab = 'gift';
+            trollTab = tab;
+            document.querySelectorAll('[data-troll-tab]').forEach(button => {
+                if (button.dataset.trollTab === 'access') button.hidden = !developer;
+                button.setAttribute('aria-selected', String(button.dataset.trollTab === tab));
+            });
+            document.getElementById('troll-gift-body').hidden = tab !== 'gift';
+            document.getElementById('soundboard-body').hidden = tab !== 'sounds';
+            document.getElementById('troll-access-body').hidden = tab !== 'access';
+            if (tab === 'gift') renderTrollGift();
+            if (tab === 'sounds') loadSoundboard();
+            if (tab === 'access') loadTrollAccess();
+        }
+        document.querySelector('.troll-tabs').addEventListener('click', event => {
+            const button = event.target.closest('[data-troll-tab]');
+            if (button) setTrollTab(button.dataset.trollTab);
+        });
+
+        function trollInput(label, attributes) {
+            const wrap = el('label', '', label);
+            const input = document.createElement('input');
+            Object.assign(input, attributes);
+            wrap.append(input);
+            return { wrap, input };
+        }
+
+        function renderTrollGift() {
+            const body = document.getElementById('troll-gift-body');
+            if (body.childElementCount) return;
+            const form = el('form', 'troll-form');
+            const who = trollInput('Who', { type: 'text', placeholder: 'Username', maxLength: 32, autocomplete: 'off' });
+            who.input.setAttribute('list', 'troll-member-list');
+            const list = document.createElement('datalist');
+            list.id = 'troll-member-list';
+            list.append(...[...appState.memberProfiles.values()].map(member => new Option(member.username)));
+            const amount = trollInput('Fake XP amount', { type: 'number', min: 1, max: 100000, step: 1, value: 1000, required: true });
+            const note = trollInput('Note (optional)', { type: 'text', maxLength: 120, placeholder: 'Enjoy, you earned it' });
+            const row = el('div', 'troll-form-row');
+            row.append(who.wrap, amount.wrap);
+            const actions = el('div', 'troll-actions');
+            const send = el('button', 'primary', 'Send troll gift');
+            send.type = 'submit';
+            const self = el('button', '', 'Send to myself');
+            self.type = 'button';
+            actions.append(send, self);
+            const fire = async username => {
+                if (!username) return showToast('Type a username.');
+                send.disabled = self.disabled = true;
+                try {
+                    const result = await request('/api/fun/troll/gift', {
+                        method: 'POST',
+                        body: JSON.stringify({ username, amount: Number(amount.input.value), note: note.input.value })
+                    });
+                    showToast(result.username.toLowerCase() === appState.user.name.toLowerCase()
+                        ? 'Troll gift sent to you. Close this and press Claim.'
+                        : `Troll gift sent to ${result.username}. It looks like a real XP gift.`);
+                } catch (error) {
+                    showToast(error.message);
+                } finally {
+                    send.disabled = self.disabled = false;
+                }
+            };
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                fire(who.input.value.trim().replace(/^@/, ''));
+            });
+            self.addEventListener('click', () => fire(appState.user.name));
+            form.append(row, list, note.wrap, actions,
+                el('p', 'soundboard-hint', 'It pops up exactly like a real XP gift, with your name on it. When they press Claim, they get a jumpscare instead of XP. They hear it once they’ve clicked somewhere on Orbit.'));
+            body.replaceChildren(form);
+        }
+
+        async function loadSoundboard() {
             renderSoundboard();
-            if (!dialog.open) dialog.showModal();
             try {
                 sfxState.data = await request('/api/fun/sounds');
                 renderSoundboard();
             } catch (error) {
                 plusError(document.getElementById('soundboard-body'), error);
             }
+        }
+
+        async function loadTrollAccess(people) {
+            const body = document.getElementById('troll-access-body');
+            if (!people) {
+                plusLoading(body);
+                try {
+                    people = (await request('/api/fun/troll/access')).people;
+                } catch (error) {
+                    plusError(body, error);
+                    return;
+                }
+            }
+            const form = el('form', 'troll-form');
+            const who = trollInput('Give someone the troll menu', { type: 'text', placeholder: 'Username', maxLength: 32, autocomplete: 'off', required: true });
+            who.input.setAttribute('list', 'troll-access-list');
+            const options = document.createElement('datalist');
+            options.id = 'troll-access-list';
+            options.append(...[...appState.memberProfiles.values()].map(member => new Option(member.username)));
+            const actions = el('div', 'troll-actions');
+            const add = el('button', 'primary', 'Give access');
+            add.type = 'submit';
+            actions.append(add);
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                add.disabled = true;
+                try {
+                    const result = await request('/api/fun/troll/access', { method: 'POST', body: JSON.stringify({ username: who.input.value.trim().replace(/^@/, '') }) });
+                    showToast('Access given.');
+                    loadTrollAccess(result.people);
+                } catch (error) {
+                    showToast(error.message);
+                    add.disabled = false;
+                }
+            });
+            form.append(who.wrap, options, actions);
+            const list = el('ul', 'troll-people');
+            for (const person of people) {
+                const item = el('li');
+                const remove = el('button', '', 'Remove');
+                remove.type = 'button';
+                remove.setAttribute('aria-label', `Remove ${person.username}'s access`);
+                remove.addEventListener('click', async () => {
+                    remove.disabled = true;
+                    try {
+                        const result = await request(`/api/fun/troll/access/${encodeURIComponent(person.username)}`, { method: 'DELETE' });
+                        showToast(`Removed ${person.username}.`);
+                        loadTrollAccess(result.people);
+                    } catch (error) {
+                        showToast(error.message);
+                        remove.disabled = false;
+                    }
+                });
+                item.append(el('span', '', person.username), remove);
+                list.append(item);
+            }
+            body.replaceChildren(form,
+                el('h3', 'plus-section-title', `People with access (${people.length})`),
+                people.length ? list : el('p', 'plus-empty', 'Only developers right now.'),
+                el('p', 'soundboard-hint', 'They can send troll gifts and play soundboard sounds. Only developers can add or delete sounds, or change who has access.'));
+        }
+
+        // The jumpscare: the scream plays and the animation starts with it, plays once,
+        // then holds on the last frame until the scream ends.
+        const jumpscareState = { audio: null, sprite: null, timers: [] };
+        function preloadJumpscare() {
+            if (!jumpscareState.audio) {
+                jumpscareState.audio = new Audio('/sound-assets/jumpscare.mp3');
+                jumpscareState.audio.preload = 'auto';
+                jumpscareState.audio.load();
+            }
+            if (!jumpscareState.sprite) {
+                jumpscareState.sprite = new Image();
+                jumpscareState.sprite.src = '/sound-assets/jumpscare.webp';
+            }
+        }
+
+        function playJumpscare() {
+            preloadJumpscare();
+            const overlay = document.getElementById('jumpscare');
+            const audio = jumpscareState.audio;
+            jumpscareState.timers.forEach(clearTimeout);
+            jumpscareState.timers = [];
+            let started = false;
+            const finish = () => {
+                jumpscareState.timers.forEach(clearTimeout);
+                jumpscareState.timers = [];
+                if (overlay.open) overlay.close();
+                overlay.classList.remove('is-playing');
+            };
+            const start = () => {
+                if (started) return;
+                started = true;
+                overlay.classList.remove('is-playing');
+                // A modal dialog goes on top of every other open dialog.
+                if (overlay.open) overlay.close();
+                overlay.showModal();
+                void overlay.offsetWidth;
+                overlay.classList.add('is-playing');
+                const length = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration * 1000 : 1750;
+                jumpscareState.timers.push(setTimeout(finish, Math.min(4000, length + 150)));
+            };
+            audio.pause();
+            audio.currentTime = 0;
+            audio.volume = 1;
+            audio.addEventListener('playing', start, { once: true });
+            audio.addEventListener('ended', finish, { once: true });
+            audio.play().catch(start);
+            // If the sound is slow to start, don't leave them waiting.
+            jumpscareState.timers.push(setTimeout(start, 600));
+        }
+
+        // No escaping the jumpscare early.
+        document.getElementById('jumpscare').addEventListener('cancel', event => event.preventDefault());
+
+        async function openSoundboard() {
+            if (!appState.user || !canTroll()) return;
+            setChannelDrawer(false);
+            sfxContext();
+            const dialog = document.getElementById('soundboard-dialog');
+            document.getElementById('troll-gift-body').replaceChildren();
+            if (!dialog.open) dialog.showModal();
+            setTrollTab(trollTab);
         }
         document.getElementById('soundboard-open').addEventListener('click', openSoundboard);
         document.getElementById('soundboard-open-mobile').addEventListener('click', openSoundboard);
@@ -15337,6 +15736,12 @@
             on('channels', () => refreshChannels().catch(() => {}));
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
+            on('trollAccess', data => {
+                if (funState.data) funState.data.trollAccess = Boolean(data?.enabled);
+                updateTrollButton();
+                if (!data?.enabled && document.getElementById('soundboard-dialog').open) document.getElementById('soundboard-dialog').close();
+                showToast(data?.enabled ? '🎉 A developer gave you the troll menu.' : 'Your troll menu access was removed.');
+            });
             on('warning', item => showWarningAlerts([item]));
             on('call', data => showIncomingCall(data));
             on('callEnded', data => {

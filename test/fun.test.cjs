@@ -530,3 +530,95 @@ test('saying hi or bye plays a greeting sound for everyone', async t => {
     assert.equal(hi.headers.get('content-type'), 'audio/mpeg');
     assert.equal((await fetch(`${baseUrl}/sound-assets/bye.mp3`)).status, 200);
 });
+
+test('troll menu: developers give and take access; troll gifts look real and give no XP', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    state.accounts.get('devon').role = 'developer';
+    // Nobody but developers has it to start with.
+    assert.equal((await alice.get('/api/fun')).json.trollAccess, false);
+    assert.equal((await dev.get('/api/fun')).json.trollAccess, true);
+    assert.equal((await alice.post('/api/fun/troll/gift', { username: 'bobby', amount: 500 })).status, 403);
+    assert.equal((await alice.get('/api/fun/sounds')).status, 403);
+    assert.equal((await alice.post('/api/fun/troll/access', { username: 'bobby' })).status, 403, 'only developers manage access');
+    // Give Alice access.
+    const granted = await dev.post('/api/fun/troll/access', { username: 'alice' });
+    assert.equal(granted.status, 200);
+    assert.deepEqual(granted.json.people.map(person => person.username), ['Alice']);
+    assert.equal((await alice.get('/api/fun')).json.trollAccess, true);
+    assert.equal((await alice.get('/api/fun/sounds')).status, 200, 'can use the soundboard');
+    assert.equal((await alice.post('/api/fun/sounds/builtin-airhorn/play')).status, 200);
+    const wav = Buffer.alloc(64);
+    const upload = await fetch(`${baseUrl}/api/fun/sounds`, { method: 'POST', headers: { Cookie: alice.cookie, 'Content-Type': 'application/octet-stream' }, body: wav });
+    assert.equal(upload.status, 403, 'but only developers upload sounds');
+    assert.equal((await alice.post('/api/fun/troll/gift', { username: 'devon', amount: 500 })).status, 403, 'can’t troll a developer');
+
+    // The troll gift looks exactly like a real one.
+    const sent = [];
+    const original = state.funDeps.liveSend;
+    state.funDeps.liveSend = (current, ids, event, data) => { sent.push({ ids, event, data }); return original(current, ids, event, data); };
+    const xpBefore = state.accounts.get('bobby').xp;
+    assert.equal((await alice.post('/api/fun/troll/gift', { username: 'bobby', amount: 0 })).status, 400);
+    assert.equal((await alice.post('/api/fun/troll/gift', { username: 'bobby', amount: 2500, note: 'you earned it' })).status, 200);
+    assert.equal((await alice.post('/api/fun/troll/gift', { username: 'bobby', amount: 2500 })).status, 429, 'cooldown');
+    const live = sent.find(item => item.event === 'xpGift');
+    assert.deepEqual(live.ids, ['bobby']);
+    assert.deepEqual(Object.keys(live.data).sort(), ['amount', 'at', 'from', 'id', 'note']);
+    assert.equal(live.data.from, 'Alice');
+    const listed = (await bob.get('/api/me/plus')).json.gifts;
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0].troll, undefined, 'nothing gives it away before claiming');
+    const claimed = await bob.post(`/api/me/gifts/${listed[0].id}/claim`, {});
+    assert.equal(claimed.status, 200);
+    assert.equal(claimed.json.troll, true);
+    assert.equal(claimed.json.gained, 0);
+    assert.equal(state.accounts.get('bobby').xp, xpBefore);
+    assert.equal((await bob.get('/api/me/plus')).json.gifts.length, 0);
+
+    // Developers can send one to themselves to test it.
+    assert.equal((await dev.post('/api/fun/troll/gift', { username: 'devon', amount: 100 })).status, 200);
+    const mine = (await dev.get('/api/me/plus')).json.gifts;
+    assert.equal((await dev.post(`/api/me/gifts/${mine[0].id}/claim`, {})).json.troll, true);
+
+    // A real gift doesn't say troll.
+    assert.equal((await dev.post('/api/admin/accounts/bobby', { action: 'giftXp', amount: 10, note: '' })).status, 200);
+    const real = (await bob.get('/api/me/plus')).json.gifts[0];
+    const realClaim = await bob.post(`/api/me/gifts/${real.id}/claim`, {});
+    assert.equal(realClaim.json.troll, undefined);
+    assert.equal(realClaim.json.gained, 10);
+
+    // Take it away again.
+    const removed = await dev.del('/api/fun/troll/access/Alice');
+    assert.equal(removed.status, 200);
+    assert.equal(removed.json.people.length, 0);
+    assert.ok(sent.some(item => item.event === 'trollAccess' && item.data.enabled === false));
+    assert.equal((await alice.get('/api/fun')).json.trollAccess, false);
+    assert.equal((await alice.get('/api/fun/sounds')).status, 403);
+    // The jumpscare files are served.
+    assert.equal((await fetch(`${baseUrl}/sound-assets/jumpscare.mp3`)).status, 200);
+    const sprite = await fetch(`${baseUrl}/sound-assets/jumpscare.webp`);
+    assert.equal(sprite.status, 200);
+    assert.equal(sprite.headers.get('content-type'), 'image/webp');
+});
+
+test('staff section: staff-private is Admin and up, Staff VC is staff only', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const admin = await join(baseUrl, 'Adam');
+    const mod = await join(baseUrl, 'Moddy');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('adam').role = 'admin';
+    state.accounts.get('moddy').role = 'moderator';
+    const channels = async api => (await api.get('/api/channels')).json.channels.map(channel => channel.id);
+    assert.deepEqual((await channels(admin)).filter(id => id.startsWith('staff')), ['staff', 'staff-private']);
+    assert.deepEqual((await channels(mod)).filter(id => id.startsWith('staff')), ['staff']);
+    assert.deepEqual((await channels(alice)).filter(id => id.startsWith('staff')), []);
+    assert.equal((await admin.get('/api/channels')).json.channels.find(channel => channel.id === 'staff').name, 'staff-general');
+    const rooms = async api => (await api.get('/api/voice/rooms')).json.rooms.map(room => room.id);
+    assert.ok((await rooms(mod)).includes('voice-staff'));
+    assert.ok(!(await rooms(alice)).includes('voice-staff'));
+    const joinRoom = api => api.post('/api/voice/join', { channel: 'voice-staff' });
+    assert.equal((await joinRoom(alice)).status, 404);
+    assert.equal((await joinRoom(mod)).status, 200);
+});

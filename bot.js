@@ -85,7 +85,8 @@ const UNREAD_SCAN_LIMIT = 300;
 const VOICE_CHANNELS = [
     { id: 'voice-lounge', name: 'Lounge' },
     { id: 'voice-gaming', name: 'Gaming' },
-    { id: 'voice-chill', name: 'Chill & music' }
+    { id: 'voice-chill', name: 'Chill & music' },
+    { id: 'voice-staff', name: 'Staff VC', staffOnly: true }
 ];
 const VOICE_CHANNEL_IDS = new Set(VOICE_CHANNELS.map(channel => channel.id));
 
@@ -99,8 +100,17 @@ function dmRoomUsers(roomId) {
     return match && match[1] < match[2] ? [match[1], match[2]] : null;
 }
 
+function isStaffId(state, userId) {
+    return STAFF_ROLES.has(state.accounts.get(userId)?.role);
+}
+
+function canSeeVoiceChannel(state, channel, userId) {
+    return !channel.staffOnly || isStaffId(state, userId);
+}
+
 function canUseVoiceRoom(state, roomId, userId) {
-    if (VOICE_CHANNEL_IDS.has(roomId)) return true;
+    const builtIn = VOICE_CHANNELS.find(channel => channel.id === roomId);
+    if (builtIn) return canSeeVoiceChannel(state, builtIn, userId);
     const dmUsers = dmRoomUsers(roomId);
     if (dmUsers) {
         const other = dmUsers.find(id => id !== userId);
@@ -114,14 +124,19 @@ function canUseVoiceRoom(state, roomId, userId) {
 
 // Who may hear about a room: everyone for public voice channels, else just its members.
 function voiceRoomAudience(state, roomId) {
-    if (VOICE_CHANNEL_IDS.has(roomId)) return null;
+    if (VOICE_CHANNEL_IDS.has(roomId)) {
+        return VOICE_CHANNELS.find(channel => channel.id === roomId).staffOnly
+            ? [...state.accounts.keys()].filter(id => isStaffId(state, id))
+            : null;
+    }
     const dmUsers = dmRoomUsers(roomId);
     if (dmUsers) return dmUsers;
     return plus.channelAudience(state, roomId) || null;
 }
 
-function publicVoiceRooms(state, now = Date.now()) {
-    return VOICE_CHANNELS.map(channel => {
+// The voice channel list; staff-only rooms are left out unless staff is asking.
+function publicVoiceRooms(state, now = Date.now(), staff = false) {
+    return VOICE_CHANNELS.filter(channel => staff || !channel.staffOnly).map(channel => {
         const room = state.voiceRooms.get(channel.id);
         if (room) pruneVoiceRoom(room, now);
         return { ...channel, members: room ? voiceMembers(state, room) : [], limit: MAX_VOICE_PARTICIPANTS };
@@ -134,7 +149,14 @@ function announceVoiceRoom(state, roomId) {
     const members = room ? voiceMembers(state, room) : [];
     const inRoom = room ? [...room.keys()] : [];
     if (inRoom.length) plus.liveSend(state, inRoom, 'voiceRoom', { room: roomId, members });
-    if (VOICE_CHANNEL_IDS.has(roomId)) plus.liveSend(state, null, 'voiceRooms', { rooms: publicVoiceRooms(state) });
+    if (VOICE_CHANNEL_IDS.has(roomId)) {
+        // Everyone gets the public list, then staff get the list with the staff room in it.
+        const staffIds = [...state.accounts.keys()].filter(id => isStaffId(state, id));
+        const staffSet = new Set(staffIds);
+        const everyoneElse = [...(state.live?.clients?.keys() || [])].filter(id => !staffSet.has(id));
+        plus.liveSend(state, everyoneElse, 'voiceRooms', { rooms: publicVoiceRooms(state) });
+        if (staffIds.length) plus.liveSend(state, staffIds, 'voiceRooms', { rooms: publicVoiceRooms(state, Date.now(), true) });
+    }
     // A call nobody is in any more stops ringing.
     const ring = state.voiceRings?.get(roomId);
     if (ring && !inRoom.length) {
@@ -256,6 +278,9 @@ const PROFILE_ASSET_FILES = Object.fromEntries([
         `/sound-assets/${name}.mp3`,
         path.join(__dirname, 'assets', 'sounds', `${name}.mp3`)
     ]),
+    // The troll gift jumpscare: the scream and a 14-frame sprite of the animation.
+    ['/sound-assets/jumpscare.mp3', path.join(__dirname, 'assets', 'sounds', 'jumpscare.mp3')],
+    ['/sound-assets/jumpscare.webp', path.join(__dirname, 'assets', 'sounds', 'jumpscare.webp')],
     // Small animated WebP copies (160px) of every decoration. The originals are
     // 288px APNGs of 1–6 MB each; dozens of them on one screen made the page lag.
     ...Array.from({ length: PROFILE_DECORATION_FILES.length + PROFILE_EXTRA_DECORATION_FILES.length }, (_, index) => [
@@ -327,7 +352,8 @@ function readStaticFile(pathname) {
 }
 const CHANNELS = [
     { id: 'rules', name: 'rules', topic: 'Read these before chatting. Only staff can post here.', staffPost: true },
-    { id: plus.STAFF_CHANNEL_ID, name: 'staff', topic: 'Staff-only chat.', staffOnly: true },
+    { id: plus.STAFF_CHANNEL_ID, name: 'staff-general', topic: 'Chat for the whole staff team.', staffOnly: true },
+    { id: plus.STAFF_PRIVATE_CHANNEL_ID, name: 'staff-private', topic: 'Private staff chat for Admins and up.', staffOnly: true, staffRoles: plus.STAFF_PRIVATE_ROLES },
     { id: 'general', name: 'general', topic: 'The place for everyday conversation.' },
     { id: 'ai-lab', name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
     { id: 'off-topic', name: 'off-topic', topic: 'Games, music, and everything else.' },
@@ -1682,7 +1708,10 @@ function isDeveloperId(state, userId) {
 
 function canAccessChannel(state, channelId, userId) {
     const builtIn = CHANNELS.find(channel => channel.id === channelId);
-    if (builtIn) return !builtIn.staffOnly || STAFF_ROLES.has(state.accounts.get(userId)?.role);
+    if (builtIn) {
+        if (!builtIn.staffOnly) return true;
+        return (builtIn.staffRoles || STAFF_ROLES).has(state.accounts.get(userId)?.role);
+    }
     const channel = state.privateChannels.get(channelId);
     if (!channel) return false;
     return channel.members.includes(userId) || (!channel.group && isDeveloperId(state, userId));
@@ -2383,6 +2412,7 @@ async function createChatServer({
         ...plusDeps,
         liveSend: plus.liveSend,
         queueXpGift: plus.queueXpGift,
+        giftView: plus.giftView,
         recordAudit: plus.recordAudit,
         channelAudience: plus.channelAudience,
         hasUnlimitedXp: plus.hasUnlimitedXp,
@@ -4146,7 +4176,7 @@ async function createChatServer({
                     });
                     if (warningAlert) plus.liveSend(state, [target.username.toLowerCase()], 'warning', warningAlert);
                     if (action === 'giftXp') {
-                        plus.liveSend(state, [target.username.toLowerCase()], 'xpGift', target.xpGifts.at(-1));
+                        plus.liveSend(state, [target.username.toLowerCase()], 'xpGift', plus.giftView(target.xpGifts.at(-1)));
                         sendJson(response, 200, { ok: true, pending: true });
                         return;
                     }
@@ -4900,7 +4930,7 @@ async function createChatServer({
 
         // The voice channel list with who's in each call (shown before you join).
         if (pathname === '/api/voice/rooms' && request.method === 'GET') {
-            sendJson(response, 200, { rooms: publicVoiceRooms(state) });
+            sendJson(response, 200, { rooms: publicVoiceRooms(state, Date.now(), isStaffId(state, session.userId)) });
             return;
         }
 

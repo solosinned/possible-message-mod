@@ -100,6 +100,8 @@ function funState(state) {
     if (typeof fun.staffAppsOpen !== 'boolean') fun.staffAppsOpen = true;
     if (!plainObject(fun.spotlights)) fun.spotlights = {};
     if (!Array.isArray(fun.sounds)) fun.sounds = [];
+    // People a developer has let use the troll menu (user ids).
+    if (!Array.isArray(fun.trollers)) fun.trollers = [];
     return fun;
 }
 
@@ -392,6 +394,8 @@ async function handle(ctx) {
         [/^\/api\/fun\/gift-online$/, giftOnlineRoute],
         [/^\/api\/fun\/dev\/(sudo|effect|rain|spotlight)$/, devCommandRoute],
         [/^\/api\/fun\/sounds(?:\/([a-f0-9]{24}|builtin-[a-z]+)(?:\/(play))?)?$/, soundboardRoute],
+        [/^\/api\/fun\/troll\/access(?:\/([^/]{1,64}))?$/, trollAccessRoute],
+        [/^\/api\/fun\/troll\/gift$/, trollGiftRoute],
         [/^\/api\/fun\/update-log(?:\/(seen))?$/, updateLogRoute],
         [/^\/api\/fun\/guestbook\/([^/]{1,64})(?:\/([a-f0-9]{12}))?$/, guestbookRoute],
         [/^\/api\/fun\/anthem$/, anthemRoute],
@@ -426,6 +430,15 @@ function requireDeveloper(ctx) {
     if (ctx.account.role !== 'developer') throw httpError(403, 'Only developers can do that.');
 }
 
+// Developers always have the troll menu; anyone else only while a developer allows it.
+function canTroll(state, account) {
+    return Boolean(account) && (account.role === 'developer' || funState(state).trollers.includes(userId(account)));
+}
+
+function requireTroll(ctx) {
+    if (!canTroll(ctx.state, ctx.account)) throw httpError(403, 'You don’t have access to the troll menu.');
+}
+
 function overviewRoute(ctx) {
     if (ctx.request.method !== 'GET') return false;
     const { state, account, deps: d } = ctx;
@@ -451,6 +464,7 @@ function overviewRoute(ctx) {
         mysteryBox: { cost: MYSTERY_BOX_COST, openedToday: account.mysteryBoxes.day === today ? account.mysteryBoxes.opened : 0, dailyLimit: MYSTERY_BOX_DAILY_LIMIT },
         tips: { sentToday: account.tips.day === today ? account.tips.sent : 0, dailyLimit: TIP_DAILY_LIMIT, min: TIP_MIN, max: TIP_MAX },
         parties,
+        trollAccess: canTroll(state, account),
         now
     });
     return true;
@@ -867,9 +881,11 @@ function findSound(state, id) {
 
 async function soundboardRoute(ctx, match) {
     const { state, request, deps: d } = ctx;
-    requireDeveloper(ctx);
     const fun = funState(state);
     const [, id, action] = match;
+    // Anyone with the troll menu can play sounds; only developers add or delete them.
+    if (request.method === 'GET' || action === 'play') requireTroll(ctx);
+    else requireDeveloper(ctx);
 
     if (!id && request.method === 'GET') {
         d.sendJson(ctx.response, 200, { builtin: BUILTIN_SOUNDS, sounds: fun.sounds.map(soundView), max: MAX_SOUNDS });
@@ -936,6 +952,86 @@ async function soundboardRoute(ctx, match) {
         return true;
     }
     return false;
+}
+
+// ---- Troll menu --------------------------------------------------------------------
+// Developers choose who else gets the troll menu (soundboard and troll gifts).
+
+const TROLL_GIFT_COOLDOWN_MS = 5000;
+const MAX_TROLL_GIFT_XP = 100000;
+
+async function trollAccessRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    requireDeveloper(ctx);
+    const fun = funState(state);
+    const list = () => fun.trollers
+        .map(id => state.accounts.get(id))
+        .filter(Boolean)
+        .map(member => ({ username: member.username, role: member.role || 'member' }));
+
+    if (request.method === 'GET' && !match[1]) {
+        d.sendJson(ctx.response, 200, { people: list() });
+        return true;
+    }
+    let target = null;
+    if (request.method === 'POST' && !match[1]) {
+        const body = await d.readJson(request);
+        target = findMember(state, body.username);
+    } else if (request.method === 'DELETE' && match[1]) {
+        let name = '';
+        try { name = decodeURIComponent(match[1]); } catch { name = ''; }
+        target = findMember(state, name);
+    } else {
+        return false;
+    }
+    if (!target) throw httpError(404, 'No member has that username.');
+    if (target.role === 'developer') throw httpError(400, 'Developers always have the troll menu.');
+    const id = userId(target);
+    const before = fun.trollers.slice();
+    const granting = request.method === 'POST';
+    fun.trollers = granting ? [...new Set([...fun.trollers, id])] : fun.trollers.filter(item => item !== id);
+    try {
+        await d.saveExtras(state);
+    } catch (error) {
+        fun.trollers = before;
+        throw error;
+    }
+    d.recordAudit?.(state, { actor: account.username, action: granting ? 'troll.grant' : 'troll.revoke', target: target.username, details: '' });
+    d.liveSend(state, [id], 'trollAccess', { enabled: granting });
+    d.sendJson(ctx.response, 200, { ok: true, people: list() });
+    return true;
+}
+
+// A troll gift pops up exactly like a real XP gift. Claiming it gives no XP and
+// plays the jumpscare instead. You can send one to yourself to try it.
+async function trollGiftRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    requireTroll(ctx);
+    const body = await d.readJson(request);
+    const target = findMember(state, body.username);
+    if (!target || target.banned) throw httpError(404, 'No member has that username.');
+    const self = userId(target) === userId(account);
+    if (!self && target.role === 'developer' && account.role !== 'developer') throw httpError(403, 'You can’t troll a developer.');
+    const amount = Number(body.amount);
+    if (!Number.isInteger(amount) || amount < 1 || amount > MAX_TROLL_GIFT_XP) throw httpError(400, `Pick a fake amount from 1 to ${MAX_TROLL_GIFT_XP.toLocaleString()} XP.`);
+    const note = cleanLine(body.note || '', 120);
+    if ((target.xpGifts?.length || 0) >= 50) throw httpError(400, `${target.username} has too many gifts waiting.`);
+    const cooldowns = state.trollGiftCooldowns ||= new Map();
+    const now = Date.now();
+    if (now - (cooldowns.get(userId(account)) || 0) < TROLL_GIFT_COOLDOWN_MS) throw httpError(429, 'Wait a few seconds before the next one.');
+    const gift = d.queueXpGift(state, target, { amount, from: account.username, note, troll: true });
+    try {
+        await d.saveAccountsNow([userId(target)]);
+    } catch (error) {
+        target.xpGifts = target.xpGifts.filter(item => item.id !== gift.id);
+        throw error;
+    }
+    cooldowns.set(userId(account), now);
+    d.recordAudit?.(state, { actor: account.username, action: 'troll.gift', target: target.username, details: `${amount} XP` });
+    d.liveSend(state, [userId(target)], 'xpGift', d.giftView(gift));
+    d.sendJson(ctx.response, 200, { ok: true, username: target.username });
+    return true;
 }
 
 async function updateLogRoute(ctx, match) {
