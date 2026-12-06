@@ -151,6 +151,7 @@ function giftXp(state, account, amount, from, note) {
 // Saying hi or bye in chat plays a greeting sound for everyone who can see the channel.
 // Checked in this order; the first match picks the sound. Whole words only.
 const GREETING_PATTERNS = [
+    ['huss', /(?:^|[^a-z])hu+s+(?:[\s,.!]+hu+s+){2,}(?![a-z])/i],
     ['bye', /(?:^|[^a-z])(?:good ?)?by+e+(?: ?by+e+)*(?![a-z])/i],
     ['hi', /(?:^|[^a-z])(?:hi+|hel+o+|hii+ya)(?![a-z])/i],
     ['evil', /(?:^|[^a-z])(?:evil|m[uw]+a+h+a+(?:h+a+)*|😈)(?![a-z])/i],

@@ -515,13 +515,13 @@ test('saying hi or bye plays a greeting sound for everyone', async t => {
     assert.equal((await say(alice, 'general', 'hi again')).status, 201);
     assert.deepEqual(sent.map(item => item.data.url.split('/').pop()), ['hi.mp3', 'bye.mp3', 'bye.mp3', 'hi.mp3']);
     // The reaction sounds.
-    const reactions = [['woahhh', 'woah'], ['wow nice', 'woah'], ['grrr', 'grr'], ['im crying 😭', 'cry'], ['AHHHH', 'scared'], ['muahaha', 'evil']];
+    const reactions = [['woahhh', 'woah'], ['wow nice', 'woah'], ['grrr', 'grr'], ['im crying 😭', 'cry'], ['AHHHH', 'scared'], ['muahaha', 'evil'], ['huss huss huss', 'huss'], ['HUSS, huss, husss', 'huss']];
     for (const [index, [text, sound]] of reactions.entries()) {
         await sleep(1100);
         assert.equal((await say(index % 2 ? bob : alice, 'general', text)).status, 201, text);
         assert.equal(sent.at(-1).data.url, `/sound-assets/${sound}.mp3`, text);
     }
-    for (const name of ['woah', 'grr', 'cry', 'scared', 'evil']) {
+    for (const name of ['woah', 'grr', 'cry', 'scared', 'evil', 'huss']) {
         assert.equal((await fetch(`${baseUrl}/sound-assets/${name}.mp3`)).status, 200, name);
     }
     // The sound files are served.
