@@ -443,3 +443,54 @@ test('developer fun commands: sudo, effects, rain and spotlight', async t => {
     assert.equal((await dev.post('/api/fun/dev/spotlight', { username: 'bobby', minutes: 0 })).status, 200);
     assert.equal(await spotlit(), false);
 });
+
+test('developer soundboard: upload, play for everyone anonymously, delete', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('devon').role = 'developer';
+    const wav = Buffer.alloc(64);
+    wav.write('RIFF', 0, 'ascii');
+    wav.writeUInt32LE(56, 4);
+    wav.write('WAVEfmt ', 8, 'ascii');
+    const upload = (api, body, name = 'Bruh') => fetch(`${baseUrl}/api/fun/sounds`, {
+        method: 'POST',
+        headers: { Cookie: api.cookie, 'Content-Type': 'application/octet-stream', 'X-Sound-Name': encodeURIComponent(name), 'X-Sound-Emoji': encodeURIComponent('😂') },
+        body
+    });
+    assert.equal((await upload(alice, wav)).status, 403);
+    assert.equal((await alice.get('/api/fun/sounds')).status, 403);
+    assert.equal((await upload(dev, Buffer.from('not really a sound file at all'))).status, 400);
+    const created = await upload(dev, wav);
+    assert.equal(created.status, 201);
+    const sound = (await created.json()).sound;
+    assert.equal(sound.name, 'Bruh');
+    assert.equal(sound.emoji, '😂');
+    const list = (await dev.get('/api/fun/sounds')).json;
+    assert.ok(list.builtin.includes('airhorn'));
+    assert.equal(list.sounds.length, 1);
+    // Any signed-in member can fetch the clip; signed-out visitors can't.
+    const clip = await fetch(`${baseUrl}/sounds/${sound.id}`, { headers: { Cookie: alice.cookie } });
+    assert.equal(clip.status, 200);
+    assert.equal(clip.headers.get('content-type'), 'audio/wav');
+    assert.equal(Buffer.from(await clip.arrayBuffer()).length, wav.length);
+    assert.equal((await fetch(`${baseUrl}/sounds/${sound.id}`)).status, 404);
+    // Playing sends only the sound, never who played it.
+    const sent = [];
+    const original = state.funDeps.liveSend;
+    state.funDeps.liveSend = (current, ids, event, data) => { sent.push({ ids, event, data }); return original(current, ids, event, data); };
+    assert.equal((await alice.post(`/api/fun/sounds/${sound.id}/play`)).status, 403);
+    assert.equal((await dev.post(`/api/fun/sounds/${sound.id}/play`)).status, 200);
+    assert.equal((await dev.post('/api/fun/sounds/builtin-airhorn/play')).status, 429, 'cooldown');
+    await sleep(850);
+    assert.equal((await dev.post('/api/fun/sounds/builtin-airhorn/play')).status, 200);
+    assert.equal((await dev.post('/api/fun/sounds/builtin-nope/play')).status, 404);
+    const sfx = sent.filter(item => item.event === 'sfx');
+    assert.deepEqual(sfx.map(item => item.data), [{ url: `/sounds/${sound.id}` }, { builtin: 'airhorn' }]);
+    assert.ok(sfx.every(item => item.ids === null));
+    assert.ok(!JSON.stringify(sfx).includes('Devon'));
+    // Delete.
+    assert.equal((await dev.del(`/api/fun/sounds/${sound.id}`)).status, 200);
+    assert.equal((await dev.get('/api/fun/sounds')).json.sounds.length, 0);
+    assert.equal((await fetch(`${baseUrl}/sounds/${sound.id}`, { headers: { Cookie: alice.cookie } })).status, 404);
+});

@@ -250,6 +250,7 @@
         [data-icon="link"] { --icon: var(--i-link); }
         [data-icon="compass"] { --icon: var(--i-compass); }
         [data-icon="shield"] { --icon: var(--i-shield); }
+        [data-icon="volume"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 5 6 9H3v6h3l5 4V5z'/%3E%3Cpath d='M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13'/%3E%3C/svg%3E"); }
         [data-icon="paperclip"] { --icon: var(--i-paperclip); }
         [data-icon="file"] { --icon: var(--i-file); }
         [data-icon="wrench"] { --icon: var(--i-wrench); }
@@ -433,7 +434,23 @@
         .dev-reset-result .dev-reset-hint { color: var(--fg-3); font-size: var(--t-sm); }
         .apps-mark { color: var(--fg-2); }
         .apps-mark [data-icon]::before { width: 20px; height: 20px; }
-        .apps-mark[hidden], #staff-apps-open-mobile[hidden] { display: none !important; }
+        .apps-mark[hidden], #staff-apps-open-mobile[hidden], #soundboard-open-mobile[hidden] { display: none !important; }
+        .soundboard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+        .sound-pad { position: relative; display: grid; gap: 4px; place-items: center; min-height: 84px; padding: 12px 8px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--fg); font: inherit; cursor: pointer; transition: transform .1s ease, border-color .1s ease, background .1s ease; }
+        .sound-pad:hover { border-color: var(--accent-line); background: var(--accent-soft); }
+        .sound-pad:active, .sound-pad.is-playing { transform: scale(.96); border-color: var(--accent-line); }
+        .sound-pad-emoji { font-size: 26px; line-height: 1; }
+        .sound-pad-name { max-width: 100%; overflow: hidden; font-size: var(--t-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+        .sound-pad-delete { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--fg-3); font-size: 14px; line-height: 22px; cursor: pointer; }
+        .sound-pad-delete:hover { background: var(--danger, #e5484d); color: #fff; }
+        .soundboard-upload { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--r-md); }
+        .soundboard-upload input[type=text] { min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--sunken); color: var(--fg); font: inherit; }
+        .soundboard-upload input[type=text]:focus { border-color: var(--accent-line); outline: none; }
+        .soundboard-upload button[type=submit] { height: 36px; border: 0; border-radius: var(--r-sm, 8px); background: var(--accent, #8b7cf6); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+        .soundboard-upload button[type=submit]:disabled { opacity: .6; cursor: default; }
+        .soundboard-hint { margin: 0; color: var(--fg-3); font-size: var(--t-xs); }
+        .soundboard-upload .soundboard-file, .soundboard-upload button { grid-column: 1 / -1; }
+        .soundboard-preview { display: flex; align-items: center; gap: 8px; color: var(--fg-2); font-size: var(--t-sm); }
         .apps-mark-count { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 5px; border: 2px solid var(--sunken); border-radius: 9px; color: #fff; background: var(--danger, #e5484d); font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
         .staff-apps-dialog.feature-dialog { width: min(760px, calc(100% - 32px)); max-width: 760px; }
         .app-form { display: grid; gap: 14px; }
@@ -2079,6 +2096,7 @@
             <button class="server-mark active" id="server-home" type="button" aria-label="Orbit community" aria-current="true">OC</button>
             <button class="server-mark music-mark" id="music-open" type="button" aria-label="Music" title="Music" aria-pressed="false"><span data-icon="headphones" aria-hidden="true"></span><span class="music-mark-eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
             <button class="server-mark apps-mark" id="staff-apps-open" type="button" aria-label="Staff applications" title="Staff applications" hidden><span data-icon="shield" aria-hidden="true"></span><span class="apps-mark-count" id="staff-apps-count" hidden></span></button>
+            <button class="server-mark apps-mark" id="soundboard-open" type="button" aria-label="Soundboard" title="Soundboard" hidden><span data-icon="volume" aria-hidden="true"></span></button>
         </nav>
         <aside class="channels">
             <div class="workspace-name"><span>Orbit community</span><span aria-hidden="true" data-icon="chevron"></span></div>
@@ -2107,6 +2125,7 @@
                         <button id="security-open" type="button" data-icon="key">Security &amp; devices</button>
                         <button class="music-open-mobile" id="music-open-mobile" type="button" data-icon="headphones">Music</button>
                         <button class="music-open-mobile" id="staff-apps-open-mobile" type="button" data-icon="shield" hidden>Staff applications</button>
+                        <button class="music-open-mobile" id="soundboard-open-mobile" type="button" data-icon="volume" hidden>Soundboard</button>
                         <button id="install-app" type="button" data-icon="phone" hidden>Install Orbit</button>
                     </div>
                 </section>
@@ -2990,6 +3009,15 @@
             <div class="plus-body" id="staff-apps-body"></div>
         </div>
     </dialog>
+    <dialog class="feature-dialog" id="soundboard-dialog" aria-labelledby="soundboard-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="soundboard-title">Soundboard</h2><p>Plays for everyone online. Nobody sees who played it.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="soundboard-dialog" type="button">Close</button>
+            </header>
+            <div class="plus-body" id="soundboard-body"></div>
+        </div>
+    </dialog>
     <dialog class="feature-dialog update-log-dialog" id="update-log-dialog" aria-labelledby="update-log-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
@@ -3340,6 +3368,8 @@
             document.getElementById('staff-guide-open').hidden = !isStaffRole(profile.role);
             document.getElementById('staff-apps-open').hidden = false;
             document.getElementById('staff-apps-open-mobile').hidden = false;
+            document.getElementById('soundboard-open').hidden = profile.role !== 'developer';
+            document.getElementById('soundboard-open-mobile').hidden = profile.role !== 'developer';
             if (staffAppsState.role !== profile.role) {
                 staffAppsState.role = profile.role;
                 loadStaffApps();
@@ -3641,6 +3671,8 @@
                 document.getElementById('staff-apps-open').hidden = true;
                 document.getElementById('staff-apps-open-mobile').hidden = true;
                 document.getElementById('staff-apps-count').hidden = true;
+                document.getElementById('soundboard-open').hidden = true;
+                document.getElementById('soundboard-open-mobile').hidden = true;
                 staffAppsState.data = null;
                 staffAppsState.role = null;
                 document.getElementById('member-list').replaceChildren();
@@ -12006,6 +12038,236 @@
             renderStaffApps();
         }
         document.getElementById('staff-apps-open').addEventListener('click', openStaffApps);
+
+        // ---- Soundboard ------------------------------------------------------------------
+        // A developer's clips play for everyone online, with no sign of who played them.
+
+        const sfxState = { ctx: null, data: null, previewOnly: false };
+        const builtinSounds = {
+            ding: ['🔔', 'Ding'], boing: ['🤸', 'Boing'], laser: ['🔫', 'Laser'], alarm: ['🚨', 'Alarm'],
+            drum: ['🥁', 'Ba-dum-tss'], fanfare: ['🎺', 'Fanfare'], airhorn: ['📯', 'Air horn'], fart: ['💨', 'Fart']
+        };
+        function sfxContext() {
+            const Context = window.AudioContext || window.webkitAudioContext;
+            if (!Context) return null;
+            sfxState.ctx ||= new Context();
+            if (sfxState.ctx.state === 'suspended') sfxState.ctx.resume().catch(() => {});
+            return sfxState.ctx;
+        }
+        // Browsers only allow sound after the page has been clicked once.
+        document.addEventListener('pointerdown', () => sfxContext(), { once: true, capture: true });
+
+        function playBuiltinSound(name) {
+            const ctx = sfxContext();
+            if (!ctx) return;
+            const out = ctx.createGain();
+            out.gain.value = 0.35;
+            out.connect(ctx.destination);
+            const t = ctx.currentTime + 0.02;
+            const tone = (type, from, to, start, length, volume = 1, filter = null) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(from, start);
+                if (to !== from) osc.frequency.exponentialRampToValueAtTime(to, start + length);
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.exponentialRampToValueAtTime(volume, start + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+                osc.connect(gain);
+                if (filter) { gain.connect(filter); filter.connect(out); } else gain.connect(out);
+                osc.start(start);
+                osc.stop(start + length + 0.05);
+                return osc;
+            };
+            const noise = (start, length, volume, highpass) => {
+                const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let index = 0; index < data.length; index += 1) data[index] = Math.random() * 2 - 1;
+                const source = ctx.createBufferSource();
+                source.buffer = buffer;
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.value = highpass;
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(volume, start);
+                gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+                source.connect(filter).connect(gain).connect(out);
+                source.start(start);
+            };
+            if (name === 'ding') { tone('sine', 1320, 1320, t, 1.4, 0.9); tone('sine', 2640, 2640, t, 0.8, 0.3); }
+            else if (name === 'boing') {
+                const osc = tone('sine', 140, 140, t, 0.8, 1);
+                osc.frequency.setValueAtTime(140, t);
+                osc.frequency.exponentialRampToValueAtTime(620, t + 0.12);
+                osc.frequency.exponentialRampToValueAtTime(180, t + 0.8);
+            }
+            else if (name === 'laser') { tone('square', 1800, 90, t, 0.45, 0.5); }
+            else if (name === 'alarm') { for (let index = 0; index < 6; index += 1) tone('square', index % 2 ? 980 : 720, index % 2 ? 980 : 720, t + index * 0.18, 0.17, 0.45); }
+            else if (name === 'drum') {
+                tone('sine', 160, 45, t, 0.25, 1); tone('sine', 160, 45, t + 0.22, 0.25, 1);
+                noise(t + 0.5, 0.9, 0.5, 6000);
+            }
+            else if (name === 'fanfare') { [523, 659, 784, 1047].forEach((freq, index) => tone('triangle', freq, freq, t + index * 0.14, index === 3 ? 0.9 : 0.16, 0.7)); }
+            else if (name === 'airhorn') {
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 2400;
+                for (const freq of [415, 418, 523]) tone('sawtooth', freq, freq * 0.97, t, 1.3, 0.35, filter);
+                for (const freq of [415, 523]) tone('sawtooth', freq, freq * 0.97, t + 1.45, 0.5, 0.35, filter);
+            }
+            else if (name === 'fart') {
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 420;
+                const osc = tone('sawtooth', 95, 60, t, 0.9, 1, filter);
+                const wobble = ctx.createOscillator();
+                const depth = ctx.createGain();
+                wobble.frequency.value = 23;
+                depth.gain.value = 30;
+                wobble.connect(depth).connect(osc.frequency);
+                wobble.start(t);
+                wobble.stop(t + 0.95);
+            }
+        }
+
+        function playSfx(data) {
+            if (data?.builtin && builtinSounds[data.builtin]) return playBuiltinSound(data.builtin);
+            if (typeof data?.url !== 'string' || !/^\/sounds\/[a-f0-9]{24}$/.test(data.url)) return;
+            const audio = new Audio(data.url);
+            audio.volume = 0.7;
+            audio.play().catch(() => {});
+        }
+
+        function soundPad(emoji, name, onPlay, onDelete = null) {
+            const pad = el('button', 'sound-pad');
+            pad.type = 'button';
+            pad.title = `Play ${name}`;
+            pad.append(el('span', 'sound-pad-emoji', emoji), el('span', 'sound-pad-name', name));
+            pad.addEventListener('click', async () => {
+                pad.classList.add('is-playing');
+                setTimeout(() => pad.classList.remove('is-playing'), 250);
+                try { await onPlay(); } catch (error) { showToast(error.message); }
+            });
+            if (onDelete) {
+                const remove = el('span', 'sound-pad-delete', '×');
+                remove.setAttribute('role', 'button');
+                remove.setAttribute('aria-label', `Delete ${name}`);
+                remove.title = 'Delete';
+                remove.addEventListener('click', async event => {
+                    event.stopPropagation();
+                    if (!confirm(`Delete “${name}”?`)) return;
+                    try { await onDelete(); } catch (error) { showToast(error.message); }
+                });
+                pad.append(remove);
+            }
+            return pad;
+        }
+
+        async function playSoundFor(id, local) {
+            if (sfxState.previewOnly) return local();
+            await request(`/api/fun/sounds/${id}/play`, { method: 'POST', body: '{}' });
+        }
+
+        function renderSoundboard() {
+            const body = document.getElementById('soundboard-body');
+            const data = sfxState.data;
+            if (!data) return plusLoading(body);
+            const preview = el('label', 'soundboard-preview');
+            const toggle = document.createElement('input');
+            toggle.type = 'checkbox';
+            toggle.checked = sfxState.previewOnly;
+            toggle.addEventListener('change', () => { sfxState.previewOnly = toggle.checked; });
+            preview.append(toggle, document.createTextNode('Preview mode (only you hear it)'));
+            const builtGrid = el('div', 'soundboard-grid');
+            for (const name of data.builtin) {
+                const [emoji, label] = builtinSounds[name] || ['🔊', name];
+                builtGrid.append(soundPad(emoji, label, () => playSoundFor(`builtin-${name}`, () => playBuiltinSound(name))));
+            }
+            const mineGrid = el('div', 'soundboard-grid');
+            for (const sound of data.sounds) {
+                mineGrid.append(soundPad(sound.emoji, sound.name,
+                    () => playSoundFor(sound.id, () => playSfx({ url: `/sounds/${sound.id}` })),
+                    async () => {
+                        await request(`/api/fun/sounds/${sound.id}`, { method: 'DELETE' });
+                        sfxState.data.sounds = sfxState.data.sounds.filter(item => item.id !== sound.id);
+                        renderSoundboard();
+                    }));
+            }
+            if (!data.sounds.length) mineGrid.append(el('p', 'plus-empty', 'No sounds yet. Upload one below.'));
+            const form = el('form', 'soundboard-upload');
+            const emoji = document.createElement('input');
+            emoji.type = 'text';
+            emoji.placeholder = '🔊';
+            emoji.maxLength = 8;
+            emoji.setAttribute('aria-label', 'Emoji');
+            const name = document.createElement('input');
+            name.type = 'text';
+            name.placeholder = 'Sound name';
+            name.maxLength = 40;
+            name.setAttribute('aria-label', 'Sound name');
+            const file = document.createElement('input');
+            file.type = 'file';
+            file.accept = 'audio/*,.mp3,.ogg,.wav,.m4a,.flac';
+            file.className = 'soundboard-file';
+            file.setAttribute('aria-label', 'Sound file');
+            file.addEventListener('change', () => {
+                if (file.files[0] && !name.value) name.value = file.files[0].name.replace(/\.[a-z0-9]+$/i, '').slice(0, 40);
+            });
+            const submit = el('button', 'primary', 'Upload sound');
+            submit.type = 'submit';
+            form.append(emoji, name, file, submit);
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                const chosen = file.files[0];
+                if (!chosen) return showToast('Choose a sound file.');
+                if (chosen.size > 3 * 1024 * 1024) return showToast('Sounds can be up to 3 MB.');
+                submit.disabled = true;
+                submit.textContent = 'Uploading…';
+                try {
+                    const response = await fetch('/api/fun/sounds', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/octet-stream',
+                            'X-Sound-Name': encodeURIComponent(name.value.trim() || 'Sound'),
+                            'X-Sound-Emoji': encodeURIComponent(emoji.value.trim() || '🔊')
+                        },
+                        body: chosen
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(result.error || 'Upload failed.');
+                    sfxState.data.sounds.push(result.sound);
+                    showToast('Sound added.');
+                    renderSoundboard();
+                } catch (error) {
+                    showToast(error.message);
+                    submit.disabled = false;
+                    submit.textContent = 'Upload sound';
+                }
+            });
+            body.replaceChildren(preview,
+                el('h3', 'plus-section-title', 'Built-in'), builtGrid,
+                el('h3', 'plus-section-title', `Your sounds (${data.sounds.length}/${data.max})`), mineGrid,
+                el('h3', 'plus-section-title', 'Upload'), form,
+                el('p', 'soundboard-hint', 'MP3, OGG, WAV, M4A or FLAC, up to 3 MB. People hear sounds once they’ve clicked somewhere on Orbit.'));
+        }
+
+        async function openSoundboard() {
+            if (!appState.user) return;
+            setChannelDrawer(false);
+            sfxContext();
+            const dialog = document.getElementById('soundboard-dialog');
+            renderSoundboard();
+            if (!dialog.open) dialog.showModal();
+            try {
+                sfxState.data = await request('/api/fun/sounds');
+                renderSoundboard();
+            } catch (error) {
+                plusError(document.getElementById('soundboard-body'), error);
+            }
+        }
+        document.getElementById('soundboard-open').addEventListener('click', openSoundboard);
+        document.getElementById('soundboard-open-mobile').addEventListener('click', openSoundboard);
+
         document.getElementById('staff-apps-open-mobile').addEventListener('click', openStaffApps);
         // Keep countdowns fresh.
         setInterval(() => {
@@ -14036,6 +14298,7 @@
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
             on('devEffect', data => runDevEffect(data));
+            on('sfx', data => playSfx(data));
             on('presence', () => { appState.usersEtag = null; setTimeout(refreshUsers, 2500); });
             on('kudos', item => showKudosAlerts([item]));
             on('customRoles', () => loadPlus());

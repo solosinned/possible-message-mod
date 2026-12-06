@@ -89,7 +89,7 @@ function parseRange(header, size) {
 }
 
 function fileHeaders(meta, download) {
-    const inline = !download && (meta.kind === 'video' || meta.kind === 'image');
+    const inline = !download && (meta.kind === 'video' || meta.kind === 'image' || meta.kind === 'audio');
     const encoded = encodeURIComponent(meta.name).replace(/['()]/g, escape);
     return {
         'Content-Type': inline ? meta.type : 'application/octet-stream',
@@ -221,6 +221,21 @@ class SupabaseBackend {
     }
 }
 
+const MAX_SOUND_BYTES = 3 * 1024 * 1024;
+
+// Soundboard clips: only real audio files are kept.
+function sniffAudio(bytes) {
+    const ascii = (start, end) => bytes.toString('ascii', start, end);
+    if (bytes.length < 12) return null;
+    if (ascii(0, 3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) return 'audio/mpeg';
+    if (ascii(0, 4) === 'OggS') return 'audio/ogg';
+    if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WAVE') return 'audio/wav';
+    if (ascii(0, 4) === 'fLaC') return 'audio/flac';
+    if (ascii(4, 8) === 'ftyp') return 'audio/mp4';
+    if (bytes.readUInt32BE(0) === 0x1a45dfa3) return 'audio/webm';
+    return null;
+}
+
 class UploadStore {
     constructor(backend) {
         this.backend = backend;
@@ -249,6 +264,23 @@ class UploadStore {
         await this.backend.put(meta.id, bytes, type);
         this.pending.set(meta.id, { meta, ownerId, createdAt: Date.now() });
         return meta;
+    }
+
+    // Stores a soundboard clip for good (it isn't attached to a message).
+    async acceptSound(request) {
+        const bytes = await readBody(request, MAX_SOUND_BYTES).catch(error => {
+            if (error.statusCode === 413) error.message = 'Sounds can be up to 3 MB.';
+            throw error;
+        });
+        const type = sniffAudio(bytes);
+        if (!type) throw Object.assign(new Error('Upload an MP3, OGG, WAV, M4A or FLAC file.'), { statusCode: 400 });
+        const meta = { id: crypto.randomBytes(12).toString('hex'), name: 'sound', size: bytes.length, type, kind: 'audio' };
+        await this.backend.put(meta.id, bytes, type);
+        return meta;
+    }
+
+    remove(id) {
+        return this.backend.remove(id).catch(() => {});
     }
 
     peek(id, ownerId) {
@@ -283,4 +315,4 @@ class UploadStore {
     }
 }
 
-module.exports = { UploadStore, MAX_UPLOAD_BYTES, UPLOAD_ID_PATTERN, sniffType, cleanFileName, parseRange };
+module.exports = { UploadStore, MAX_UPLOAD_BYTES, MAX_SOUND_BYTES, sniffAudio, UPLOAD_ID_PATTERN, sniffType, cleanFileName, parseRange };
