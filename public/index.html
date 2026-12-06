@@ -1721,6 +1721,27 @@
         .giveaway-row small { color: var(--fg-3); font-size: var(--t-sm); }
         .giveaway-row.is-ended { opacity: .75; }
         .forced-tag { padding: 1px 6px; border: 1px dashed var(--line); border-radius: 999px; color: var(--fg-3); font-size: var(--t-xs); }
+        /* Username glows (member list only). --glow is the member's chosen color. */
+        .member.has-glow { isolation: isolate; overflow: hidden; }
+        .member.has-glow .member-name { color: color-mix(in srgb, var(--glow), white 35%); text-shadow: 0 0 8px color-mix(in srgb, var(--glow) 80%, transparent); }
+        .member.glow-soft { background: linear-gradient(90deg, color-mix(in srgb, var(--glow) 22%, transparent), transparent 85%); }
+        .member.glow-pulse { animation: glow-pulse 2.4s ease-in-out infinite; }
+        .member.glow-aurora { background: linear-gradient(110deg, color-mix(in srgb, var(--glow) 28%, transparent), color-mix(in srgb, var(--glow) 6%, transparent), color-mix(in srgb, var(--glow) 24%, transparent), color-mix(in srgb, var(--glow) 4%, transparent)); background-size: 300% 100%; animation: glow-aurora 7s ease-in-out infinite alternate; }
+        .member.glow-neon { background: color-mix(in srgb, var(--glow) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow) 75%, transparent), inset 0 0 12px color-mix(in srgb, var(--glow) 35%, transparent); }
+        .member.glow-neon .member-name { color: #fff; text-shadow: 0 0 4px var(--glow), 0 0 10px var(--glow); }
+        .member.glow-shimmer { background: color-mix(in srgb, var(--glow) 14%, transparent); }
+        .member.glow-shimmer::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--glow) 45%, transparent) 50%, transparent 70%); transform: translateX(-100%); animation: glow-shimmer 3s ease-in-out infinite; pointer-events: none; }
+        @keyframes glow-pulse { 0%, 100% { background: color-mix(in srgb, var(--glow) 8%, transparent); } 50% { background: color-mix(in srgb, var(--glow) 30%, transparent); } }
+        @keyframes glow-aurora { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+        @keyframes glow-shimmer { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
+        @media (prefers-reduced-motion: reduce) { .member.glow-pulse, .member.glow-aurora, .member.glow-shimmer::before { animation: none; } }
+        .glow-controls select { flex: 1; }
+        .glow-controls input[type="color"] { flex: 0 0 52px; width: 52px; height: 36px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); cursor: pointer; }
+        .glow-controls input[type="color"]:disabled { opacity: .4; cursor: not-allowed; }
+        .glow-swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .glow-swatches button.glow-swatch { flex: 0 0 22px; width: 22px; min-width: 0; height: 22px; min-height: 0; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--swatch); cursor: pointer; }
+        .glow-swatches button.glow-swatch:hover { transform: scale(1.12); background: var(--swatch); }
+        .glow-preview { margin-top: 8px; pointer-events: none; border: 1px solid var(--line); }
         .member.is-spotlight { background: linear-gradient(90deg, rgba(250, 204, 21, .16), transparent); box-shadow: inset 2px 0 0 #facc15; }
         .member.is-spotlight .member-name { text-shadow: 0 0 10px rgba(250, 204, 21, .85); }
         .member.is-spotlight .member-top::after { content: '🌟'; font-size: 12px; }
@@ -5137,6 +5158,7 @@
                 if (user.nickname) name.title = `@${username}`;
                 else name.removeAttribute('title');
                 applyMemberCosmetics(name, user);
+                applyMemberGlow(row, user.memberGlow);
                 const rank = row.querySelector('.member-role');
                 setRankIcon(rank, role, 'member-role');
                 const customRoles = row.querySelector('.member-custom-roles');
@@ -9305,8 +9327,43 @@
             receiptsText.append(el('small', '', 'Others see “Seen” when you read their messages, and you see theirs'));
             receiptsLabel.append(receipts, receiptsText);
 
+            // Member-list glow: an effect plus a color, shown only in the member list.
+            const glowEffect = el('select');
+            glowEffect.setAttribute('aria-label', 'Member list glow effect');
+            for (const [value, label] of memberGlowOptions) glowEffect.append(new Option(label, value));
+            glowEffect.value = profile.memberGlow?.effect || 'none';
+            const glowColor = el('input');
+            glowColor.type = 'color';
+            glowColor.setAttribute('aria-label', 'Glow color');
+            glowColor.value = profile.memberGlow?.color || '#8b7cf6';
+            const glowSwatches = el('div', 'glow-swatches');
+            for (const color of ['#8b7cf6', '#38bdf8', '#34d399', '#facc15', '#fb923c', '#f43f5e', '#ec4899', '#ffffff']) {
+                const swatch = el('button', 'glow-swatch');
+                swatch.type = 'button';
+                swatch.style.setProperty('--swatch', color);
+                swatch.setAttribute('aria-label', `Use ${color}`);
+                swatch.addEventListener('click', () => { glowColor.value = color; updateGlowPreview(); });
+                glowSwatches.append(swatch);
+            }
+            const glowPreview = el('div', 'member glow-preview');
+            const glowPreviewName = el('span', 'member-name', profile.nickname || profile.username);
+            glowPreview.append(glowPreviewName);
+            const updateGlowPreview = () => {
+                const effect = glowEffect.value;
+                glowColor.disabled = effect === 'none';
+                applyMemberGlow(glowPreview, effect === 'none' ? null : { effect, color: glowColor.value });
+            };
+            glowEffect.addEventListener('change', updateGlowPreview);
+            glowColor.addEventListener('input', updateGlowPreview);
+            updateGlowPreview();
+            const glowControls = el('div', 'field-pair glow-controls');
+            glowControls.append(glowEffect, glowColor);
+            const glowField = el('div');
+            glowField.append(glowControls, glowSwatches, glowPreview);
+
             wrap.append(
                 field('Nickname', nickname, 'Shown instead of your username. People can still @mention your username.'),
+                field('Username glow', glowField, 'Lights up your spot in the member list (only there). Pick an effect and a color.'),
                 field('Mood', moodField, 'Shows under your name in the member list and on your profile.'),
                 field('Last.fm', lastfm, appState.lastfmEnabled
                     ? 'Shows what you’re playing under your name. Connect Spotify (or another app) to Last.fm first. See the help below.'
@@ -9352,7 +9409,8 @@
                         lastfm: lastfm.value.trim(),
                         timezone: timezone.value || null,
                         birthday: month.value && day.value ? `${month.value}-${day.value}` : null,
-                        readReceipts: receipts.checked
+                        readReceipts: receipts.checked,
+                        memberGlow: glowEffect.value === 'none' ? null : { effect: glowEffect.value, color: glowColor.value }
                     };
                     if (removeShowcase) values.showcase = null;
                     const moodNow = JSON.stringify([moodEmoji.value.trim(), moodText.value.trim()]);
@@ -11116,6 +11174,24 @@
         }
 
         // Member-list names wear the same shop cosmetics as names in chat.
+        const memberGlowOptions = [
+            ['none', 'No glow'], ['soft', 'Soft glow'], ['pulse', 'Pulse'],
+            ['aurora', 'Aurora'], ['neon', 'Neon edge'], ['shimmer', 'Shimmer']
+        ];
+
+        // Member-list rows only: a colored glow behind the member's spot.
+        function applyMemberGlow(row, glow) {
+            for (const name of [...row.classList]) if (name.startsWith('glow-')) row.classList.remove(name);
+            const valid = glow && memberGlowOptions.some(([value]) => value === glow.effect && value !== 'none')
+                && /^#[0-9a-f]{6}$/i.test(glow.color || '');
+            if (!valid) {
+                row.style.removeProperty('--glow');
+                return;
+            }
+            row.classList.add('has-glow', `glow-${glow.effect}`);
+            row.style.setProperty('--glow', glow.color);
+        }
+
         function applyMemberCosmetics(element, user) {
             const keep = [...element.classList].filter(name => !name.startsWith('cos-'));
             element.className = keep.join(' ');

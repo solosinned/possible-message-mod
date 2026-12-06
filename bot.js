@@ -126,6 +126,18 @@ const PROFILE_DECORATIONS = new Set([
     ...PROFILE_DECORATION_FILES.map((_, index) => `discord-decoration-${index + 1}`),
     ...PROFILE_EXTRA_DECORATION_FILES.map((_, index) => `discord-decoration-${index + 11}`)
 ]);
+// Member-list glows: the effect and a #rrggbb color the member picks.
+const MEMBER_GLOW_EFFECTS = new Set(['soft', 'pulse', 'aurora', 'neon', 'shimmer']);
+
+function parseMemberGlow(value) {
+    if (value === null) return { glow: null };
+    if (!value || typeof value !== 'object' || !MEMBER_GLOW_EFFECTS.has(value.effect)
+        || typeof value.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(value.color)) {
+        return { error: 'Choose a glow effect and a color.' };
+    }
+    return { glow: { effect: value.effect, color: value.color.toLowerCase() } };
+}
+
 const PROFILE_EFFECTS = new Set([
     'none',
     'aurora',
@@ -835,6 +847,7 @@ function publicProfile(account) {
         banner: mediaUrl(account, 'banner'),
         decoration: account.decoration || 'none',
         profileEffect: account.profileEffect || 'none',
+        memberGlow: account.memberGlow || null,
         nickname: account.nickname || '',
         timezone: account.timezone || null,
         birthday: account.birthday || null,
@@ -4298,6 +4311,14 @@ async function createChatServer({
                     }
                     extra.lastfmUser = lastfmUser || null;
                     if (lastfmUser) state.lastfm?.refresh([lastfmUser]);
+                }
+                if (body.memberGlow !== undefined) {
+                    const parsed = parseMemberGlow(body.memberGlow);
+                    if (parsed.error) {
+                        sendJson(response, 400, { error: parsed.error });
+                        return;
+                    }
+                    extra.memberGlow = parsed.glow;
                 }
                 if (body.readReceipts !== undefined) {
                     if (typeof body.readReceipts !== 'boolean') {

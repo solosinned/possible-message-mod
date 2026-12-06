@@ -1189,3 +1189,18 @@ test('staff warnings pop up for the warned member until they acknowledge them', 
     assert.equal((await patty.get('/api/me/plus')).json.warnings.length, 0);
     assert.equal(state.accounts.get('patty').warnings.length, 1, 'the staff record keeps the warning');
 });
+
+test('members pick a username glow effect and color for the member list', async t => {
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    assert.equal((await alice.put('/api/profile/me', { memberGlow: { effect: 'sparkle', color: '#ff0000' } })).status, 400);
+    assert.equal((await alice.put('/api/profile/me', { memberGlow: { effect: 'neon', color: 'red' } })).status, 400);
+    const saved = await alice.put('/api/profile/me', { memberGlow: { effect: 'neon', color: '#FF00AA' } });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.json.profile.memberGlow, { effect: 'neon', color: '#ff00aa' });
+    const users = (await alice.get('/api/users')).json;
+    const me = [...users.users, ...users.offlineUsers].find(user => user.username === 'Alice');
+    assert.deepEqual(me.memberGlow, { effect: 'neon', color: '#ff00aa' });
+    assert.equal((await alice.put('/api/profile/me', { bio: 'unchanged glow' })).json.profile.memberGlow.effect, 'neon');
+    assert.equal((await alice.put('/api/profile/me', { memberGlow: null })).json.profile.memberGlow, null);
+});
