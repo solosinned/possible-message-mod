@@ -1172,3 +1172,20 @@ test('every staff rank deletes messages from lower ranks only, and replies count
     const unread = await patty.get('/api/unread');
     assert.equal(unread.json.channels.find(channel => channel.id === 'general').mentions, 1);
 });
+
+test('staff warnings pop up for the warned member until they acknowledge them', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const moss = await join(baseUrl, 'Moss');
+    const patty = await join(baseUrl, 'Patty');
+    state.accounts.get('moss').role = 'moderator';
+    assert.equal((await moss.post('/api/staff/members/patty', { action: 'warn', reason: 'Please stop spamming.' })).status, 200);
+    const pending = (await patty.get('/api/me/plus')).json.warnings;
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0].reason, 'Please stop spamming.');
+    assert.equal(pending[0].by, 'Moss');
+    assert.equal((await moss.post(`/api/me/warnings/${pending[0].id}/seen`, {})).status, 200, 'others cannot clear it');
+    assert.equal((await patty.get('/api/me/plus')).json.warnings.length, 1);
+    assert.equal((await patty.post(`/api/me/warnings/${pending[0].id}/seen`, {})).status, 200);
+    assert.equal((await patty.get('/api/me/plus')).json.warnings.length, 0);
+    assert.equal(state.accounts.get('patty').warnings.length, 1, 'the staff record keeps the warning');
+});

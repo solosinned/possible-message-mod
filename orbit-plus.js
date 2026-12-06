@@ -305,6 +305,7 @@ function ensureAccount(account) {
         }
     }
     if (!Array.isArray(account.kudosInbox)) account.kudosInbox = [];
+    if (!Array.isArray(account.warningInbox)) account.warningInbox = [];
     if (!plainObject(account.achievements)) account.achievements = {};
     if (!Number.isFinite(account.spentXp) || account.spentXp < 0) account.spentXp = 0;
     if (!Array.isArray(account.owned)) account.owned = [];
@@ -1306,6 +1307,7 @@ async function handle(ctx) {
         ['/api/me/plus', meRoute],
         ['/api/me/gifts', giftsRoute],
         ['/api/me/kudos', kudosInboxRoute],
+        ['/api/me/warnings', warningInboxRoute],
         ['/api/invites', inviteRoute],
         ['/api/daily', dailyRoute],
         ['/api/shop', shopRoute],
@@ -1404,6 +1406,27 @@ async function kudosInboxRoute(ctx) {
     return true;
 }
 
+// Staff warnings pop up for the member until they acknowledge them.
+async function warningInboxRoute(ctx) {
+    const { account } = ctx;
+    if (!method(ctx, 'POST')) return false;
+    const match = /^\/api\/me\/warnings\/([a-f0-9]{12})\/seen$/.exec(ctx.pathname);
+    if (!match) return false;
+    ensureAccount(account);
+    const next = account.warningInbox.filter(item => item.id !== match[1]);
+    if (next.length !== account.warningInbox.length) await saveAccount(ctx, account, { warningInbox: next });
+    ctx.deps.sendJson(ctx.response, 200, { ok: true });
+    return true;
+}
+
+// Queues a warning pop-up; it shows live (sent once saved) or on next visit.
+function queueWarning(account, warning) {
+    ensureAccount(account);
+    const item = { id: crypto.randomBytes(6).toString('hex'), reason: warning.reason, by: warning.by, at: warning.createdAt };
+    account.warningInbox = [...account.warningInbox, item].slice(-20);
+    return item;
+}
+
 // Queues a kudos announcement; it pops up live (sent once saved) or on next visit.
 function queueKudos(account, kudos) {
     ensureAccount(account);
@@ -1436,6 +1459,7 @@ function meRoute(ctx) {
         unlimited: hasUnlimitedXp(account),
         gifts: account.xpGifts,
         kudos: account.kudosInbox,
+        warnings: account.warningInbox,
         roles: state.extras.plus.roles,
         myRoles: account.interestRoles,
         customRoles: customRoleList(state),
@@ -2196,6 +2220,7 @@ module.exports = {
     notifyChanges,
     liveSend,
     queueKudos,
+    queueWarning,
     queueXpGift,
     channelAudience,
     shutdown,

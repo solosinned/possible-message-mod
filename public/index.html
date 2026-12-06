@@ -1405,6 +1405,8 @@
         .reward-alert button { margin: 20px auto 0; min-width: 140px; justify-content: center; }
         .reward-alert .announcement-error:empty { display: none; }
         .reward-alert .announcement-error { margin-top: 12px; }
+        .reward-alert.is-warning .announcement-alert-kicker { color: var(--danger); }
+        .reward-alert.is-warning .reward-alert-note { font-style: normal; color: var(--fg); }
         @keyframes reward-pop { 0% { transform: scale(.4) rotate(-12deg); opacity: 0; } 70% { transform: scale(1.15) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
         @media (prefers-reduced-motion: reduce) { .reward-alert[open] .reward-alert-icon { animation: none; } }
 
@@ -6387,23 +6389,33 @@
             queueRewards('kudos', items);
         }
 
+        // Staff warnings use the same pop-up and stay until "I understand".
+        function showWarningAlerts(items) {
+            queueRewards('warning', items);
+        }
+
         function showNextReward() {
             const dialog = document.getElementById('reward-alert');
             if (rewardCurrent || !rewardQueue.length) return;
             rewardCurrent = rewardQueue.shift();
             const { kind, item } = rewardCurrent;
             const gift = kind === 'gift';
-            document.getElementById('reward-alert-icon').textContent = gift ? '🎁' : '💖';
-            document.getElementById('reward-alert-kicker').textContent = gift ? 'XP gift' : 'Kudos';
+            const warning = kind === 'warning';
+            dialog.classList.toggle('is-warning', warning);
+            document.getElementById('reward-alert-icon').textContent = gift ? '🎁' : warning ? '⚠️' : '💖';
+            document.getElementById('reward-alert-kicker').textContent = gift ? 'XP gift' : warning ? 'Staff warning' : 'Kudos';
             document.getElementById('reward-alert-title').textContent = gift
                 ? `${item.from} sent you a gift!`
-                : `${item.from} gave you kudos!`;
+                : warning
+                    ? `You were warned by ${item.by}`
+                    : `${item.from} gave you kudos!`;
             const amount = document.getElementById('reward-alert-amount');
             amount.hidden = !gift;
             amount.textContent = gift ? `+${Number(item.amount).toLocaleString()} XP` : '';
             const note = document.getElementById('reward-alert-note');
-            note.hidden = !item.note;
-            note.textContent = item.note ? `“${item.note}”` : '';
+            const noteText = warning ? item.reason : item.note;
+            note.hidden = !noteText;
+            note.textContent = noteText ? (warning ? `Reason: ${noteText}` : `“${noteText}”`) : '';
             const when = item.at ? new Date(item.at) : null;
             document.getElementById('reward-alert-meta').textContent = when && !Number.isNaN(when.getTime())
                 ? when.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
@@ -6411,7 +6423,7 @@
             document.getElementById('reward-alert-error').textContent = '';
             const action = document.getElementById('reward-alert-action');
             action.disabled = false;
-            action.textContent = gift ? 'Claim' : 'Close';
+            action.textContent = gift ? 'Claim' : warning ? 'I understand' : 'Close';
             if (!dialog.open) dialog.showModal();
             action.focus();
         }
@@ -6427,8 +6439,9 @@
             if (!rewardCurrent) return;
             const { kind, item } = rewardCurrent;
             const action = document.getElementById('reward-alert-action');
-            if (kind === 'kudos') {
-                request(`/api/me/kudos/${encodeURIComponent(item.id)}/seen`, { method: 'POST', body: '{}' }).catch(() => {});
+            if (kind === 'kudos' || kind === 'warning') {
+                const inbox = kind === 'kudos' ? 'kudos' : 'warnings';
+                request(`/api/me/${inbox}/${encodeURIComponent(item.id)}/seen`, { method: 'POST', body: '{}' }).catch(() => {});
                 finishReward();
                 return;
             }
@@ -6718,7 +6731,7 @@
                 mute: 'They can read but not send messages until the mute ends.',
                 ghost: 'Their messages are hidden from everyone else until it ends.',
                 timeout: 'They are blocked from chatting until the timeout ends.',
-                warn: 'The warning is saved to their record and visible to staff.'
+                warn: 'They see the warning as a pop-up, and it is saved to their record for staff.'
             };
             document.getElementById('moderation-title').textContent = `${names[action]} ${account.username}`;
             document.getElementById('moderation-target').textContent = hints[action];
@@ -10894,6 +10907,7 @@
                 refreshMessageRoles();
                 showXpGifts(result.gifts);
                 showKudosAlerts(result.kudos);
+                showWarningAlerts(result.warnings);
             } catch (error) {
                 if (!/Please sign in/.test(error.message)) console.warn(`Could not load extras: ${error.message}`);
             }
@@ -14309,6 +14323,7 @@
             on('channels', () => refreshChannels().catch(() => {}));
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
+            on('warning', item => showWarningAlerts([item]));
             on('devEffect', data => runDevEffect(data));
             on('sfx', data => playSfx(data));
             on('presence', () => { appState.usersEtag = null; setTimeout(refreshUsers, 2500); });

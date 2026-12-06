@@ -3910,6 +3910,7 @@ async function createChatServer({
                         return;
                     }
                     const previous = { ...target, warnings: [...target.warnings] };
+                    let warningAlert = null;
                     if (action === 'role') {
                         // Ranks can be handed out up to just below your own (owners can
                         // name other owners; only developers make developers elsewhere).
@@ -3976,8 +3977,10 @@ async function createChatServer({
                             sendJson(response, 400, { error: 'Add a warning reason of at least 3 characters.' });
                             return;
                         }
-                        target.warnings.push({ reason, by: signedInAccount.username, createdAt: new Date().toISOString() });
+                        const warning = { reason, by: signedInAccount.username, createdAt: new Date().toISOString() };
+                        target.warnings.push(warning);
                         target.warnings = target.warnings.slice(-50);
+                        warningAlert = plus.queueWarning(target, warning);
                     } else if (action === 'ban' || action === 'unban') {
                         if (rankProtected(signedInAccount, target)) {
                             sendJson(response, 400, { error: 'That account cannot be banned by your role.' });
@@ -4038,6 +4041,7 @@ async function createChatServer({
                             typeof body.reason === 'string' ? body.reason.trim().slice(0, 200) : ''
                         ].filter(Boolean).join(' · ')
                     });
+                    if (warningAlert) plus.liveSend(state, [target.username.toLowerCase()], 'warning', warningAlert);
                     if (action === 'giftXp') {
                         plus.liveSend(state, [target.username.toLowerCase()], 'xpGift', target.xpGifts.at(-1));
                         sendJson(response, 200, { ok: true, pending: true });
