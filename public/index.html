@@ -3271,7 +3271,7 @@
 
         function shouldPlayNotification(message, directMessage = false) {
             const fromSomeoneElse = Boolean(appState.user && message.author?.toLowerCase() !== appState.user.name.toLowerCase());
-            const mentioned = fromSomeoneElse && mentionsMe(message.content);
+            const mentioned = fromSomeoneElse && (mentionsMe(message.content) || repliesToMe(message));
             const level = !directMessage && message.channelId ? channelNotifyLevel(message.channelId) : 'default';
             if (level === 'none') return false;
             if (level === 'all') return fromSomeoneElse;
@@ -3281,7 +3281,7 @@
             if (preference === 'all' || directMessage) return true;
             return Boolean(appState.user
                 && message.author?.toLowerCase() !== appState.user.name.toLowerCase()
-                && mentionsMe(message.content));
+                && (mentionsMe(message.content) || repliesToMe(message)));
         }
 
 
@@ -3863,7 +3863,7 @@
             };
             const ownMessage = appState.user?.name.toLowerCase() === message.author.toLowerCase();
             const canDelete = ['user', 'poll', 'event', 'trivia'].includes(message.kind) && (ownMessage
-                || roleAtLeast(appState.profile?.role, 'seniormod')
+                || isStaffRole(appState.profile?.role)
                     && roleRank(appState.profile.role)
                         < roleRank(normalizedMemberRole(authorProfile || { role: 'member' })));
             addTool('Reply', () => setReplyTarget(message), message.deleted, `Reply to ${message.author}'s message`);
@@ -4040,10 +4040,11 @@
                 if (reactions.childElementCount) content.append(reactions);
             }
             row.append(avatar, content, tools);
+            // Highlighted when it @mentions you or replies to one of your messages.
             const mentionedMe = appState.user
                 && message.kind !== 'system'
                 && message.author.toLowerCase() !== appState.user.name.toLowerCase()
-                && mentionsMe(message.content);
+                && (mentionsMe(message.content) || repliesToMe(message));
             if (mentionedMe) {
                 row.classList.add('mentioned');
             }
@@ -7187,8 +7188,8 @@
         const STAFF_GUIDE = {
             trialmod: {
                 summary: 'A probation rank for new staff. Learn the ropes, handle small issues, and pass anything bigger up.',
-                can: ['Warn members', 'Mute members for up to 1 hour', 'Review message reports', 'Start polls and events'],
-                cant: ['Unmute, time out or ghost anyone', 'Delete or pin messages', 'Ban accounts or change ranks'],
+                can: ['Warn members', 'Mute members for up to 1 hour', 'Delete messages from lower ranks', 'Review message reports', 'Start polls and events'],
+                cant: ['Unmute, time out or ghost anyone', 'Pin messages', 'Ban accounts or change ranks'],
                 duties: [
                     'Watch chat and stop spam, insults and drama early.',
                     'Use warnings for first offenses; save mutes for people who keep going after a warning.',
@@ -7199,8 +7200,8 @@
             },
             moderator: {
                 summary: 'The everyday moderators who keep chat friendly.',
-                can: ['Warn members', 'Mute members for up to 7 days', 'Unmute members', 'Review message reports'],
-                cant: ['Time out or ghost anyone', 'Delete or pin messages', 'Ban accounts or change ranks'],
+                can: ['Warn members', 'Mute members for up to 7 days', 'Unmute members', 'Delete messages from lower ranks', 'Review message reports'],
+                cant: ['Time out or ghost anyone', 'Pin messages', 'Ban accounts or change ranks'],
                 duties: [
                     'Handle most day-to-day problems in chat.',
                     'Go through open reports and act on them, or mark them reviewed.',
@@ -7211,7 +7212,7 @@
             },
             seniormod: {
                 summary: 'Experienced moderators trusted with stronger tools.',
-                can: ['Everything a Moderator can do', 'Time out members (blocks them from chatting)', 'Delete messages from lower ranks'],
+                can: ['Everything a Moderator can do', 'Time out members (blocks them from chatting)'],
                 cant: ['Ghost anyone', 'Pin messages', 'Ban accounts or change ranks'],
                 duties: [
                     'Delete messages that break the rules (slurs, NSFW, personal info, scams).',
@@ -10859,6 +10860,11 @@
         }
 
         // A message mentions me by username or through one of my interest roles.
+        function repliesToMe(message) {
+            return Boolean(appState.user && message?.replyTo?.author
+                && String(message.replyTo.author).toLowerCase() === appState.user.name.toLowerCase());
+        }
+
         function mentionsMe(content) {
             if (!appState.user) return false;
             const names = extractMentions(content);

@@ -2166,8 +2166,8 @@ function touchMessage(state, message) {
 }
 
 function canModerateMessage(state, actor, message) {
-    // Senior mods and up can remove messages from lower ranks.
-    if (!roleAtLeast(actor.role, 'seniormod')) return false;
+    // Every staff rank can remove messages from lower ranks (never from their own rank or above).
+    if (!STAFF_ROLES.has(actor.role)) return false;
     const author = state.accounts.get(message.author.toLowerCase());
     if (author) return roleRank(actor.role) < roleRank(author.role);
     return message.kind !== 'system';
@@ -4831,7 +4831,8 @@ async function createChatServer({
                             && (!message.recipientUserId || message.recipientUserId === session.userId)
                             && !isBlockedByViewer(state, session.userId, message));
                     const mentioned = unread.filter(message =>
-                        plus.mentionsAccount(state.extras, message.content, signedInAccount));
+                        plus.mentionsAccount(state.extras, message.content, signedInAccount)
+                        || String(message.replyTo?.author || '').toLowerCase() === session.userId);
                     return {
                         id: channel.id,
                         count: unread.length,

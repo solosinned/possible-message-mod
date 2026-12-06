@@ -1143,3 +1143,32 @@ test('shop decorations must be bought before wearing them', async t => {
     assert.equal((await alice.post('/api/shop/equip', { slot: 'decoration', item: null })).status, 200);
     assert.equal(state.accounts.get('alice').decoration, 'none');
 });
+
+test('every staff rank deletes messages from lower ranks only, and replies count as mentions', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const trina = await join(baseUrl, 'Trina');
+    const tess = await join(baseUrl, 'Tess');
+    const moss = await join(baseUrl, 'Moss');
+    const patty = await join(baseUrl, 'Patty');
+    state.accounts.get('trina').role = 'trialmod';
+    state.accounts.get('tess').role = 'trialmod';
+    state.accounts.get('moss').role = 'moderator';
+    const pause = () => new Promise(resolve => setTimeout(resolve, 1100));
+    const memberMessage = (await say(patty, 'general', 'member message')).json.message;
+    const peerMessage = (await say(tess, 'general', 'peer message')).json.message;
+    const higherMessage = (await say(moss, 'general', 'moderator message')).json.message;
+    const remove = (api, message) => api.del(`/api/messages/${message.id}?channel=general`);
+    assert.equal((await remove(trina, memberMessage)).status, 200, 'trial mods delete member messages');
+    assert.equal((await remove(trina, peerMessage)).status, 403, 'not the same rank');
+    assert.equal((await remove(trina, higherMessage)).status, 403, 'not higher ranks');
+    assert.equal((await remove(moss, peerMessage)).status, 200, 'moderators delete trial mod messages');
+    assert.equal((await remove(patty, higherMessage)).status, 403, 'members cannot delete others');
+
+    // A reply to your message counts toward your unread mentions.
+    await pause();
+    const mine = (await say(patty, 'general', 'hello everyone')).json.message;
+    await pause();
+    await say(moss, 'general', 'hi back', { replyToId: mine.id });
+    const unread = await patty.get('/api/unread');
+    assert.equal(unread.json.channels.find(channel => channel.id === 'general').mentions, 1);
+});
