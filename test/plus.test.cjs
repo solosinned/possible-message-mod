@@ -1226,3 +1226,28 @@ test('members rearrange and hide the custom roles they were given', async t => {
     await dev.put('/api/community/custom-roles/members/bob', { roles: [vip.id, helper.id] });
     assert.deepEqual((await bob.get('/api/me/plus')).json.myCustomRoles, { order: [helper.id, vip.id], hidden: [] });
 });
+
+test('voice channels list who is in each call with their mic and screen-share state', async t => {
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bob');
+    const rooms = (await alice.get('/api/voice/rooms')).json.rooms;
+    assert.deepEqual(rooms.map(room => room.id), ['voice-lounge', 'voice-gaming', 'voice-chill']);
+    assert.equal(rooms[0].limit, 25);
+    assert.equal((await alice.post('/api/voice/join', { channel: 'voice-nope' })).status, 404);
+    assert.equal((await alice.post('/api/voice/join', { channel: 'voice-lounge' })).status, 200);
+    const bobJoin = await bob.post('/api/voice/join', { channel: 'voice-lounge', muted: true });
+    assert.deepEqual(bobJoin.json.participants, ['Alice']);
+    assert.equal((await alice.post('/api/voice/state', { channel: 'voice-lounge', sharing: true })).status, 200);
+    const polled = (await bob.get('/api/voice?channel=voice-lounge&after=0')).json;
+    assert.equal(polled.members[0].username, 'Alice');
+    assert.equal(polled.members[0].sharing, true);
+    const listed = (await bob.get('/api/voice/rooms')).json.rooms[0].members;
+    assert.deepEqual(listed.map(member => [member.username, member.muted]), [['Alice', false], ['Bob', true]]);
+    // Joining another call leaves the first one.
+    assert.equal((await bob.post('/api/voice/join', { channel: 'voice-gaming' })).status, 200);
+    const after = (await alice.get('/api/voice/rooms')).json.rooms;
+    assert.deepEqual(after[0].members.map(member => member.username), ['Alice']);
+    assert.deepEqual(after[1].members.map(member => member.username), ['Bob']);
+    assert.equal((await bob.post('/api/voice/state', { channel: 'voice-lounge', muted: true })).status, 404);
+});

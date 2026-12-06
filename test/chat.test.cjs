@@ -291,8 +291,9 @@ test('serves the chat app with security headers and no external chat integration
     assert.match(page, /id="event-form"/);
     assert.match(page, /id="report-form"/);
     assert.match(page, /id="reports-dialog"/);
-    assert.match(page, /id="voice-dialog"/);
-    assert.match(page, /Small-group voice supports up to 8 people/);
+    assert.match(page, /id="voice-stage"/);
+    assert.match(page, /id="voice-rail"/);
+    assert.match(page, /Up to 25 people per channel/);
     assert.match(page, /function downloadEventCalendar/);
     assert.match(page, /function loadOlderMessages/);
     assert.match(page, /function refreshReports/);

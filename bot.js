@@ -78,7 +78,42 @@ const MAX_CHANNEL_NAME_LENGTH = 32;
 const MAX_CHANNEL_TOPIC_LENGTH = 120;
 const MAX_PRIVATE_CHANNELS = 200;
 const MAX_PRIVATE_CHANNELS_PER_OWNER = 20;
-const MAX_VOICE_PARTICIPANTS = 8;
+const MAX_VOICE_PARTICIPANTS = 25;
+// Standalone voice channels (like Discord's), separate from text channels.
+const VOICE_CHANNELS = [
+    { id: 'voice-lounge', name: 'Lounge' },
+    { id: 'voice-gaming', name: 'Gaming' },
+    { id: 'voice-chill', name: 'Chill & music' }
+];
+const VOICE_CHANNEL_IDS = new Set(VOICE_CHANNELS.map(channel => channel.id));
+
+function canUseVoiceRoom(state, roomId, userId) {
+    return VOICE_CHANNEL_IDS.has(roomId) || canAccessChannel(state, roomId, userId);
+}
+
+function pruneVoiceRoom(room, now = Date.now()) {
+    for (const [userId, participant] of room) {
+        if (now - participant.lastSeenAt > 30000) room.delete(userId);
+    }
+}
+
+// Who is in a room, with their mic / deafen / screen-share state.
+function voiceMembers(state, room, exceptUserId = null) {
+    return [...room.entries()]
+        .filter(([userId]) => userId !== exceptUserId)
+        .map(([userId, participant]) => {
+            const account = state.accounts.get(userId);
+            return {
+                username: participant.username,
+                nickname: account?.nickname || '',
+                avatar: account ? mediaUrl(account, 'avatar') : null,
+                muted: Boolean(participant.muted),
+                deafened: Boolean(participant.deafened),
+                sharing: Boolean(participant.sharing),
+                joinedAt: participant.joinedAt
+            };
+        });
+}
 const MAX_POLL_OPTIONS = 6;
 const MAX_REPORT_REASON_LENGTH = 500;
 const MAX_REPORTS = 1000;
@@ -4733,32 +4768,39 @@ async function createChatServer({
         if (pathname === '/api/voice/join' && request.method === 'POST') {
             try {
                 const body = await readJson(request);
-                const channel = getChannel(state, body.channel);
-                if (!channel || !canAccessChannel(state, channel.id, session.userId)) {
+                const roomId = typeof body.channel === 'string' ? body.channel : '';
+                if (!VOICE_CHANNEL_IDS.has(roomId) && !getChannel(state, roomId) || !canUseVoiceRoom(state, roomId, session.userId)) {
                     sendJson(response, 404, { error: 'Channel not found.' });
                     return;
                 }
                 const now = Date.now();
-                let room = state.voiceRooms.get(channel.id);
+                // You can only be in one call at a time.
+                for (const [otherId, otherRoom] of state.voiceRooms) {
+                    if (otherId !== roomId && otherRoom.delete(session.userId) && !otherRoom.size) state.voiceRooms.delete(otherId);
+                }
+                let room = state.voiceRooms.get(roomId);
                 if (!room) {
                     room = new Map();
-                    state.voiceRooms.set(channel.id, room);
+                    state.voiceRooms.set(roomId, room);
                 }
-                for (const [userId, participant] of room) {
-                    if (now - participant.lastSeenAt > 30000) room.delete(userId);
-                }
+                pruneVoiceRoom(room, now);
                 if (!room.has(session.userId) && room.size >= MAX_VOICE_PARTICIPANTS) {
-                    sendJson(response, 429, { error: `Voice chat is limited to ${MAX_VOICE_PARTICIPANTS} people per channel.` });
+                    sendJson(response, 429, { error: `This voice channel is full (${MAX_VOICE_PARTICIPANTS} people).` });
                     return;
                 }
+                const previous = room.get(session.userId);
                 room.set(session.userId, {
                     username: signedInAccount.username,
-                    lastSeenAt: now
+                    lastSeenAt: now,
+                    joinedAt: previous?.joinedAt || now,
+                    muted: Boolean(body.muted),
+                    deafened: Boolean(body.deafened),
+                    sharing: false
                 });
+                const others = voiceMembers(state, room, session.userId);
                 sendJson(response, 200, {
-                    participants: [...room.entries()]
-                        .filter(([userId]) => userId !== session.userId)
-                        .map(([, participant]) => participant.username),
+                    participants: others.map(member => member.username),
+                    members: others,
                     cursor: state.nextVoiceSignalId - 1
                 });
             } catch (error) {
@@ -4771,7 +4813,7 @@ async function createChatServer({
             const url = new URL(request.url || '/', 'http://localhost');
             const channelId = url.searchParams.get('channel') || '';
             const after = Number(url.searchParams.get('after') || 0);
-            if (!canAccessChannel(state, channelId, session.userId)
+            if (!canUseVoiceRoom(state, channelId, session.userId)
                 || !state.voiceRooms.get(channelId)?.has(session.userId)) {
                 sendJson(response, 404, { error: 'You are not in this voice room.' });
                 return;
@@ -4782,18 +4824,48 @@ async function createChatServer({
             }
             const room = state.voiceRooms.get(channelId);
             const now = Date.now();
-            for (const [userId, participant] of room) {
-                if (now - participant.lastSeenAt > 30000) room.delete(userId);
-            }
             room.get(session.userId).lastSeenAt = now;
+            pruneVoiceRoom(room, now);
+            const others = voiceMembers(state, room, session.userId);
             sendJson(response, 200, {
-                participants: [...room.entries()]
-                    .filter(([userId]) => userId !== session.userId)
-                    .map(([, participant]) => participant.username),
+                participants: others.map(member => member.username),
+                members: others,
                 signals: state.voiceSignals.filter(signal =>
                     signal.channelId === channelId && signal.to === session.userId && signal.id > after
                 )
             });
+            return;
+        }
+
+        // The voice channel list with who's in each call (shown before you join).
+        if (pathname === '/api/voice/rooms' && request.method === 'GET') {
+            const now = Date.now();
+            const rooms = VOICE_CHANNELS.map(channel => {
+                const room = state.voiceRooms.get(channel.id);
+                if (room) pruneVoiceRoom(room, now);
+                return { ...channel, members: room ? voiceMembers(state, room) : [], limit: MAX_VOICE_PARTICIPANTS };
+            });
+            sendJson(response, 200, { rooms });
+            return;
+        }
+
+        // Mic, deafen and screen-share state, shown to everyone in the call.
+        if (pathname === '/api/voice/state' && request.method === 'POST') {
+            try {
+                const body = await readJson(request);
+                const participant = state.voiceRooms.get(body.channel)?.get(session.userId);
+                if (!participant) {
+                    sendJson(response, 404, { error: 'You are not in this voice room.' });
+                    return;
+                }
+                for (const key of ['muted', 'deafened', 'sharing']) {
+                    if (typeof body[key] === 'boolean') participant[key] = body[key];
+                }
+                participant.lastSeenAt = Date.now();
+                sendJson(response, 200, { ok: true });
+            } catch (error) {
+                sendJson(response, error.statusCode || 400, { error: error.message });
+            }
             return;
         }
 
@@ -4826,7 +4898,7 @@ async function createChatServer({
                     && (body.type === 'candidate'
                         ? typeof body.data.candidate === 'string' && body.data.candidate.length <= 4096
                         : typeof body.data.sdp === 'string' && body.data.sdp.length <= 30000);
-                if (!room?.has(session.userId) || !canAccessChannel(state, body.channel, session.userId)
+                if (!room?.has(session.userId) || !canUseVoiceRoom(state, body.channel, session.userId)
                     || !target || recipientId === session.userId || !validSignal) {
                     sendJson(response, 400, { error: 'That voice signal is invalid or its recipient left the room.' });
                     return;
