@@ -152,6 +152,9 @@ const PROFILE_ASSET_FILES = Object.fromEntries([
         pathname,
         path.join(__dirname, 'assets', 'discord stuff', 'animations and stuff#2', file)
     ]),
+    // Greeting sounds played when someone says hi or bye in chat.
+    ['/sound-assets/hi.mp3', path.join(__dirname, 'assets', 'sounds', 'hi.mp3')],
+    ['/sound-assets/bye.mp3', path.join(__dirname, 'assets', 'sounds', 'bye.mp3')],
     // Small animated WebP copies (160px) of every decoration. The originals are
     // 288px APNGs of 1–6 MB each; dozens of them on one screen made the page lag.
     ...Array.from({ length: PROFILE_DECORATION_FILES.length + PROFILE_EXTRA_DECORATION_FILES.length }, (_, index) => [
@@ -2276,6 +2279,7 @@ async function createChatServer({
         liveSend: plus.liveSend,
         queueXpGift: plus.queueXpGift,
         recordAudit: plus.recordAudit,
+        channelAudience: plus.channelAudience,
         hasUnlimitedXp: plus.hasUnlimitedXp,
         spendableXp: plus.spendableXp,
         shopItems: plus.SHOP_ITEMS,
@@ -2347,7 +2351,8 @@ async function createChatServer({
                 return;
             }
             response.writeHead(200, {
-                'Content-Type': pathname.endsWith('.webm') ? 'video/webm' : pathname.endsWith('.webp') ? 'image/webp' : 'image/png',
+                'Content-Type': pathname.endsWith('.webm') ? 'video/webm' : pathname.endsWith('.webp') ? 'image/webp'
+                    : pathname.endsWith('.mp3') ? 'audio/mpeg' : 'image/png',
                 'Content-Length': size,
                 'Cache-Control': 'public, max-age=31536000, immutable',
                 'X-Content-Type-Options': 'nosniff'
@@ -5843,7 +5848,7 @@ async function createChatServer({
                 }
                 if (message.attachment) attachmentIndex(state).set(message.attachment.id, { channelId: channel.id, messageId: message.id });
                 plus.afterChannelMessage(state, currentAccount, message, channel);
-                if (!message.recipientUserId) fun.afterChannelMessage(state, currentAccount);
+                if (!message.recipientUserId) fun.afterChannelMessage(state, currentAccount, message, channel);
                 sendJson(response, 201, {
                     message,
                     progress: { gained: progress.gained, levelUp: progress.levelUp },
