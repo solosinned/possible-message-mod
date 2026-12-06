@@ -948,7 +948,9 @@ function adminAccount(account) {
         muted: account.muted || account.muteUntil > now,
         banned: account.banned,
         ghosted: accountIsGhosted(account, now),
-        warnings: account.warnings
+        warnings: account.warnings,
+        // Owners see every role they gave, including ones the member hid.
+        customRoles: plus.allMemberCustomRoles(account, currentExtras)
     };
 }
 

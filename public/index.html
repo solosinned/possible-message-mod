@@ -1735,6 +1735,13 @@
         @keyframes glow-aurora { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
         @keyframes glow-shimmer { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
         @media (prefers-reduced-motion: reduce) { .member.glow-pulse, .member.glow-aurora, .member.glow-shimmer::before { animation: none; } }
+        .my-role-list { display: grid; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+        .my-role-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--sunken); }
+        .my-role-item > .role-chip { margin-right: auto; }
+        .my-role-item.is-hidden > .role-chip { opacity: .45; }
+        .my-role-list button.my-role-move { width: 28px; min-width: 0; height: 28px; min-height: 0; padding: 0; justify-content: center; }
+        .my-role-show input { width: auto; height: auto; min-height: 0; margin: 0; flex: none; }
+        .my-role-item label.my-role-show { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: var(--fg-2); font-size: var(--t-sm); white-space: nowrap; }
         .glow-controls select { flex: 1; }
         .glow-controls input[type="color"] { flex: 0 0 52px; width: 52px; height: 36px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); cursor: pointer; }
         .glow-controls input[type="color"]:disabled { opacity: .4; cursor: not-allowed; }
@@ -6320,6 +6327,7 @@
                         document.getElementById('profile-dialog').close();
                         openAdminPanel();
                     } else {
+                        await communityFields.saveRoles();
                         const result = await request('/api/profile/me', {
                             method: 'PUT',
                             body: JSON.stringify({
@@ -9361,8 +9369,47 @@
             const glowField = el('div');
             glowField.append(glowControls, glowSwatches, glowPreview);
 
+            // Custom roles you were given: drag-free reordering with arrows, and a Show toggle.
+            const roleOrder = (plusState.myCustomRoles?.order || []).filter(id => plusState.customRoles.some(role => role.id === id));
+            const roleHidden = new Set(plusState.myCustomRoles?.hidden || []);
+            const originalRoles = JSON.stringify([roleOrder, [...roleHidden].sort()]);
+            const roleList = el('ol', 'my-role-list');
+            const renderRoleList = () => {
+                roleList.replaceChildren(...roleOrder.map((id, index) => {
+                    const role = plusState.customRoles.find(item => item.id === id);
+                    const item = el('li', `my-role-item${roleHidden.has(id) ? ' is-hidden' : ''}`);
+                    const move = (delta, label, symbol) => {
+                        const button = el('button', 'my-role-move', symbol);
+                        button.type = 'button';
+                        button.setAttribute('aria-label', `${label} ${role.name}`);
+                        button.disabled = index + delta < 0 || index + delta >= roleOrder.length;
+                        button.addEventListener('click', () => {
+                            [roleOrder[index], roleOrder[index + delta]] = [roleOrder[index + delta], roleOrder[index]];
+                            renderRoleList();
+                            roleList.querySelectorAll('.my-role-item')[index + delta]
+                                ?.querySelectorAll('.my-role-move')[delta < 0 ? 0 : 1]?.focus();
+                        });
+                        return button;
+                    };
+                    const show = el('input');
+                    show.type = 'checkbox';
+                    show.checked = !roleHidden.has(id);
+                    show.setAttribute('aria-label', `Show ${role.name}`);
+                    show.addEventListener('change', () => {
+                        if (show.checked) roleHidden.delete(id); else roleHidden.add(id);
+                        item.classList.toggle('is-hidden', !show.checked);
+                    });
+                    const showLabel = el('label', 'my-role-show');
+                    showLabel.append(show, el('span', '', 'Show'));
+                    item.append(customRoleChip(role), move(-1, 'Move up', '↑'), move(1, 'Move down', '↓'), showLabel);
+                    return item;
+                }));
+            };
+            renderRoleList();
+
             wrap.append(
                 field('Nickname', nickname, 'Shown instead of your username. People can still @mention your username.'),
+                ...(roleOrder.length ? [field('Your roles', roleList, 'Arrange the roles you were given, or untick Show to hide one. The first ones show next to your name.')] : []),
                 field('Username glow', glowField, 'Lights up your spot in the member list (only there). Pick an effect and a color.'),
                 field('Mood', moodField, 'Shows under your name in the member list and on your profile.'),
                 field('Last.fm', lastfm, appState.lastfmEnabled
@@ -9420,6 +9467,15 @@
                             : null;
                     }
                     return values;
+                },
+                // Saves role order / visibility when they changed.
+                async saveRoles() {
+                    if (!roleOrder.length || JSON.stringify([roleOrder, [...roleHidden].sort()]) === originalRoles) return;
+                    const result = await request('/api/me/custom-roles', {
+                        method: 'PUT',
+                        body: JSON.stringify({ order: roleOrder, hidden: [...roleHidden] })
+                    });
+                    plusState.myCustomRoles = result;
                 },
                 validate() {
                     if (Boolean(month.value) !== Boolean(day.value)) return 'Choose both a month and a day for your birthday, or neither.';
@@ -10958,6 +11014,7 @@
                     roles: result.roles || [],
                     myRoles: result.myRoles || [],
                     customRoles: result.customRoles || [],
+                    myCustomRoles: result.myCustomRoles || { order: [], hidden: [] },
                     forumTags: result.forumTags || [],
                     emoji: result.emoji || { emoji: [], stickers: [] },
                     daily: result.daily,

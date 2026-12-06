@@ -1204,3 +1204,25 @@ test('members pick a username glow effect and color for the member list', async 
     assert.equal((await alice.put('/api/profile/me', { bio: 'unchanged glow' })).json.profile.memberGlow.effect, 'neon');
     assert.equal((await alice.put('/api/profile/me', { memberGlow: null })).json.profile.memberGlow, null);
 });
+
+test('members rearrange and hide the custom roles they were given', async t => {
+    const { baseUrl } = await startServer(t);
+    const dev = await join(baseUrl, 'solosinned');
+    const bob = await join(baseUrl, 'Bob');
+    const saved = await dev.put('/api/community/custom-roles', { roles: [{ name: 'VIP' }, { name: 'Artist' }, { name: 'Helper' }] });
+    const [vip, artist, helper] = saved.json.roles;
+    await dev.put('/api/community/custom-roles/members/bob', { roles: [vip.id, artist.id, helper.id] });
+    const put = body => bob.put('/api/me/custom-roles', body);
+    assert.equal((await put({ order: [vip.id, artist.id], hidden: [] })).status, 400, 'must list every role');
+    assert.equal((await put({ order: [vip.id, artist.id, 'role-000000000000'], hidden: [] })).status, 400);
+    assert.equal((await put({ order: [helper.id, vip.id, artist.id], hidden: ['role-000000000000'] })).status, 400);
+    assert.equal((await put({ order: [helper.id, vip.id, artist.id], hidden: [artist.id] })).status, 200);
+    const profile = (await bob.get('/api/profile/bob')).json;
+    assert.deepEqual((profile.profile || profile).customRoles, [helper.id, vip.id], 'own order, hidden role left out');
+    assert.deepEqual((await bob.get('/api/me/plus')).json.myCustomRoles, { order: [helper.id, vip.id, artist.id], hidden: [artist.id] });
+    // Owners still see every role, and changing them keeps the member's order.
+    const listed = (await dev.get('/api/admin/accounts')).json.accounts.find(account => account.username === 'Bob');
+    assert.deepEqual(listed.customRoles, [helper.id, vip.id, artist.id]);
+    await dev.put('/api/community/custom-roles/members/bob', { roles: [vip.id, helper.id] });
+    assert.deepEqual((await bob.get('/api/me/plus')).json.myCustomRoles, { order: [helper.id, vip.id], hidden: [] });
+});

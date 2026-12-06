@@ -296,6 +296,7 @@ function ensureAccount(account) {
     if (!Number.isSafeInteger(account.invitesCount) || account.invitesCount < 0) account.invitesCount = 0;
     if (!Array.isArray(account.interestRoles)) account.interestRoles = [];
     if (!Array.isArray(account.customRoles)) account.customRoles = [];
+    if (!Array.isArray(account.hiddenCustomRoles)) account.hiddenCustomRoles = [];
     if (!Array.isArray(account.xpGifts)) account.xpGifts = [];
     // Gifts from before claiming existed were already added to their XP.
     for (const gift of account.xpGifts) {
@@ -339,9 +340,38 @@ function directoryFields(account, extras) {
 
 // ---- Custom roles (made and handed out by the owner, with an optional icon) ---------
 
-function memberCustomRoles(account, extras) {
+// The roles a member has, in the order they chose (hidden ones included).
+function allMemberCustomRoles(account, extras) {
     const ids = new Set((extras?.plus?.customRoles || []).map(role => role.id));
     return (account.customRoles || []).filter(id => ids.has(id));
+}
+
+// What others see: the member's own order, minus the roles they hid.
+function memberCustomRoles(account, extras) {
+    const hidden = new Set(account.hiddenCustomRoles || []);
+    return allMemberCustomRoles(account, extras).filter(id => !hidden.has(id));
+}
+
+// PUT /api/me/custom-roles { order: [ids], hidden: [ids] }: members rearrange or hide
+// the custom roles they were given (they can't add or remove any).
+async function myCustomRolesRoute(ctx) {
+    const { account, state, deps, response } = ctx;
+    if (!method(ctx, 'PUT') || ctx.pathname !== '/api/me/custom-roles') return false;
+    ensureAccount(account);
+    const body = await deps.readJson(ctx.request);
+    const mine = allMemberCustomRoles(account, state.extras);
+    const order = Array.isArray(body.order) ? body.order : null;
+    const hidden = Array.isArray(body.hidden) ? body.hidden : null;
+    if (!order || order.length !== mine.length || new Set(order).size !== order.length
+        || order.some(id => !mine.includes(id))) {
+        throw httpError(400, 'Send your roles in the order you want them shown.');
+    }
+    if (!hidden || hidden.some(id => !mine.includes(id))) throw httpError(400, 'You can only hide roles you have.');
+    // Roles that no longer exist stay at the end so nothing is lost if they come back.
+    const stale = account.customRoles.filter(id => !mine.includes(id));
+    await saveAccount(ctx, account, { customRoles: [...order, ...stale], hiddenCustomRoles: [...new Set(hidden)] });
+    deps.sendJson(response, 200, { order, hidden: account.hiddenCustomRoles });
+    return true;
 }
 
 function roleIconUrl(role) {
@@ -1308,6 +1338,7 @@ async function handle(ctx) {
         ['/api/me/gifts', giftsRoute],
         ['/api/me/kudos', kudosInboxRoute],
         ['/api/me/warnings', warningInboxRoute],
+        ['/api/me/custom-roles', myCustomRolesRoute],
         ['/api/invites', inviteRoute],
         ['/api/daily', dailyRoute],
         ['/api/shop', shopRoute],
@@ -1463,6 +1494,7 @@ function meRoute(ctx) {
         roles: state.extras.plus.roles,
         myRoles: account.interestRoles,
         customRoles: customRoleList(state),
+        myCustomRoles: { order: allMemberCustomRoles(account, state.extras), hidden: account.hiddenCustomRoles },
         forumTags: state.extras.plus.forumTags,
         emoji: emojiList(state),
         totpEnabled: Boolean(account.totp?.enabled),
@@ -1665,8 +1697,11 @@ async function customRolesRoute(ctx) {
             throw httpError(400, `Pick up to ${MAX_CUSTOM_ROLES_PER_MEMBER} roles from the list.`);
         }
         ensureAccount(target);
-        const roles = [...new Set(body.roles)];
-        await saveAccount(ctx, target, { customRoles: roles });
+        const wanted = [...new Set(body.roles)];
+        // Keep the member's own order for roles they already had; new ones go last.
+        const roles = [...target.customRoles.filter(id => wanted.includes(id)), ...wanted.filter(id => !target.customRoles.includes(id))];
+        const hiddenCustomRoles = target.hiddenCustomRoles.filter(id => roles.includes(id));
+        await saveAccount(ctx, target, { customRoles: roles, hiddenCustomRoles });
         const names = state.extras.plus.customRoles.filter(role => roles.includes(role.id)).map(role => role.name);
         recordAudit(state, { actor: account.username, action: 'member.customRoles', target: target.username, details: names.join(', ') || 'None' });
         deps.sendJson(response, 200, { username: target.username, customRoles: roles });
@@ -2172,6 +2207,7 @@ function auditRoute(ctx) {
 }
 
 module.exports = {
+    allMemberCustomRoles,
     STAFF_CHANNEL_ID,
     decorationLocked,
     equippedForDecoration,
