@@ -45,7 +45,8 @@ const STAFF_PERMISSIONS = (() => {
     const seniormod = [...moderator, 'timeout', 'untimeout'];
     const headmod = [...seniormod, 'ghost', 'unghost'];
     const manager = [...headmod, 'ban', 'unban', 'role'];
-    return Object.fromEntries(Object.entries({ trialmod, moderator, seniormod, headmod, admin: headmod, manager })
+    const admin = [...headmod, 'ban', 'unban'];
+    return Object.fromEntries(Object.entries({ trialmod, moderator, seniormod, headmod, admin, manager })
         .map(([role, actions]) => [role, new Set(actions)]));
 })();
 // Trial mods can only mute for up to an hour.
@@ -78,7 +79,93 @@ const MAX_CHANNEL_NAME_LENGTH = 32;
 const MAX_CHANNEL_TOPIC_LENGTH = 120;
 const MAX_PRIVATE_CHANNELS = 200;
 const MAX_PRIVATE_CHANNELS_PER_OWNER = 20;
-const MAX_VOICE_PARTICIPANTS = 8;
+const MAX_VOICE_PARTICIPANTS = 25;
+const UNREAD_SCAN_LIMIT = 300;
+// Standalone voice channels (like Discord's), separate from text channels.
+const VOICE_CHANNELS = [
+    { id: 'voice-lounge', name: 'Lounge' },
+    { id: 'voice-gaming', name: 'Gaming' },
+    { id: 'voice-chill', name: 'Chill & music' }
+];
+const VOICE_CHANNEL_IDS = new Set(VOICE_CHANNELS.map(channel => channel.id));
+
+// Private 1-on-1 calls live in "dm:<a>:<b>" rooms (names sorted, lower case).
+function dmCallRoom(a, b) {
+    return `dm:${[String(a).toLowerCase(), String(b).toLowerCase()].sort().join(':')}`;
+}
+
+function dmRoomUsers(roomId) {
+    const match = /^dm:([^:]{1,40}):([^:]{1,40})$/.exec(String(roomId || ''));
+    return match && match[1] < match[2] ? [match[1], match[2]] : null;
+}
+
+function canUseVoiceRoom(state, roomId, userId) {
+    if (VOICE_CHANNEL_IDS.has(roomId)) return true;
+    const dmUsers = dmRoomUsers(roomId);
+    if (dmUsers) {
+        const other = dmUsers.find(id => id !== userId);
+        const me = state.accounts.get(userId);
+        const them = state.accounts.get(other);
+        return dmUsers.includes(userId) && Boolean(me && them && !them.banned)
+            && !me.blockedUsers?.includes(other) && !them.blockedUsers?.includes(userId);
+    }
+    return canAccessChannel(state, roomId, userId);
+}
+
+// Who may hear about a room: everyone for public voice channels, else just its members.
+function voiceRoomAudience(state, roomId) {
+    if (VOICE_CHANNEL_IDS.has(roomId)) return null;
+    const dmUsers = dmRoomUsers(roomId);
+    if (dmUsers) return dmUsers;
+    return plus.channelAudience(state, roomId) || null;
+}
+
+function publicVoiceRooms(state, now = Date.now()) {
+    return VOICE_CHANNELS.map(channel => {
+        const room = state.voiceRooms.get(channel.id);
+        if (room) pruneVoiceRoom(room, now);
+        return { ...channel, members: room ? voiceMembers(state, room) : [], limit: MAX_VOICE_PARTICIPANTS };
+    });
+}
+
+// Pushes a room's participant list to the people in it (and the public list to everyone).
+function announceVoiceRoom(state, roomId) {
+    const room = state.voiceRooms.get(roomId);
+    const members = room ? voiceMembers(state, room) : [];
+    const inRoom = room ? [...room.keys()] : [];
+    if (inRoom.length) plus.liveSend(state, inRoom, 'voiceRoom', { room: roomId, members });
+    if (VOICE_CHANNEL_IDS.has(roomId)) plus.liveSend(state, null, 'voiceRooms', { rooms: publicVoiceRooms(state) });
+    // A call nobody is in any more stops ringing.
+    const ring = state.voiceRings?.get(roomId);
+    if (ring && !inRoom.length) {
+        plus.liveSend(state, [...ring.targets], 'callEnded', { room: roomId });
+        state.voiceRings.delete(roomId);
+    }
+}
+
+function pruneVoiceRoom(room, now = Date.now()) {
+    for (const [userId, participant] of room) {
+        if (now - participant.lastSeenAt > 30000) room.delete(userId);
+    }
+}
+
+// Who is in a room, with their mic / deafen / screen-share state.
+function voiceMembers(state, room, exceptUserId = null) {
+    return [...room.entries()]
+        .filter(([userId]) => userId !== exceptUserId)
+        .map(([userId, participant]) => {
+            const account = state.accounts.get(userId);
+            return {
+                username: participant.username,
+                nickname: account?.nickname || '',
+                avatar: account ? mediaUrl(account, 'avatar') : null,
+                muted: Boolean(participant.muted),
+                deafened: Boolean(participant.deafened),
+                sharing: Boolean(participant.sharing),
+                joinedAt: participant.joinedAt
+            };
+        });
+}
 const MAX_POLL_OPTIONS = 6;
 const MAX_REPORT_REASON_LENGTH = 500;
 const MAX_REPORTS = 1000;
@@ -126,6 +213,18 @@ const PROFILE_DECORATIONS = new Set([
     ...PROFILE_DECORATION_FILES.map((_, index) => `discord-decoration-${index + 1}`),
     ...PROFILE_EXTRA_DECORATION_FILES.map((_, index) => `discord-decoration-${index + 11}`)
 ]);
+// Member-list glows: the effect and a #rrggbb color the member picks.
+const MEMBER_GLOW_EFFECTS = new Set(['soft', 'pulse', 'aurora', 'neon', 'shimmer']);
+
+function parseMemberGlow(value) {
+    if (value === null) return { glow: null };
+    if (!value || typeof value !== 'object' || !MEMBER_GLOW_EFFECTS.has(value.effect)
+        || typeof value.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(value.color)) {
+        return { error: 'Choose a glow effect and a color.' };
+    }
+    return { glow: { effect: value.effect, color: value.color.toLowerCase() } };
+}
+
 const PROFILE_EFFECTS = new Set([
     'none',
     'aurora',
@@ -835,6 +934,7 @@ function publicProfile(account) {
         banner: mediaUrl(account, 'banner'),
         decoration: account.decoration || 'none',
         profileEffect: account.profileEffect || 'none',
+        memberGlow: account.memberGlow || null,
         nickname: account.nickname || '',
         timezone: account.timezone || null,
         birthday: account.birthday || null,
@@ -935,7 +1035,9 @@ function adminAccount(account) {
         muted: account.muted || account.muteUntil > now,
         banned: account.banned,
         ghosted: accountIsGhosted(account, now),
-        warnings: account.warnings
+        warnings: account.warnings,
+        // Owners see every role they gave, including ones the member hid.
+        customRoles: plus.allMemberCustomRoles(account, currentExtras)
     };
 }
 
@@ -949,7 +1051,8 @@ function staffAccount(account) {
         muteUntil: account.muteUntil,
         mutedUntil: account.mutedUntil,
         ghosted: accountIsGhosted(account, now),
-        warningCount: account.warnings.length
+        warningCount: account.warnings.length,
+        customRoles: plus.allMemberCustomRoles(account, currentExtras)
     };
 }
 
@@ -2166,8 +2269,8 @@ function touchMessage(state, message) {
 }
 
 function canModerateMessage(state, actor, message) {
-    // Senior mods and up can remove messages from lower ranks.
-    if (!roleAtLeast(actor.role, 'seniormod')) return false;
+    // Every staff rank can remove messages from lower ranks (never from their own rank or above).
+    if (!STAFF_ROLES.has(actor.role)) return false;
     const author = state.accounts.get(message.author.toLowerCase());
     if (author) return roleRank(actor.role) < roleRank(author.role);
     return message.kind !== 'system';
@@ -3910,6 +4013,7 @@ async function createChatServer({
                         return;
                     }
                     const previous = { ...target, warnings: [...target.warnings] };
+                    let warningAlert = null;
                     if (action === 'role') {
                         // Ranks can be handed out up to just below your own (owners can
                         // name other owners; only developers make developers elsewhere).
@@ -3976,8 +4080,10 @@ async function createChatServer({
                             sendJson(response, 400, { error: 'Add a warning reason of at least 3 characters.' });
                             return;
                         }
-                        target.warnings.push({ reason, by: signedInAccount.username, createdAt: new Date().toISOString() });
+                        const warning = { reason, by: signedInAccount.username, createdAt: new Date().toISOString() };
+                        target.warnings.push(warning);
                         target.warnings = target.warnings.slice(-50);
+                        warningAlert = plus.queueWarning(target, warning);
                     } else if (action === 'ban' || action === 'unban') {
                         if (rankProtected(signedInAccount, target)) {
                             sendJson(response, 400, { error: 'That account cannot be banned by your role.' });
@@ -4038,6 +4144,7 @@ async function createChatServer({
                             typeof body.reason === 'string' ? body.reason.trim().slice(0, 200) : ''
                         ].filter(Boolean).join(' · ')
                     });
+                    if (warningAlert) plus.liveSend(state, [target.username.toLowerCase()], 'warning', warningAlert);
                     if (action === 'giftXp') {
                         plus.liveSend(state, [target.username.toLowerCase()], 'xpGift', target.xpGifts.at(-1));
                         sendJson(response, 200, { ok: true, pending: true });
@@ -4294,6 +4401,14 @@ async function createChatServer({
                     }
                     extra.lastfmUser = lastfmUser || null;
                     if (lastfmUser) state.lastfm?.refresh([lastfmUser]);
+                }
+                if (body.memberGlow !== undefined) {
+                    const parsed = parseMemberGlow(body.memberGlow);
+                    if (parsed.error) {
+                        sendJson(response, 400, { error: parsed.error });
+                        return;
+                    }
+                    extra.memberGlow = parsed.glow;
                 }
                 if (body.readReceipts !== undefined) {
                     if (typeof body.readReceipts !== 'boolean') {
@@ -4706,34 +4821,47 @@ async function createChatServer({
         if (pathname === '/api/voice/join' && request.method === 'POST') {
             try {
                 const body = await readJson(request);
-                const channel = getChannel(state, body.channel);
-                if (!channel || !canAccessChannel(state, channel.id, session.userId)) {
+                const roomId = typeof body.channel === 'string' ? body.channel : '';
+                if (!VOICE_CHANNEL_IDS.has(roomId) && !dmRoomUsers(roomId) && !getChannel(state, roomId)
+                    || !canUseVoiceRoom(state, roomId, session.userId)) {
                     sendJson(response, 404, { error: 'Channel not found.' });
                     return;
                 }
                 const now = Date.now();
-                let room = state.voiceRooms.get(channel.id);
+                // You can only be in one call at a time.
+                for (const [otherId, otherRoom] of state.voiceRooms) {
+                    if (otherId !== roomId && otherRoom.delete(session.userId)) {
+                        if (!otherRoom.size) state.voiceRooms.delete(otherId);
+                        announceVoiceRoom(state, otherId);
+                    }
+                }
+                state.voiceRings?.get(roomId)?.targets.delete(session.userId);
+                let room = state.voiceRooms.get(roomId);
                 if (!room) {
                     room = new Map();
-                    state.voiceRooms.set(channel.id, room);
+                    state.voiceRooms.set(roomId, room);
                 }
-                for (const [userId, participant] of room) {
-                    if (now - participant.lastSeenAt > 30000) room.delete(userId);
-                }
+                pruneVoiceRoom(room, now);
                 if (!room.has(session.userId) && room.size >= MAX_VOICE_PARTICIPANTS) {
-                    sendJson(response, 429, { error: `Voice chat is limited to ${MAX_VOICE_PARTICIPANTS} people per channel.` });
+                    sendJson(response, 429, { error: `This voice channel is full (${MAX_VOICE_PARTICIPANTS} people).` });
                     return;
                 }
+                const previous = room.get(session.userId);
                 room.set(session.userId, {
                     username: signedInAccount.username,
-                    lastSeenAt: now
+                    lastSeenAt: now,
+                    joinedAt: previous?.joinedAt || now,
+                    muted: Boolean(body.muted),
+                    deafened: Boolean(body.deafened),
+                    sharing: false
                 });
+                const others = voiceMembers(state, room, session.userId);
                 sendJson(response, 200, {
-                    participants: [...room.entries()]
-                        .filter(([userId]) => userId !== session.userId)
-                        .map(([, participant]) => participant.username),
+                    participants: others.map(member => member.username),
+                    members: others,
                     cursor: state.nextVoiceSignalId - 1
                 });
+                if (!previous) announceVoiceRoom(state, roomId);
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
             }
@@ -4744,7 +4872,7 @@ async function createChatServer({
             const url = new URL(request.url || '/', 'http://localhost');
             const channelId = url.searchParams.get('channel') || '';
             const after = Number(url.searchParams.get('after') || 0);
-            if (!canAccessChannel(state, channelId, session.userId)
+            if (!canUseVoiceRoom(state, channelId, session.userId)
                 || !state.voiceRooms.get(channelId)?.has(session.userId)) {
                 sendJson(response, 404, { error: 'You are not in this voice room.' });
                 return;
@@ -4755,18 +4883,91 @@ async function createChatServer({
             }
             const room = state.voiceRooms.get(channelId);
             const now = Date.now();
-            for (const [userId, participant] of room) {
-                if (now - participant.lastSeenAt > 30000) room.delete(userId);
-            }
             room.get(session.userId).lastSeenAt = now;
+            const sizeBefore = room.size;
+            pruneVoiceRoom(room, now);
+            if (room.size !== sizeBefore) announceVoiceRoom(state, channelId);
+            const others = voiceMembers(state, room, session.userId);
             sendJson(response, 200, {
-                participants: [...room.entries()]
-                    .filter(([userId]) => userId !== session.userId)
-                    .map(([, participant]) => participant.username),
+                participants: others.map(member => member.username),
+                members: others,
                 signals: state.voiceSignals.filter(signal =>
                     signal.channelId === channelId && signal.to === session.userId && signal.id > after
                 )
             });
+            return;
+        }
+
+        // The voice channel list with who's in each call (shown before you join).
+        if (pathname === '/api/voice/rooms' && request.method === 'GET') {
+            sendJson(response, 200, { rooms: publicVoiceRooms(state) });
+            return;
+        }
+
+        // Ring the other person (DM) or the group's members to join your call.
+        if (pathname === '/api/voice/ring' && request.method === 'POST') {
+            try {
+                const body = await readJson(request);
+                const roomId = typeof body.channel === 'string' ? body.channel : '';
+                const room = state.voiceRooms.get(roomId);
+                const audience = voiceRoomAudience(state, roomId);
+                if (!room?.has(session.userId) || !audience || VOICE_CHANNEL_IDS.has(roomId)) {
+                    sendJson(response, 400, { error: 'Start the call before ringing anyone.' });
+                    return;
+                }
+                const group = getChannel(state, roomId);
+                const targets = audience.filter(userId => userId !== session.userId && !room.has(userId)
+                    && canUseVoiceRoom(state, roomId, userId)
+                    && !state.accounts.get(userId)?.blockedUsers?.includes(session.userId));
+                state.voiceRings ||= new Map();
+                state.voiceRings.set(roomId, { from: session.userId, targets: new Set(targets), at: Date.now() });
+                plus.liveSend(state, targets, 'call', {
+                    room: roomId,
+                    kind: dmRoomUsers(roomId) ? 'dm' : 'group',
+                    from: signedInAccount.username,
+                    fromName: signedInAccount.nickname || signedInAccount.username,
+                    avatar: mediaUrl(signedInAccount, 'avatar'),
+                    title: group ? channelDisplayName(state, roomId) : ''
+                });
+                sendJson(response, 200, { ringing: targets.length });
+            } catch (error) {
+                sendJson(response, error.statusCode || 400, { error: error.message });
+            }
+            return;
+        }
+
+        if (pathname === '/api/voice/decline' && request.method === 'POST') {
+            try {
+                const body = await readJson(request);
+                const ring = state.voiceRings?.get(body.channel);
+                if (ring?.targets.delete(session.userId)) {
+                    plus.liveSend(state, [ring.from], 'callDeclined', { room: body.channel, by: signedInAccount.nickname || signedInAccount.username });
+                }
+                sendJson(response, 200, { ok: true });
+            } catch (error) {
+                sendJson(response, error.statusCode || 400, { error: error.message });
+            }
+            return;
+        }
+
+        // Mic, deafen and screen-share state, shown to everyone in the call.
+        if (pathname === '/api/voice/state' && request.method === 'POST') {
+            try {
+                const body = await readJson(request);
+                const participant = state.voiceRooms.get(body.channel)?.get(session.userId);
+                if (!participant) {
+                    sendJson(response, 404, { error: 'You are not in this voice room.' });
+                    return;
+                }
+                for (const key of ['muted', 'deafened', 'sharing']) {
+                    if (typeof body[key] === 'boolean') participant[key] = body[key];
+                }
+                participant.lastSeenAt = Date.now();
+                sendJson(response, 200, { ok: true });
+                announceVoiceRoom(state, body.channel);
+            } catch (error) {
+                sendJson(response, error.statusCode || 400, { error: error.message });
+            }
             return;
         }
 
@@ -4781,6 +4982,7 @@ async function createChatServer({
                 );
                 if (room && !room.size) state.voiceRooms.delete(body.channel);
                 sendJson(response, 200, { left: true });
+                if (room) announceVoiceRoom(state, body.channel);
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
             }
@@ -4799,7 +5001,7 @@ async function createChatServer({
                     && (body.type === 'candidate'
                         ? typeof body.data.candidate === 'string' && body.data.candidate.length <= 4096
                         : typeof body.data.sdp === 'string' && body.data.sdp.length <= 30000);
-                if (!room?.has(session.userId) || !canAccessChannel(state, body.channel, session.userId)
+                if (!room?.has(session.userId) || !canUseVoiceRoom(state, body.channel, session.userId)
                     || !target || recipientId === session.userId || !validSignal) {
                     sendJson(response, 400, { error: 'That voice signal is invalid or its recipient left the room.' });
                     return;
@@ -4814,6 +5016,8 @@ async function createChatServer({
                 state.voiceSignals.push({ ...signal, to: recipientId });
                 if (state.voiceSignals.length > 1000) state.voiceSignals.splice(0, state.voiceSignals.length - 1000);
                 sendJson(response, 201, { sent: true });
+                // Delivered right away over the live connection; polling is the fallback.
+                plus.liveSend(state, [recipientId], 'voiceSignal', signal);
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
             }
@@ -4825,13 +5029,21 @@ async function createChatServer({
                 .filter(channel => canAccessChannel(state, channel.id, session.userId))
                 .map(channel => {
                     const afterId = Number(signedInAccount.channelReadIds?.[channel.id] || 0);
-                    const unread = (state.messages.get(channel.id) || [])
-                        .filter(message => message.id > afterId && message.author.toLowerCase() !== session.userId
-                            && !message.deleted
+                    // Messages are in id order, so only walk back from the end to what you've read
+                    // (at most UNREAD_SCAN_LIMIT), instead of scanning the whole history every time.
+                    const history = state.messages.get(channel.id) || [];
+                    const unread = [];
+                    for (let index = history.length - 1, scanned = 0; index >= 0 && scanned < UNREAD_SCAN_LIMIT; index -= 1, scanned += 1) {
+                        const message = history[index];
+                        if (message.id <= afterId) break;
+                        if (message.author.toLowerCase() !== session.userId && !message.deleted
                             && (!message.recipientUserId || message.recipientUserId === session.userId)
-                            && !isBlockedByViewer(state, session.userId, message));
+                            && !isBlockedByViewer(state, session.userId, message)) unread.push(message);
+                    }
+                    unread.reverse();
                     const mentioned = unread.filter(message =>
-                        plus.mentionsAccount(state.extras, message.content, signedInAccount));
+                        plus.mentionsAccount(state.extras, message.content, signedInAccount)
+                        || String(message.replyTo?.author || '').toLowerCase() === session.userId);
                     return {
                         id: channel.id,
                         count: unread.length,
@@ -5442,8 +5654,8 @@ async function createChatServer({
                     }
                 } else {
                     const role = state.accounts.get(session.userId)?.role;
-                    if (!roleAtLeast(role, 'headmod')) {
-                        sendJson(response, 403, { error: 'Only head mods and above can pin messages.' });
+                    if (!roleAtLeast(role, 'seniormod')) {
+                        sendJson(response, 403, { error: 'Only senior mods and above can pin messages.' });
                         return;
                     }
                     message.pinned = !message.pinned;

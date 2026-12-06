@@ -291,8 +291,9 @@ test('serves the chat app with security headers and no external chat integration
     assert.match(page, /id="event-form"/);
     assert.match(page, /id="report-form"/);
     assert.match(page, /id="reports-dialog"/);
-    assert.match(page, /id="voice-dialog"/);
-    assert.match(page, /Small-group voice supports up to 8 people/);
+    assert.match(page, /id="voice-stage"/);
+    assert.match(page, /id="voice-rail"/);
+    assert.match(page, /Up to 25 people per channel/);
     assert.match(page, /function downloadEventCalendar/);
     assert.match(page, /function loadOlderMessages/);
     assert.match(page, /function refreshReports/);
@@ -338,7 +339,7 @@ test('serves the chat app with security headers and no external chat integration
     assert.match(page, /profile-rank-label/);
     assert.doesNotMatch(page, /Upload your own avatar decoration/);
     assert.match(page, /prefers-reduced-motion: reduce/);
-    assert.doesNotMatch(page, /https?:\/\/(?!www\.w3\.org\/2000\/svg|www\.youtube-nocookie\.com['/]|w\.soundcloud\.com['/])/);
+    assert.doesNotMatch(page, /https?:\/\/(?!www\.w3\.org\/2000\/svg|www\.youtube-nocookie\.com['/]|w\.soundcloud\.com['/]|aiwebsitedetector\.com\/)/);
 });
 
 test('loads every Supabase row in pages despite row caps and statement timeouts', async () => {
@@ -1709,7 +1710,8 @@ test('staff actions enforce separate moderator and admin permissions', async t =
     });
     assert.equal(timeoutResponse.status, 200);
     assert.ok((await timeoutResponse.json()).account.mutedUntil > Date.now());
-    assert.equal((await staffAction(adminCookie, 'StaffMember', { action: 'ban' })).status, 403);
+    // Admins can ban (but not change ranks).
+    assert.equal((await staffAction(adminCookie, 'StaffMember', { action: 'role', role: 'moderator' })).status, 403);
     assert.equal((await staffAction(adminCookie, 'solosinned', {
         action: 'warn', reason: 'Please keep chat respectful.'
     })).status, 403);

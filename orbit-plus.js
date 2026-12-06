@@ -296,6 +296,7 @@ function ensureAccount(account) {
     if (!Number.isSafeInteger(account.invitesCount) || account.invitesCount < 0) account.invitesCount = 0;
     if (!Array.isArray(account.interestRoles)) account.interestRoles = [];
     if (!Array.isArray(account.customRoles)) account.customRoles = [];
+    if (!Array.isArray(account.hiddenCustomRoles)) account.hiddenCustomRoles = [];
     if (!Array.isArray(account.xpGifts)) account.xpGifts = [];
     // Gifts from before claiming existed were already added to their XP.
     for (const gift of account.xpGifts) {
@@ -305,6 +306,7 @@ function ensureAccount(account) {
         }
     }
     if (!Array.isArray(account.kudosInbox)) account.kudosInbox = [];
+    if (!Array.isArray(account.warningInbox)) account.warningInbox = [];
     if (!plainObject(account.achievements)) account.achievements = {};
     if (!Number.isFinite(account.spentXp) || account.spentXp < 0) account.spentXp = 0;
     if (!Array.isArray(account.owned)) account.owned = [];
@@ -338,9 +340,38 @@ function directoryFields(account, extras) {
 
 // ---- Custom roles (made and handed out by the owner, with an optional icon) ---------
 
-function memberCustomRoles(account, extras) {
+// The roles a member has, in the order they chose (hidden ones included).
+function allMemberCustomRoles(account, extras) {
     const ids = new Set((extras?.plus?.customRoles || []).map(role => role.id));
     return (account.customRoles || []).filter(id => ids.has(id));
+}
+
+// What others see: the member's own order, minus the roles they hid.
+function memberCustomRoles(account, extras) {
+    const hidden = new Set(account.hiddenCustomRoles || []);
+    return allMemberCustomRoles(account, extras).filter(id => !hidden.has(id));
+}
+
+// PUT /api/me/custom-roles { order: [ids], hidden: [ids] }: members rearrange or hide
+// the custom roles they were given (they can't add or remove any).
+async function myCustomRolesRoute(ctx) {
+    const { account, state, deps, response } = ctx;
+    if (!method(ctx, 'PUT') || ctx.pathname !== '/api/me/custom-roles') return false;
+    ensureAccount(account);
+    const body = await deps.readJson(ctx.request);
+    const mine = allMemberCustomRoles(account, state.extras);
+    const order = Array.isArray(body.order) ? body.order : null;
+    const hidden = Array.isArray(body.hidden) ? body.hidden : null;
+    if (!order || order.length !== mine.length || new Set(order).size !== order.length
+        || order.some(id => !mine.includes(id))) {
+        throw httpError(400, 'Send your roles in the order you want them shown.');
+    }
+    if (!hidden || hidden.some(id => !mine.includes(id))) throw httpError(400, 'You can only hide roles you have.');
+    // Roles that no longer exist stay at the end so nothing is lost if they come back.
+    const stale = account.customRoles.filter(id => !mine.includes(id));
+    await saveAccount(ctx, account, { customRoles: [...order, ...stale], hiddenCustomRoles: [...new Set(hidden)] });
+    deps.sendJson(response, 200, { order, hidden: account.hiddenCustomRoles });
+    return true;
 }
 
 function roleIconUrl(role) {
@@ -1306,6 +1337,8 @@ async function handle(ctx) {
         ['/api/me/plus', meRoute],
         ['/api/me/gifts', giftsRoute],
         ['/api/me/kudos', kudosInboxRoute],
+        ['/api/me/warnings', warningInboxRoute],
+        ['/api/me/custom-roles', myCustomRolesRoute],
         ['/api/invites', inviteRoute],
         ['/api/daily', dailyRoute],
         ['/api/shop', shopRoute],
@@ -1404,6 +1437,27 @@ async function kudosInboxRoute(ctx) {
     return true;
 }
 
+// Staff warnings pop up for the member until they acknowledge them.
+async function warningInboxRoute(ctx) {
+    const { account } = ctx;
+    if (!method(ctx, 'POST')) return false;
+    const match = /^\/api\/me\/warnings\/([a-f0-9]{12})\/seen$/.exec(ctx.pathname);
+    if (!match) return false;
+    ensureAccount(account);
+    const next = account.warningInbox.filter(item => item.id !== match[1]);
+    if (next.length !== account.warningInbox.length) await saveAccount(ctx, account, { warningInbox: next });
+    ctx.deps.sendJson(ctx.response, 200, { ok: true });
+    return true;
+}
+
+// Queues a warning pop-up; it shows live (sent once saved) or on next visit.
+function queueWarning(account, warning) {
+    ensureAccount(account);
+    const item = { id: crypto.randomBytes(6).toString('hex'), reason: warning.reason, by: warning.by, at: warning.createdAt };
+    account.warningInbox = [...account.warningInbox, item].slice(-20);
+    return item;
+}
+
 // Queues a kudos announcement; it pops up live (sent once saved) or on next visit.
 function queueKudos(account, kudos) {
     ensureAccount(account);
@@ -1436,9 +1490,11 @@ function meRoute(ctx) {
         unlimited: hasUnlimitedXp(account),
         gifts: account.xpGifts,
         kudos: account.kudosInbox,
+        warnings: account.warningInbox,
         roles: state.extras.plus.roles,
         myRoles: account.interestRoles,
         customRoles: customRoleList(state),
+        myCustomRoles: { order: allMemberCustomRoles(account, state.extras), hidden: account.hiddenCustomRoles },
         forumTags: state.extras.plus.forumTags,
         emoji: emojiList(state),
         totpEnabled: Boolean(account.totp?.enabled),
@@ -1583,12 +1639,56 @@ async function communityRolesRoute(ctx) {
     return true;
 }
 
+const CUSTOM_ROLE_GIVER_ROLES = new Set(['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod']);
+const RANK_ORDER = ['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod', 'member'];
+
+function rankIndex(role) {
+    const index = RANK_ORDER.indexOf(role);
+    return index < 0 ? RANK_ORDER.length - 1 : index;
+}
+
+async function assignCustomRoles(ctx, rawName) {
+    const { account, state, deps, response } = ctx;
+    if (!CUSTOM_ROLE_GIVER_ROLES.has(account.role)) throw httpError(403, 'Senior mods and above can give custom roles.');
+    let key;
+    try {
+        key = decodeURIComponent(rawName).toLowerCase();
+    } catch {
+        throw httpError(400, 'Invalid account name.');
+    }
+    const target = state.accounts.get(key);
+    if (!target) throw httpError(404, 'Account not found.');
+    // Owners and developers can change anyone's; other staff only people ranked below them.
+    if (!MANAGER_ROLES.has(account.role) && rankIndex(target.role) <= rankIndex(account.role)) {
+        throw httpError(403, 'You can only give roles to people ranked below you.');
+    }
+    const body = await deps.readJson(ctx.request);
+    const valid = new Set(state.extras.plus.customRoles.map(role => role.id));
+    if (!Array.isArray(body.roles) || body.roles.length > MAX_CUSTOM_ROLES_PER_MEMBER
+        || body.roles.some(id => typeof id !== 'string' || !valid.has(id))) {
+        throw httpError(400, `Pick up to ${MAX_CUSTOM_ROLES_PER_MEMBER} roles from the list.`);
+    }
+    ensureAccount(target);
+    const wanted = [...new Set(body.roles)];
+    // Keep the member's own order for roles they already had; new ones go last.
+    const roles = [...target.customRoles.filter(id => wanted.includes(id)), ...wanted.filter(id => !target.customRoles.includes(id))];
+    const hiddenCustomRoles = target.hiddenCustomRoles.filter(id => roles.includes(id));
+    await saveAccount(ctx, target, { customRoles: roles, hiddenCustomRoles });
+    const names = state.extras.plus.customRoles.filter(role => roles.includes(role.id)).map(role => role.name);
+    recordAudit(state, { actor: account.username, action: 'member.customRoles', target: target.username, details: names.join(', ') || 'None' });
+    deps.sendJson(response, 200, { username: target.username, customRoles: roles });
+    return true;
+}
+
 async function customRolesRoute(ctx) {
     const { account, state, deps, response, pathname } = ctx;
     if (pathname === '/api/community/custom-roles' && method(ctx, 'GET')) {
         deps.sendJson(response, 200, { roles: customRoleList(state) });
         return true;
     }
+    // Senior mods and up hand out roles (to people ranked below them); only owners make roles.
+    const memberMatch = pathname.match(/^\/api\/community\/custom-roles\/members\/([^/]{1,80})$/);
+    if (memberMatch && method(ctx, 'PUT')) return assignCustomRoles(ctx, memberMatch[1]);
     if (!MANAGER_ROLES.has(account.role)) throw httpError(403, 'Owner or developer access is required.');
     if (pathname === '/api/community/custom-roles' && method(ctx, 'PUT')) {
         const body = await deps.readJson(ctx.request);
@@ -1622,30 +1722,6 @@ async function customRolesRoute(ctx) {
         recordAudit(state, { actor: account.username, action: 'customRoles.update', details: roles.map(role => role.name).join(', ') });
         liveSend(state, null, 'customRoles', {});
         deps.sendJson(response, 200, { roles: customRoleList(state) });
-        return true;
-    }
-    const memberMatch = pathname.match(/^\/api\/community\/custom-roles\/members\/([^/]{1,80})$/);
-    if (memberMatch && method(ctx, 'PUT')) {
-        let key;
-        try {
-            key = decodeURIComponent(memberMatch[1]).toLowerCase();
-        } catch {
-            throw httpError(400, 'Invalid account name.');
-        }
-        const target = state.accounts.get(key);
-        if (!target) throw httpError(404, 'Account not found.');
-        const body = await deps.readJson(ctx.request);
-        const valid = new Set(state.extras.plus.customRoles.map(role => role.id));
-        if (!Array.isArray(body.roles) || body.roles.length > MAX_CUSTOM_ROLES_PER_MEMBER
-            || body.roles.some(id => typeof id !== 'string' || !valid.has(id))) {
-            throw httpError(400, `Pick up to ${MAX_CUSTOM_ROLES_PER_MEMBER} roles from the list.`);
-        }
-        ensureAccount(target);
-        const roles = [...new Set(body.roles)];
-        await saveAccount(ctx, target, { customRoles: roles });
-        const names = state.extras.plus.customRoles.filter(role => roles.includes(role.id)).map(role => role.name);
-        recordAudit(state, { actor: account.username, action: 'member.customRoles', target: target.username, details: names.join(', ') || 'None' });
-        deps.sendJson(response, 200, { username: target.username, customRoles: roles });
         return true;
     }
     return false;
@@ -2148,6 +2224,7 @@ function auditRoute(ctx) {
 }
 
 module.exports = {
+    allMemberCustomRoles,
     STAFF_CHANNEL_ID,
     decorationLocked,
     equippedForDecoration,
@@ -2196,6 +2273,7 @@ module.exports = {
     notifyChanges,
     liveSend,
     queueKudos,
+    queueWarning,
     queueXpGift,
     channelAudience,
     shutdown,
