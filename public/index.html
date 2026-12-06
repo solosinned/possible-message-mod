@@ -3315,7 +3315,8 @@
             } else if (customDecoration && Number(customDecoration[1]) <= 41) {
                 const art = document.createElement('img');
                 art.className = 'avatar-decoration-art';
-                art.src = `/profile-assets/decoration-${customDecoration[1]}.png?v=2`;
+                art.src = `/profile-assets/decoration-${customDecoration[1]}.webp`;
+                art.decoding = 'async';
                 art.alt = '';
                 art.setAttribute('aria-hidden', 'true');
                 element.append(art);
@@ -3770,8 +3771,13 @@
         function clearedKey() {
             return appState.activeDm ? `d:${appState.activeDm.toLowerCase()}` : `c:${appState.channel}`;
         }
+        // Read from storage once, then kept in memory (it's checked for every message).
+        let clearedCache = null;
         function clearedMap() {
-            try { return JSON.parse(localStorage.getItem('orbit-cleared') || '{}') || {}; } catch { return {}; }
+            if (!clearedCache) {
+                try { clearedCache = JSON.parse(localStorage.getItem('orbit-cleared') || '{}') || {}; } catch { clearedCache = {}; }
+            }
+            return clearedCache;
         }
         function clearedUpTo() {
             return Number(clearedMap()[clearedKey()]) || 0;
