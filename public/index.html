@@ -998,6 +998,12 @@
         .appearance-open:hover { color: var(--fg); border-color: var(--fg-3); }
         .sidebar-theme label { margin-right: auto; }
         .appearance-group { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+        .volume-row { display: flex; align-items: center; gap: 10px; }
+        .volume-row > [data-icon]::before { width: 18px; height: 18px; color: var(--fg-3); }
+        .volume-row input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
+        .volume-row output { min-width: 40px; color: var(--fg-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; text-align: right; }
+        .volume-row button { min-height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised, var(--panel)); font-size: var(--t-sm); }
+        .volume-note { color: var(--fg-3); font-size: var(--t-sm); line-height: 1.4; }
         .appearance-group legend { margin-bottom: 8px; color: var(--fg-2); font-size: var(--t-md); font-weight: 500; }
         .accent-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
         .accent-swatch { width: 30px; height: 30px; padding: 0; border: 2px solid transparent; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); font-size: 0; }
@@ -2293,7 +2299,7 @@
                     <div class="dm-list" id="dm-list"><div class="dm-empty">No conversations yet.</div></div>
                 </section>
                 <div class="sidebar-theme">
-                    <button class="appearance-open" id="appearance-open" type="button" data-icon="sliders" aria-label="Customize appearance" title="Customize appearance"></button>
+                    <button class="appearance-open" id="appearance-open" type="button" data-icon="sliders" aria-label="Appearance and sounds" title="Appearance and sounds"></button>
                     <label for="theme-select">Theme</label>
                     <select class="theme-select" id="theme-select">
                         <option value="violet">Violet theme</option>
@@ -3104,7 +3110,7 @@
     </dialog>
     <dialog class="announcement-dialog" id="appearance-dialog" aria-labelledby="appearance-title">
         <form class="announcement-form" id="appearance-form">
-            <h2 id="appearance-title">Appearance</h2>
+            <h2 id="appearance-title">Appearance &amp; sounds</h2>
             <p>Saved on this device.</p>
             <fieldset class="appearance-group">
                 <legend>Accent color</legend>
@@ -3125,6 +3131,16 @@
                     <button type="button" data-text-size="default" aria-pressed="true">Default</button>
                     <button type="button" data-text-size="large" aria-pressed="false">Large</button>
                 </div>
+            </fieldset>
+            <fieldset class="appearance-group">
+                <legend>Chat sounds</legend>
+                <div class="volume-row">
+                    <span data-icon="volume-2" aria-hidden="true"></span>
+                    <input id="chat-sound-volume" type="range" min="0" max="100" step="5" value="70" aria-describedby="chat-sound-note" aria-valuetext="70%">
+                    <output id="chat-sound-volume-value" for="chat-sound-volume">70%</output>
+                    <button type="button" id="chat-sound-test">Test</button>
+                </div>
+                <small class="volume-note" id="chat-sound-note">The sounds that play when people say hi, bye, wow, grr and so on. Slide to 0 to turn them off.</small>
             </fieldset>
             <div class="announcement-buttons">
                 <button type="button" id="appearance-reset">Reset</button>
@@ -13113,12 +13129,51 @@
             }
         }
 
+        // Volume for chat greeting sounds (hi, bye, wow…), 0–100, saved on this device.
+        function chatSoundVolume() {
+            try {
+                const saved = Number(localStorage.getItem('orbit-chat-sound-volume'));
+                return localStorage.getItem('orbit-chat-sound-volume') === null || !Number.isFinite(saved) ? 70 : Math.min(100, Math.max(0, saved));
+            } catch {
+                return 70;
+            }
+        }
+
+        let chatSoundPlaying = null;
         function playSfx(data) {
             if (data?.builtin && builtinSounds[data.builtin]) return playBuiltinSound(data.builtin);
             if (typeof data?.url !== 'string' || !/^\/(?:sounds\/[a-f0-9]{24}|sound-assets\/(?:hi|bye|woah|grr|cry|scared|evil)\.mp3)$/.test(data.url)) return;
+            const chatSound = data.url.startsWith('/sound-assets/');
+            const volume = chatSound ? chatSoundVolume() / 100 : 0.7;
+            if (!volume) return;
             const audio = new Audio(data.url);
-            audio.volume = 0.7;
+            audio.volume = volume;
+            // Spammed greetings replace each other instead of piling up.
+            if (chatSound) {
+                chatSoundPlaying?.pause();
+                chatSoundPlaying = audio;
+            }
             audio.play().catch(() => {});
+        }
+
+        {
+            const slider = document.getElementById('chat-sound-volume');
+            const value = document.getElementById('chat-sound-volume-value');
+            const show = volume => {
+                slider.value = String(volume);
+                value.textContent = volume ? `${volume}%` : 'Off';
+                slider.setAttribute('aria-valuetext', volume ? `${volume}%` : 'Off');
+            };
+            show(chatSoundVolume());
+            slider.addEventListener('input', () => {
+                try { localStorage.setItem('orbit-chat-sound-volume', slider.value); } catch {}
+                show(Number(slider.value));
+            });
+            document.getElementById('chat-sound-test').addEventListener('click', () => playSfx({ url: '/sound-assets/hi.mp3' }));
+            document.getElementById('appearance-reset').addEventListener('click', () => {
+                try { localStorage.removeItem('orbit-chat-sound-volume'); } catch {}
+                show(chatSoundVolume());
+            });
         }
 
         function soundPad(emoji, name, onPlay, onDelete = null) {
