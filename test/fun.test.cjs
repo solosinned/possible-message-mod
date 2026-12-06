@@ -354,3 +354,92 @@ test('staff applications: members apply, staff see the list, managers review', a
     assert.equal((await mod.get('/api/fun/staff-apps')).json.apps.length, 0);
     assert.equal((await alice.post('/api/fun/staff-apps', { answers })).status, 403);
 });
+
+test('chat images are sent as links, not inside every messages reply', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    const eve = await join(baseUrl, 'Evelyn');
+    for (const name of ['alice', 'bobby', 'evelyn']) { state.accounts.get(name).xp = 5000; age(state, name); }
+    assert.equal((await say(alice, 'general', 'look', { image: PNG })).status, 201);
+    const listed = await bob.get('/api/messages?channel=general');
+    const message = listed.json.messages.find(item => item.content === 'look');
+    assert.match(message.image, /^\/media\/msg\/c\/general\/\d+\?v=\w+$/);
+    assert.ok(!JSON.stringify(listed.json).includes('base64'));
+    const image = await fetch(`${baseUrl}${message.image}`, { headers: { Cookie: bob.cookie } });
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), Buffer.from(PNG.split(',')[1], 'base64'));
+    assert.match(image.headers.get('cache-control'), /immutable/);
+    assert.equal((await fetch(`${baseUrl}${message.image}`)).status, 404);
+
+    // Direct message images are only visible to the two people in the chat.
+    await sleep(320);
+    assert.equal((await alice.post('/api/dms', { recipient: 'Bobby', content: 'secret pic', image: PNG })).status, 201);
+    const dm = (await bob.get('/api/dms/Alice')).json;
+    const dmMessage = (dm.messages || []).find(item => item.content === 'secret pic');
+    assert.match(dmMessage.image, /^\/media\/msg\/d\/alice%3Abobby\/\d+\?v=\w+$/);
+    assert.equal((await fetch(`${baseUrl}${dmMessage.image}`, { headers: { Cookie: alice.cookie } })).status, 200);
+    assert.equal((await fetch(`${baseUrl}${dmMessage.image}`, { headers: { Cookie: eve.cookie } })).status, 404);
+    // Stored data is unchanged.
+    assert.ok(state.messages.get('general').some(item => item.image === PNG));
+});
+
+test('giveaway announcements carry a join button id', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const owner = await join(baseUrl, 'Olive');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('olive').role = 'owner';
+    const created = await owner.post('/api/fun/giveaways', { title: 'Button prize', prize: 50, winners: 1, minutes: 10, channel: 'general' });
+    await sleep(50);
+    const messages = (await alice.get('/api/messages?channel=general')).json.messages;
+    const announcement = messages.find(item => item.giveawayId === created.json.giveaway.id);
+    assert.ok(announcement, 'announcement has giveawayId');
+    assert.match(announcement.content, /Join giveaway/);
+    assert.equal((await alice.post(`/api/fun/giveaways/${announcement.giveawayId}/enter`)).json.giveaway.entered, true);
+});
+
+test('developer fun commands: sudo, effects, rain and spotlight', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    const mod = await join(baseUrl, 'Modder');
+    state.accounts.get('devon').role = 'developer';
+    state.accounts.get('modder').role = 'moderator';
+    // Only developers.
+    assert.equal((await alice.post('/api/fun/dev/sudo', { channel: 'general', username: 'Bobby', content: 'hi' })).status, 403);
+    assert.equal((await mod.post('/api/fun/dev/effect', { effect: 'confetti' })).status, 403);
+    // Sudo posts as the member; only they and staff see who really sent it.
+    const sent = await dev.post('/api/fun/dev/sudo', { channel: 'general', username: '@alice', content: 'I love pineapple pizza' });
+    assert.equal(sent.status, 201);
+    const find = async api => (await api.get('/api/messages?channel=general')).json.messages.find(item => item.id === sent.json.id);
+    const asBob = await find(bob);
+    assert.equal(asBob.author, 'Alice');
+    assert.equal(asBob.content, 'I love pineapple pizza');
+    assert.equal(asBob.forcedBy, undefined);
+    assert.equal((await find(alice)).forcedBy, 'Devon');
+    assert.equal((await find(mod)).forcedBy, 'Devon');
+    assert.equal((await dev.post('/api/fun/dev/sudo', { channel: 'staff', username: 'alice', content: 'x' })).status, 400, 'not where they can’t post');
+    assert.equal((await dev.post('/api/fun/dev/sudo', { channel: 'general', username: 'nobody', content: 'x' })).status, 404);
+    assert.ok(state.extras.audit.items.some(item => item.action === 'dev.sudo' && item.target === 'Alice'));
+    // Effects.
+    assert.equal((await dev.post('/api/fun/dev/effect', { effect: 'confetti' })).status, 200);
+    assert.equal((await dev.post('/api/fun/dev/effect', { effect: 'shake' })).status, 429, 'cooldown');
+    assert.equal((await dev.post('/api/fun/dev/effect', { effect: 'nuke' })).status, 400);
+    // Rain splits XP between people online.
+    await alice.get('/api/users');
+    await bob.get('/api/users');
+    const rain = await dev.post('/api/fun/dev/rain', { channel: 'general', amount: 300 });
+    assert.equal(rain.status, 200);
+    assert.ok(rain.json.names.length >= 2);
+    assert.ok(!rain.json.names.includes('Devon'));
+    assert.equal(rain.json.each, Math.floor(300 / rain.json.names.length));
+    assert.equal((await dev.post('/api/fun/dev/rain', { channel: 'general', amount: 5 })).status, 400);
+    // Spotlight shows in the member directory and can be switched off.
+    assert.equal((await dev.post('/api/fun/dev/spotlight', { username: 'bobby', minutes: 5 })).status, 200);
+    const spotlit = async () => (await alice.get('/api/users')).json.users.find(user => user.username === 'Bobby').spotlight;
+    assert.equal(await spotlit(), true);
+    assert.equal((await dev.post('/api/fun/dev/spotlight', { username: 'bobby', minutes: 0 })).status, 200);
+    assert.equal(await spotlit(), false);
+});

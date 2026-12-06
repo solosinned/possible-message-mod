@@ -217,6 +217,7 @@ function readStaticFile(pathname) {
 }
 const CHANNELS = [
     { id: 'rules', name: 'rules', topic: 'Read these before chatting. Only staff can post here.', staffPost: true },
+    { id: plus.STAFF_CHANNEL_ID, name: 'staff', topic: 'Staff-only chat.', staffOnly: true },
     { id: 'general', name: 'general', topic: 'The place for everyday conversation.' },
     { id: 'ai-lab', name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
     { id: 'off-topic', name: 'off-topic', topic: 'Games, music, and everything else.' },
@@ -1553,7 +1554,8 @@ function isDeveloperId(state, userId) {
 }
 
 function canAccessChannel(state, channelId, userId) {
-    if (CHANNELS.some(channel => channel.id === channelId)) return true;
+    const builtIn = CHANNELS.find(channel => channel.id === channelId);
+    if (builtIn) return !builtIn.staffOnly || STAFF_ROLES.has(state.accounts.get(userId)?.role);
     const channel = state.privateChannels.get(channelId);
     if (!channel) return false;
     return channel.members.includes(userId) || (!channel.group && isDeveloperId(state, userId));
@@ -1619,6 +1621,7 @@ function visibleChannel(state, channel, userId) {
         if (!visible.member) visible.devView = true;
     }
     if (channel.forum) visible.forum = true;
+    if (channel.staffOnly) visible.staffOnly = true;
     if (channel.staffPost) {
         visible.staffPost = true;
         visible.readOnly = !STAFF_ROLES.has(state.accounts.get(userId)?.role);
@@ -1934,9 +1937,110 @@ function readJson(request) {
 }
 
 function sendJson(response, statusCode, payload, headers = {}) {
-    // Strips anonymous poll voters, hidden results and trivia answers for this viewer.
-    const body = JSON.stringify(payload, features.messagePrivacyReplacer(response.orbitViewer));
+    // Strips anonymous poll voters, hidden results and trivia answers for this viewer,
+    // and swaps stored chat images for links so they aren't re-sent with every poll.
+    const privacy = features.messagePrivacyReplacer(response.orbitViewer);
+    const state = response.orbitState;
+    const viewerName = String(response.orbitViewer || '').toLowerCase();
+    let viewerIsStaff = null;
+    const replacer = state ? function replacer(key, value) {
+        // A /sudo message shows who really sent it only to the member it's pinned on and to staff.
+        if (key === 'forcedBy') {
+            if (viewerIsStaff === null) viewerIsStaff = STAFF_ROLES.has(state.accounts.get(viewerName)?.role);
+            const pinnedOn = String(this?.author || '').toLowerCase();
+            return viewerIsStaff || (viewerName && pinnedOn === viewerName) ? value : undefined;
+        }
+        if (key === 'image' && typeof value === 'string' && value.startsWith('data:')) {
+            const url = messageImageUrl(state, this, value);
+            if (url) return url;
+        }
+        return privacy.call(this, key, value);
+    } : privacy;
+    const body = JSON.stringify(payload, replacer);
     sendJsonBody(response, statusCode, body, headers);
+}
+
+// ---- Chat images served by URL -------------------------------------------------------
+// Chat images are stored as data URLs. Sending them inside every messages reply made
+// each poll (and every reaction on a picture) copy megabytes per viewer, which ran the
+// server out of memory. Replies now carry a short link; the image itself is fetched once
+// and cached by the browser.
+
+function imageVersion(value) {
+    let hash = 2166136261;
+    const step = Math.max(1, Math.floor(value.length / 512));
+    for (let index = 0; index < value.length; index += step) {
+        hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+    }
+    return `${value.length.toString(36)}${(hash >>> 0).toString(36)}`;
+}
+
+function findStoredMessage(state, holder) {
+    if (!holder || typeof holder !== 'object' || !Number.isSafeInteger(holder.id)) return null;
+    if (typeof holder.channelId === 'string' && !holder.senderId) {
+        const message = (state.messages.get(holder.channelId) || []).find(item => item.id === holder.id);
+        return message ? { message, path: `c/${encodeURIComponent(holder.channelId)}` } : null;
+    }
+    if (typeof holder.senderId === 'string' && typeof holder.recipientId === 'string') {
+        const key = directMessageKey(holder.senderId, holder.recipientId);
+        const message = (state.directMessages.get(key) || []).find(item => item.id === holder.id);
+        return message ? { message, path: `d/${encodeURIComponent(key)}` } : null;
+    }
+    return null;
+}
+
+// A direct message as its participants see it: no ids, image as a link.
+function directMessageView({ senderId, recipientId, ...message }) {
+    if (typeof message.image === 'string' && message.image.startsWith('data:') && senderId && recipientId) {
+        message.image = `/media/msg/d/${encodeURIComponent(directMessageKey(senderId, recipientId))}/${message.id}?v=${imageVersion(message.image)}`;
+    }
+    return message;
+}
+
+function messageImageUrl(state, holder, value) {
+    const found = findStoredMessage(state, holder);
+    if (!found || found.message.image !== value) return null;
+    return `/media/msg/${found.path}/${holder.id}?v=${imageVersion(value)}`;
+}
+
+function serveMessageImage(state, request, response, pathname, userId) {
+    const match = pathname.match(/^\/media\/msg\/(c|d)\/([^/]{1,200})\/(\d{1,15})$/);
+    if (!match || !['GET', 'HEAD'].includes(request.method)) return false;
+    let key;
+    try {
+        key = decodeURIComponent(match[2]);
+    } catch {
+        key = '';
+    }
+    const id = Number(match[3]);
+    let message = null;
+    if (match[1] === 'c') {
+        if (getChannel(state, key) && canAccessChannel(state, key, userId)) {
+            message = (state.messages.get(key) || []).find(item => item.id === id
+                && (!item.recipientUserId || item.recipientUserId === userId)) || null;
+        }
+    } else if (key.split(':').includes(userId)) {
+        message = (state.directMessages.get(key) || []).find(item => item.id === id) || null;
+    }
+    const parsed = message && !message.deleted && typeof message.image === 'string'
+        ? /^data:(image\/(?:png|jpeg|webp|gif));base64,(.*)$/s.exec(message.image) : null;
+    if (!parsed) {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end('Not found');
+        return true;
+    }
+    const bytes = Buffer.from(parsed[2], 'base64');
+    response.writeHead(200, {
+        'Content-Type': parsed[1],
+        'Content-Length': bytes.length,
+        // The link changes when the image does, so browsers can keep it.
+        'Cache-Control': 'private, max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Accept-Ranges': 'none'
+    });
+    response.end(request.method === 'HEAD' ? undefined : bytes);
+    return true;
 }
 
 const USERS_CACHE_MS = 2000;
@@ -2152,6 +2256,7 @@ async function createChatServer({
         ...plusDeps,
         liveSend: plus.liveSend,
         queueXpGift: plus.queueXpGift,
+        recordAudit: plus.recordAudit,
         hasUnlimitedXp: plus.hasUnlimitedXp,
         spendableXp: plus.spendableXp,
         shopItems: plus.SHOP_ITEMS,
@@ -2275,12 +2380,14 @@ async function createChatServer({
             return;
         }
         if (pathname.startsWith('/media/')) {
+            if (session && serveMessageImage(state, request, response, pathname, session.userId)) return;
             if (session && serveAccountMedia(state, request, response, pathname)) return;
             response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
             response.end('Not found');
             return;
         }
         response.orbitViewer = session ? state.accounts.get(session.userId)?.username || null : null;
+        response.orbitState = state;
 
         if (request.method === 'GET' && pathname === '/api/session') {
             const sessionAccount = session ? state.accounts.get(session.userId) : null;
@@ -4073,6 +4180,11 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'Choose a supported profile decoration.' });
                     return;
                 }
+                // Shop decorations need buying first (one already worn is kept).
+                if (decoration !== account.decoration && plus.decorationLocked(account, decoration)) {
+                    sendJson(response, 403, { error: 'That decoration is in the XP shop. Buy it there to wear it.' });
+                    return;
+                }
                 if (body.decorationImage !== undefined && body.decorationImage !== null) {
                     sendJson(response, 400, { error: 'Custom avatar decorations are not supported. Choose a preset instead.' });
                     return;
@@ -4082,6 +4194,7 @@ async function createChatServer({
                     return;
                 }
                 const extra = {};
+                if (decoration !== account.decoration) extra.equipped = plus.equippedForDecoration(account, decoration);
                 if (body.nickname !== undefined) {
                     const nickname = features.cleanDisplayText(body.nickname ?? '', features.MAX_NICKNAME_LENGTH);
                     if (nickname === null) {
@@ -4153,7 +4266,7 @@ async function createChatServer({
                         extra.showcase = null;
                     } else {
                         const channelId = typeof body.showcase?.channelId === 'string' ? body.showcase.channelId : '';
-                        const message = CHANNELS.some(channel => channel.id === channelId)
+                        const message = CHANNELS.some(channel => channel.id === channelId && !channel.staffOnly)
                             ? getChannelMessage(state, channelId, Number(body.showcase.messageId))
                             : null;
                         if (!message || message.deleted || message.kind !== 'user' || !message.content
@@ -5096,8 +5209,8 @@ async function createChatServer({
             const receiptsOn = signedInAccount.readReceipts !== false && otherAccount.readReceipts !== false;
             sendJson(response, 200, {
                 messages: afterValue > 0
-                    ? messages.filter(message => message.id > afterValue).map(({ senderId, recipientId, ...message }) => message)
-                    : messages.slice(-50).map(({ senderId, recipientId, ...message }) => message),
+                    ? messages.filter(message => message.id > afterValue).map(directMessageView)
+                    : messages.slice(-50).map(directMessageView),
                 seenId: receiptsOn ? Number(otherAccount.dmReadIds?.[session.userId]) || 0 : null
             });
             return;
@@ -5211,8 +5324,7 @@ async function createChatServer({
                 const unlocked = await markMessageCount(state, currentAccount, message);
                 recordStat(state, { kind: 'dm', userId: session.userId, now });
                 plus.afterDirectMessage(state, currentAccount, recipient, message);
-                const { senderId, recipientId: messageRecipientId, ...visibleMessage } = message;
-                sendJson(response, 201, { message: visibleMessage, achievements: unlocked });
+                sendJson(response, 201, { message: directMessageView(message), achievements: unlocked });
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
             }

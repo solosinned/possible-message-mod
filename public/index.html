@@ -470,6 +470,8 @@
         .app-review button.deny { border-color: transparent; color: #fff; background: var(--danger, #e5484d); }
         .app-review button:disabled { opacity: .55; }
         .composer.locked button { pointer-events: none; }
+        .cleared-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; margin: 12px 16px; padding: 10px 14px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); color: var(--fg-3); font-size: var(--t-sm); text-align: center; }
+        .cleared-note button { min-height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised); font-size: var(--t-sm); }
         @media (max-width: 650px) { .music-open-mobile { display: flex !important; } }
         .member-playing.soundcloud { color: #ff7a33; }
         .member-playing.audius { color: #b18cff; }
@@ -1137,6 +1139,8 @@
            ========================================================== */
         .members { min-width: 0; overflow-y: auto; padding: 16px 8px; border-left: 1px solid var(--line); background: var(--side); }
         .members h2 { font-variant-numeric: tabular-nums; }
+        .member-role-heading { margin-top: 14px; padding-top: 0; font-variant-numeric: tabular-nums; }
+        .member-list > .member-role-heading:first-child { margin-top: 2px; }
         .member-filters { display: grid; gap: 6px; margin: 8px 0 16px; padding: 0 4px; }
         .member-filters input, .member-filters select { min-height: 30px; padding: 4px 8px; font-size: var(--t-sm); }
         .members .member-section-title { margin-top: 20px; }
@@ -1693,6 +1697,22 @@
         .giveaway-row strong { color: var(--fg); font-weight: 600; }
         .giveaway-row small { color: var(--fg-3); font-size: var(--t-sm); }
         .giveaway-row.is-ended { opacity: .75; }
+        .forced-tag { padding: 1px 6px; border: 1px dashed var(--line); border-radius: 999px; color: var(--fg-3); font-size: var(--t-xs); }
+        .member.is-spotlight { background: linear-gradient(90deg, rgba(250, 204, 21, .16), transparent); box-shadow: inset 2px 0 0 #facc15; }
+        .member.is-spotlight .member-name { text-shadow: 0 0 10px rgba(250, 204, 21, .85); }
+        .member.is-spotlight .member-top::after { content: '🌟'; font-size: 12px; }
+        .dev-fall { position: fixed; inset: 0; z-index: 9999; overflow: hidden; pointer-events: none; }
+        .dev-confetti, .dev-emoji { position: absolute; top: -40px; animation: dev-fall linear forwards; }
+        .dev-confetti { width: 8px; height: 14px; border-radius: 2px; }
+        @keyframes dev-fall { to { transform: translate(var(--drift), 110vh) rotate(var(--spin)); } }
+        body.dev-shake { animation: dev-shake .8s cubic-bezier(.36, .07, .19, .97); }
+        @keyframes dev-shake { 10%, 90% { transform: translate(-2px, 1px); } 20%, 80% { transform: translate(4px, -2px); } 30%, 50%, 70% { transform: translate(-7px, 3px); } 40%, 60% { transform: translate(7px, -3px); } }
+        .dev-flip { transform: rotate(180deg); transition: transform .6s ease; }
+        #message-scroll, .message-scroll { transition: transform .6s ease; }
+        .giveaway-join { justify-self: start; margin-top: 8px; padding: 8px 14px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; transition: transform .12s ease, background .12s ease; }
+        .giveaway-join:hover:not(:disabled) { transform: translateY(-1px); background: var(--accent-line); }
+        .giveaway-join.is-entered { border-color: var(--line); background: var(--panel); color: var(--fg); }
+        .giveaway-join:disabled { opacity: .6; cursor: default; transform: none; }
         .mystery-box-card { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
         .mystery-box { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 14px; background: linear-gradient(135deg, #8b6cf0, #e7a65a); font-size: 32px; box-shadow: 0 6px 20px color-mix(in srgb, #8b6cf0 35%, transparent); }
         .mystery-box.is-opening { animation: box-shake .7s ease-in-out; }
@@ -1751,6 +1771,8 @@
         .shop-item.is-equipped { border-color: var(--accent-line); box-shadow: inset 0 0 0 1px var(--accent-line); }
         .shop-preview { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 8px; border-radius: var(--r-sm); background: var(--sunken); }
         .shop-preview .avatar { width: 28px; height: 28px; font-size: var(--t-sm); }
+        .shop-preview:has(.shop-decoration-avatar) { justify-content: center; min-height: 92px; }
+        .shop-preview .avatar.shop-decoration-avatar { position: relative; width: 56px; height: 56px; overflow: visible; font-size: var(--t-lg); }
         .shop-preview-name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
         .shop-item h3 { margin: 0; font-size: var(--t-md); font-weight: 600; }
         .shop-item p { margin: 0; color: var(--fg-3); font-size: var(--t-sm); line-height: 1.4; }
@@ -3058,11 +3080,18 @@
             ['orbit', 'Orbit ring'],
             ['halo', 'Star halo'],
             ['aurora', 'Aurora ring'],
-            ...Array.from({ length: 41 }, (_, index) => [
-                `discord-decoration-${index + 1}`,
-                `Animated ring ${index + 1}`
-            ])
+            ...[
+                'Vampire fangs', 'Blood blossom', 'Ember claws', 'Crimson butterfly', 'Fire & ice', 'Monster jaws',
+                'Haunted eye', 'Spider web', 'Day of the dead', 'Potion fairy', 'Lilac halo', 'Frost halo',
+                'Silver sparkle', 'Kitty garden', 'Ghost flames', 'Starlight ring', 'Twin katanas', 'Midnight roses',
+                'Hellfire skulls', 'Moonlit roses', 'Angry bubble', 'Violet crescent', 'Jungle leaves', 'Golden sparks',
+                'Rose glow', 'Shark bite', 'Violet kitty', 'Golden hexagon', 'Blush ring', 'Spirit skull',
+                'Cyan kitty', 'Moon kitty', 'Golden orbit', 'Spirit swirl', 'Cherry on top', 'Autumn robin',
+                'Fallen wings', 'Starry raccoon', 'Grinning skull', 'Sakura storm', 'Cosmic wave'
+            ].map((name, index) => [`discord-decoration-${index + 1}`, name])
         ];
+        // Decorations sold in the XP shop (the rest are free). Filled in from /api/shop.
+        const shopDecorations = new Map();
         const profileEffectOptions = [
             ['none', 'None'],
             ['aurora', 'Aurora'],
@@ -3092,6 +3121,7 @@
 
         const channelDetails = {
             rules: { name: 'rules', topic: 'Read these before chatting. Only staff can post here.' },
+            staff: { name: 'staff', topic: 'Staff-only chat.' },
             general: { name: 'general', topic: 'The place for everyday conversation.' },
             'ai-lab': { name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
             'off-topic': { name: 'off-topic', topic: 'Games, music, and everything else.' },
@@ -3313,6 +3343,7 @@
             if (staffAppsState.role !== profile.role) {
                 staffAppsState.role = profile.role;
                 loadStaffApps();
+                loadShopDecorations();
             }
             document.getElementById('developer-tools-topbar').hidden = profile.role !== 'developer';
             document.getElementById('announcement-compose').hidden = profile.role !== 'developer';
@@ -3340,9 +3371,10 @@
                 link.dataset.channel = channel.id;
                 const marker = document.createElement('span');
                 marker.setAttribute('aria-hidden', 'true');
-                if (channel.private || channel.forum) {
+                if (channel.private || channel.forum || channel.staffOnly) {
                     marker.className = 'channel-link-lock';
-                    marker.dataset.icon = channel.forum ? 'forum' : channel.devView ? 'shield' : 'lock';
+                    marker.dataset.icon = channel.forum ? 'forum' : channel.devView || channel.staffOnly ? 'shield' : 'lock';
+                    if (channel.staffOnly) link.title = 'Only staff can see this channel';
                     if (channel.devView) link.title = `Owner: ${channel.owner || 'nobody'} · ${channel.members?.length || 0} member${channel.members?.length === 1 ? '' : 's'}`;
                 } else {
                     marker.textContent = '#';
@@ -3702,6 +3734,46 @@
         document.addEventListener('click', openProfileFromTrigger);
         document.addEventListener('keydown', openProfileFromTrigger);
 
+        // ---- /clear: hides a chat's messages on this device only ----------------------
+        function clearedKey() {
+            return appState.activeDm ? `d:${appState.activeDm.toLowerCase()}` : `c:${appState.channel}`;
+        }
+        function clearedMap() {
+            try { return JSON.parse(localStorage.getItem('orbit-cleared') || '{}') || {}; } catch { return {}; }
+        }
+        function clearedUpTo() {
+            return Number(clearedMap()[clearedKey()]) || 0;
+        }
+        function setClearedUpTo(value) {
+            const map = clearedMap();
+            if (value) map[clearedKey()] = value;
+            else delete map[clearedKey()];
+            try { localStorage.setItem('orbit-cleared', JSON.stringify(map)); } catch {}
+        }
+        function showClearedNote() {
+            messageList.querySelector('.cleared-note')?.remove();
+            const note = el('div', 'cleared-note');
+            note.append(el('span', '', 'You cleared this chat. Older messages are hidden on this device only.'));
+            const restore = el('button', '', 'Show them again');
+            restore.type = 'button';
+            restore.addEventListener('click', () => {
+                setClearedUpTo(0);
+                if (appState.activeDm) loadDirectMessage(appState.activeDm);
+                else loadChannel();
+            });
+            note.append(restore);
+            messageList.prepend(note);
+        }
+        function clearChatLocally() {
+            const ids = [...messageList.querySelectorAll('[data-message-id]')].map(row => Number(row.dataset.messageId)).filter(Number.isFinite);
+            const latest = Math.max(appState.lastMessageId || 0, ...ids, 0);
+            setClearedUpTo(latest);
+            messageList.querySelectorAll('.message, .date-divider, .unread-divider').forEach(row => row.remove());
+            document.querySelector('.welcome')?.setAttribute('hidden', '');
+            showClearedNote();
+            showToast('Chat cleared on your screen. Nobody else is affected.');
+        }
+
         function appendMessage(message, {
             notify = false,
             targetList = messageList,
@@ -3711,6 +3783,11 @@
             if (trackCursor) {
                 appState.lastMessageId = Math.max(appState.lastMessageId, message.id);
                 appState.lastMessageRevision = Math.max(appState.lastMessageRevision, message.revision || 0);
+            }
+            if (targetList === messageList && message.id <= clearedUpTo()) {
+                targetList.querySelector(`[data-message-id="${message.id}"]`)?.remove();
+                if (!messageList.querySelector('.cleared-note')) showClearedNote();
+                return;
             }
             const existing = targetList.querySelector(`[data-message-id="${message.id}"]`);
             const atBottom = targetList === messageList
@@ -3832,6 +3909,11 @@
                 meta.append(roleBadge, customRoles);
             }
             meta.append(time);
+            if (message.forcedBy) {
+                const forced = el('span', 'forced-tag', `sent by ${message.forcedBy}`);
+                forced.title = 'A developer sent this using /sudo. Only you and staff can see this tag.';
+                meta.append(forced);
+            }
             if (message.editedAt) {
                 const edited = document.createElement('span');
                 edited.className = 'message-edited';
@@ -3900,6 +3982,7 @@
                 content.append(image);
             }
             if (message.attachment && !message.deleted) content.append(renderAttachment(message.attachment, message.author));
+            if (message.giveawayId && message.channelId && !message.deleted) content.append(renderGiveawayJoin(message.giveawayId));
             if (message.channelId && !message.deleted) {
                 const reactions = document.createElement('div');
                 reactions.className = 'message-reactions';
@@ -4792,6 +4875,10 @@
             trialmod: 'Trial Mod',
             member: 'Member'
         };
+        const memberRolePlurals = {
+            developer: 'Developers', owner: 'Owner', coowner: 'Co-Owners', manager: 'Managers', admin: 'Admins',
+            headmod: 'Head Mods', seniormod: 'Senior Mods', moderator: 'Moderators', trialmod: 'Trial Mods', member: 'Members'
+        };
         // Mirrors the server's rank rules (bot.js); the server has the final say.
         const OWNER_TOOL_ROLES = ['developer', 'owner', 'coowner'];
         const STAFF_PANEL_ROLES = ['manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod'];
@@ -4982,9 +5069,9 @@
             const updateMember = (row, user, offline) => {
                 const username = String(user.username || user.name || 'Unknown');
                 const role = normalizedMemberRole(user);
-                row.className = `member${offline ? ' offline' : ''}`;
+                row.className = `member${offline ? ' offline' : ''}${user.spotlight ? ' is-spotlight' : ''}`;
                 row.dataset.profile = username;
-                row.setAttribute('aria-label', `View ${username}'s profile`);
+                row.setAttribute('aria-label', `View ${username}'s profile${user.spotlight ? ' (in the spotlight)' : ''}`);
                 const avatar = row.querySelector('.avatar');
                 const picture = user.avatar || '';
                 if (avatar.dataset.name !== username || avatar.dataset.picture !== picture) {
@@ -5013,16 +5100,35 @@
                     : `online-dot${status === 'online' ? '' : ` ${status}`}`;
             };
 
-            const updateList = (element, users, offline) => {
+            const updateList = (element, users, offline, grouped = false) => {
                 const existingRows = new Map([...element.querySelectorAll('.member')]
                     .map(row => [row.dataset.memberKey, row]));
-                const rows = users.map((user, index) => {
+                // Online members are split into one section per rank, each with a heading.
+                const existingHeaders = new Map([...element.querySelectorAll('.member-role-heading')]
+                    .map(heading => [heading.dataset.role, heading]));
+                const counts = new Map();
+                if (grouped) for (const user of users) {
+                    const role = normalizedMemberRole(user);
+                    counts.set(role, (counts.get(role) || 0) + 1);
+                }
+                const rows = [];
+                let lastRole = null;
+                users.forEach((user, index) => {
                     const username = String(user.username || user.name || 'Unknown');
                     const key = username.toLowerCase();
+                    const role = normalizedMemberRole(user);
+                    if (grouped && role !== lastRole) {
+                        lastRole = role;
+                        const heading = existingHeaders.get(role) || document.createElement('h3');
+                        heading.className = `member-section-title member-role-heading rank-${role}`;
+                        heading.dataset.role = role;
+                        heading.textContent = `${memberRolePlurals[role] || memberRoleLabels[role]} — ${counts.get(role)}`;
+                        rows.push(heading);
+                    }
                     const row = existingRows.get(key) || renderMember(user, offline, index);
                     updateMember(row, user, offline);
                     existingRows.delete(key);
-                    return row;
+                    rows.push(row);
                 });
                 let empty = element.querySelector('.member-empty');
                 if (!rows.length && (search || rankFilter !== 'all')) {
@@ -5046,7 +5152,7 @@
                 }
             };
 
-            updateList(document.getElementById('member-list'), onlineUsers, false);
+            updateList(document.getElementById('member-list'), onlineUsers, false, true);
             updateList(document.getElementById('offline-list'), offlineUsers, true);
         }
 
@@ -5865,10 +5971,15 @@
             decorationLabel.textContent = 'Avatar decoration';
             const decorationSelect = document.createElement('select');
             decorationSelect.setAttribute('aria-label', 'Choose an avatar decoration');
+            const ownedItems = new Set(plusState.owned || []);
+            const unlimitedXp = appState.profile?.role === 'developer';
             for (const [value, label] of profileDecorationOptions) {
                 const option = document.createElement('option');
                 option.value = value;
-                option.textContent = label;
+                const shopItem = shopDecorations.get(value);
+                const locked = shopItem && !unlimitedXp && !ownedItems.has(shopItem.id) && value !== profile.decoration;
+                option.textContent = locked ? `🔒 ${label} (XP shop)` : label;
+                option.disabled = Boolean(locked) && !adminEditing;
                 decorationSelect.append(option);
             }
             decorationSelect.value = profileDecorationOptions.some(([value]) => value === profile.decoration)
@@ -7843,6 +7954,17 @@
         document.getElementById('message-form').addEventListener('submit', async event => {
             event.preventDefault();
             const content = messageInput.value.trim();
+            if (/^\/clear$/i.test(content) && !appState.selectedImage && !appState.selectedAttachment) {
+                messageInput.value = '';
+                messageInput.style.height = 'auto';
+                saveDraft();
+                clearChatLocally();
+                return;
+            }
+            if (appState.profile?.role === 'developer' && !appState.activeDm && content.startsWith('/')
+                && !appState.selectedImage && !appState.selectedAttachment && await runDevCommand(content)) {
+                return;
+            }
             if (appState.selectedAttachment && !appState.selectedAttachment.id) return showToast('Wait for the file to finish uploading.');
             if (!content && !appState.selectedImage && !appState.selectedAttachment) return;
             const button = document.getElementById('send');
@@ -8146,6 +8268,12 @@
                 return true;
             }
             if (event.key === 'Enter' || event.key === 'Tab') {
+                // "/clear" fully typed: Enter sends it rather than completing it.
+                const item = mentionState.items[mentionState.index];
+                if (event.key === 'Enter' && item?.command && messageInput.value.trim().toLowerCase() === `/${item.command}`) {
+                    closeMentions();
+                    return false;
+                }
                 event.preventDefault();
                 chooseMention(mentionState.index);
                 return true;
@@ -9405,15 +9533,116 @@
             ['8ball', 'Ask the magic 8-ball', '/8ball will it rain?'],
             ['trivia', 'Start a trivia round', '/trivia'],
             ['me', 'Describe an action', '/me waves'],
-            ['shrug', 'Append ¯\\_(ツ)_/¯', '/shrug']
+            ['shrug', 'Append ¯\\_(ツ)_/¯', '/shrug'],
+            ['clear', 'Clear the chat on your screen (only you)', '/clear']
         ];
+        const devSlashCommands = [
+            ['sudo', 'Dev: send a message as someone', '/sudo @name hello'],
+            ['confetti', 'Dev: confetti on everyone’s screen', '/confetti'],
+            ['emojirain', 'Dev: rain an emoji on everyone', '/emojirain 🎉'],
+            ['shake', 'Dev: shake everyone’s screen', '/shake'],
+            ['flip', 'Dev: flip everyone’s chat for 10s', '/flip'],
+            ['rain', 'Dev: split XP between people online', '/rain 500'],
+            ['spotlight', 'Dev: make someone’s name glow', '/spotlight @name 10']
+        ];
+
+        // Developer fun commands. Returns true when the text was one of them.
+        async function runDevCommand(content) {
+            const [, name, rest = ''] = /^\/([a-z]+)(?:\s+([\s\S]*))?$/i.exec(content) || [];
+            const command = String(name || '').toLowerCase();
+            const args = rest.trim();
+            const channel = appState.channel;
+            const done = () => {
+                messageInput.value = '';
+                messageInput.style.height = 'auto';
+                saveDraft();
+            };
+            const post = (path, body) => request(`/api/fun/dev/${path}`, { method: 'POST', body: JSON.stringify(body) });
+            try {
+                if (command === 'sudo' || command === 'forcespeak') {
+                    const match = /^@?([^\s]+)\s+([\s\S]+)$/.exec(args);
+                    if (!match) { showToast('Use /sudo @name message'); return true; }
+                    await post('sudo', { channel, username: match[1], content: match[2] });
+                    done();
+                    pollMessages();
+                    return true;
+                }
+                if (['confetti', 'shake', 'flip', 'emojirain'].includes(command)) {
+                    await post('effect', { effect: command, emoji: command === 'emojirain' ? (args || '🎉') : undefined });
+                    done();
+                    return true;
+                }
+                if (command === 'rain') {
+                    const amount = Number(args.replace(/[,\s]|xp$/gi, ''));
+                    if (!Number.isInteger(amount)) { showToast('Use /rain 500'); return true; }
+                    const result = await post('rain', { channel, amount });
+                    done();
+                    showToast(`${result.names.length} ${result.names.length === 1 ? 'person' : 'people'} caught ${result.each.toLocaleString()} XP.`);
+                    return true;
+                }
+                if (command === 'spotlight') {
+                    const match = /^@?([^\s]+)(?:\s+(\d+))?$/.exec(args);
+                    if (!match) { showToast('Use /spotlight @name [minutes] (0 turns it off)'); return true; }
+                    const result = await post('spotlight', { channel, username: match[1], minutes: match[2] === undefined ? 10 : Number(match[2]) });
+                    done();
+                    showToast(result.until ? `${result.username} is in the spotlight.` : `Spotlight off for ${result.username}.`);
+                    appState.usersEtag = null;
+                    refreshUsers();
+                    return true;
+                }
+            } catch (error) {
+                showToast(error.message);
+                return true;
+            }
+            return false;
+        }
+
+        // Screen effects sent by a developer to everyone.
+        function runDevEffect(data) {
+            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (data.effect === 'shake') {
+                if (reduced) return;
+                document.body.classList.remove('dev-shake');
+                void document.body.offsetWidth;
+                document.body.classList.add('dev-shake');
+                setTimeout(() => document.body.classList.remove('dev-shake'), 900);
+                return;
+            }
+            if (data.effect === 'flip') {
+                messageScroll.classList.add('dev-flip');
+                clearTimeout(runDevEffect.flipTimer);
+                runDevEffect.flipTimer = setTimeout(() => messageScroll.classList.remove('dev-flip'), 10000);
+                return;
+            }
+            if (reduced) return;
+            document.querySelectorAll('.dev-fall').forEach(layer => layer.remove());
+            const layer = el('div', 'dev-fall');
+            layer.setAttribute('aria-hidden', 'true');
+            const colors = ['#a78bfa', '#f472b6', '#facc15', '#34d399', '#60a5fa', '#fb923c'];
+            const count = data.effect === 'confetti' ? 140 : 60;
+            for (let index = 0; index < count; index += 1) {
+                const piece = el('span', data.effect === 'confetti' ? 'dev-confetti' : 'dev-emoji', data.effect === 'confetti' ? '' : data.emoji || '🎉');
+                piece.style.left = `${Math.random() * 100}%`;
+                piece.style.animationDelay = `${Math.random() * 1.2}s`;
+                piece.style.animationDuration = `${2.4 + Math.random() * 1.8}s`;
+                piece.style.setProperty('--spin', `${Math.round(Math.random() * 720 - 360)}deg`);
+                piece.style.setProperty('--drift', `${Math.round(Math.random() * 120 - 60)}px`);
+                if (data.effect === 'confetti') piece.style.background = colors[index % colors.length];
+                else piece.style.fontSize = `${18 + Math.random() * 18}px`;
+                layer.append(piece);
+            }
+            document.body.append(layer);
+            setTimeout(() => layer.remove(), 5000);
+        }
+
         function slashSuggestions() {
             const value = messageInput.value;
             const caret = messageInput.selectionStart;
             const match = /^\/([a-z0-9]*)$/i.exec(value.slice(0, caret));
             if (!match || value.includes('\n') || appState.activeDm) return null;
             const query = match[1].toLowerCase();
-            const items = slashCommands.filter(([name]) => name.startsWith(query));
+            const items = [...slashCommands, ...(appState.profile?.role === 'developer' ? devSlashCommands : [])]
+                .filter(([name]) => name.startsWith(query));
             return items.length ? items : null;
         }
 
@@ -11080,7 +11309,8 @@
             body.append(balance);
             plusState.unlimited = shop.unlimited;
             body.append(el('h3', 'plus-section-title', 'Mystery box'), mysteryBoxCard(() => loadShop()));
-            const slots = [['nameEffect', 'Name animations'], ['nameColor', 'Name colors'], ['nameFont', 'Name fonts'], ['ring', 'Avatar rings']];
+            const slots = [['decoration', 'Avatar decorations'], ['nameEffect', 'Name animations'], ['nameColor', 'Name colors'], ['nameFont', 'Name fonts'], ['ring', 'Avatar rings']];
+            rememberShopDecorations(shop);
             for (const [slot, label] of slots) {
                 body.append(el('h3', 'plus-section-title', label));
                 const grid = el('div', 'shop-grid');
@@ -11092,6 +11322,11 @@
                     if (slot === 'ring') {
                         const avatar = el('span', `avatar cos-${item.id}`);
                         setAvatar(avatar, name, appState.profile?.avatar || null);
+                        preview.append(avatar);
+                    } else if (slot === 'decoration') {
+                        const avatar = el('span', 'avatar shop-decoration-avatar');
+                        setAvatar(avatar, name, appState.profile?.avatar || null);
+                        setAvatarDecoration(avatar, item.decoration);
                         preview.append(avatar);
                     } else {
                         preview.append(el('span', `shop-preview-name cos-${item.id}`, displayName(name)));
@@ -11126,6 +11361,17 @@
             body.append(el('p', 'plus-note', 'You earn XP by chatting, keeping a streak, winning trivia and claiming the daily reward.'));
         }
 
+        function rememberShopDecorations(shop) {
+            shopDecorations.clear();
+            for (const item of shop.items || []) if (item.slot === 'decoration') shopDecorations.set(item.decoration, item);
+            plusState.owned = (shop.items || []).filter(item => item.owned).map(item => item.id);
+        }
+        // Know which decorations are for sale before the profile editor opens.
+        async function loadShopDecorations() {
+            if (!appState.user) return;
+            try { rememberShopDecorations(await request('/api/shop')); } catch {}
+        }
+
         document.getElementById('shop-open').addEventListener('click', () => openPlusDialog('shop-dialog', loadShop));
 
         // ---- Events: XP events, quests, giveaways, mystery boxes, update logs --------------
@@ -11137,12 +11383,66 @@
                 funState.data = await request('/api/fun');
                 funState.data.clockOffset = funState.data.now - Date.now();
                 renderEventBanner();
+                syncGiveawayJoins();
                 if (document.getElementById('events-dialog').open) renderEvents();
                 maybeShowUpdateLog();
                 if (typeof renderPartyPanel === 'function') renderPartyPanel();
             } catch (error) {
                 if (!/Please sign in/.test(error.message)) console.warn(`Could not load events: ${error.message}`);
             }
+        }
+
+        // The "Join giveaway" button on a giveaway's announcement in chat.
+        function giveawayById(id) {
+            return funState.data?.giveaways?.find(item => item.id === id) || null;
+        }
+
+        function syncGiveawayJoin(button) {
+            const giveaway = giveawayById(button.dataset.giveawayId);
+            const open = !giveaway || giveaway.status === 'open';
+            button.disabled = !open || button.dataset.busy === '1';
+            button.classList.toggle('is-entered', Boolean(giveaway?.entered && open));
+            button.textContent = !open ? '🎁 Giveaway ended'
+                : giveaway?.entered ? `✓ You’re in · ${giveaway.entrantCount} entered`
+                    : `🎁 Join giveaway${giveaway ? ` · ${giveaway.entrantCount} entered` : ''}`;
+            button.setAttribute('aria-pressed', String(Boolean(giveaway?.entered)));
+        }
+
+        function syncGiveawayJoins() {
+            for (const button of document.querySelectorAll('.giveaway-join')) syncGiveawayJoin(button);
+        }
+
+        function renderGiveawayJoin(id) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'giveaway-join';
+            button.dataset.giveawayId = id;
+            button.title = 'Click again to leave';
+            button.addEventListener('click', async () => {
+                button.dataset.busy = '1';
+                syncGiveawayJoin(button);
+                try {
+                    const result = await request(`/api/fun/giveaways/${id}/enter`, { method: 'POST', body: '{}' });
+                    const giveaway = giveawayById(id);
+                    if (giveaway) Object.assign(giveaway, result.giveaway);
+                    else if (funState.data?.giveaways) funState.data.giveaways.unshift(result.giveaway);
+                    showToast(result.giveaway?.entered ? 'You’re in! Good luck.' : 'You left the giveaway.');
+                    if (!giveaway && !funState.data) await loadFun();
+                } catch (error) {
+                    showToast(error.message || 'Could not join that giveaway.');
+                    loadFun();
+                } finally {
+                    delete button.dataset.busy;
+                    syncGiveawayJoins();
+                    if (document.getElementById('events-dialog').open) renderEvents();
+                }
+            });
+            syncGiveawayJoin(button);
+            // A brand-new giveaway: fetch it so the button can show its entry count.
+            if (funState.data && !giveawayById(id) && !funState.giveawayRefresh) {
+                funState.giveawayRefresh = setTimeout(() => { funState.giveawayRefresh = null; loadFun(); }, 800);
+            }
+            return button;
         }
 
         function funTimeLeft(iso) {
@@ -13735,6 +14035,8 @@
             on('channels', () => refreshChannels().catch(() => {}));
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
+            on('devEffect', data => runDevEffect(data));
+            on('presence', () => { appState.usersEtag = null; setTimeout(refreshUsers, 2500); });
             on('kudos', item => showKudosAlerts([item]));
             on('customRoles', () => loadPlus());
             on('fun', data => {

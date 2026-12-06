@@ -133,8 +133,48 @@ const SHOP_ITEMS = [
     { id: 'ring-toxic', slot: 'ring', name: 'Toxic ring', description: 'A radioactive green glow.', cost: 2000 },
     { id: 'ring-rainbow', slot: 'ring', name: 'Rainbow ring', description: 'A spinning rainbow ring.', cost: 3000 },
     { id: 'ring-galaxy', slot: 'ring', name: 'Galaxy ring', description: 'A swirling cosmic ring.', cost: 3500 },
-    { id: 'ring-fire', slot: 'ring', name: 'Fire ring', description: 'A ring of flickering flames.', cost: 4000 }
+    { id: 'ring-fire', slot: 'ring', name: 'Fire ring', description: 'A ring of flickering flames.', cost: 4000 },
+
+    // Avatar decorations (animated art around your picture). The rest stay free in the profile editor.
+    ...[
+        [8, 'Spider web', 'A creepy web with a red spider.', 2000],
+        [1, 'Vampire fangs', 'Sharp fangs around your picture.', 2500],
+        [3, 'Ember claws', 'Smouldering claws with drifting sparks.', 2500],
+        [5, 'Fire & ice', 'Blue frost on one side, flames on the other.', 3000],
+        [6, 'Monster jaws', 'Your picture, about to be eaten.', 3000],
+        [17, 'Twin katanas', 'Crossed blades with cherry blossoms.', 3000],
+        [15, 'Ghost flames', 'Ghostly skulls in cyan fire.', 3500],
+        [30, 'Spirit skull', 'A swirling blue spirit.', 3500],
+        [40, 'Sakura storm', 'A dark swirl of falling petals.', 3500],
+        [9, 'Day of the dead', 'Marigolds, candles and a sugar skull.', 4000],
+        [19, 'Hellfire skulls', 'Skulls wreathed in red flames.', 4000],
+        [26, 'Shark bite', 'A great white mid-chomp.', 4500],
+        [39, 'Grinning skull', 'A huge spooky grin above your picture.', 4500],
+        [33, 'Golden orbit', 'Spinning golden rings.', 5000],
+        [37, 'Fallen wings', 'Dark angel wings.', 5000],
+        [41, 'Cosmic wave', 'A swirling galaxy bubble. The flex.', 6000]
+    ].map(([number, name, description, cost]) => ({
+        id: `deco-${number}`, slot: 'decoration', decoration: `discord-decoration-${number}`, name, description, cost
+    }))
 ];
+const SHOP_DECORATIONS = new Map(SHOP_ITEMS.filter(item => item.slot === 'decoration').map(item => [item.decoration, item]));
+
+// Shop decorations can only be worn once bought (developers get everything).
+function decorationLocked(account, decoration) {
+    const item = SHOP_DECORATIONS.get(decoration);
+    return Boolean(item) && !hasUnlimitedXp(account) && !(account.owned || []).includes(item.id);
+}
+
+// Keeps the shop's "equipped" mark in step with the decoration picked in the profile editor.
+function equippedForDecoration(account, decoration) {
+    const equipped = { ...(account.equipped || {}) };
+    const item = SHOP_DECORATIONS.get(decoration);
+    if (item && ((account.owned || []).includes(item.id) || hasUnlimitedXp(account))) equipped.decoration = item.id;
+    else delete equipped.decoration;
+    return equipped;
+}
+// The built-in staff-only channel.
+const STAFF_CHANNEL_ID = 'staff';
 const SHOP_SLOTS = new Set(SHOP_ITEMS.map(item => item.slot));
 
 const ACHIEVEMENTS = [
@@ -363,6 +403,7 @@ function buyItem(account, itemId) {
     if (!hasUnlimitedXp(account)) account.spentXp = (Number(account.spentXp) || 0) + item.cost;
     account.owned = [...account.owned, item.id];
     account.equipped = { ...account.equipped, [item.slot]: item.id };
+    if (item.decoration) account.decoration = item.decoration;
     return item;
 }
 
@@ -371,6 +412,7 @@ function equipItem(account, slot, itemId) {
     if (!SHOP_SLOTS.has(slot)) throw httpError(400, 'Choose a valid slot.');
     if (itemId === null) {
         const equipped = { ...account.equipped };
+        if (slot === 'decoration' && SHOP_DECORATIONS.get(account.decoration)?.id === equipped.decoration) account.decoration = 'none';
         delete equipped[slot];
         account.equipped = equipped;
         return;
@@ -378,6 +420,7 @@ function equipItem(account, slot, itemId) {
     const item = SHOP_ITEMS.find(entry => entry.id === itemId && entry.slot === slot);
     if (!item || !account.owned.includes(item.id)) throw httpError(400, 'You don’t own that item.');
     account.equipped = { ...account.equipped, [slot]: item.id };
+    if (item.decoration) account.decoration = item.decoration;
 }
 
 function dailyStatus(account, now = Date.now()) {
@@ -896,6 +939,9 @@ function liveSend(state, userIds, event, data) {
 }
 
 function channelAudience(state, channelId) {
+    if (channelId === STAFF_CHANNEL_ID) {
+        return [...state.accounts.values()].filter(account => STAFF_ROLES.has(account.role)).map(account => account.username.toLowerCase());
+    }
     const privateChannel = state.privateChannels.get(channelId);
     return privateChannel ? [...privateChannel.members] : null;
 }
@@ -1461,7 +1507,7 @@ async function shopRoute(ctx) {
     }
     if (!method(ctx, 'POST') || !['/api/shop/buy', '/api/shop/equip'].includes(pathname)) return false;
     const body = await deps.readJson(ctx.request);
-    const before = structuredClone({ spentXp: account.spentXp, owned: account.owned, equipped: account.equipped, achievements: account.achievements });
+    const before = structuredClone({ spentXp: account.spentXp, owned: account.owned, equipped: account.equipped, achievements: account.achievements, decoration: account.decoration });
     let unlocked = [];
     if (pathname === '/api/shop/buy') {
         buyItem(account, body.item);
@@ -2102,6 +2148,9 @@ function auditRoute(ctx) {
 }
 
 module.exports = {
+    STAFF_CHANNEL_ID,
+    decorationLocked,
+    equippedForDecoration,
     INVITE_XP,
     INVITE_CREDIT_MESSAGES,
     MAX_GROUP_MEMBERS,

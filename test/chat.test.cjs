@@ -867,7 +867,7 @@ test('sends and retrieves private direct messages only within each conversation'
     const aliceUpdated = await fetch(`${baseUrl}/api/dms/DirectBob`, { headers: { Cookie: aliceCookie } });
 
     assert.equal(replyResponse.status, 201);
-    assert.equal(reply.image, image);
+    assert.match(reply.image, /^\/media\/msg\/d\/directalice%3Adirectbob\/\d+\?v=\w+$/, 'DM images are sent as links');
     assert.deepEqual(reply.replyTo, {
         id: sentResult.message.id,
         author: 'DirectAlice',
@@ -903,7 +903,7 @@ test('supports image-only channel messages and replies with message context', as
 
     assert.equal(originalResponse.status, 201);
     assert.equal(replyResponse.status, 201);
-    assert.equal(reply.image, image);
+    assert.match(reply.image, /^\/media\/msg\/c\/general\/\d+\?v=\w+$/, 'chat images are sent as links');
     assert.deepEqual(reply.replyTo, {
         id: original.id,
         author: 'ReplyUser',
@@ -1238,7 +1238,7 @@ test('serves animated profile assets and accepts them in profile settings', asyn
         headers: { 'Content-Type': 'application/json', Cookie: cookie },
         body: JSON.stringify({
             bio: '',
-            decoration: 'discord-decoration-41',
+            decoration: 'discord-decoration-2',
             profileEffect: 'discord-effect-video'
         })
     });
@@ -1246,7 +1246,7 @@ test('serves animated profile assets and accepts them in profile settings', asyn
     const ownProfile = await fetch(`${baseUrl}/api/profile/me`, { headers: { Cookie: cookie } });
 
     assert.equal(update.status, 200);
-    assert.equal(saved.profile.decoration, 'discord-decoration-41');
+    assert.equal(saved.profile.decoration, 'discord-decoration-2');
     assert.equal(saved.profile.profileEffect, 'discord-effect-video');
     assert.equal(Object.hasOwn(saved.profile, 'nameplate'), false);
     assert.deepEqual((await ownProfile.json()).profile, saved.profile);
