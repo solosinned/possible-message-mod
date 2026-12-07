@@ -102,6 +102,8 @@ function funState(state) {
     if (!Array.isArray(fun.sounds)) fun.sounds = [];
     // People a developer has let use the troll menu (user ids).
     if (!Array.isArray(fun.trollers)) fun.trollers = [];
+    // People a developer has let use the Invisible status (user ids).
+    if (!Array.isArray(fun.invisibles)) fun.invisibles = [];
     return fun;
 }
 
@@ -395,6 +397,7 @@ async function handle(ctx) {
         [/^\/api\/fun\/dev\/(sudo|effect|rain|spotlight)$/, devCommandRoute],
         [/^\/api\/fun\/sounds(?:\/([a-f0-9]{24}|builtin-[a-z]+)(?:\/(play))?)?$/, soundboardRoute],
         [/^\/api\/fun\/troll\/access(?:\/([^/]{1,64}))?$/, trollAccessRoute],
+        [/^\/api\/fun\/invisible\/access(?:\/([^/]{1,64}))?$/, invisibleAccessRoute],
         [/^\/api\/fun\/troll\/gift$/, trollGiftRoute],
         [/^\/api\/fun\/troll\/prank$/, trollPrankRoute],
         [/^\/api\/fun\/update-log(?:\/(seen))?$/, updateLogRoute],
@@ -436,6 +439,11 @@ function canTroll(state, account) {
     return Boolean(account) && (account.role === 'developer' || funState(state).trollers.includes(userId(account)));
 }
 
+// Developers can always go invisible; anyone else only while a developer allows it.
+function canGoInvisible(state, account) {
+    return Boolean(account) && (account.role === 'developer' || funState(state).invisibles.includes(userId(account)));
+}
+
 function requireTroll(ctx) {
     if (!canTroll(ctx.state, ctx.account)) throw httpError(403, 'You don’t have access to the troll menu.');
 }
@@ -466,6 +474,7 @@ function overviewRoute(ctx) {
         tips: { sentToday: account.tips.day === today ? account.tips.sent : 0, dailyLimit: TIP_DAILY_LIMIT, min: TIP_MIN, max: TIP_MAX },
         parties,
         trollAccess: canTroll(state, account),
+        invisibleAccess: canGoInvisible(state, account),
         now
     });
     return true;
@@ -1059,6 +1068,52 @@ async function trollAccessRoute(ctx, match) {
     return true;
 }
 
+// Who may use the Invisible status. Taking it away makes them visible again.
+async function invisibleAccessRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    requireDeveloper(ctx);
+    const fun = funState(state);
+    const list = () => fun.invisibles
+        .map(id => state.accounts.get(id))
+        .filter(Boolean)
+        .map(member => ({ username: member.username, role: member.role || 'member', invisible: member.status === 'invisible' }));
+    if (request.method === 'GET' && !match[1]) {
+        d.sendJson(ctx.response, 200, { people: list() });
+        return true;
+    }
+    let target = null;
+    if (request.method === 'POST' && !match[1]) {
+        target = findMember(state, (await d.readJson(request)).username);
+    } else if (request.method === 'DELETE' && match[1]) {
+        let name = '';
+        try { name = decodeURIComponent(match[1]); } catch { name = ''; }
+        target = findMember(state, name);
+    } else {
+        return false;
+    }
+    if (!target) throw httpError(404, 'No member has that username.');
+    if (target.role === 'developer') throw httpError(400, 'Developers can always go invisible.');
+    const id = userId(target);
+    const granting = request.method === 'POST';
+    const before = fun.invisibles.slice();
+    fun.invisibles = granting ? [...new Set([...fun.invisibles, id])] : fun.invisibles.filter(item => item !== id);
+    try {
+        await d.saveExtras(state);
+    } catch (error) {
+        fun.invisibles = before;
+        throw error;
+    }
+    if (!granting && target.status === 'invisible') {
+        await d.updateAccountFields(target, { status: 'online' }).catch(() => { target.status = 'online'; });
+        state.usersCache = null;
+        d.liveSend(state, null, 'presence', {});
+    }
+    d.recordAudit?.(state, { actor: account.username, action: granting ? 'invisible.grant' : 'invisible.revoke', target: target.username, details: '' });
+    d.liveSend(state, [id], 'invisibleAccess', { enabled: granting });
+    d.sendJson(ctx.response, 200, { ok: true, people: list() });
+    return true;
+}
+
 // A troll gift pops up exactly like a real XP gift. Claiming it gives no XP and
 // plays the jumpscare instead. You can send one to yourself to try it.
 async function trollGiftRoute(ctx) {
@@ -1452,6 +1507,7 @@ module.exports = {
     directoryFields,
     ensureFunAccount,
     funState,
+    canGoInvisible,
     advanceParty,
     STAFF_APP_QUESTIONS
 };

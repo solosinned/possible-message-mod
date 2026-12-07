@@ -195,7 +195,8 @@ const DEFAULT_VOICE_ICE_SERVERS = [{ urls: 'stun:stun.cloudflare.com:3478' }];
 const ANNOUNCEMENT_CATEGORIES = new Set(['update', 'event', 'urgent']);
 const REACTION_EMOJIS = new Set(['👍', '❤️', '😂', '🎉', '😮']);
 const TYPING_TTL_MS = 5000;
-const PROFILE_STATUSES = new Set(['online', 'away', 'busy']);
+// "invisible" shows you as offline to everyone else; a developer decides who may use it.
+const PROFILE_STATUSES = new Set(['online', 'away', 'busy', 'invisible']);
 const PROFILE_DECORATION_FILES = [
     'animated',
     'animated (1)',
@@ -949,13 +950,14 @@ function serveAccountMedia(state, request, response, pathname) {
     return true;
 }
 
-function publicProfile(account) {
+// Other people never see "invisible": to them you look like an ordinary offline member.
+function publicProfile(account, self = false) {
     return {
         username: account.username,
         bio: account.bio,
         avatar: mediaUrl(account, 'avatar'),
         music: mediaUrl(account, 'music'),
-        status: account.status,
+        status: account.status === 'invisible' && !self ? 'online' : account.status,
         role: account.role || 'member',
         banner: mediaUrl(account, 'banner'),
         decoration: account.decoration || 'none',
@@ -4069,6 +4071,7 @@ async function createChatServer({
                             || (avatar !== null && !validAvatar(avatar))
                             || (music !== null && !validMusic(music))
                             || !PROFILE_STATUSES.has(status)
+                            || (status === 'invisible' && target.status !== 'invisible')
                             || (banner !== null && !validProfileImage(banner, MAX_BANNER_BYTES))
                             || !PROFILE_DECORATIONS.has(decoration)
                             || !PROFILE_EFFECTS.has(profileEffect)) {
@@ -4245,7 +4248,7 @@ async function createChatServer({
                 return;
             }
             sendJson(response, 200, {
-                profile: publicProfile(account),
+                profile: publicProfile(account, true),
                 vortex: safeVortexProfile(account),
                 settings: { readReceipts: account.readReceipts !== false }
             });
@@ -4348,6 +4351,10 @@ async function createChatServer({
                 }
                 if (!PROFILE_STATUSES.has(status)) {
                     sendJson(response, 400, { error: 'Choose online, away, or busy status.' });
+                    return;
+                }
+                if (status === 'invisible' && !fun.canGoInvisible(state, account)) {
+                    sendJson(response, 403, { error: 'A developer has to give you invisible mode first.' });
                     return;
                 }
                 if (banner !== null && !validProfileImage(banner, MAX_BANNER_BYTES)) {
@@ -4490,7 +4497,7 @@ async function createChatServer({
                     Object.assign(account, extra);
                     try {
                         await saveAccounts(state, userStorePath, [session.userId]);
-                        return { profile: publicProfile(account), settings: { readReceipts: account.readReceipts !== false } };
+                        return { profile: publicProfile(account, true), settings: { readReceipts: account.readReceipts !== false } };
                     } catch (error) {
                         Object.assign(account, previous);
                         console.error(`Could not save profile data: ${error.message}`);
@@ -4501,6 +4508,9 @@ async function createChatServer({
                     sendJson(response, 500, { error: result.error });
                     return;
                 }
+                // Going invisible (or coming back) shows up in everyone's member list right away.
+                state.usersCache = null;
+                plus.liveSend(state, null, 'presence', {});
                 sendJson(response, 200, result);
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
@@ -5326,9 +5336,11 @@ async function createChatServer({
             for (const [id, current] of state.sessions) {
                 if (now - current.lastSeenAt > SESSION_TTL_MS) state.sessions.delete(id);
             }
+            // Invisible members are left out, so they show as offline.
             const activeUserIds = new Set([...state.sessions.values()]
                 .filter(current => now - current.lastSeenAt < 45000)
-                .map(current => current.userId));
+                .map(current => current.userId)
+                .filter(userId => state.accounts.get(userId)?.status !== 'invisible'));
             const onlineAccounts = [...activeUserIds]
                 .map(userId => state.accounts.get(userId))
                 .filter(account => account && !account.banned && !accountIsGhosted(account));
@@ -5376,6 +5388,11 @@ async function createChatServer({
                 if (!channelTyping || !canAccessChannel(state, body.channel, session.userId)
                     || typeof body.typing !== 'boolean') {
                     sendJson(response, 400, { error: 'Choose a valid channel and typing state.' });
+                    return;
+                }
+                // Invisible members don't show up as typing.
+                if (signedInAccount?.status === 'invisible') {
+                    sendJson(response, 200, { ok: true });
                     return;
                 }
                 const wasTyping = channelTyping.has(session.userId);

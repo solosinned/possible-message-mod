@@ -671,3 +671,44 @@ test('troll pranks: fake ban and fake promotion go to one online person; sounds 
     assert.equal((await dev.post('/api/fun/sounds/builtin-airhorn/play', {})).status, 200);
     assert.equal(sent.filter(item => item.event === 'sfx').at(-1).ids, null, 'no name plays for everyone');
 });
+
+test('invisible status: developers grant it, invisible people show as offline', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    state.accounts.get('devon').role = 'developer';
+    const setStatus = (api, status) => api.put('/api/profile/me', { bio: '', avatar: null, status });
+    const online = async () => {
+        state.usersCache = null;
+        return (await bob.get('/api/users')).json.users.map(user => user.username);
+    };
+    assert.equal((await setStatus(alice, 'invisible')).status, 403, 'needs permission');
+    assert.equal((await alice.get('/api/fun')).json.invisibleAccess, false);
+    assert.equal((await alice.post('/api/fun/invisible/access', { username: 'bobby' })).status, 403, 'only developers grant it');
+    // Developers can always go invisible.
+    assert.ok((await online()).includes('Devon'));
+    const devInvisible = await setStatus(dev, 'invisible');
+    assert.equal(devInvisible.status, 200);
+    assert.equal(devInvisible.json.profile.status, 'invisible', 'you see your own status');
+    assert.ok(!(await online()).includes('Devon'), 'shows as offline');
+    assert.ok((await bob.get('/api/users')).json.offlineUsers.some(user => user.username === 'Devon'));
+    assert.equal((await bob.get('/api/profile/Devon')).json.profile.status, 'online', 'nobody else sees "invisible"');
+    assert.equal((await dev.get('/api/profile/me')).json.profile.status, 'invisible');
+    // Grant Alice.
+    const granted = await dev.post('/api/fun/invisible/access', { username: 'alice' });
+    assert.equal(granted.status, 200);
+    assert.deepEqual(granted.json.people.map(person => person.username), ['Alice']);
+    assert.equal((await alice.get('/api/fun')).json.invisibleAccess, true);
+    assert.equal((await setStatus(alice, 'invisible')).status, 200);
+    assert.ok(!(await online()).includes('Alice'));
+    // Typing while invisible doesn't show.
+    assert.equal((await alice.post('/api/typing', { channel: 'general', typing: true })).status, 200);
+    assert.deepEqual((await bob.get('/api/typing?channel=general')).json.users, []);
+    // Taking it away makes her visible again.
+    const removed = await dev.del('/api/fun/invisible/access/Alice');
+    assert.equal(removed.status, 200);
+    assert.equal(state.accounts.get('alice').status, 'online');
+    assert.ok((await online()).includes('Alice'));
+    assert.equal((await setStatus(alice, 'invisible')).status, 403);
+});

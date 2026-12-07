@@ -460,6 +460,7 @@
         .troll-actions button { height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r-sm, 8px); background: transparent; color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
         .troll-actions button.primary { border-color: transparent; background: var(--accent, #8b7cf6); color: #fff; }
         .troll-actions button:disabled { opacity: .6; cursor: default; }
+        .troll-access-divider { margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
         .troll-people { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
         .troll-people li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); }
         .troll-people li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -761,6 +762,8 @@
         .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); }
         .status-dot[data-status="away"] { background: var(--warning); }
         .status-dot[data-status="busy"] { background: var(--danger); }
+        .status-dot[data-status="invisible"] { background: transparent; box-shadow: inset 0 0 0 2.5px var(--fg-3); }
+        .status-option[hidden] { display: none; }
         .status-menu { position: absolute; z-index: 6; right: 8px; bottom: calc(100% + 6px); width: 184px; padding: 4px; border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-pop); animation: notification-enter .16s var(--ease) both; transform-origin: bottom right; }
         .status-menu[hidden] { display: none; }
         .status-option { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-xs); background: transparent; text-align: left; font-size: var(--t-md); }
@@ -2461,6 +2464,7 @@
                     <button class="status-option" data-status="online" type="button" role="menuitemradio"><span class="status-dot" data-status="online"></span>Online</button>
                     <button class="status-option" data-status="away" type="button" role="menuitemradio"><span class="status-dot" data-status="away"></span>Away</button>
                     <button class="status-option" data-status="busy" type="button" role="menuitemradio"><span class="status-dot" data-status="busy"></span>Busy</button>
+                    <button class="status-option" data-status="invisible" type="button" role="menuitemradio" hidden><span class="status-dot" data-status="invisible"></span>Invisible</button>
                 </div>
             </div>
         </aside>
@@ -13568,6 +13572,9 @@
             const allowed = Boolean(appState.user) && canTroll();
             document.getElementById('soundboard-open').hidden = !allowed;
             document.getElementById('soundboard-open-mobile').hidden = !allowed;
+            // The Invisible status is only offered to people who may use it.
+            const invisible = appState.profile?.role === 'developer' || Boolean(funState.data?.invisibleAccess);
+            document.querySelector('.status-option[data-status="invisible"]').hidden = !invisible;
         }
 
         let trollTab = 'gift';
@@ -13657,17 +13664,24 @@
             }
         }
 
-        async function loadTrollAccess(people) {
+        // Two lists on the same tab: troll menu access and invisible mode access.
+        const trollAccessState = { troll: null, invisible: null };
+        async function loadTrollAccess(people, invisiblePeople) {
             const body = document.getElementById('troll-access-body');
-            if (!people) {
+            if (people) trollAccessState.troll = people;
+            if (invisiblePeople) trollAccessState.invisible = invisiblePeople;
+            if (!people && !invisiblePeople) {
                 plusLoading(body);
                 try {
-                    people = (await request('/api/fun/troll/access')).people;
+                    const [troll, invisible] = await Promise.all([request('/api/fun/troll/access'), request('/api/fun/invisible/access')]);
+                    trollAccessState.troll = troll.people;
+                    trollAccessState.invisible = invisible.people;
                 } catch (error) {
                     plusError(body, error);
                     return;
                 }
             }
+            people = trollAccessState.troll;
             const form = el('form', 'troll-form');
             const who = trollInput('Give someone the troll menu', { type: 'text', placeholder: 'Username', maxLength: 32, autocomplete: 'off', required: true });
             who.input.setAttribute('list', 'troll-access-list');
@@ -13712,9 +13726,59 @@
                 list.append(item);
             }
             body.replaceChildren(form,
-                el('h3', 'plus-section-title', `People with access (${people.length})`),
+                el('h3', 'plus-section-title', `Troll menu access (${people.length})`),
                 people.length ? list : el('p', 'plus-empty', 'Only developers right now.'),
-                el('p', 'soundboard-hint', 'They can send troll gifts and play soundboard sounds. Only developers can add or delete sounds, or change who has access.'));
+                el('p', 'soundboard-hint', 'They can send troll gifts and pranks and play soundboard sounds. Only developers can add or delete sounds, or change who has access.'),
+                ...invisibleAccessSection(trollAccessState.invisible || []));
+        }
+
+        function invisibleAccessSection(people) {
+            const form = el('form', 'troll-form');
+            const who = trollInput('Give someone invisible mode', { type: 'text', placeholder: 'Username', maxLength: 32, autocomplete: 'off', required: true });
+            who.input.setAttribute('list', 'troll-invisible-list');
+            const options = document.createElement('datalist');
+            options.id = 'troll-invisible-list';
+            options.append(...[...appState.memberProfiles.values()].map(member => new Option(member.username)));
+            const actions = el('div', 'troll-actions');
+            const add = el('button', 'primary', 'Give invisible mode');
+            add.type = 'submit';
+            actions.append(add);
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                add.disabled = true;
+                try {
+                    const result = await request('/api/fun/invisible/access', { method: 'POST', body: JSON.stringify({ username: who.input.value.trim().replace(/^@/, '') }) });
+                    showToast('Invisible mode given.');
+                    loadTrollAccess(null, result.people);
+                } catch (error) {
+                    showToast(error.message);
+                    add.disabled = false;
+                }
+            });
+            form.append(who.wrap, options, actions);
+            const list = el('ul', 'troll-people');
+            for (const person of people) {
+                const item = el('li');
+                const remove = el('button', '', 'Remove');
+                remove.type = 'button';
+                remove.setAttribute('aria-label', `Remove ${person.username}'s invisible mode`);
+                remove.addEventListener('click', async () => {
+                    remove.disabled = true;
+                    try {
+                        const result = await request(`/api/fun/invisible/access/${encodeURIComponent(person.username)}`, { method: 'DELETE' });
+                        showToast(`Removed ${person.username}.`);
+                        loadTrollAccess(null, result.people);
+                    } catch (error) {
+                        showToast(error.message);
+                        remove.disabled = false;
+                    }
+                });
+                item.append(el('span', '', person.invisible ? `${person.username} 👻` : person.username), remove);
+                list.append(item);
+            }
+            return [el('h3', 'plus-section-title troll-access-divider', `Invisible mode (${people.length})`), form,
+                people.length ? list : el('p', 'plus-empty', 'Only developers right now.'),
+                el('p', 'soundboard-hint', 'They get an Invisible option in their status menu: they can use Orbit as normal but show as offline to everyone, and don’t show up typing. Removing it makes them visible again.')];
         }
 
         // Pranks: a fake ban screen or a fake promotion on someone's screen.
@@ -15993,6 +16057,12 @@
             on('channels', () => refreshChannels().catch(() => {}));
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
+            on('invisibleAccess', data => {
+                if (funState.data) funState.data.invisibleAccess = Boolean(data?.enabled);
+                updateTrollButton();
+                if (!data?.enabled) refreshOwnProfile();
+                showToast(data?.enabled ? '👻 A developer gave you invisible mode. Pick Invisible in your status menu.' : 'Your invisible mode was turned off.');
+            });
             on('trollAccess', data => {
                 if (funState.data) funState.data.trollAccess = Boolean(data?.enabled);
                 updateTrollButton();
