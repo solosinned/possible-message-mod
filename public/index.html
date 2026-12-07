@@ -481,6 +481,15 @@
         .prank-reason { width: 100%; padding: 10px 12px; border-radius: var(--r-sm, 8px); background: var(--sunken); color: var(--fg); font-size: var(--t-sm); text-align: left; }
         .prank-appeal { width: 100%; min-height: 80px; padding: 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm, 8px); background: var(--sunken); color: var(--fg); font: inherit; resize: none; }
         .prank-rank { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--rank, var(--accent)) 16%, transparent); color: var(--rank, var(--accent)); font-weight: 700; }
+        .prank-demote { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+        .prank-rank.is-old { text-decoration: line-through; opacity: .75; }
+        .prank-rank.is-member { --rank: var(--fg-3); }
+        .prank-arrow { color: var(--fg-3); font-size: 20px; }
+        .prank-screen.is-crash { background: #0b0d12; }
+        .prank-screen.is-crash .prank-card { border-color: rgb(250 204 21 / .35); }
+        .prank-progress { position: relative; width: 100%; height: 10px; overflow: hidden; border-radius: 999px; background: var(--sunken); }
+        .prank-progress-fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: linear-gradient(90deg, #facc15, #fb923c); transition: width .35s ease-out; }
+        .prank-progress-label { color: var(--fg-3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
         .prank-screen.is-reveal .prank-card { animation: prank-pop .35s ease-out; }
         @keyframes prank-pop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
         .troll-form select { height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--sunken); color: var(--fg); font: inherit; font-weight: 400; }
@@ -13749,7 +13758,11 @@
                 card('🔨 Fake ban', 'Their screen turns into the “Your account is banned” screen. A few seconds later (or when they press Send appeal) it reveals it was a joke. Nothing actually happens to their account.',
                     [reason.wrap], () => ({ kind: 'ban', reason: reason.input.value })),
                 card('⭐ Fake promotion', 'They get a “You’ve been promoted!” pop-up. When they press Accept, it reveals it was a joke. Their rank doesn’t change.',
-                    [rankWrap], () => ({ kind: 'promote', rank: rank.value })));
+                    [rankWrap], () => ({ kind: 'promote', rank: rank.value })),
+                card('📉 Fake demotion', 'Staff only. They’re told they’ve been demoted from their real rank to Member. When they press OK (or after a few seconds) it reveals it was a joke. Their rank doesn’t change.',
+                    [], () => ({ kind: 'demote' })),
+                card('💥 Fake crash', 'Their screen shows “Orbit has stopped working” with a recovery bar that crawls, gets stuck at 99%, and then bursts into the reveal.',
+                    [], () => ({ kind: 'crash' })));
         }
 
         const prankState = { timer: null };
@@ -13762,9 +13775,55 @@
             const action = document.getElementById('prank-action');
             clearTimeout(prankState.timer);
             dialog.classList.remove('is-reveal');
-            dialog.classList.toggle('is-ban', data.kind === 'ban');
+            dialog.classList.toggle('is-ban', data.kind === 'ban' || data.kind === 'demote');
+            dialog.classList.toggle('is-crash', data.kind === 'crash');
             extra.replaceChildren();
-            if (data.kind === 'ban') {
+            if (data.kind === 'demote') {
+                const label = memberRoleLabels[data.rank] || data.rank;
+                icon.textContent = '📉';
+                title.textContent = 'You’ve been demoted';
+                text.textContent = 'A higher-ranked staff member removed your staff rank. Your staff tools have been turned off.';
+                const change = el('div', 'prank-demote');
+                const from = el('span', `prank-rank is-old rank-${data.rank}`);
+                const fromIcon = document.createElement('span');
+                setRankIcon(fromIcon, data.rank, 'member-role');
+                from.append(fromIcon, document.createTextNode(label));
+                change.append(from, el('span', 'prank-arrow', '→'), el('span', 'prank-rank is-member', 'Member'));
+                extra.append(change);
+                action.textContent = 'OK';
+                prankState.timer = setTimeout(() => revealPrank(data), 12000);
+            } else if (data.kind === 'crash') {
+                icon.textContent = '⚠️';
+                title.textContent = 'Orbit has stopped working';
+                text.textContent = 'Something went wrong. Recovering your messages and settings…';
+                const bar = el('div', 'prank-progress');
+                bar.setAttribute('role', 'progressbar');
+                bar.setAttribute('aria-valuemin', '0');
+                bar.setAttribute('aria-valuemax', '100');
+                const fill = el('span', 'prank-progress-fill');
+                const status = el('div', 'prank-progress-label', '0%');
+                bar.append(fill);
+                extra.append(bar, status);
+                action.textContent = 'Report problem';
+                // Crawls, jumps, stalls at 99%, then bursts into the reveal.
+                const steps = [[400, 3], [900, 11], [1500, 12], [2100, 34], [2600, 37], [3000, 61], [3800, 62], [4300, 88], [5000, 97], [5600, 99], [8600, 100]];
+                const started = Date.now();
+                const tick = () => {
+                    if (!dialog.open || dialog.classList.contains('is-reveal')) return;
+                    const elapsed = Date.now() - started;
+                    const step = [...steps].reverse().find(([at]) => elapsed >= at);
+                    const value = step ? step[1] : 0;
+                    fill.style.width = `${value}%`;
+                    bar.setAttribute('aria-valuenow', String(value));
+                    status.textContent = value >= 99 && value < 100 ? '99%… almost there' : `${value}%`;
+                    if (value >= 100) {
+                        prankState.timer = setTimeout(() => revealPrank(data), 250);
+                        return;
+                    }
+                    prankState.timer = setTimeout(tick, 100);
+                };
+                prankState.timer = setTimeout(tick, 100);
+            } else if (data.kind === 'ban') {
                 icon.textContent = '🔨';
                 title.textContent = 'Your account is banned';
                 text.textContent = 'A staff member banned your account. You’ve been signed out of Orbit.';
@@ -13801,13 +13860,17 @@
             const dialog = document.getElementById('prank-screen');
             if (!dialog.open || dialog.classList.contains('is-reveal')) return;
             clearTimeout(prankState.timer);
-            dialog.classList.remove('is-ban');
+            dialog.classList.remove('is-ban', 'is-crash');
             dialog.classList.add('is-reveal');
             document.getElementById('prank-icon').textContent = '😜';
             document.getElementById('prank-title').textContent = 'Just kidding!';
-            document.getElementById('prank-text').textContent = data.kind === 'ban'
-                ? `You’re not banned. You got trolled by ${data.by}.`
-                : `You weren’t really promoted. You got trolled by ${data.by}.`;
+            const reveals = {
+                ban: 'You’re not banned.',
+                promote: 'You weren’t really promoted.',
+                demote: 'You still have your rank.',
+                crash: 'Nothing crashed.'
+            };
+            document.getElementById('prank-text').textContent = `${reveals[data.kind] || ''} You got trolled by ${data.by}.`.trim();
             document.getElementById('prank-extra').replaceChildren();
             const action = document.getElementById('prank-action');
             action.textContent = 'LOL ok';
@@ -15951,7 +16014,7 @@
                 if (signal.channelId === appState.voice.channel) void handleVoiceSignal(signal);
             });
             on('devEffect', data => runDevEffect(data));
-            on('troll', data => { if (data?.kind === 'ban' || data?.kind === 'promote') showPrank(data); });
+            on('troll', data => { if (['ban', 'promote', 'demote', 'crash'].includes(data?.kind)) showPrank(data); });
             on('sfx', data => playSfx(data));
             // Lots of people coming and going at once only reloads the member list once.
             on('presence', () => {

@@ -650,6 +650,16 @@ test('troll pranks: fake ban and fake promotion go to one online person; sounds 
     assert.equal((await dev.post('/api/fun/troll/prank', { username: 'devon', kind: 'promote', rank: 'moderator' })).status, 200, 'works on yourself');
     assert.deepEqual(sent.filter(item => item.event === 'troll').at(-1).data, { kind: 'promote', rank: 'moderator', by: 'Devon' });
     assert.equal(state.accounts.get('devon').role, 'developer');
+    // Fake demotion only works on staff; fake crash works on anyone.
+    state.trollGiftCooldowns.clear();
+    assert.equal((await dev.post('/api/fun/troll/prank', { username: 'bobby', kind: 'demote' })).status, 400, 'Bobby isn’t staff');
+    state.accounts.get('bobby').role = 'moderator';
+    assert.equal((await dev.post('/api/fun/troll/prank', { username: 'bobby', kind: 'demote' })).status, 200);
+    assert.deepEqual(sent.filter(item => item.event === 'troll').at(-1).data, { kind: 'demote', rank: 'moderator', by: 'Devon' });
+    assert.equal(state.accounts.get('bobby').role, 'moderator', 'rank unchanged');
+    state.trollGiftCooldowns.clear();
+    assert.equal((await dev.post('/api/fun/troll/prank', { username: 'bobby', kind: 'crash' })).status, 200);
+    assert.deepEqual(sent.filter(item => item.event === 'troll').at(-1).data, { kind: 'crash', by: 'Devon' });
     // A soundboard sound for one person only.
     assert.equal((await dev.post('/api/fun/sounds/builtin-airhorn/play', { username: 'bobby' })).status, 200);
     assert.deepEqual(sent.filter(item => item.event === 'sfx').at(-1), { ids: ['bobby'], event: 'sfx', data: { builtin: 'airhorn' } });

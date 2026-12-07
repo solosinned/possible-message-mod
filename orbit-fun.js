@@ -993,10 +993,16 @@ async function trollPrankRoute(ctx) {
     requireTroll(ctx);
     const body = await d.readJson(request);
     const kind = body.kind;
-    if (kind !== 'ban' && kind !== 'promote') throw httpError(400, 'Pick a prank.');
+    if (!['ban', 'promote', 'demote', 'crash'].includes(kind)) throw httpError(400, 'Pick a prank.');
     const target = trollTarget(ctx, body.username);
     let payload;
-    if (kind === 'ban') {
+    if (kind === 'demote') {
+        // Only works on staff: it "takes away" the rank they really have.
+        if (!target.role || target.role === 'member') throw httpError(400, `${target.username} isn’t staff, so there’s nothing to demote.`);
+        payload = { kind, rank: target.role };
+    } else if (kind === 'crash') {
+        payload = { kind };
+    } else if (kind === 'ban') {
         payload = { kind, reason: cleanLine(body.reason || '', 160) || 'Breaking the community rules.' };
     } else {
         const rank = String(body.rank || '');
@@ -1004,7 +1010,7 @@ async function trollPrankRoute(ctx) {
         payload = { kind, rank };
     }
     trollCooldown(ctx);
-    d.recordAudit?.(state, { actor: account.username, action: `troll.${kind}`, target: target.username, details: kind === 'ban' ? payload.reason : payload.rank });
+    d.recordAudit?.(state, { actor: account.username, action: `troll.${kind}`, target: target.username, details: payload.reason || payload.rank || '' });
     d.liveSend(state, [userId(target)], 'troll', { ...payload, by: account.username });
     d.sendJson(ctx.response, 200, { ok: true, username: target.username });
     return true;
