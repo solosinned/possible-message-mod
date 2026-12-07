@@ -1730,6 +1730,12 @@ test('rejects unsupported profile pictures, invalid status, and oversized bios',
     const invalidStatus = await fetch(`${baseUrl}/api/profile/me`, {
         method: 'PUT',
         headers,
+        body: JSON.stringify({ bio: '', avatar: null, status: 'sleeping' })
+    });
+    // "invisible" is a real status now, but only for people a developer allowed.
+    const invisibleWithoutPermission = await fetch(`${baseUrl}/api/profile/me`, {
+        method: 'PUT',
+        headers,
         body: JSON.stringify({ bio: '', avatar: null, status: 'invisible' })
     });
     const longBio = await fetch(`${baseUrl}/api/profile/me`, {
@@ -1750,6 +1756,7 @@ test('rejects unsupported profile pictures, invalid status, and oversized bios',
 
     assert.equal(unsafeImage.status, 400);
     assert.equal(invalidStatus.status, 400);
+    assert.equal(invisibleWithoutPermission.status, 403);
     assert.equal(longBio.status, 400);
     assert.equal(invalidDecoration.status, 400);
     assert.equal(unsafeBanner.status, 400);
