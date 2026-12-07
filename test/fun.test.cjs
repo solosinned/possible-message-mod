@@ -39,7 +39,8 @@ function client(baseUrl, cookie = null) {
         get: url => call('GET', url),
         post: (url, body = {}) => call('POST', url, body),
         put: (url, body = {}) => call('PUT', url, body),
-        del: url => call('DELETE', url)
+        del: url => call('DELETE', url),
+        request: (method, url, body) => call(method, url, body)
     };
 }
 
@@ -711,4 +712,107 @@ test('invisible status: developers grant it, invisible people show as offline', 
     assert.equal(state.accounts.get('alice').status, 'online');
     assert.ok((await online()).includes('Alice'));
     assert.equal((await setStatus(alice, 'invisible')).status, 403);
+});
+
+test('friends: request, accept, decline, cancel and remove', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    const cara = await join(baseUrl, 'Carab');
+    const sent = [];
+    const original = state.funDeps.liveSend;
+    state.funDeps.liveSend = (current, ids, event, data) => { sent.push({ ids, event, data }); return original(current, ids, event, data); };
+    assert.equal((await alice.post('/api/fun/friends/request', { username: 'alice' })).status, 400, 'not yourself');
+    assert.equal((await alice.post('/api/fun/friends/request', { username: 'nobody' })).status, 404);
+    const asked = await alice.post('/api/fun/friends/request', { username: 'bobby' });
+    assert.equal(asked.status, 200);
+    assert.deepEqual(asked.json.outgoing.map(person => person.username), ['Bobby']);
+    assert.equal((await alice.post('/api/fun/friends/request', { username: 'bobby' })).status, 409, 'no double requests');
+    assert.ok(sent.some(item => item.event === 'friends' && item.ids.includes('bobby') && item.data.type === 'request'));
+    const bobView = (await bob.get('/api/fun/friends')).json;
+    assert.deepEqual(bobView.incoming.map(person => person.username), ['Alice']);
+    const accepted = await bob.post('/api/fun/friends/accept', { username: 'Alice' });
+    assert.equal(accepted.status, 200);
+    assert.deepEqual(accepted.json.friends.map(person => person.username), ['Alice']);
+    assert.deepEqual(accepted.json.incoming, []);
+    const aliceView = (await alice.get('/api/fun/friends')).json;
+    assert.deepEqual(aliceView.friends.map(person => person.username), ['Bobby']);
+    assert.deepEqual(aliceView.outgoing, []);
+    assert.equal((await alice.post('/api/fun/friends/request', { username: 'bobby' })).status, 409, 'already friends');
+    // Asking someone who already asked you just makes you friends.
+    await cara.post('/api/fun/friends/request', { username: 'alice' });
+    const mutual = await alice.post('/api/fun/friends/request', { username: 'carab' });
+    assert.deepEqual(mutual.json.friends.map(person => person.username).sort(), ['Bobby', 'Carab']);
+    // Decline and cancel.
+    await bob.post('/api/fun/friends/request', { username: 'carab' });
+    assert.deepEqual((await cara.post('/api/fun/friends/decline', { username: 'bobby' })).json.incoming, []);
+    assert.deepEqual((await bob.get('/api/fun/friends')).json.outgoing, []);
+    await bob.post('/api/fun/friends/request', { username: 'carab' });
+    assert.deepEqual((await bob.post('/api/fun/friends/cancel', { username: 'carab' })).json.outgoing, []);
+    assert.deepEqual((await cara.get('/api/fun/friends')).json.incoming, []);
+    // Remove goes both ways.
+    const removed = await bob.post('/api/fun/friends/remove', { username: 'alice' });
+    assert.deepEqual(removed.json.friends, []);
+    assert.deepEqual((await alice.get('/api/fun/friends')).json.friends.map(person => person.username), ['Carab']);
+    // Blocked people can't send requests.
+    state.accounts.get('carab').blockedUsers = ['bobby'];
+    assert.equal((await bob.post('/api/fun/friends/request', { username: 'carab' })).status, 403);
+});
+
+test('voice: camera flag, developer VC mute stays on until lifted', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('devon').role = 'developer';
+    const sent = [];
+    state.live.clients.set('alice', new Set([{ write(chunk) { sent.push(String(chunk)); }, end() {} }]));
+    assert.equal((await dev.post('/api/voice/join', { channel: 'voice-lounge' })).status, 200);
+    assert.equal((await alice.post('/api/voice/join', { channel: 'voice-lounge' })).json.serverMuted, false);
+    assert.equal((await alice.post('/api/voice/state', { channel: 'voice-lounge', camera: true })).status, 200);
+    const member = async name => (await dev.get('/api/voice?channel=voice-lounge&after=0')).json.members.find(item => item.username === name);
+    assert.equal((await member('Alice')).camera, true);
+    assert.equal((await alice.post('/api/voice/moderate', { channel: 'voice-lounge', username: 'devon', muted: true })).status, 403, 'developers only');
+    assert.equal((await dev.post('/api/voice/moderate', { channel: 'voice-lounge', username: 'nobody', muted: true })).status, 404);
+    assert.equal((await dev.post('/api/voice/moderate', { channel: 'voice-lounge', username: 'alice', muted: true })).status, 200);
+    assert.ok(sent.some(chunk => chunk.includes('voiceServerMute')), 'Alice is told');
+    let alicia = await member('Alice');
+    assert.equal(alicia.serverMuted, true);
+    assert.equal(alicia.muted, true);
+    // Trying to unmute doesn't work while a developer has her muted.
+    await alice.post('/api/voice/state', { channel: 'voice-lounge', muted: false });
+    assert.equal((await member('Alice')).muted, true);
+    // Rejoining keeps it.
+    await alice.post('/api/voice/leave', { channel: 'voice-lounge' });
+    assert.equal((await alice.post('/api/voice/join', { channel: 'voice-lounge' })).json.serverMuted, true);
+    assert.equal((await dev.post('/api/voice/moderate', { channel: 'voice-lounge', username: 'alice', muted: false })).status, 200);
+    await alice.post('/api/voice/state', { channel: 'voice-lounge', muted: false });
+    alicia = await member('Alice');
+    assert.equal(alicia.serverMuted, false);
+    assert.equal(alicia.muted, false);
+});
+
+test('report tracking: reporters see their reports and get told when staff decide', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    state.accounts.get('devon').role = 'developer';
+    age(state, 'bobby');
+    const posted = await say(bob, 'general', 'something rude');
+    const messageId = posted.json.message.id;
+    assert.equal((await alice.post('/api/reports', { channel: 'general', messageId, reason: 'being rude' })).status, 201);
+    const mine = (await alice.get('/api/reports/mine')).json.reports;
+    assert.equal(mine.length, 1);
+    assert.equal(mine[0].status, 'open');
+    assert.equal(mine[0].message.author, 'Bobby');
+    assert.equal(mine[0].message.text, 'something rude');
+    assert.deepEqual((await bob.get('/api/reports/mine')).json.reports, [], 'only your own');
+    const sent = [];
+    state.live.clients.set('alice', new Set([{ write(chunk) { sent.push(String(chunk)); }, end() {} }]));
+    const reviewed = await dev.request('PATCH', `/api/reports/${mine[0].id}`, { status: 'resolved' });
+    assert.equal(reviewed.status, 200);
+    assert.ok(sent.some(chunk => chunk.includes('reportUpdate') && chunk.includes('resolved')));
+    const after = (await alice.get('/api/reports/mine')).json.reports[0];
+    assert.equal(after.status, 'resolved');
+    assert.ok(after.reviewedAt);
 });
