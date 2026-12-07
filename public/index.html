@@ -670,6 +670,10 @@
         .voice-tile:fullscreen .voice-tile-expand { display: none; }
         .voice-tile-volume { position: absolute; top: 8px; right: 8px; padding: 2px 7px; border-radius: 6px; color: #fff; background: rgb(0 0 0 / .6); font-size: 11px; font-weight: 600; }
         .voice-flag.server-muted::before { color: #f0b232; }
+        .instants-search { display: grid; gap: 8px; }
+        .instants-search .soundboard-grid { max-height: 320px; overflow-y: auto; }
+        .instants-more { justify-self: center; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); }
+        .instants-more[hidden] { display: none; }
         .voice-user-menu { position: fixed; z-index: 60; display: grid; gap: 8px; width: 240px; padding: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel, #2b2d31); box-shadow: 0 12px 32px rgb(0 0 0 / .45); }
         .voice-user-menu[hidden] { display: none; }
         .voice-user-menu strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -14118,7 +14122,7 @@
         let chatSoundPlaying = null;
         function playSfx(data) {
             if (data?.builtin && builtinSounds[data.builtin]) return playBuiltinSound(data.builtin);
-            if (typeof data?.url !== 'string' || !/^\/(?:sounds\/[a-f0-9]{24}|sound-assets\/(?:hi|bye|woah|grr|cry|scared|evil|huss)\.mp3)$/.test(data.url)) return;
+            if (typeof data?.url !== 'string' || !/^\/(?:sounds\/[a-f0-9]{24}|sound-assets\/(?:hi|bye|woah|grr|cry|scared|evil|huss)\.mp3|api\/fun\/instants\/audio\/[A-Za-z0-9_.%-]{1,160}\.mp3)$/.test(data.url)) return;
             const chatSound = data.url.startsWith('/sound-assets/');
             const volume = chatSound ? chatSoundVolume() / 100 : 0.7;
             if (!volume) return;
@@ -14211,6 +14215,73 @@
             return wrap;
         }
 
+        // ---- Myinstants search (their whole catalog, searchable) ----
+        function instantsBlock() {
+            if (sfxState.instantsEl) return sfxState.instantsEl;
+            const wrap = el('section', 'instants-search');
+            const form = el('form', 'plus-copy-field');
+            const input = document.createElement('input');
+            input.type = 'search';
+            input.placeholder = 'Search every sound on Myinstants (bruh, vine boom, fart...)';
+            input.maxLength = 60;
+            input.setAttribute('aria-label', 'Search Myinstants sounds');
+            const go = el('button', '', 'Search');
+            go.type = 'submit';
+            form.append(input, go);
+            const status = el('p', 'soundboard-hint');
+            status.setAttribute('aria-live', 'polite');
+            const grid = el('div', 'soundboard-grid');
+            const more = el('button', 'instants-more', 'Load more');
+            more.type = 'button';
+            more.hidden = true;
+            wrap.append(el('h3', 'plus-section-title', 'Search Myinstants'), form, status, grid, more);
+            let token = 0;
+            const play = item => playInstantFor(item);
+            const search = async (query, page = 1) => {
+                const mine = ++token;
+                status.textContent = page === 1 ? 'Searching…' : 'Loading more…';
+                more.disabled = true;
+                try {
+                    const result = await request(`/api/fun/instants/search?q=${encodeURIComponent(query)}&page=${page}`);
+                    if (mine !== token) return;
+                    if (page === 1) grid.replaceChildren();
+                    for (const item of result.results) grid.append(soundPad('🔊', item.name, () => play(item)));
+                    sfxState.instantsPage = page;
+                    sfxState.instantsQuery = query;
+                    status.textContent = !grid.childElementCount
+                        ? `No sounds found for “${query}”.`
+                        : query ? `Results for “${query}”. Click one to play it.` : 'Popular right now. Search for anything.';
+                    more.hidden = !result.more;
+                } catch (error) {
+                    if (mine === token) status.textContent = error.message;
+                } finally {
+                    more.disabled = false;
+                }
+            };
+            let timer = null;
+            input.addEventListener('input', () => {
+                clearTimeout(timer);
+                timer = setTimeout(() => search(input.value.trim()), 450);
+            });
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                clearTimeout(timer);
+                search(input.value.trim());
+            });
+            more.addEventListener('click', () => search(sfxState.instantsQuery || '', (sfxState.instantsPage || 1) + 1));
+            search('');
+            sfxState.instantsEl = wrap;
+            return wrap;
+        }
+
+        async function playInstantFor(item) {
+            const url = `/api/fun/instants/audio/${item.file}`;
+            if (sfxState.previewOnly) return playSfx({ url });
+            const username = sfxState.target?.trim().replace(/^@/, '') || '';
+            await request('/api/fun/instants/play', { method: 'POST', body: JSON.stringify({ file: item.file, ...(username ? { username } : {}) }) });
+            if (username) showToast(`Played for ${username} only.`);
+        }
+
         function renderSoundboard() {
             const body = document.getElementById('soundboard-body');
             const data = sfxState.data;
@@ -14289,12 +14360,12 @@
                 }
             });
             if (appState.profile?.role !== 'developer') {
-                body.replaceChildren(target, preview,
+                body.replaceChildren(target, preview, instantsBlock(),
                     el('h3', 'plus-section-title', 'Built-in'), builtGrid,
                     el('h3', 'plus-section-title', 'Sounds'), data.sounds.length ? mineGrid : el('p', 'plus-empty', 'No uploaded sounds yet.'));
                 return;
             }
-            body.replaceChildren(target, preview,
+            body.replaceChildren(target, preview, instantsBlock(),
                 el('h3', 'plus-section-title', 'Built-in'), builtGrid,
                 el('h3', 'plus-section-title', `Your sounds (${data.sounds.length}/${data.max})`), mineGrid,
                 el('h3', 'plus-section-title', 'Upload'), form,
