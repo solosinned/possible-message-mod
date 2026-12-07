@@ -396,6 +396,7 @@ async function handle(ctx) {
         [/^\/api\/fun\/sounds(?:\/([a-f0-9]{24}|builtin-[a-z]+)(?:\/(play))?)?$/, soundboardRoute],
         [/^\/api\/fun\/troll\/access(?:\/([^/]{1,64}))?$/, trollAccessRoute],
         [/^\/api\/fun\/troll\/gift$/, trollGiftRoute],
+        [/^\/api\/fun\/troll\/prank$/, trollPrankRoute],
         [/^\/api\/fun\/update-log(?:\/(seen))?$/, updateLogRoute],
         [/^\/api\/fun\/guestbook\/([^/]{1,64})(?:\/([a-f0-9]{12}))?$/, guestbookRoute],
         [/^\/api\/fun\/anthem$/, anthemRoute],
@@ -933,6 +934,13 @@ async function soundboardRoute(ctx, match) {
     }
 
     if (id && action === 'play' && request.method === 'POST') {
+        // With a username, only that person hears it.
+        const body = await d.readJson(request).catch(() => ({}));
+        let listeners = null;
+        if (typeof body?.username === 'string' && body.username.trim()) {
+            const target = trollTarget(ctx, body.username);
+            listeners = [userId(target)];
+        }
         let payload;
         if (id.startsWith('builtin-')) {
             const name = id.slice('builtin-'.length);
@@ -947,8 +955,8 @@ async function soundboardRoute(ctx, match) {
         if (now - (fun.lastSoundAt || 0) < SOUND_COOLDOWN_MS) throw httpError(429, 'One sound at a time.');
         fun.lastSoundAt = now;
         // No sender on purpose: it just plays.
-        d.liveSend(state, null, 'sfx', payload);
-        d.sendJson(ctx.response, 200, { ok: true, listeners: state.live?.clients?.size || 0 });
+        d.liveSend(state, listeners, 'sfx', payload);
+        d.sendJson(ctx.response, 200, { ok: true, listeners: listeners ? 1 : state.live?.clients?.size || 0 });
         return true;
     }
     return false;
@@ -958,6 +966,49 @@ async function soundboardRoute(ctx, match) {
 // Developers choose who else gets the troll menu (soundboard and troll gifts).
 
 const TROLL_GIFT_COOLDOWN_MS = 5000;
+const FAKE_PROMOTION_RANKS = ['trialmod', 'moderator', 'seniormod', 'headmod', 'admin', 'manager', 'coowner', 'owner'];
+
+// Someone who is online right now and fair game for this troller.
+function trollTarget(ctx, name) {
+    const { state, account } = ctx;
+    const target = findMember(state, name);
+    if (!target || target.banned) throw httpError(404, 'No member has that username.');
+    if (userId(target) !== userId(account) && target.role === 'developer' && account.role !== 'developer') throw httpError(403, 'You can’t troll a developer.');
+    if (!state.live?.clients?.get(userId(target))?.size) throw httpError(400, `${target.username} isn’t online right now.`);
+    return target;
+}
+
+function trollCooldown(ctx) {
+    const cooldowns = ctx.state.trollGiftCooldowns ||= new Map();
+    const now = Date.now();
+    if (now - (cooldowns.get(userId(ctx.account)) || 0) < TROLL_GIFT_COOLDOWN_MS) throw httpError(429, 'Wait a few seconds before the next one.');
+    cooldowns.set(userId(ctx.account), now);
+}
+
+// Fake ban screens and fake promotions. Nothing real changes: it's a pop-up on
+// their screen that reveals the joke.
+async function trollPrankRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    requireTroll(ctx);
+    const body = await d.readJson(request);
+    const kind = body.kind;
+    if (kind !== 'ban' && kind !== 'promote') throw httpError(400, 'Pick a prank.');
+    const target = trollTarget(ctx, body.username);
+    let payload;
+    if (kind === 'ban') {
+        payload = { kind, reason: cleanLine(body.reason || '', 160) || 'Breaking the community rules.' };
+    } else {
+        const rank = String(body.rank || '');
+        if (!FAKE_PROMOTION_RANKS.includes(rank)) throw httpError(400, 'Pick a rank.');
+        payload = { kind, rank };
+    }
+    trollCooldown(ctx);
+    d.recordAudit?.(state, { actor: account.username, action: `troll.${kind}`, target: target.username, details: kind === 'ban' ? payload.reason : payload.rank });
+    d.liveSend(state, [userId(target)], 'troll', { ...payload, by: account.username });
+    d.sendJson(ctx.response, 200, { ok: true, username: target.username });
+    return true;
+}
 const MAX_TROLL_GIFT_XP = 100000;
 
 async function trollAccessRoute(ctx, match) {

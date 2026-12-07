@@ -466,6 +466,28 @@
         .troll-people li button { height: 30px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm, 8px); background: transparent; color: var(--fg-2); font: inherit; cursor: pointer; }
         .troll-people li button:hover { color: var(--danger, #f87171); border-color: currentColor; }
         .troll-tabs ~ .plus-body[hidden] { display: none; }
+        dialog.prank-screen { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 24px 16px; border: 0; place-items: center; overflow-y: auto; color: var(--fg); background: var(--bg); background-image: radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 0); background-size: 24px 24px; }
+        dialog.prank-screen[open] { display: grid; }
+        dialog.prank-screen::backdrop { background: var(--bg); }
+        .prank-card { display: grid; justify-items: center; gap: 12px; width: min(420px, 100%); padding: 28px 24px; border: 1px solid var(--line-strong); border-radius: var(--r-lg, 16px); background: var(--panel); text-align: center; box-shadow: 0 24px 60px rgb(0 0 0 / .35); }
+        .prank-card h2 { margin: 0; font-size: var(--t-xl, 22px); }
+        .prank-icon { font-size: 44px; line-height: 1; }
+        .prank-text { margin: 0; color: var(--fg-2); line-height: 1.5; }
+        .prank-extra { display: grid; gap: 8px; width: 100%; }
+        .prank-extra:empty { display: none; }
+        .prank-action { width: 100%; }
+        .prank-screen.is-ban .prank-card { border-color: rgb(240 106 106 / .45); background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--panel); }
+        .prank-screen.is-ban h2 { color: var(--danger, #f06a6a); }
+        .prank-reason { width: 100%; padding: 10px 12px; border-radius: var(--r-sm, 8px); background: var(--sunken); color: var(--fg); font-size: var(--t-sm); text-align: left; }
+        .prank-appeal { width: 100%; min-height: 80px; padding: 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm, 8px); background: var(--sunken); color: var(--fg); font: inherit; resize: none; }
+        .prank-rank { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--rank, var(--accent)) 16%, transparent); color: var(--rank, var(--accent)); font-weight: 700; }
+        .prank-screen.is-reveal .prank-card { animation: prank-pop .35s ease-out; }
+        @keyframes prank-pop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .troll-form select { height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--sunken); color: var(--fg); font: inherit; font-weight: 400; }
+        .troll-prank { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
+        .troll-prank h3 { margin: 0; font-size: var(--t-base); }
+        .troll-target { display: grid; gap: 4px; color: var(--fg-2); font-size: var(--t-sm); font-weight: 600; }
+        .troll-target input { min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--sunken); color: var(--fg); font: inherit; font-weight: 400; }
         dialog.jumpscare { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; place-items: center; background: #000; color: #fff; overflow: hidden; }
         dialog.jumpscare[open] { display: grid; animation: jumpscare-shake .09s linear infinite; }
         dialog.jumpscare::backdrop { background: #000; }
@@ -3276,12 +3298,23 @@
             </header>
             <div class="segmented troll-tabs" role="tablist" aria-label="Troll menu">
                 <button type="button" role="tab" data-troll-tab="gift" aria-selected="true">Troll gift</button>
+                <button type="button" role="tab" data-troll-tab="pranks" aria-selected="false">Pranks</button>
                 <button type="button" role="tab" data-troll-tab="sounds" aria-selected="false">Soundboard</button>
                 <button type="button" role="tab" data-troll-tab="access" aria-selected="false" hidden>Who can use this</button>
             </div>
             <div class="plus-body" id="troll-gift-body" role="tabpanel"></div>
+            <div class="plus-body" id="troll-pranks-body" role="tabpanel" hidden></div>
             <div class="plus-body" id="soundboard-body" role="tabpanel" hidden></div>
             <div class="plus-body" id="troll-access-body" role="tabpanel" hidden></div>
+        </div>
+    </dialog>
+    <dialog class="prank-screen" id="prank-screen" aria-labelledby="prank-title">
+        <div class="prank-card" id="prank-card">
+            <div class="prank-icon" id="prank-icon" aria-hidden="true"></div>
+            <h2 id="prank-title"></h2>
+            <p class="prank-text" id="prank-text"></p>
+            <div class="prank-extra" id="prank-extra"></div>
+            <button type="button" class="join-button prank-action" id="prank-action"></button>
         </div>
     </dialog>
     <dialog class="jumpscare" id="jumpscare" aria-label="Jumpscare"><div class="jumpscare-sprite"></div></dialog>
@@ -10790,7 +10823,7 @@
         }
 
         // Screen effects sent by a developer to everyone.
-        function runDevEffect(data) {
+        function runDevEffect(data, container = document.body) {
             const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             if (data.effect === 'shake') {
                 if (reduced) return;
@@ -10823,7 +10856,7 @@
                 else piece.style.fontSize = `${18 + Math.random() * 18}px`;
                 layer.append(piece);
             }
-            document.body.append(layer);
+            container.append(layer);
             setTimeout(() => layer.remove(), 5000);
         }
 
@@ -13390,7 +13423,27 @@
 
         async function playSoundFor(id, local) {
             if (sfxState.previewOnly) return local();
-            await request(`/api/fun/sounds/${id}/play`, { method: 'POST', body: '{}' });
+            const username = sfxState.target?.trim().replace(/^@/, '') || '';
+            await request(`/api/fun/sounds/${id}/play`, { method: 'POST', body: JSON.stringify(username ? { username } : {}) });
+            if (username) showToast(`Played for ${username} only.`);
+        }
+
+        // "Play for": empty plays for everyone; a username plays only for them.
+        function soundTargetField() {
+            const wrap = el('label', 'troll-target', 'Play for');
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = 'Everyone (or type a username to play it just for them)';
+            input.maxLength = 32;
+            input.autocomplete = 'off';
+            input.value = sfxState.target || '';
+            input.setAttribute('list', 'troll-sound-targets');
+            const list = document.createElement('datalist');
+            list.id = 'troll-sound-targets';
+            list.append(...[...appState.memberProfiles.values()].map(member => new Option(member.username)));
+            input.addEventListener('input', () => { sfxState.target = input.value; });
+            wrap.append(input, list);
+            return wrap;
         }
 
         function renderSoundboard() {
@@ -13403,6 +13456,7 @@
             toggle.checked = sfxState.previewOnly;
             toggle.addEventListener('change', () => { sfxState.previewOnly = toggle.checked; });
             preview.append(toggle, document.createTextNode('Preview mode (only you hear it)'));
+            const target = soundTargetField();
             const builtGrid = el('div', 'soundboard-grid');
             for (const name of data.builtin) {
                 const [emoji, label] = builtinSounds[name] || ['🔊', name];
@@ -13470,12 +13524,12 @@
                 }
             });
             if (appState.profile?.role !== 'developer') {
-                body.replaceChildren(preview,
+                body.replaceChildren(target, preview,
                     el('h3', 'plus-section-title', 'Built-in'), builtGrid,
                     el('h3', 'plus-section-title', 'Sounds'), data.sounds.length ? mineGrid : el('p', 'plus-empty', 'No uploaded sounds yet.'));
                 return;
             }
-            body.replaceChildren(preview,
+            body.replaceChildren(target, preview,
                 el('h3', 'plus-section-title', 'Built-in'), builtGrid,
                 el('h3', 'plus-section-title', `Your sounds (${data.sounds.length}/${data.max})`), mineGrid,
                 el('h3', 'plus-section-title', 'Upload'), form,
@@ -13505,6 +13559,8 @@
                 button.setAttribute('aria-selected', String(button.dataset.trollTab === tab));
             });
             document.getElementById('troll-gift-body').hidden = tab !== 'gift';
+            document.getElementById('troll-pranks-body').hidden = tab !== 'pranks';
+            if (tab === 'pranks') renderTrollPranks();
             document.getElementById('soundboard-body').hidden = tab !== 'sounds';
             document.getElementById('troll-access-body').hidden = tab !== 'access';
             if (tab === 'gift') renderTrollGift();
@@ -13640,6 +13696,131 @@
                 el('p', 'soundboard-hint', 'They can send troll gifts and play soundboard sounds. Only developers can add or delete sounds, or change who has access.'));
         }
 
+        // Pranks: a fake ban screen or a fake promotion on someone's screen.
+        function renderTrollPranks() {
+            const body = document.getElementById('troll-pranks-body');
+            if (body.childElementCount) return;
+            const members = () => {
+                const list = document.createElement('datalist');
+                list.id = `troll-prank-members-${Math.random().toString(36).slice(2)}`;
+                list.append(...[...appState.memberProfiles.values()].map(member => new Option(member.username)));
+                return list;
+            };
+            const card = (title, hint, fields, payload) => {
+                const form = el('form', 'troll-prank troll-form');
+                const who = trollInput('Who', { type: 'text', placeholder: 'Username (they must be online)', maxLength: 32, autocomplete: 'off' });
+                const list = members();
+                who.input.setAttribute('list', list.id);
+                const actions = el('div', 'troll-actions');
+                const send = el('button', 'primary', 'Prank them');
+                send.type = 'submit';
+                const self = el('button', '', 'Try on myself');
+                self.type = 'button';
+                actions.append(send, self);
+                const fire = async username => {
+                    if (!username) return showToast('Type a username.');
+                    send.disabled = self.disabled = true;
+                    try {
+                        const result = await request('/api/fun/troll/prank', { method: 'POST', body: JSON.stringify({ username, ...payload() }) });
+                        if (result.username.toLowerCase() !== appState.user.name.toLowerCase()) showToast(`Pranked ${result.username}.`);
+                        else document.getElementById('soundboard-dialog').close();
+                    } catch (error) {
+                        showToast(error.message);
+                    } finally {
+                        send.disabled = self.disabled = false;
+                    }
+                };
+                form.addEventListener('submit', event => {
+                    event.preventDefault();
+                    fire(who.input.value.trim().replace(/^@/, ''));
+                });
+                self.addEventListener('click', () => fire(appState.user.name));
+                form.append(el('h3', '', title), who.wrap, list, ...fields, actions, el('p', 'soundboard-hint', hint));
+                return form;
+            };
+            const reason = trollInput('Fake reason', { type: 'text', maxLength: 160, placeholder: 'Breaking the community rules.' });
+            const rankWrap = el('label', '', 'Fake rank');
+            const rank = document.createElement('select');
+            for (const value of ['trialmod', 'moderator', 'seniormod', 'headmod', 'admin', 'manager', 'coowner', 'owner']) {
+                rank.append(new Option(memberRoleLabels[value] || value, value, false, value === 'moderator'));
+            }
+            rankWrap.append(rank);
+            body.replaceChildren(
+                card('🔨 Fake ban', 'Their screen turns into the “Your account is banned” screen. A few seconds later (or when they press Send appeal) it reveals it was a joke. Nothing actually happens to their account.',
+                    [reason.wrap], () => ({ kind: 'ban', reason: reason.input.value })),
+                card('⭐ Fake promotion', 'They get a “You’ve been promoted!” pop-up. When they press Accept, it reveals it was a joke. Their rank doesn’t change.',
+                    [rankWrap], () => ({ kind: 'promote', rank: rank.value })));
+        }
+
+        const prankState = { timer: null };
+        function showPrank(data) {
+            const dialog = document.getElementById('prank-screen');
+            const icon = document.getElementById('prank-icon');
+            const title = document.getElementById('prank-title');
+            const text = document.getElementById('prank-text');
+            const extra = document.getElementById('prank-extra');
+            const action = document.getElementById('prank-action');
+            clearTimeout(prankState.timer);
+            dialog.classList.remove('is-reveal');
+            dialog.classList.toggle('is-ban', data.kind === 'ban');
+            extra.replaceChildren();
+            if (data.kind === 'ban') {
+                icon.textContent = '🔨';
+                title.textContent = 'Your account is banned';
+                text.textContent = 'A staff member banned your account. You’ve been signed out of Orbit.';
+                const reason = el('div', 'prank-reason');
+                reason.append(el('strong', '', 'Reason: '), document.createTextNode(data.reason));
+                const appeal = document.createElement('textarea');
+                appeal.className = 'prank-appeal';
+                appeal.placeholder = 'Explain what happened and why you should be unbanned.';
+                appeal.maxLength = 1000;
+                extra.append(reason, appeal);
+                action.textContent = 'Send appeal';
+                prankState.timer = setTimeout(() => revealPrank(data), 6500);
+            } else {
+                const label = memberRoleLabels[data.rank] || data.rank;
+                icon.textContent = '🎉';
+                title.textContent = 'You’ve been promoted!';
+                text.textContent = 'The staff team picked you. Welcome aboard!';
+                const badge = el('span', `prank-rank rank-${data.rank}`);
+                const rankIcon = document.createElement('span');
+                setRankIcon(rankIcon, data.rank, 'member-role');
+                badge.append(rankIcon, document.createTextNode(label));
+                extra.append(badge);
+                action.textContent = 'Accept';
+                prankState.timer = setTimeout(() => revealPrank(data), 20000);
+            }
+            action.onclick = () => revealPrank(data);
+            document.querySelectorAll('dialog[open]').forEach(other => { if (other !== dialog && other.id !== 'jumpscare') other.close(); });
+            if (!dialog.open) dialog.showModal();
+            if (data.kind === 'ban') extra.querySelector('textarea').focus();
+            else action.focus();
+        }
+
+        function revealPrank(data) {
+            const dialog = document.getElementById('prank-screen');
+            if (!dialog.open || dialog.classList.contains('is-reveal')) return;
+            clearTimeout(prankState.timer);
+            dialog.classList.remove('is-ban');
+            dialog.classList.add('is-reveal');
+            document.getElementById('prank-icon').textContent = '😜';
+            document.getElementById('prank-title').textContent = 'Just kidding!';
+            document.getElementById('prank-text').textContent = data.kind === 'ban'
+                ? `You’re not banned. You got trolled by ${data.by}.`
+                : `You weren’t really promoted. You got trolled by ${data.by}.`;
+            document.getElementById('prank-extra').replaceChildren();
+            const action = document.getElementById('prank-action');
+            action.textContent = 'LOL ok';
+            action.onclick = () => dialog.close();
+            action.focus();
+            runDevEffect({ effect: 'confetti' }, dialog);
+        }
+        document.getElementById('prank-screen').addEventListener('cancel', event => {
+            event.preventDefault();
+            const dialog = event.currentTarget;
+            if (dialog.classList.contains('is-reveal')) dialog.close();
+        });
+
         // The jumpscare: the scream plays and the animation starts with it, plays once,
         // then holds on the last frame until the scream ends.
         const jumpscareState = { audio: null, sprite: null, timers: [] };
@@ -13699,6 +13880,7 @@
             sfxContext();
             const dialog = document.getElementById('soundboard-dialog');
             document.getElementById('troll-gift-body').replaceChildren();
+            document.getElementById('troll-pranks-body').replaceChildren();
             if (!dialog.open) dialog.showModal();
             setTrollTab(trollTab);
         }
@@ -15769,6 +15951,7 @@
                 if (signal.channelId === appState.voice.channel) void handleVoiceSignal(signal);
             });
             on('devEffect', data => runDevEffect(data));
+            on('troll', data => { if (data?.kind === 'ban' || data?.kind === 'promote') showPrank(data); });
             on('sfx', data => playSfx(data));
             // Lots of people coming and going at once only reloads the member list once.
             on('presence', () => {

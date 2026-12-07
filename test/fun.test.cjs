@@ -622,3 +622,39 @@ test('staff section: staff-private is Admin and up, Staff VC is staff only', asy
     assert.equal((await joinRoom(alice)).status, 404);
     assert.equal((await joinRoom(mod)).status, 200);
 });
+
+test('troll pranks: fake ban and fake promotion go to one online person; sounds can target one person', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    state.accounts.get('devon').role = 'developer';
+    const sent = [];
+    const original = state.funDeps.liveSend;
+    state.funDeps.liveSend = (current, ids, event, data) => { sent.push({ ids, event, data }); return original(current, ids, event, data); };
+    // Bobby has to be online (have the live stream open) to be pranked.
+    assert.equal((await dev.post('/api/fun/troll/prank', { username: 'bobby', kind: 'ban' })).status, 400);
+    state.live.clients.set('bobby', new Set([{ write() {}, end() {} }]));
+    state.live.clients.set('devon', new Set([{ write() {}, end() {} }]));
+    assert.equal((await alice.post('/api/fun/troll/prank', { username: 'bobby', kind: 'ban' })).status, 403, 'needs troll access');
+    assert.equal((await dev.post('/api/fun/troll/prank', { username: 'bobby', kind: 'nope' })).status, 400);
+    assert.equal((await dev.post('/api/fun/troll/prank', { username: 'bobby', kind: 'promote', rank: 'developer' })).status, 400, 'can’t fake developer');
+    const ban = await dev.post('/api/fun/troll/prank', { username: 'bobby', kind: 'ban', reason: 'Being too cool' });
+    assert.equal(ban.status, 200);
+    const event = sent.find(item => item.event === 'troll');
+    assert.deepEqual(event.ids, ['bobby']);
+    assert.deepEqual(event.data, { kind: 'ban', reason: 'Being too cool', by: 'Devon' });
+    assert.equal(state.accounts.get('bobby').banned, false, 'nothing real happens');
+    assert.equal((await dev.post('/api/fun/troll/prank', { username: 'bobby', kind: 'promote', rank: 'moderator' })).status, 429, 'cooldown');
+    state.trollGiftCooldowns.clear();
+    assert.equal((await dev.post('/api/fun/troll/prank', { username: 'devon', kind: 'promote', rank: 'moderator' })).status, 200, 'works on yourself');
+    assert.deepEqual(sent.filter(item => item.event === 'troll').at(-1).data, { kind: 'promote', rank: 'moderator', by: 'Devon' });
+    assert.equal(state.accounts.get('devon').role, 'developer');
+    // A soundboard sound for one person only.
+    assert.equal((await dev.post('/api/fun/sounds/builtin-airhorn/play', { username: 'bobby' })).status, 200);
+    assert.deepEqual(sent.filter(item => item.event === 'sfx').at(-1), { ids: ['bobby'], event: 'sfx', data: { builtin: 'airhorn' } });
+    await sleep(850);
+    assert.equal((await dev.post('/api/fun/sounds/builtin-airhorn/play', { username: 'alice' })).status, 400, 'they have to be online');
+    assert.equal((await dev.post('/api/fun/sounds/builtin-airhorn/play', {})).status, 200);
+    assert.equal(sent.filter(item => item.event === 'sfx').at(-1).ids, null, 'no name plays for everyone');
+});
