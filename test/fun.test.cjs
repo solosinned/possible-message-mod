@@ -665,6 +665,9 @@ test('troll pranks: fake ban and fake promotion go to one online person; sounds 
     assert.deepEqual(sent.filter(item => item.event === 'sfx').at(-1), { ids: ['bobby'], event: 'sfx', data: { builtin: 'airhorn' } });
     await sleep(850);
     assert.equal((await dev.post('/api/fun/sounds/builtin-airhorn/play', { username: 'alice' })).status, 400, 'they have to be online');
+    assert.equal((await dev.post('/api/fun/sounds/builtin-airhorn/play', { username: 'devon' })).status, 200, 'you can play one just for yourself');
+    assert.deepEqual(sent.filter(item => item.event === 'sfx').at(-1).ids, ['devon']);
+    await sleep(850);
     assert.equal((await dev.post('/api/fun/sounds/builtin-airhorn/play', {})).status, 200);
     assert.equal(sent.filter(item => item.event === 'sfx').at(-1).ids, null, 'no name plays for everyone');
 });

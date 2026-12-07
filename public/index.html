@@ -496,6 +496,9 @@
         .troll-prank { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
         .troll-prank h3 { margin: 0; font-size: var(--t-base); }
         .troll-target { display: grid; gap: 4px; color: var(--fg-2); font-size: var(--t-sm); font-weight: 600; }
+        .troll-target-row { display: flex; gap: 8px; }
+        .troll-target-row input { flex: 1; }
+        .troll-target-me { flex: 0 0 auto; height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm, 8px); background: transparent; color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
         .troll-target input { min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--sunken); color: var(--fg); font: inherit; font-weight: 400; }
         dialog.jumpscare { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; place-items: center; background: #000; color: #fff; overflow: hidden; }
         dialog.jumpscare[open] { display: grid; animation: jumpscare-shake .09s linear infinite; }
@@ -13451,7 +13454,16 @@
             list.id = 'troll-sound-targets';
             list.append(...[...appState.memberProfiles.values()].map(member => new Option(member.username)));
             input.addEventListener('input', () => { sfxState.target = input.value; });
-            wrap.append(input, list);
+            // Quick way to test a sound on yourself.
+            const me = el('button', 'troll-target-me', 'Just me');
+            me.type = 'button';
+            me.addEventListener('click', event => {
+                event.preventDefault();
+                input.value = sfxState.target = appState.user?.name || '';
+            });
+            const row = el('div', 'troll-target-row');
+            row.append(input, me);
+            wrap.append(row, list);
             return wrap;
         }
 
