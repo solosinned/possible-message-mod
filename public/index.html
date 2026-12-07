@@ -670,6 +670,10 @@
         .voice-tile:fullscreen .voice-tile-expand { display: none; }
         .voice-tile-volume { position: absolute; top: 8px; right: 8px; padding: 2px 7px; border-radius: 6px; color: #fff; background: rgb(0 0 0 / .6); font-size: 11px; font-weight: 600; }
         .voice-flag.server-muted::before { color: #f0b232; }
+        .instants-search { display: grid; gap: 8px; }
+        .instants-search .soundboard-grid { max-height: 320px; overflow-y: auto; }
+        .instants-more { justify-self: center; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); }
+        .instants-more[hidden] { display: none; }
         .voice-user-menu { position: fixed; z-index: 60; display: grid; gap: 8px; width: 240px; padding: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel, #2b2d31); box-shadow: 0 12px 32px rgb(0 0 0 / .45); }
         .voice-user-menu[hidden] { display: none; }
         .voice-user-menu strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3883,9 +3887,38 @@
             if (!code) input.select();
         }
 
+        // How many messages a page loads, and how many stay on screen at once.
+        const MESSAGE_PAGE_SIZE = 40;
+        const MAX_RENDERED_MESSAGES = 120;
+
+        function setHasMoreMessages(value) {
+            appState.hasMoreMessages = Boolean(value);
+            document.getElementById('load-older').hidden = !appState.hasMoreMessages;
+            // "This is the beginning of the channel" only once you can actually see the start.
+            document.querySelector('.welcome').hidden = appState.hasMoreMessages;
+        }
+
+        // Long sessions in a busy channel would otherwise keep every message on the page.
+        // While you're at the bottom, the oldest ones are dropped (Load older brings them back).
+        let trimScheduled = false;
+        function scheduleMessageTrim() {
+            if (trimScheduled) return;
+            trimScheduled = true;
+            requestAnimationFrame(() => {
+                trimScheduled = false;
+                const rows = messageList.querySelectorAll(':scope > .message[data-message-id]');
+                if (rows.length <= MAX_RENDERED_MESSAGES || !isNearBottom() || appState.loadingOlder) return;
+                const remove = rows.length - (MAX_RENDERED_MESSAGES - MESSAGE_PAGE_SIZE);
+                for (let index = 0; index < remove; index += 1) rows[index].remove();
+                setHasMoreMessages(true);
+                messageScroll.scrollTop = messageScroll.scrollHeight;
+                scheduleRegroup();
+            });
+        }
+
         async function loadOlderMessages() {
-            if (!appState.user || appState.activeDm || appState.loadingOlder || !appState.hasMoreMessages) return;
-            const oldest = messageList.firstElementChild;
+            if (!appState.user || appState.loadingOlder || !appState.hasMoreMessages) return;
+            const oldest = messageList.querySelector(':scope > .message[data-message-id]');
             const beforeId = Number(oldest?.dataset.messageId);
             if (!beforeId) return;
             appState.loadingOlder = true;
@@ -3893,12 +3926,14 @@
             button.disabled = true;
             const oldHeight = messageScroll.scrollHeight;
             try {
-                const result = await request(
-                    `/api/messages?channel=${encodeURIComponent(appState.channel)}&before=${beforeId}&limit=50`
-                );
-                if (appState.channel !== result.messages[0]?.channelId && result.messages.length) return;
-                result.messages.forEach(message => appendMessage(message));
-                appState.hasMoreMessages = result.hasMore;
+                const dm = appState.activeDm;
+                const channel = appState.channel;
+                const result = await request(dm
+                    ? `/api/dms/${encodeURIComponent(dm)}?before=${beforeId}&limit=${MESSAGE_PAGE_SIZE}`
+                    : `/api/messages?channel=${encodeURIComponent(channel)}&before=${beforeId}&limit=${MESSAGE_PAGE_SIZE}`);
+                if (dm ? appState.activeDm !== dm : appState.activeDm || appState.channel !== channel) return;
+                result.messages.forEach(message => appendMessage(message, { animate: false }));
+                setHasMoreMessages(result.hasMore);
                 messageScroll.scrollTop += messageScroll.scrollHeight - oldHeight;
             } catch (error) {
                 showToast(error.message);
@@ -3906,6 +3941,7 @@
                 appState.loadingOlder = false;
                 button.disabled = false;
                 button.hidden = !appState.hasMoreMessages;
+                if (appState.activeDm && document.querySelector('.welcome')) document.querySelector('.welcome').hidden = true;
             }
         }
 
@@ -4211,7 +4247,8 @@
         function appendMessage(message, {
             notify = false,
             targetList = messageList,
-            trackCursor = targetList === messageList
+            trackCursor = targetList === messageList,
+            animate = true
         } = {}) {
             const isNewest = message.id > appState.lastMessageId;
             if (trackCursor) {
@@ -4227,7 +4264,8 @@
             const atBottom = targetList === messageList
                 && messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100;
             const row = document.createElement('article');
-            row.className = `message message-enter${message.kind === 'system' ? ' system' : ''}${message.replyTo ? ' has-reply' : ''}`;
+            // Only messages that arrive live slide in; whole pages just appear.
+            row.className = `message${animate ? ' message-enter' : ''}${message.kind === 'system' ? ' system' : ''}${message.replyTo ? ' has-reply' : ''}`;
             row.dataset.messageId = message.id;
             row._message = message;
             if (message.channelId) row.dataset.channelId = message.channelId;
@@ -4470,9 +4508,14 @@
             }
             if (existing) existing.replaceWith(row);
             else if (targetList === messageList) {
-                const nextMessage = [...targetList.children]
-                    .find(item => Number(item.dataset.messageId) > message.id);
-                targetList.insertBefore(row, nextMessage || null);
+                // New messages almost always go at the end, so skip the scan for those.
+                const last = targetList.lastElementChild;
+                if (!last || Number(last.dataset.messageId) < message.id) targetList.append(row);
+                else {
+                    const nextMessage = [...targetList.children]
+                        .find(item => Number(item.dataset.messageId) > message.id);
+                    targetList.insertBefore(row, nextMessage || null);
+                }
             } else targetList.append(row);
             if (atBottom) messageScroll.scrollTop = messageScroll.scrollHeight;
             if (targetList === messageList) {
@@ -4481,6 +4524,7 @@
                     unseenWhileScrolled += 1;
                     updateJumpLatest();
                 }
+                if (!existing && isNewest && atBottom) scheduleMessageTrim();
             }
         }
 
@@ -6124,12 +6168,11 @@
                 link.classList.toggle('active', link.dataset.channel === appState.channel);
             });
             try {
-                const result = await request(`/api/messages?channel=${encodeURIComponent(channelId)}`);
+                const result = await request(`/api/messages?channel=${encodeURIComponent(channelId)}&limit=${MESSAGE_PAGE_SIZE}`);
                 if (appState.channel !== channelId) return;
-                result.messages.forEach(appendMessage);
+                result.messages.forEach(message => appendMessage(message, { animate: false }));
                 appState.lastMessageRevision = result.revision || appState.lastMessageRevision;
-                appState.hasMoreMessages = Boolean(result.hasMore);
-                document.getElementById('load-older').hidden = !appState.hasMoreMessages;
+                setHasMoreMessages(result.hasMore);
                 replayEntrance(document.querySelector('.welcome'), 'channel-enter');
                 messageScroll.scrollTop = messageScroll.scrollHeight;
                 await markChannelRead(channelId);
@@ -6788,9 +6831,11 @@
             });
             appState.dmUnread.delete(userId);
             try {
-                const result = await request(`/api/dms/${encodeURIComponent(username)}`);
+                const result = await request(`/api/dms/${encodeURIComponent(username)}?limit=${MESSAGE_PAGE_SIZE}`);
                 if (appState.activeDm?.toLowerCase() !== userId) return;
-                result.messages.forEach(appendMessage);
+                result.messages.forEach(message => appendMessage(message, { animate: false }));
+                appState.hasMoreMessages = Boolean(result.hasMore);
+                document.getElementById('load-older').hidden = !appState.hasMoreMessages;
                 const lastIncomingId = result.messages
                     .filter(message => message.author.toLowerCase() !== appState.user.name.toLowerCase())
                     .reduce((latest, message) => Math.max(latest, message.id), 0);
@@ -10003,6 +10048,7 @@
         function updateJumpLatest() {
             const away = !isNearBottom();
             if (!away) unseenWhileScrolled = 0;
+            if (!away && !appState.channelLoading) scheduleMessageTrim();
             jumpLatest.hidden = !away;
             jumpLatest.querySelector('span').textContent = unseenWhileScrolled
                 ? `${unseenWhileScrolled} new message${unseenWhileScrolled === 1 ? '' : 's'}`
@@ -14118,7 +14164,7 @@
         let chatSoundPlaying = null;
         function playSfx(data) {
             if (data?.builtin && builtinSounds[data.builtin]) return playBuiltinSound(data.builtin);
-            if (typeof data?.url !== 'string' || !/^\/(?:sounds\/[a-f0-9]{24}|sound-assets\/(?:hi|bye|woah|grr|cry|scared|evil|huss)\.mp3)$/.test(data.url)) return;
+            if (typeof data?.url !== 'string' || !/^\/(?:sounds\/[a-f0-9]{24}|sound-assets\/(?:hi|bye|woah|grr|cry|scared|evil|huss)\.mp3|api\/fun\/instants\/audio\/[A-Za-z0-9_.%-]{1,160}\.mp3)$/.test(data.url)) return;
             const chatSound = data.url.startsWith('/sound-assets/');
             const volume = chatSound ? chatSoundVolume() / 100 : 0.7;
             if (!volume) return;
@@ -14211,6 +14257,73 @@
             return wrap;
         }
 
+        // ---- Myinstants search (their whole catalog, searchable) ----
+        function instantsBlock() {
+            if (sfxState.instantsEl) return sfxState.instantsEl;
+            const wrap = el('section', 'instants-search');
+            const form = el('form', 'plus-copy-field');
+            const input = document.createElement('input');
+            input.type = 'search';
+            input.placeholder = 'Search every sound on Myinstants (bruh, vine boom, fart...)';
+            input.maxLength = 60;
+            input.setAttribute('aria-label', 'Search Myinstants sounds');
+            const go = el('button', '', 'Search');
+            go.type = 'submit';
+            form.append(input, go);
+            const status = el('p', 'soundboard-hint');
+            status.setAttribute('aria-live', 'polite');
+            const grid = el('div', 'soundboard-grid');
+            const more = el('button', 'instants-more', 'Load more');
+            more.type = 'button';
+            more.hidden = true;
+            wrap.append(el('h3', 'plus-section-title', 'Search Myinstants'), form, status, grid, more);
+            let token = 0;
+            const play = item => playInstantFor(item);
+            const search = async (query, page = 1) => {
+                const mine = ++token;
+                status.textContent = page === 1 ? 'Searching…' : 'Loading more…';
+                more.disabled = true;
+                try {
+                    const result = await request(`/api/fun/instants/search?q=${encodeURIComponent(query)}&page=${page}`);
+                    if (mine !== token) return;
+                    if (page === 1) grid.replaceChildren();
+                    for (const item of result.results) grid.append(soundPad('🔊', item.name, () => play(item)));
+                    sfxState.instantsPage = page;
+                    sfxState.instantsQuery = query;
+                    status.textContent = !grid.childElementCount
+                        ? `No sounds found for “${query}”.`
+                        : query ? `Results for “${query}”. Click one to play it.` : 'Popular right now. Search for anything.';
+                    more.hidden = !result.more;
+                } catch (error) {
+                    if (mine === token) status.textContent = error.message;
+                } finally {
+                    more.disabled = false;
+                }
+            };
+            let timer = null;
+            input.addEventListener('input', () => {
+                clearTimeout(timer);
+                timer = setTimeout(() => search(input.value.trim()), 450);
+            });
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                clearTimeout(timer);
+                search(input.value.trim());
+            });
+            more.addEventListener('click', () => search(sfxState.instantsQuery || '', (sfxState.instantsPage || 1) + 1));
+            search('');
+            sfxState.instantsEl = wrap;
+            return wrap;
+        }
+
+        async function playInstantFor(item) {
+            const url = `/api/fun/instants/audio/${item.file}`;
+            if (sfxState.previewOnly) return playSfx({ url });
+            const username = sfxState.target?.trim().replace(/^@/, '') || '';
+            await request('/api/fun/instants/play', { method: 'POST', body: JSON.stringify({ file: item.file, ...(username ? { username } : {}) }) });
+            if (username) showToast(`Played for ${username} only.`);
+        }
+
         function renderSoundboard() {
             const body = document.getElementById('soundboard-body');
             const data = sfxState.data;
@@ -14289,12 +14402,12 @@
                 }
             });
             if (appState.profile?.role !== 'developer') {
-                body.replaceChildren(target, preview,
+                body.replaceChildren(target, preview, instantsBlock(),
                     el('h3', 'plus-section-title', 'Built-in'), builtGrid,
                     el('h3', 'plus-section-title', 'Sounds'), data.sounds.length ? mineGrid : el('p', 'plus-empty', 'No uploaded sounds yet.'));
                 return;
             }
-            body.replaceChildren(target, preview,
+            body.replaceChildren(target, preview, instantsBlock(),
                 el('h3', 'plus-section-title', 'Built-in'), builtGrid,
                 el('h3', 'plus-section-title', `Your sounds (${data.sounds.length}/${data.max})`), mineGrid,
                 el('h3', 'plus-section-title', 'Upload'), form,

@@ -816,3 +816,63 @@ test('report tracking: reporters see their reports and get told when staff decid
     assert.equal(after.status, 'resolved');
     assert.ok(after.reviewedAt);
 });
+
+test('myinstants search: troll menu people search, play and load clips through Orbit', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('devon').role = 'developer';
+    const page = `<div class="instant"><button class="small-button" onclick="play('/media/sounds/movie_1.mp3', 'loader-1', 'bruh')"></button>
+        <div class="loader"></div><a href="/en/instant/bruh/" class="instant-link link-secondary">BRUH &amp; more</a></div>
+        <div class="instant"><button onclick="play('/media/sounds/../../etc.mp3', 'x', 'y')"></button><a class="instant-link">bad</a></div>`;
+    const calls = [];
+    state.funDeps.fetchInstants = async url => {
+        calls.push(url);
+        if (url.endsWith('/media/sounds/movie_1.mp3')) return new Response(Buffer.from('ID3fake-mp3'), { status: 200, headers: { 'content-type': 'audio/mpeg' } });
+        if (url.includes('/media/sounds/')) return new Response('nope', { status: 404 });
+        return new Response(page, { status: 200 });
+    };
+    assert.equal((await alice.get('/api/fun/instants/search?q=bruh')).status, 403, 'needs troll access');
+    const found = await dev.get('/api/fun/instants/search?q=bruh');
+    assert.equal(found.status, 200);
+    assert.deepEqual(found.json.results.map(item => [item.file, item.name]), [['movie_1.mp3', 'BRUH & more']], 'odd paths are dropped');
+    assert.ok(calls[0].includes('/en/search/?name=bruh'));
+    await dev.get('/api/fun/instants/search?q=BRUH');
+    assert.equal(calls.length, 1, 'searches are cached');
+    // Playing sends the clip to everyone (or one person).
+    const sent = [];
+    const original = state.funDeps.liveSend;
+    state.funDeps.liveSend = (current, ids, event, data) => { sent.push({ ids, event, data }); return original(current, ids, event, data); };
+    assert.equal((await dev.post('/api/fun/instants/play', { file: '../secret.mp3' })).status, 400);
+    assert.equal((await dev.post('/api/fun/instants/play', { file: 'movie_1.mp3' })).status, 200);
+    assert.deepEqual(sent.at(-1), { ids: null, event: 'sfx', data: { url: '/api/fun/instants/audio/movie_1.mp3' } });
+    // Anyone signed in can load the clip, served from Orbit.
+    const audio = await fetch(`${baseUrl}/api/fun/instants/audio/movie_1.mp3`, { headers: { Cookie: alice.cookie } });
+    assert.equal(audio.status, 200);
+    assert.equal(audio.headers.get('content-type'), 'audio/mpeg');
+    assert.equal(await audio.text(), 'ID3fake-mp3');
+    await fetch(`${baseUrl}/api/fun/instants/audio/movie_1.mp3`, { headers: { Cookie: alice.cookie } });
+    assert.equal(calls.filter(url => url.endsWith('movie_1.mp3')).length, 1, 'clips are cached');
+    assert.equal((await alice.get('/api/fun/instants/audio/missing.mp3')).status, 404);
+});
+
+test('direct messages load in pages: newest first page, then older with before', async t => {
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    for (const text of ['one', 'two', 'three', 'four', 'five']) {
+        await sleep(350);
+        assert.equal((await alice.post('/api/dms', { recipient: 'Bobby', content: text })).status, 201);
+    }
+    const first = (await bob.get('/api/dms/Alice?limit=2')).json;
+    assert.deepEqual(first.messages.map(message => message.content), ['four', 'five']);
+    assert.equal(first.hasMore, true);
+    const older = (await bob.get(`/api/dms/Alice?limit=2&before=${first.messages[0].id}`)).json;
+    assert.deepEqual(older.messages.map(message => message.content), ['two', 'three']);
+    assert.equal(older.hasMore, true);
+    const oldest = (await bob.get(`/api/dms/Alice?limit=2&before=${older.messages[0].id}`)).json;
+    assert.deepEqual(oldest.messages.map(message => message.content), ['one']);
+    assert.equal(oldest.hasMore, false);
+    assert.equal((await bob.get('/api/dms/Alice?limit=500')).status, 400);
+    assert.equal((await bob.get('/api/dms/Alice?before=2&after=1')).status, 400);
+});

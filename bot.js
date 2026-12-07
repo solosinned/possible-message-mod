@@ -5559,8 +5559,14 @@ async function createChatServer({
                 sendJson(response, 404, { error: 'That direct message conversation is unavailable.' });
                 return;
             }
-            const afterValue = Number(new URL(request.url || '/', 'http://localhost').searchParams.get('after') || 0);
-            if (!Number.isSafeInteger(afterValue) || afterValue < 0) {
+            const dmParams = new URL(request.url || '/', 'http://localhost').searchParams;
+            const afterValue = Number(dmParams.get('after') || 0);
+            const beforeValue = Number(dmParams.get('before') || 0);
+            const limit = Number(dmParams.get('limit') || 50);
+            if (!Number.isSafeInteger(afterValue) || afterValue < 0
+                || !Number.isSafeInteger(beforeValue) || beforeValue < 0
+                || !Number.isSafeInteger(limit) || limit < 1 || limit > 100
+                || (afterValue > 0 && beforeValue > 0)) {
                 sendJson(response, 400, { error: 'Invalid message cursor.' });
                 return;
             }
@@ -5576,9 +5582,13 @@ async function createChatServer({
             // Receipts are shown only when both people have them turned on.
             const receiptsOn = signedInAccount.readReceipts !== false && otherAccount.readReceipts !== false;
             sendJson(response, 200, {
-                messages: afterValue > 0
-                    ? messages.filter(message => message.id > afterValue).map(directMessageView)
-                    : messages.slice(-50).map(directMessageView),
+                ...(() => {
+                    if (afterValue > 0) return { messages: messages.filter(message => message.id > afterValue).map(directMessageView), hasMore: false };
+                    // The newest page, or the page just before an older message (for "Load older").
+                    const pool = beforeValue > 0 ? messages.filter(message => message.id < beforeValue) : messages;
+                    const page = pool.slice(-limit);
+                    return { messages: page.map(directMessageView), hasMore: pool.length > page.length };
+                })(),
                 seenId: receiptsOn ? Number(otherAccount.dmReadIds?.[session.userId]) || 0 : null
             });
             return;

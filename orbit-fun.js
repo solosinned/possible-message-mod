@@ -402,6 +402,8 @@ async function handle(ctx) {
         [/^\/api\/fun\/troll\/access(?:\/([^/]{1,64}))?$/, trollAccessRoute],
         [/^\/api\/fun\/invisible\/access(?:\/([^/]{1,64}))?$/, invisibleAccessRoute],
         [/^\/api\/fun\/friends(?:\/(request|accept|decline|cancel|remove))?$/, friendsRoute],
+        [/^\/api\/fun\/instants\/(search|play)$/, instantsRoute],
+        [/^\/api\/fun\/instants\/audio\/([A-Za-z0-9_.%-]{1,160}\.mp3)$/, instantAudioRoute],
         [/^\/api\/fun\/troll\/gift$/, trollGiftRoute],
         [/^\/api\/fun\/troll\/prank$/, trollPrankRoute],
         [/^\/api\/fun\/update-log(?:\/(seen))?$/, updateLogRoute],
@@ -972,6 +974,134 @@ async function devCommandRoute(ctx, match) {
 const BUILTIN_SOUNDS = ['ding', 'boing', 'laser', 'alarm', 'drum', 'fanfare', 'airhorn', 'fart'];
 const MAX_SOUNDS = 40;
 const SOUND_COOLDOWN_MS = 800;
+
+// ---- Myinstants search -------------------------------------------------------------
+// Search their catalog from the troll menu. The server fetches the mp3s and hands
+// them on, so they still play where myinstants itself is blocked.
+const INSTANTS_ORIGIN = 'https://www.myinstants.com';
+const INSTANTS_SEARCH_TTL_MS = 10 * 60 * 1000;
+const INSTANTS_MAX_FILE = 3 * 1024 * 1024;
+const INSTANTS_CACHE_BYTES = 40 * 1024 * 1024;
+const INSTANT_FILE = /^[A-Za-z0-9_.%-]{1,160}\.mp3$/;
+
+function instantsFetch(state) {
+    return deps(state)?.fetchInstants || ((url, options) => fetch(url, options));
+}
+
+function decodeEntities(text) {
+    return String(text)
+        .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+        .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+        .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+        .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
+function parseInstants(html) {
+    const results = [];
+    const seen = new Set();
+    const pattern = /play\('\/media\/sounds\/([^']+?\.mp3)'[\s\S]{0,600}?class="instant-link[^"]*"[^>]*>([^<]{1,120})</g;
+    let match;
+    while ((match = pattern.exec(html)) && results.length < 60) {
+        const file = match[1];
+        if (!INSTANT_FILE.test(file) || seen.has(file)) continue;
+        seen.add(file);
+        results.push({ file, name: cleanLine(decodeEntities(match[2]), 80) || file.replace(/\.mp3$/, '') });
+    }
+    return results;
+}
+
+async function searchInstants(state, query, page) {
+    state.instantsSearchCache ||= new Map();
+    const key = `${query.toLowerCase()}|${page}`;
+    const cached = state.instantsSearchCache.get(key);
+    if (cached && Date.now() - cached.at < INSTANTS_SEARCH_TTL_MS) return cached.results;
+    const url = query
+        ? `${INSTANTS_ORIGIN}/en/search/?name=${encodeURIComponent(query)}${page > 1 ? `&page=${page}` : ''}`
+        : `${INSTANTS_ORIGIN}/en/index/us/${page > 1 ? `?page=${page}` : ''}`;
+    let html;
+    try {
+        const response = await instantsFetch(state)(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OrbitChat)', Accept: 'text/html' }, signal: AbortSignal.timeout(8000) });
+        if (response.status === 404) return [];
+        if (!response.ok) throw new Error(`status ${response.status}`);
+        html = await response.text();
+    } catch (error) {
+        console.warn(`Myinstants search failed: ${error.message}`);
+        throw httpError(502, 'Couldn’t reach Myinstants. Try again in a moment.');
+    }
+    const results = parseInstants(html);
+    if (state.instantsSearchCache.size > 300) state.instantsSearchCache.clear();
+    state.instantsSearchCache.set(key, { at: Date.now(), results });
+    return results;
+}
+
+async function instantsRoute(ctx, match) {
+    const { state, request, deps: d } = ctx;
+    requireTroll(ctx);
+    if (match[1] === 'search') {
+        if (request.method !== 'GET') return false;
+        const url = new URL(request.url || '/', 'http://localhost');
+        const query = cleanLine(url.searchParams.get('q') || '', 60);
+        const page = Math.max(1, Math.min(20, Number(url.searchParams.get('page')) || 1));
+        const results = await searchInstants(state, query, page);
+        d.sendJson(ctx.response, 200, {
+            query,
+            page,
+            results: results.map(item => ({ ...item, preview: `/api/fun/instants/audio/${item.file}` })),
+            more: results.length >= 20
+        });
+        return true;
+    }
+    if (request.method !== 'POST') return false;
+    const body = await d.readJson(request).catch(() => ({}));
+    const file = typeof body?.file === 'string' ? body.file : '';
+    if (!INSTANT_FILE.test(file)) throw httpError(400, 'Pick a sound from the search.');
+    let listeners = null;
+    if (typeof body.username === 'string' && body.username.trim()) listeners = [userId(trollTarget(ctx, body.username))];
+    const fun = funState(state);
+    const now = Date.now();
+    if (now - (fun.lastSoundAt || 0) < SOUND_COOLDOWN_MS) throw httpError(429, 'One sound at a time.');
+    fun.lastSoundAt = now;
+    d.liveSend(state, listeners, 'sfx', { url: `/api/fun/instants/audio/${file}` });
+    d.sendJson(ctx.response, 200, { ok: true, listeners: listeners ? 1 : state.live?.clients?.size || 0 });
+    return true;
+}
+
+// Any signed-in person can load a clip (they're the ones hearing it); kept in a small memory cache.
+async function instantAudioRoute(ctx, match) {
+    const { state, request, response } = ctx;
+    if (request.method !== 'GET') return false;
+    const file = match[1];
+    state.instantsAudioCache ||= { map: new Map(), bytes: 0 };
+    const cache = state.instantsAudioCache;
+    let data = cache.map.get(file);
+    if (data) {
+        cache.map.delete(file);
+        cache.map.set(file, data);
+    } else {
+        try {
+            const upstream = await instantsFetch(state)(`${INSTANTS_ORIGIN}/media/sounds/${file}`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OrbitChat)' }, signal: AbortSignal.timeout(10000) });
+            if (upstream.status === 404) throw httpError(404, 'Sound not found.');
+            if (!upstream.ok) throw new Error(`status ${upstream.status}`);
+            if (Number(upstream.headers.get('content-length') || 0) > INSTANTS_MAX_FILE) throw httpError(413, 'That sound is too long.');
+            data = Buffer.from(await upstream.arrayBuffer());
+        } catch (error) {
+            if (error.statusCode) throw error;
+            console.warn(`Myinstants audio failed: ${error.message}`);
+            throw httpError(502, 'Couldn’t load that sound.');
+        }
+        if (data.length > INSTANTS_MAX_FILE) throw httpError(413, 'That sound is too long.');
+        cache.map.set(file, data);
+        cache.bytes += data.length;
+        for (const [key, value] of cache.map) {
+            if (cache.bytes <= INSTANTS_CACHE_BYTES) break;
+            cache.map.delete(key);
+            cache.bytes -= value.length;
+        }
+    }
+    response.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': data.length, 'Cache-Control': 'private, max-age=86400' });
+    response.end(data);
+    return true;
+}
 
 function soundView(sound) {
     return { id: sound.id, name: sound.name, emoji: sound.emoji || '🔊', size: sound.size, createdAt: sound.createdAt };
