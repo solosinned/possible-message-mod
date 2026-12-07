@@ -96,6 +96,9 @@
             --i-music: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/svg%3E");
             --i-mic-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2l20 20'/%3E%3Cpath d='M18.89 13.23A7 7 0 0 0 19 12v-2'/%3E%3Cpath d='M5 10v2a7 7 0 0 0 12 5'/%3E%3Cpath d='M15 9.34V5a3 3 0 0 0-5.68-1.33'/%3E%3Cpath d='M9 9v3a3 3 0 0 0 5.12 2.12'/%3E%3Cpath d='M12 19v3'/%3E%3C/svg%3E");
             --i-headphones-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2l20 20'/%3E%3Cpath d='M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 2.6-6.4'/%3E%3Cpath d='M8.5 3.9A9 9 0 0 1 21 12v5'/%3E%3Cpath d='M21 14h-3'/%3E%3C/svg%3E");
+            --i-video: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='14' height='12' rx='2'/%3E%3Cpath d='m16 10 6-3v10l-6-3'/%3E%3C/svg%3E");
+            --i-video-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.7 6H14a2 2 0 0 1 2 2v3.3l6-3.3v10l-2.5-1.4'/%3E%3Cpath d='M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2'/%3E%3Cpath d='m2 2 20 20'/%3E%3C/svg%3E");
+            --i-maximize: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3H5a2 2 0 0 0-2 2v3'/%3E%3Cpath d='M21 8V5a2 2 0 0 0-2-2h-3'/%3E%3Cpath d='M3 16v3a2 2 0 0 0 2 2h3'/%3E%3Cpath d='M16 21h3a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E");
             --i-monitor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='3' width='20' height='14' rx='2'/%3E%3Cpath d='M8 21h8'/%3E%3Cpath d='M12 17v4'/%3E%3C/svg%3E");
             --i-phone-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.7 13.3a16 16 0 0 0 3.4 2.6l1.3-1.3a2 2 0 0 1 2.1-.4c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3.1 4.2 2 2 0 0 1 5.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.4 2.1L9 9.7'/%3E%3Cpath d='M22 2L2 22'/%3E%3C/svg%3E");
             --i-volume-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 5L6 9H2v6h4l5 4V5z'/%3E%3Cpath d='M15.5 8.5a5 5 0 0 1 0 7'/%3E%3Cpath d='M19 5a10 10 0 0 1 0 14'/%3E%3C/svg%3E");
@@ -244,6 +247,9 @@
         [data-icon="mic-off"] { --icon: var(--i-mic-off); }
         [data-icon="headphones-off"] { --icon: var(--i-headphones-off); }
         [data-icon="monitor"] { --icon: var(--i-monitor); }
+        [data-icon="video"] { --icon: var(--i-video); }
+        [data-icon="video-off"] { --icon: var(--i-video-off); }
+        [data-icon="maximize"] { --icon: var(--i-maximize); }
         [data-icon="phone-off"] { --icon: var(--i-phone-off); }
         [data-icon="volume-2"] { --icon: var(--i-volume-2); }
         [data-icon="flag"] { --icon: var(--i-flag); }
@@ -654,6 +660,32 @@
         .voice-tile-live { position: absolute; top: 8px; left: 8px; }
         .voice-tile-expand { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 6px; color: #fff; background: rgb(0 0 0 / .6); font-size: 11px; opacity: 0; transition: opacity .12s ease; }
         .voice-tile:hover .voice-tile-expand, .voice-tile:focus-visible .voice-tile-expand { opacity: 1; }
+        .voice-tile video.voice-tile-camera { object-fit: cover; }
+        .voice-tile .avatar[hidden], .voice-tile video[hidden] { display: none; }
+        .voice-tile video.voice-tile-camera.mirrored { transform: scaleX(-1); }
+        .voice-tile-fullscreen { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; color: #fff; background: rgb(0 0 0 / .6); opacity: 0; transition: opacity .12s ease; }
+        .voice-tile-fullscreen::before { width: 16px; height: 16px; }
+        .voice-tile:hover .voice-tile-fullscreen, .voice-tile:focus-within .voice-tile-fullscreen { opacity: 1; }
+        .voice-tile:fullscreen { border-radius: 0; background: #000; }
+        .voice-tile:fullscreen .voice-tile-expand { display: none; }
+        .voice-tile-volume { position: absolute; top: 8px; right: 8px; padding: 2px 7px; border-radius: 6px; color: #fff; background: rgb(0 0 0 / .6); font-size: 11px; font-weight: 600; }
+        .voice-flag.server-muted::before { color: #f0b232; }
+        .voice-user-menu { position: fixed; z-index: 60; display: grid; gap: 8px; width: 240px; padding: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel, #2b2d31); box-shadow: 0 12px 32px rgb(0 0 0 / .45); }
+        .voice-user-menu[hidden] { display: none; }
+        .voice-user-menu strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .voice-user-menu label { display: grid; gap: 4px; color: var(--muted); font-size: var(--t-sm); }
+        .voice-user-menu input[type="range"] { width: 100%; accent-color: #5865f2; }
+        .voice-user-menu button { padding: 7px 10px; border: 0; border-radius: 6px; color: var(--text); background: rgb(255 255 255 / .06); text-align: left; cursor: pointer; }
+        .voice-user-menu button:hover { background: rgb(255 255 255 / .12); }
+        .voice-user-menu button.danger { color: #f23f43; }
+        .voice-float { position: fixed; z-index: 45; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px; border-radius: 999px; background: rgb(17 18 20 / .82); box-shadow: 0 8px 24px rgb(0 0 0 / .4); cursor: grab; touch-action: none; user-select: none; }
+        .voice-float[hidden] { display: none; }
+        .voice-float.dragging { cursor: grabbing; }
+        .voice-float .avatar { width: 40px; height: 40px; font-size: 16px; transition: box-shadow .12s ease; }
+        .voice-float .avatar.speaking { box-shadow: 0 0 0 2px #111214, 0 0 0 4px #23a55a; }
+        .voice-float .avatar.is-muted { opacity: .6; }
+        .voice-float-more { color: #dbdee1; font-size: 12px; font-weight: 600; }
+        .voice-float-grip { width: 18px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .3); }
 
         .voice-controls-bar { display: flex; justify-content: center; gap: 12px; padding: 12px 16px 18px; }
         .voice-ctl { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; color: #fff; background: #2b2d31; }
@@ -709,6 +741,22 @@
         .dm-link.active { color: var(--fg); background: var(--selected); }
         .dm-link .avatar { width: 28px; height: 28px; font-size: var(--t-sm); }
         .dm-link-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .friend-link .avatar { position: relative; overflow: visible; }
+        .friend-dot { position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border: 2px solid var(--side); border-radius: 50%; background: var(--fg-3); }
+        .friend-dot.online { background: var(--success); }
+        .friend-dot.away { background: #f0b232; }
+        .friend-dot.busy { background: #f23f43; }
+        .friend-link.offline .dm-link-name { opacity: .6; }
+        .friend-request-count { min-width: 16px; height: 16px; margin-left: 4px; padding: 0 4px; border-radius: 8px; color: #fff; background: #f23f43; font-size: 10px; line-height: 16px; text-align: center; }
+        .friend-list-empty { padding: 4px 8px; color: var(--fg-3); font-size: var(--t-sm); }
+        .member-vc-tag { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; border-radius: 4px; color: #23a55a; background: rgb(35 165 90 / .15); font-size: 10px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+        .member-vc-tag::before { width: 11px; height: 11px; }
+        .message-reply-preview { cursor: pointer; }
+        .message-reply-preview:hover .message-reply-content { color: var(--fg); }
+        .report-status { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: capitalize; }
+        .report-status.open { color: #f0b232; background: rgb(240 178 50 / .15); }
+        .report-status.resolved { color: #23a55a; background: rgb(35 165 90 / .15); }
+        .report-status.dismissed { color: var(--fg-3); background: rgb(255 255 255 / .06); }
         .dm-preview { overflow: hidden; max-width: 84px; color: var(--fg-3); font-size: var(--t-sm); text-overflow: ellipsis; white-space: nowrap; }
         .dm-unread { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: var(--accent); }
         .dm-empty { padding: 4px 8px; color: var(--fg-3); font-size: var(--t-md); }
@@ -2369,12 +2417,17 @@
                         <button id="invite-friends-open" type="button" data-icon="user-plus">Invite friends</button>
                         <button id="roles-open" type="button" data-icon="tag">Interest roles</button>
                         <button id="security-open" type="button" data-icon="key">Security &amp; devices</button>
+                        <button id="my-reports-open" type="button" data-icon="flag">My reports</button>
                         <button class="music-open-mobile" id="music-open-mobile" type="button" data-icon="music">Music</button>
                         <button class="music-open-mobile" id="voice-open-mobile" type="button" data-icon="headphones">Voice channels</button>
                         <button class="music-open-mobile" id="staff-apps-open-mobile" type="button" data-icon="shield" hidden>Staff applications</button>
                         <button class="music-open-mobile troll-open-mobile" id="soundboard-open-mobile" type="button" hidden><span aria-hidden="true">🎉</span> Troll menu</button>
                         <button id="install-app" type="button" data-icon="phone" hidden>Install Orbit</button>
                     </div>
+                </section>
+                <section class="dm-section" aria-labelledby="friends-heading">
+                    <h2 class="dm-section-title" id="friends-heading"><span>Friends<span class="friend-request-count" id="friend-request-count" hidden></span></span><button id="friends-open" type="button" data-icon="user-plus" aria-label="Add and manage friends" title="Add and manage friends"></button></h2>
+                    <div class="dm-list" id="friend-list"><div class="friend-list-empty">No friends yet. Add someone from their profile.</div></div>
                 </section>
                 <section class="dm-section" aria-labelledby="dm-heading">
                     <h2 class="dm-section-title" id="dm-heading"><span>Direct messages</span><button id="group-create-open" type="button" data-icon="plus" aria-label="New group DM" title="New group DM"></button></h2>
@@ -2440,6 +2493,7 @@
                     <span id="voice-connected-room">Lounge</span>
                 </button>
                 <div class="voice-connected-actions">
+                    <button type="button" id="voice-bar-camera" data-icon="video-off" aria-label="Turn on camera" title="Turn on camera" aria-pressed="false"></button>
                     <button type="button" id="voice-bar-share" data-icon="monitor" aria-label="Share your screen" title="Share your screen"></button>
                     <button type="button" class="danger" id="voice-bar-leave" data-icon="phone-off" aria-label="Disconnect" title="Disconnect"></button>
                 </div>
@@ -2615,6 +2669,7 @@
                 <div class="voice-controls-bar" id="voice-controls-bar" hidden>
                     <button type="button" class="voice-ctl" id="voice-mute" data-icon="mic" aria-label="Mute" title="Mute" aria-pressed="false"></button>
                     <button type="button" class="voice-ctl" id="voice-deafen" data-icon="headphones" aria-label="Deafen" title="Deafen" aria-pressed="false"></button>
+                    <button type="button" class="voice-ctl" id="voice-camera" data-icon="video-off" aria-label="Turn on camera" title="Turn on camera" aria-pressed="false"></button>
                     <button type="button" class="voice-ctl" id="voice-share" data-icon="monitor" aria-label="Share your screen" title="Share your screen" aria-pressed="false"></button>
                     <button type="button" class="voice-ctl danger" id="voice-leave" data-icon="phone-off" aria-label="Disconnect" title="Disconnect"></button>
                 </div>
@@ -3379,6 +3434,26 @@
                 <button class="feature-dialog-close" data-close-dialog="group-dialog" type="button">Close</button>
             </header>
             <div class="plus-body" id="group-body"></div>
+        </div>
+    </dialog>
+    <div class="voice-user-menu" id="voice-user-menu" role="dialog" aria-label="Voice options" hidden></div>
+    <div class="voice-float" id="voice-float" role="group" aria-label="People in your call. Drag to move, click to open the call." hidden></div>
+    <dialog class="feature-dialog" id="friends-dialog" aria-labelledby="friends-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="friends-title">Friends</h2><p>Add people, answer requests, and see who’s online.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="friends-dialog" type="button">Close</button>
+            </header>
+            <div class="plus-body" id="friends-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog" id="my-reports-dialog" aria-labelledby="my-reports-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="my-reports-title">My reports</h2><p>Messages you reported and what staff decided.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="my-reports-dialog" type="button">Close</button>
+            </header>
+            <div class="plus-body" id="my-reports-body"></div>
         </div>
     </dialog>
     <dialog class="feature-dialog" id="security-dialog" aria-labelledby="security-title">
@@ -4290,6 +4365,12 @@
                 replyContent.className = 'message-reply-content';
                 replyContent.textContent = message.replyTo.content || (message.replyTo.image ? 'Image' : '');
                 replyPreview.append(replyAuthor, replyContent);
+                replyPreview.title = 'Jump to the original message';
+                if (message.replyTo.id) {
+                    replyPreview.dataset.replyJump = message.replyTo.id;
+                    replyPreview.setAttribute('role', 'link');
+                    replyPreview.tabIndex = 0;
+                }
                 content.append(replyPreview);
             }
             const text = document.createElement('div');
@@ -4541,7 +4622,28 @@
         // Calls are peer-to-peer: everyone connects to everyone (fine for ~25 voices).
         // Each connection has three fixed slots so screen sharing never needs renegotiating:
         // 0 = microphone, 1 = screen video, 2 = screen audio.
-        const voiceUi = { open: false, viewing: 'voice-lounge', rooms: [], members: [], focus: null, roomsTimer: null, levelTimer: null, audioCtx: null, analysers: new Map() };
+        const friendsState = { friends: [], incoming: [], outgoing: [] };
+        const voiceUi = { open: false, viewing: 'voice-lounge', rooms: [], members: [], focus: null, roomsTimer: null, levelTimer: null, audioCtx: null, analysers: new Map(), volumes: loadVoiceVolumes(), hiddenCameras: new Set(), menuFor: null };
+
+        // Per-person volume (0 = muted for you, 1 = normal, 2 = twice as loud), kept in this browser.
+        function loadVoiceVolumes() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('orbit-voice-volumes') || '{}');
+                return new Map(Object.entries(saved).filter(([, value]) => Number.isFinite(value) && value >= 0 && value <= 2));
+            } catch {
+                return new Map();
+            }
+        }
+
+        function saveVoiceVolumes() {
+            try {
+                localStorage.setItem('orbit-voice-volumes', JSON.stringify(Object.fromEntries(voiceUi.volumes)));
+            } catch {}
+        }
+
+        function voiceVolume(id) {
+            return voiceUi.volumes.has(id) ? voiceUi.volumes.get(id) : 1;
+        }
 
         function voiceRoomName(id) {
             const other = dmCallPartner(id);
@@ -4751,6 +4853,7 @@
             count.hidden = !total;
             count.textContent = String(total);
             document.getElementById('voice-rail').classList.toggle('in-call', inCall);
+            updateMemberVoiceTags();
         }
 
         function setVoiceStage(open, roomId = null) {
@@ -4774,6 +4877,8 @@
                 home.setAttribute('aria-current', 'true');
             }
             renderVoiceSidebar();
+            if (open) closeVoiceUserMenu();
+            renderVoiceFloat();
         }
 
         function voiceTileFor(key, build) {
@@ -4860,7 +4965,7 @@
         function renderVoiceGrid() {
             const voice = appState.voice;
             const grid = document.getElementById('voice-grid');
-            const me = { username: appState.user.name, nickname: appState.profile?.nickname || '', avatar: appState.profile?.avatar || null, muted: voice.muted, deafened: voice.deafened, sharing: Boolean(voice.screen), self: true };
+            const me = { username: appState.user.name, nickname: appState.profile?.nickname || '', avatar: appState.profile?.avatar || null, muted: voice.muted, deafened: voice.deafened, sharing: Boolean(voice.screen), camera: Boolean(voice.camera), serverMuted: Boolean(voice.serverMuted), self: true };
             const everyone = [me, ...voiceUi.members];
             const tiles = [];
             for (const member of everyone) {
@@ -4873,8 +4978,13 @@
                         video.autoplay = true;
                         video.playsInline = true;
                         video.muted = true;
+                        const full = el('span', 'voice-tile-fullscreen');
+                        full.dataset.icon = 'maximize';
+                        full.setAttribute('role', 'button');
+                        full.setAttribute('aria-label', 'Full screen');
+                        full.title = 'Full screen';
                         created.append(video, el('span', 'voice-tile-live', 'LIVE'), el('span', 'voice-tile-expand', 'Click to focus'));
-                        created.append(el('span', 'voice-tile-name'));
+                        created.append(el('span', 'voice-tile-name'), full);
                     });
                     const video = tile.querySelector('video');
                     if (video.srcObject !== screenStream) {
@@ -4894,13 +5004,43 @@
                     avatar.dataset.picture = member.avatar || '';
                 }
                 tile.style.setProperty('--tile-bg', `color-mix(in srgb, ${avatarColor(member.username)} 30%, #1e1f22)`);
+                // Camera video replaces the picture while it's on (unless you hid it).
+                const cameraStream = member.self ? voice.camera : voice.peers.get(id)?.cameraStream;
+                const showCamera = Boolean(member.camera && cameraStream && !voiceUi.hiddenCameras.has(id));
+                let camera = tile.querySelector('.voice-tile-camera');
+                if (showCamera && !camera) {
+                    camera = el('video', `voice-tile-camera${member.self ? ' mirrored' : ''}`);
+                    camera.autoplay = true;
+                    camera.playsInline = true;
+                    camera.muted = true;
+                    tile.prepend(camera);
+                }
+                if (camera) {
+                    camera.hidden = !showCamera;
+                    if (showCamera && camera.srcObject !== cameraStream) {
+                        camera.srcObject = cameraStream;
+                        camera.play().catch(() => {});
+                    }
+                    if (!showCamera && camera.srcObject) camera.srcObject = null;
+                }
+                avatar.hidden = showCamera;
                 const name = tile.querySelector('.voice-tile-name');
                 const label = el('span', '', `${voiceMemberName(member)}${member.self ? ' (you)' : ''}`);
+                const muteFlag = member.serverMuted ? voiceFlagIcon('mic-off', 'Muted by a developer') : null;
+                muteFlag?.classList.add('server-muted');
                 name.replaceChildren(...[
-                    member.deafened ? voiceFlagIcon('headphones-off', 'Deafened') : member.muted ? voiceFlagIcon('mic-off', 'Muted') : null,
+                    member.deafened ? voiceFlagIcon('headphones-off', 'Deafened') : muteFlag || (member.muted ? voiceFlagIcon('mic-off', 'Muted') : null),
+                    member.camera && voiceUi.hiddenCameras.has(id) ? voiceFlagIcon('video-off', 'Camera hidden') : null,
                     label
                 ].filter(Boolean));
-                tile.setAttribute('aria-label', `${voiceMemberName(member)}${member.muted ? ', muted' : ''}${member.deafened ? ', deafened' : ''}`);
+                // Shows when you've turned someone up or down.
+                const volume = member.self ? 1 : voiceVolume(id);
+                let volumeTag = tile.querySelector('.voice-tile-volume');
+                if (volume !== 1) {
+                    if (!volumeTag) tile.append(volumeTag = el('span', 'voice-tile-volume'));
+                    volumeTag.textContent = volume === 0 ? 'Muted for you' : `${Math.round(volume * 100)}%`;
+                } else volumeTag?.remove();
+                tile.setAttribute('aria-label', `${voiceMemberName(member)}${member.muted ? ', muted' : ''}${member.deafened ? ', deafened' : ''}${member.self ? '' : '. Click for volume and options.'}`);
                 tiles.push(tile);
             }
             if (voiceUi.focus && !tiles.some(tile => tile.dataset.tile === voiceUi.focus)) voiceUi.focus = null;
@@ -4929,7 +5069,9 @@
                 ['voice-share', 'Share your screen', Boolean(voice.screen), 'Stop sharing', 'Share your screen'],
                 ['voice-bar-mute', 'Mute', muted, 'Unmute', 'Mute'],
                 ['voice-bar-deafen', 'Deafen', voice.deafened, 'Undeafen', 'Deafen'],
-                ['voice-bar-share', 'Share your screen', Boolean(voice.screen), 'Stop sharing', 'Share your screen']
+                ['voice-bar-share', 'Share your screen', Boolean(voice.screen), 'Stop sharing', 'Share your screen'],
+                ['voice-camera', 'Turn on camera', Boolean(voice.camera), 'Turn off camera', 'Turn on camera'],
+                ['voice-bar-camera', 'Turn on camera', Boolean(voice.camera), 'Turn off camera', 'Turn on camera']
             ]) {
                 const button = document.getElementById(id);
                 button.setAttribute('aria-pressed', String(pressed));
@@ -4937,6 +5079,243 @@
                 button.title = pressed ? on : off;
                 if (id.endsWith('mute')) button.dataset.icon = muted ? 'mic-off' : 'mic';
                 if (id.endsWith('deafen')) button.dataset.icon = voice.deafened ? 'headphones-off' : 'headphones';
+                if (id.endsWith('camera')) button.dataset.icon = voice.camera ? 'video' : 'video-off';
+            }
+            if (voiceUi.menuFor) renderVoiceUserMenu();
+            renderVoiceFloat();
+        }
+
+        // ---- Floating call bubble (shown while the call screen is closed) ----
+        function voiceFloatPosition() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('orbit-voice-float') || 'null');
+                if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) return saved;
+            } catch {}
+            return { x: 1, y: 0.35 };
+        }
+
+        function placeVoiceFloat(float, position = voiceFloatPosition()) {
+            const width = float.offsetWidth || 56;
+            const height = float.offsetHeight || 120;
+            const left = Math.max(8, Math.min(window.innerWidth - width - 8, position.x * (window.innerWidth - width)));
+            const top = Math.max(8, Math.min(window.innerHeight - height - 8, position.y * (window.innerHeight - height)));
+            float.style.left = `${left}px`;
+            float.style.top = `${top}px`;
+        }
+
+        function renderVoiceFloat() {
+            const float = document.getElementById('voice-float');
+            const voice = appState.voice;
+            const show = Boolean(voice.channel && appState.user && !voiceUi.open);
+            float.hidden = !show;
+            if (!show) return;
+            const me = { username: appState.user.name, avatar: appState.profile?.avatar || null, muted: voice.muted || voice.deafened };
+            const everyone = [me, ...voiceUi.members];
+            const shown = everyone.slice(0, 8);
+            const nodes = [el('span', 'voice-float-grip')];
+            for (const member of shown) {
+                const id = member.username.toLowerCase();
+                const avatar = el('span', `avatar${member.muted ? ' is-muted' : ''}`);
+                setAvatar(avatar, member.username, member.avatar);
+                avatar.dataset.float = id;
+                avatar.title = voiceMemberName(member);
+                if (voiceUi.analysers.get(id)?.speaking && Date.now() - voiceUi.analysers.get(id).speaking < 300) avatar.classList.add('speaking');
+                nodes.push(avatar);
+            }
+            if (everyone.length > shown.length) nodes.push(el('span', 'voice-float-more', `+${everyone.length - shown.length}`));
+            float.replaceChildren(...nodes);
+            placeVoiceFloat(float);
+        }
+
+        function setupVoiceFloat() {
+            const float = document.getElementById('voice-float');
+            let drag = null;
+            float.addEventListener('pointerdown', event => {
+                if (event.button !== 0) return;
+                const rect = float.getBoundingClientRect();
+                drag = { startX: event.clientX, startY: event.clientY, dx: event.clientX - rect.left, dy: event.clientY - rect.top, moved: false };
+                float.setPointerCapture(event.pointerId);
+            });
+            float.addEventListener('pointermove', event => {
+                if (!drag) return;
+                if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) return;
+                drag.moved = true;
+                float.classList.add('dragging');
+                const width = float.offsetWidth;
+                const height = float.offsetHeight;
+                const left = Math.max(8, Math.min(window.innerWidth - width - 8, event.clientX - drag.dx));
+                const top = Math.max(8, Math.min(window.innerHeight - height - 8, event.clientY - drag.dy));
+                float.style.left = `${left}px`;
+                float.style.top = `${top}px`;
+            });
+            const finish = event => {
+                if (!drag) return;
+                const moved = drag.moved;
+                drag = null;
+                float.classList.remove('dragging');
+                if (moved) {
+                    const rect = float.getBoundingClientRect();
+                    const position = {
+                        x: rect.left / Math.max(1, window.innerWidth - rect.width),
+                        y: rect.top / Math.max(1, window.innerHeight - rect.height)
+                    };
+                    try { localStorage.setItem('orbit-voice-float', JSON.stringify(position)); } catch {}
+                } else if (event.type === 'pointerup') {
+                    setVoiceStage(true);
+                }
+            };
+            float.addEventListener('pointerup', finish);
+            float.addEventListener('pointercancel', finish);
+            float.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') setVoiceStage(true);
+            });
+            float.tabIndex = 0;
+            window.addEventListener('resize', () => {
+                if (!float.hidden) placeVoiceFloat(float);
+            });
+        }
+
+        // ---- Per-person menu: volume, mute for me, hide camera, developer mute ----
+        function openVoiceUserMenu(id, anchor) {
+            voiceUi.menuFor = id;
+            voiceUi.menuAnchor = anchor;
+            renderVoiceUserMenu(true);
+        }
+
+        function closeVoiceUserMenu() {
+            voiceUi.menuFor = null;
+            document.getElementById('voice-user-menu').hidden = true;
+        }
+
+        function renderVoiceUserMenu(position = false) {
+            const menu = document.getElementById('voice-user-menu');
+            const id = voiceUi.menuFor;
+            const member = voiceUi.members.find(item => item.username.toLowerCase() === id);
+            if (!member || !appState.voice.channel) {
+                closeVoiceUserMenu();
+                return;
+            }
+            // Don't rebuild while the slider is being dragged.
+            if (!position && menu.contains(document.activeElement) && document.activeElement.type === 'range') return;
+            const volume = voiceVolume(id);
+            const title = el('strong', '', voiceMemberName(member));
+            const label = el('label');
+            const value = el('span', '', `Volume: ${Math.round(volume * 100)}%`);
+            const slider = document.createElement('input');
+            slider.type = 'range';
+            slider.min = '0';
+            slider.max = '200';
+            slider.step = '5';
+            slider.value = String(Math.round(volume * 100));
+            slider.setAttribute('aria-label', `${voiceMemberName(member)}'s volume`);
+            slider.addEventListener('input', () => {
+                const next = Number(slider.value) / 100;
+                if (next === 1) voiceUi.volumes.delete(id);
+                else voiceUi.volumes.set(id, next);
+                value.textContent = `Volume: ${slider.value}%`;
+                const peer = appState.voice.peers.get(id);
+                if (peer) applyPeerVolume(peer, id);
+            });
+            slider.addEventListener('change', () => {
+                saveVoiceVolumes();
+                renderVoiceGrid();
+            });
+            label.append(value, slider);
+            const items = [title, label];
+            const muteMe = el('button', '', volume === 0 ? 'Unmute for me' : 'Mute for me');
+            muteMe.type = 'button';
+            muteMe.addEventListener('click', () => {
+                if (voiceVolume(id) === 0) {
+                    const before = voiceUi.volumeBeforeMute?.get(id) || 1;
+                    if (before === 1) voiceUi.volumes.delete(id);
+                    else voiceUi.volumes.set(id, before);
+                } else {
+                    (voiceUi.volumeBeforeMute ||= new Map()).set(id, voiceVolume(id));
+                    voiceUi.volumes.set(id, 0);
+                }
+                saveVoiceVolumes();
+                const peer = appState.voice.peers.get(id);
+                if (peer) applyPeerVolume(peer, id);
+                renderVoiceGrid();
+            });
+            items.push(muteMe);
+            if (member.camera) {
+                const hidden = voiceUi.hiddenCameras.has(id);
+                const camera = el('button', '', hidden ? 'Show their camera' : 'Turn off their camera for me');
+                camera.type = 'button';
+                camera.addEventListener('click', () => {
+                    if (hidden) voiceUi.hiddenCameras.delete(id);
+                    else voiceUi.hiddenCameras.add(id);
+                    renderVoiceGrid();
+                });
+                items.push(camera);
+            }
+            const focus = el('button', '', voiceUi.focus === `user:${id}` ? 'Shrink tile' : 'Make tile big');
+            focus.type = 'button';
+            focus.addEventListener('click', () => {
+                voiceUi.focus = voiceUi.focus === `user:${id}` ? null : `user:${id}`;
+                closeVoiceUserMenu();
+                renderVoiceGrid();
+            });
+            items.push(focus);
+            if (appState.profile?.role === 'developer') {
+                const serverMute = el('button', 'danger', member.serverMuted ? 'Unmute in VC (for everyone)' : 'Mute in VC (for everyone)');
+                serverMute.type = 'button';
+                serverMute.addEventListener('click', async () => {
+                    serverMute.disabled = true;
+                    try {
+                        await request('/api/voice/moderate', {
+                            method: 'POST',
+                            body: JSON.stringify({ channel: appState.voice.channel, username: member.username, muted: !member.serverMuted })
+                        });
+                        member.serverMuted = !member.serverMuted;
+                        showToast(member.serverMuted ? `${voiceMemberName(member)} is muted in VC.` : `${voiceMemberName(member)} can talk again.`);
+                        renderVoiceGrid();
+                    } catch (error) {
+                        showToast(error.message);
+                        serverMute.disabled = false;
+                    }
+                });
+                items.push(serverMute);
+            }
+            menu.replaceChildren(...items);
+            menu.hidden = false;
+            if (position && voiceUi.menuAnchor) {
+                const rect = voiceUi.menuAnchor.getBoundingClientRect();
+                const width = menu.offsetWidth;
+                const height = menu.offsetHeight;
+                menu.style.left = `${Math.max(8, Math.min(window.innerWidth - width - 8, rect.left + rect.width / 2 - width / 2))}px`;
+                menu.style.top = `${Math.max(8, Math.min(window.innerHeight - height - 8, rect.top + rect.height / 2 - height / 2))}px`;
+                slider.focus();
+            }
+        }
+
+        function applyPeerVolume(peer, id) {
+            if (!peer.audio) return;
+            const member = voiceUi.members.find(item => item.username.toLowerCase() === id);
+            const volume = appState.voice.deafened || member?.serverMuted ? 0 : voiceVolume(id);
+            const ctx = voiceUi.audioCtx;
+            if (volume > 1 && ctx && peer.audioStream?.getAudioTracks().length) {
+                // Above 100% goes through a gain node; the element stays attached (muted) so the stream keeps flowing.
+                if (!peer.gain || peer.gainTracks !== peer.audioStream.getAudioTracks().length) {
+                    peer.gainSource?.disconnect();
+                    peer.gain?.disconnect();
+                    peer.gainSource = ctx.createMediaStreamSource(peer.audioStream);
+                    peer.gain = ctx.createGain();
+                    peer.gainSource.connect(peer.gain).connect(ctx.destination);
+                    peer.gainTracks = peer.audioStream.getAudioTracks().length;
+                }
+                peer.gain.gain.value = volume;
+                peer.audio.muted = true;
+            } else {
+                if (peer.gain) {
+                    peer.gainSource.disconnect();
+                    peer.gain.disconnect();
+                    peer.gain = null;
+                    peer.gainSource = null;
+                }
+                peer.audio.volume = Math.min(1, volume);
+                peer.audio.muted = volume === 0;
             }
         }
 
@@ -4953,6 +5332,7 @@
                 document.getElementById('voice-connected-room').textContent = `${voiceRoomName(appState.voice.channel)} / Orbit community`;
                 renderVoiceGrid();
             }
+            renderVoiceFloat();
         }
 
         // ---- Speaking indicators ----
@@ -4980,10 +5360,12 @@
                 for (const value of entry.data) sum += (value - 128) * (value - 128);
                 const level = Math.sqrt(sum / entry.data.length) / 128;
                 const self = key === myId();
-                const silenced = self ? voice.muted || voice.deafened : voiceUi.members.find(member => member.username.toLowerCase() === key)?.muted;
+                const other = self ? null : voiceUi.members.find(member => member.username.toLowerCase() === key);
+                const silenced = self ? voice.muted || voice.deafened : other?.muted || other?.serverMuted || voiceVolume(key) === 0;
                 entry.speaking = !silenced && level > 0.035 ? Date.now() : entry.speaking;
                 const speaking = Boolean(entry.speaking && Date.now() - entry.speaking < 300);
                 grid.querySelector(`[data-tile="user:${CSS.escape(key)}"]`)?.classList.toggle('speaking', speaking);
+                document.querySelector(`#voice-float [data-float="${CSS.escape(key)}"]`)?.classList.toggle('speaking', speaking);
             }
         }
 
@@ -5015,12 +5397,19 @@
             if (!videoSlot) return;
             videoSlot.sender.replaceTrack(screen?.getVideoTracks()[0] || null).catch(() => {});
             audioSlot.sender.replaceTrack(screen?.getAudioTracks()[0] || null).catch(() => {});
+            applyCameraToPeer(peer);
             if (screen) {
                 const params = videoSlot.sender.getParameters();
                 if (!params.encodings?.length) params.encodings = [{}];
                 params.encodings[0].maxBitrate = screenBitrate();
                 videoSlot.sender.setParameters(params).catch(() => {});
             }
+        }
+
+        function applyCameraToPeer(peer) {
+            const cameraSlot = peer.slots?.[3];
+            if (!cameraSlot) return;
+            cameraSlot.sender.replaceTrack(appState.voice.camera?.getVideoTracks()[0] || null).catch(() => {});
         }
 
         function playPeerAudio(peer) {
@@ -5036,7 +5425,7 @@
                 document.getElementById('voice-audio').append(peer.audio);
             }
             for (const track of tracks) if (!peer.audioStream.getTrackById(track.id)) peer.audioStream.addTrack(track);
-            peer.audio.muted = appState.voice.deafened;
+            applyPeerVolume(peer, peer.username.toLowerCase());
             peer.audio.play().catch(error => {
                 if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') console.warn(`Remote voice audio could not start: ${error.message}`);
             });
@@ -5046,6 +5435,8 @@
             const peer = appState.voice.peers.get(userId);
             if (!peer) return;
             peer.connection.close();
+            peer.gainSource?.disconnect();
+            peer.gain?.disconnect();
             peer.audio?.remove();
             voiceUi.analysers.get(userId)?.source.disconnect();
             voiceUi.analysers.delete(userId);
@@ -5058,13 +5449,14 @@
             if (voice.peers.has(userId)) return voice.peers.get(userId);
             if (!voice.stream) return null;
             const connection = new RTCPeerConnection({ iceServers: voice.iceServers });
-            const peer = { username, connection, pendingCandidates: [], audio: null, slots: null, micTrack: null, screenAudioTrack: null, screenStream: null };
+            const peer = { username, connection, pendingCandidates: [], audio: null, slots: null, micTrack: null, screenAudioTrack: null, screenStream: null, cameraStream: null };
             voice.peers.set(userId, peer);
             if (initiator) {
                 peer.slots = [
                     connection.addTransceiver(voice.stream.getAudioTracks()[0], { direction: 'sendrecv', streams: [voice.stream] }),
                     connection.addTransceiver('video', { direction: 'sendrecv' }),
-                    connection.addTransceiver('audio', { direction: 'sendrecv' })
+                    connection.addTransceiver('audio', { direction: 'sendrecv' }),
+                    connection.addTransceiver('video', { direction: 'sendrecv' })
                 ];
                 applyScreenToPeer(peer);
             }
@@ -5084,6 +5476,9 @@
                 } else if (slot === 2) {
                     peer.screenAudioTrack = event.track;
                     playPeerAudio(peer);
+                } else if (slot === 3) {
+                    peer.cameraStream = new MediaStream([event.track]);
+                    renderVoiceGrid();
                 }
             });
             connection.addEventListener('connectionstatechange', () => {
@@ -5108,8 +5503,8 @@
             const connection = peer.connection;
             if (signal.type === 'offer') {
                 await connection.setRemoteDescription(new RTCSessionDescription(signal.data));
-                // Fill the three slots the other side offered: mic, screen video, screen audio.
-                const slots = connection.getTransceivers().slice(0, 3);
+                // Fill the slots the other side offered: mic, screen video, screen audio, camera.
+                const slots = connection.getTransceivers().slice(0, 4);
                 for (const slot of slots) slot.direction = 'sendrecv';
                 peer.slots = slots;
                 await slots[0]?.sender.replaceTrack(appState.voice.stream.getAudioTracks()[0]);
@@ -5193,7 +5588,7 @@
             if (!voice.channel) return;
             request('/api/voice/state', {
                 method: 'POST',
-                body: JSON.stringify({ channel: voice.channel, muted: voice.muted || voice.deafened, deafened: voice.deafened, sharing: Boolean(voice.screen) })
+                body: JSON.stringify({ channel: voice.channel, muted: voice.muted || voice.deafened || Boolean(voice.serverMuted), deafened: voice.deafened, sharing: Boolean(voice.screen), camera: Boolean(voice.camera) })
             }).catch(() => {});
         }
 
@@ -5222,6 +5617,11 @@
                 voice.stream = stream;
                 voice.iceServers = config.iceServers;
                 voice.cursor = result.cursor;
+                voice.serverMuted = Boolean(result.serverMuted);
+                if (voice.serverMuted) {
+                    voice.muted = true;
+                    stream.getAudioTracks().forEach(track => { track.enabled = false; });
+                }
                 voice.seenSignals = new Set();
                 voice.pollTick = 0;
                 voiceUi.members = result.members || [];
@@ -5256,6 +5656,9 @@
             for (const userId of [...voice.peers.keys()]) closeVoicePeer(userId);
             voice.peers.clear();
             stopScreenShare(false);
+            stopCamera(false);
+            closeVoiceUserMenu();
+            voice.serverMuted = false;
             voice.stream?.getTracks().forEach(track => track.stop());
             voice.stream = null;
             voice.channel = null;
@@ -5289,6 +5692,14 @@
 
         function toggleVoiceMute() {
             const voice = appState.voice;
+            if (voice.serverMuted && (voice.muted || voice.deafened)) {
+                if (voice.deafened) {
+                    voice.deafened = false;
+                    applyVoiceAudioState();
+                }
+                showToast('A developer muted you in this call.');
+                return;
+            }
             if (voice.deafened) {
                 voice.deafened = false;
                 voice.muted = false;
@@ -5306,8 +5717,9 @@
 
         function applyVoiceAudioState() {
             const voice = appState.voice;
+            if (voice.serverMuted) voice.muted = true;
             voice.stream?.getAudioTracks().forEach(track => { track.enabled = !voice.muted && !voice.deafened; });
-            for (const peer of voice.peers.values()) if (peer.audio) peer.audio.muted = voice.deafened;
+            for (const [id, peer] of voice.peers) applyPeerVolume(peer, id);
             playUiSound(voice.muted || voice.deafened ? 'mute' : 'unmute');
             sendVoiceState();
             renderVoiceGrid();
@@ -5345,6 +5757,48 @@
                 renderVoiceGrid();
             } catch (error) {
                 if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') showToast(`Could not share your screen: ${error.message}`);
+            }
+        }
+
+        async function toggleCamera() {
+            const voice = appState.voice;
+            if (!voice.channel) return;
+            if (voice.camera) {
+                stopCamera();
+                return;
+            }
+            if (!navigator.mediaDevices?.getUserMedia) {
+                showToast('Cameras aren’t supported in this browser.');
+                return;
+            }
+            try {
+                const camera = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } },
+                    audio: false
+                });
+                if (!voice.channel) {
+                    camera.getTracks().forEach(track => track.stop());
+                    return;
+                }
+                camera.getVideoTracks()[0]?.addEventListener('ended', () => stopCamera());
+                voice.camera = camera;
+                for (const peer of voice.peers.values()) applyCameraToPeer(peer);
+                sendVoiceState();
+                renderVoiceGrid();
+            } catch (error) {
+                showToast(error.name === 'NotAllowedError' ? 'Allow camera access to turn your camera on.' : `Could not start your camera: ${error.message}`);
+            }
+        }
+
+        function stopCamera(notify = true) {
+            const voice = appState.voice;
+            if (!voice.camera) return;
+            voice.camera.getTracks().forEach(track => track.stop());
+            voice.camera = null;
+            for (const peer of voice.peers.values()) applyCameraToPeer(peer);
+            if (notify) {
+                sendVoiceState();
+                renderVoiceGrid();
             }
         }
 
@@ -6140,6 +6594,30 @@
 
             updateList(document.getElementById('member-list'), onlineUsers, false, true);
             updateList(document.getElementById('offline-list'), offlineUsers, true);
+            updateMemberVoiceTags();
+            if (friendsState.friends.length) renderFriendList();
+        }
+
+        // A small "In VC" tag next to anyone sitting in a voice channel.
+        function updateMemberVoiceTags() {
+            const inVoice = new Map();
+            for (const room of voiceUi.rooms) {
+                for (const member of room.members) inVoice.set(member.username.toLowerCase(), room.name);
+            }
+            for (const row of document.querySelectorAll('#member-list .member, #offline-list .member')) {
+                const roomName = inVoice.get(row.dataset.memberKey);
+                let tag = row.querySelector('.member-vc-tag');
+                if (!roomName) {
+                    tag?.remove();
+                    continue;
+                }
+                if (!tag) {
+                    tag = el('span', 'member-vc-tag', 'In VC');
+                    tag.dataset.icon = 'volume-2';
+                    row.querySelector('.member-top')?.append(tag);
+                }
+                tag.title = `In ${roomName}`;
+            }
         }
 
         function refreshMessageRoles() {
@@ -6532,6 +7010,230 @@
             if (link) loadDirectMessage(link.dataset.dm);
         });
 
+        // ---- Friends ----------------------------------------------------------------------
+
+        function friendRelation(username) {
+            const id = String(username).toLowerCase();
+            const has = list => list.some(item => item.username.toLowerCase() === id);
+            if (has(friendsState.friends)) return 'friend';
+            if (has(friendsState.incoming)) return 'incoming';
+            if (has(friendsState.outgoing)) return 'outgoing';
+            return 'none';
+        }
+
+        async function friendAction(action, username) {
+            const result = await request(`/api/fun/friends/${action}`, { method: 'POST', body: JSON.stringify({ username }) });
+            applyFriends(result);
+            return result;
+        }
+
+        function friendButton(username) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            const labels = { friend: 'Remove friend', incoming: 'Accept friend request', outgoing: 'Cancel request', none: 'Add friend' };
+            const actions = { friend: 'remove', incoming: 'accept', outgoing: 'cancel', none: 'request' };
+            const paint = () => {
+                const relation = friendRelation(username);
+                button.textContent = labels[relation];
+                button.dataset.relation = relation;
+            };
+            paint();
+            button.addEventListener('click', async () => {
+                const relation = friendRelation(username);
+                if (relation === 'friend' && !confirm(`Remove ${username} from your friends?`)) return;
+                button.disabled = true;
+                try {
+                    await friendAction(actions[relation], username);
+                    showToast({ none: `Friend request sent to ${username}.`, incoming: `You and ${username} are now friends.`, outgoing: 'Request cancelled.', friend: `${username} was removed from your friends.` }[relation]);
+                    paint();
+                } catch (error) {
+                    showToast(error.message);
+                } finally {
+                    button.disabled = false;
+                }
+            });
+            return button;
+        }
+
+        function applyFriends(result) {
+            friendsState.friends = result.friends || [];
+            friendsState.incoming = result.incoming || [];
+            friendsState.outgoing = result.outgoing || [];
+            renderFriendList();
+            if (document.getElementById('friends-dialog').open) renderFriendsDialog();
+        }
+
+        async function refreshFriends() {
+            if (!appState.user) return;
+            try {
+                applyFriends(await request('/api/fun/friends'));
+            } catch {}
+        }
+
+        function renderFriendList() {
+            const list = document.getElementById('friend-list');
+            const count = document.getElementById('friend-request-count');
+            count.hidden = !friendsState.incoming.length;
+            count.textContent = String(friendsState.incoming.length);
+            // Online / status comes from the member list when it's loaded, so it stays current.
+            const onlineNow = new Map((appState.members?.online || []).map(user => [String(user.username || user.name || '').toLowerCase(), user]));
+            if (onlineNow.size) {
+                for (const friend of friendsState.friends) {
+                    const live = onlineNow.get(friend.username.toLowerCase());
+                    friend.online = Boolean(live);
+                    if (live) friend.status = ['away', 'busy'].includes(live.status) ? live.status : 'online';
+                }
+                friendsState.friends.sort((a, b) => Number(b.online) - Number(a.online) || a.username.localeCompare(b.username));
+            }
+            if (!friendsState.friends.length) {
+                list.replaceChildren(el('div', 'friend-list-empty', friendsState.incoming.length ? 'You have friend requests waiting.' : 'No friends yet. Add someone from their profile.'));
+                return;
+            }
+            list.replaceChildren(...friendsState.friends.map(friend => {
+                const link = el('button', `dm-link friend-link${friend.online ? '' : ' offline'}`);
+                link.type = 'button';
+                link.dataset.dm = friend.username;
+                link.setAttribute('aria-label', `Message ${friend.username}${friend.online ? ' (online)' : ' (offline)'}`);
+                const avatar = el('span', 'avatar');
+                setAvatar(avatar, friend.username, friend.avatar);
+                avatar.append(el('span', `friend-dot${friend.online ? ` ${friend.status === 'online' ? 'online' : friend.status}` : ''}`));
+                link.append(avatar, el('span', 'dm-link-name', friend.nickname || friend.username));
+                return link;
+            }));
+        }
+
+        function renderFriendsDialog() {
+            const body = document.getElementById('friends-body');
+            const form = el('form', 'plus-copy-field');
+            const input = document.createElement('input');
+            input.placeholder = 'Username';
+            input.setAttribute('aria-label', 'Username to add');
+            input.maxLength = 64;
+            input.setAttribute('list', 'troll-member-list');
+            const add = el('button', '', 'Send request');
+            add.type = 'submit';
+            form.append(input, add);
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                const name = input.value.trim().replace(/^@/, '');
+                if (!name) return;
+                add.disabled = true;
+                try {
+                    const wasIncoming = friendRelation(name) === 'incoming';
+                    await friendAction('request', name);
+                    showToast(wasIncoming ? `You and ${name} are now friends.` : `Friend request sent to ${name}.`);
+                } catch (error) {
+                    showToast(error.message);
+                    add.disabled = false;
+                }
+            });
+            const section = (title, people, buttons, empty) => {
+                const nodes = [el('h3', 'plus-section-title', `${title} — ${people.length}`)];
+                if (!people.length) {
+                    nodes.push(el('p', 'plus-empty', empty));
+                    return nodes;
+                }
+                const list = el('ul', 'plus-list');
+                for (const person of people) {
+                    const row = el('li', 'plus-row');
+                    const avatar = el('span', 'avatar');
+                    setAvatar(avatar, person.username, person.avatar);
+                    const main = el('div', 'plus-row-main');
+                    main.append(el('span', 'plus-row-title', person.nickname || person.username),
+                        el('span', 'plus-row-sub', person.online ? `@${person.username} · ${person.status === 'online' ? 'Online' : person.status}` : `@${person.username} · Offline`));
+                    row.append(avatar, main, ...buttons(person));
+                    list.append(row);
+                }
+                nodes.push(list);
+                return nodes;
+            };
+            const action = (label, name, username, className = '') => plusButton(label, async () => {
+                if (name === 'remove' && !confirm(`Remove ${username} from your friends?`)) return;
+                await friendAction(name, username);
+            }, className);
+            body.replaceChildren(form,
+                ...section('Requests for you', friendsState.incoming, person => [action('Accept', 'accept', person.username), action('Decline', 'decline', person.username, 'danger')], 'No requests right now.'),
+                ...section('Friends', friendsState.friends, person => [plusButton('Message', () => {
+                    document.getElementById('friends-dialog').close();
+                    loadDirectMessage(person.username);
+                }), action('Remove', 'remove', person.username, 'danger')], 'Add someone above or from their profile.'),
+                ...section('Sent requests', friendsState.outgoing, person => [action('Cancel', 'cancel', person.username)], 'Nothing pending.'));
+        }
+
+        document.getElementById('friend-list').addEventListener('click', event => {
+            const link = event.target.closest('[data-dm]');
+            if (link) loadDirectMessage(link.dataset.dm);
+        });
+        document.getElementById('friends-open').addEventListener('click', () => openPlusDialog('friends-dialog', async () => {
+            renderFriendsDialog();
+            await refreshFriends();
+        }));
+
+        // ---- Report tracking ----------------------------------------------------------------
+        async function loadMyReports() {
+            const body = document.getElementById('my-reports-body');
+            try {
+                const { reports } = await request('/api/reports/mine');
+                if (!reports.length) {
+                    body.replaceChildren(el('p', 'plus-empty', 'You haven’t reported anything. Use “Report” on a message if something breaks the rules.'));
+                    return;
+                }
+                const list = el('ul', 'plus-list');
+                const date = value => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+                for (const report of reports) {
+                    const row = el('li', 'plus-row');
+                    const main = el('div', 'plus-row-main');
+                    const what = report.message
+                        ? `${report.message.author}: ${report.message.deleted ? '(message deleted)' : report.message.text || '(no text)'}`
+                        : '(message no longer available)';
+                    const status = { open: 'Waiting for staff', resolved: 'Staff took action', dismissed: 'Staff reviewed it, no action' }[report.status] || report.status;
+                    main.append(el('span', 'plus-row-title', what),
+                        el('span', 'plus-row-sub', `Reason: ${report.reason} · Sent ${date(report.createdAt)}${report.reviewedAt && report.status !== 'open' ? ` · Reviewed ${date(report.reviewedAt)}` : ''}`));
+                    const pill = el('span', `report-status ${report.status}`, report.status);
+                    pill.title = status;
+                    row.append(main, pill);
+                    if (report.message && !report.message.deleted) {
+                        row.append(plusButton('View', () => {
+                            document.getElementById('my-reports-dialog').close();
+                            jumpToMessage(report.channelId, report.messageId);
+                        }));
+                    }
+                    list.append(row);
+                }
+                body.replaceChildren(list);
+            } catch (error) {
+                plusError(body, error);
+            }
+        }
+        document.getElementById('my-reports-open').addEventListener('click', () => openPlusDialog('my-reports-dialog', loadMyReports));
+
+        // ---- Jump from a reply to the message it answers -------------------------------------
+        function jumpToReply(preview) {
+            const id = Number(preview.dataset.replyJump);
+            if (!id) return;
+            const row = preview.closest('.message')?.parentElement?.querySelector(`.message[data-message-id="${id}"]`)
+                || messageList.querySelector(`.message[data-message-id="${id}"]`);
+            if (row) {
+                highlightMessage(row);
+                return;
+            }
+            if (appState.activeDm) {
+                showToast('That message is too far back to jump to.');
+                return;
+            }
+            jumpToMessage(appState.channel, id);
+        }
+        document.addEventListener('click', event => {
+            const preview = event.target.closest('[data-reply-jump]');
+            if (!preview || event.target.closest('[data-profile]')) return;
+            jumpToReply(preview);
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Enter') return;
+            const preview = event.target.closest?.('[data-reply-jump]');
+            if (preview) jumpToReply(preview);
+        });
+
         async function refreshOwnProfile() {
             try {
                 const result = await request('/api/profile/me');
@@ -6779,6 +7481,7 @@
                     }
                 });
                 actions.append(block);
+                actions.append(friendButton(profile.username));
                 const message = document.createElement('button');
                 message.type = 'button';
                 message.className = 'primary';
@@ -8573,6 +9276,20 @@
         for (const id of ['voice-leave', 'voice-bar-leave']) document.getElementById(id).addEventListener('click', () => leaveVoice());
         for (const id of ['voice-mute', 'voice-bar-mute']) document.getElementById(id).addEventListener('click', toggleVoiceMute);
         for (const id of ['voice-deafen', 'voice-bar-deafen']) document.getElementById(id).addEventListener('click', toggleVoiceDeafen);
+        for (const id of ['voice-camera', 'voice-bar-camera']) {
+            const button = document.getElementById(id);
+            button.addEventListener('click', toggleCamera);
+            if (!navigator.mediaDevices?.getUserMedia) button.hidden = true;
+        }
+        setupVoiceFloat();
+        document.addEventListener('pointerdown', event => {
+            if (!voiceUi.menuFor) return;
+            if (event.target.closest('#voice-user-menu') || event.target.closest('#voice-grid [data-tile^="user:"]')) return;
+            closeVoiceUserMenu();
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && voiceUi.menuFor) closeVoiceUserMenu();
+        });
         for (const id of ['voice-share', 'voice-bar-share']) {
             const button = document.getElementById(id);
             button.addEventListener('click', toggleScreenShare);
@@ -8591,11 +9308,34 @@
                 setVoiceStage(true, link.dataset.voiceRoom);
             });
         }
+        function fullscreenVoiceTile(tile) {
+            if (document.fullscreenElement) {
+                document.exitFullscreen().catch(() => {});
+                return;
+            }
+            (tile.requestFullscreen || tile.webkitRequestFullscreen)?.call(tile)?.catch?.(() => showToast('Full screen isn’t available here.'));
+        }
         document.getElementById('voice-grid').addEventListener('click', event => {
             const tile = event.target.closest('[data-tile]');
             if (!tile) return;
-            voiceUi.focus = voiceUi.focus === tile.dataset.tile ? null : tile.dataset.tile;
+            if (event.target.closest('.voice-tile-fullscreen')) {
+                fullscreenVoiceTile(tile);
+                return;
+            }
+            if (document.fullscreenElement) return;
+            const key = tile.dataset.tile;
+            // Clicking someone else opens their volume / camera options.
+            if (key.startsWith('user:') && key !== `user:${myId()}`) {
+                if (voiceUi.menuFor === key.slice(5)) closeVoiceUserMenu();
+                else openVoiceUserMenu(key.slice(5), tile);
+                return;
+            }
+            voiceUi.focus = voiceUi.focus === key ? null : key;
             renderVoiceGrid();
+        });
+        document.getElementById('voice-grid').addEventListener('dblclick', event => {
+            const tile = event.target.closest('[data-tile]');
+            if (tile?.querySelector('video:not([hidden])')) fullscreenVoiceTile(tile);
         });
         window.addEventListener('beforeunload', () => {
             if (!appState.voice.channel) return;
@@ -16089,6 +16829,28 @@
                 renderVoiceSidebar();
                 if (voiceUi.open) renderVoiceStage();
             });
+            on('friends', data => {
+                if (data.type === 'request') showToast(`${data.from} sent you a friend request.`);
+                else if (data.type === 'accepted') showToast(`${data.from} is now your friend.`);
+                void refreshFriends();
+            });
+            on('reportUpdate', data => {
+                const words = { resolved: 'Staff took action on your report', dismissed: 'Staff reviewed your report', open: 'Your report was reopened' }[data.status];
+                if (words) showToast(`${words} (#${data.id}).`);
+                if (document.getElementById('my-reports-dialog').open) loadMyReports();
+            });
+            on('voiceServerMute', data => {
+                const voice = appState.voice;
+                if (!voice.channel || data.room !== voice.channel) return;
+                voice.serverMuted = Boolean(data.muted);
+                if (voice.serverMuted) {
+                    voice.muted = true;
+                    showToast(`${data.by || 'A developer'} muted you in this call.`);
+                } else {
+                    showToast('You can talk again. Unmute when you’re ready.');
+                }
+                applyVoiceAudioState();
+            });
             on('voiceRoom', data => {
                 if (data.room === appState.voice.channel) syncVoiceMembers(data.members.filter(member => member.username.toLowerCase() !== myId()));
             });
@@ -16154,6 +16916,7 @@
             loadPlus();
             loadFun();
             startLive();
+            refreshFriends();
             if (pushSupported() && Notification.permission === 'granted') {
                 // Keep this device's subscription on the account after sign-in.
                 currentPushSubscription().then(subscription => {

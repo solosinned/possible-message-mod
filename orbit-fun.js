@@ -123,6 +123,9 @@ function ensureFunAccount(account) {
     if (!plainObject(account.tips)) account.tips = { day: null, sent: 0 };
     if (!plainObject(account.mysteryBoxes)) account.mysteryBoxes = { day: null, opened: 0, total: 0 };
     if (!plainObject(account.listening)) account.listening = { seconds: 0, week: null, weekSeconds: 0 };
+    for (const key of ['friends', 'friendRequestsIn', 'friendRequestsOut']) {
+        if (!Array.isArray(account[key])) account[key] = [];
+    }
     return account;
 }
 
@@ -398,6 +401,7 @@ async function handle(ctx) {
         [/^\/api\/fun\/sounds(?:\/([a-f0-9]{24}|builtin-[a-z]+)(?:\/(play))?)?$/, soundboardRoute],
         [/^\/api\/fun\/troll\/access(?:\/([^/]{1,64}))?$/, trollAccessRoute],
         [/^\/api\/fun\/invisible\/access(?:\/([^/]{1,64}))?$/, invisibleAccessRoute],
+        [/^\/api\/fun\/friends(?:\/(request|accept|decline|cancel|remove))?$/, friendsRoute],
         [/^\/api\/fun\/troll\/gift$/, trollGiftRoute],
         [/^\/api\/fun\/troll\/prank$/, trollPrankRoute],
         [/^\/api\/fun\/update-log(?:\/(seen))?$/, updateLogRoute],
@@ -423,6 +427,96 @@ async function handle(ctx) {
         }
     }
     ctx.deps.sendJson(ctx.response, 404, { error: 'Not found.' });
+    return true;
+}
+
+// ---- Friends ----------------------------------------------------------------------
+
+const MAX_FRIENDS = 200;
+const MAX_FRIEND_REQUESTS = 100;
+
+function friendEntry(state, id, online) {
+    const other = state.accounts.get(id);
+    if (!other) return null;
+    const status = other.status === 'invisible' ? 'online' : (other.status || 'online');
+    return {
+        username: other.username,
+        nickname: other.nickname || '',
+        avatar: deps(state).mediaUrl ? deps(state).mediaUrl(other, 'avatar') : null,
+        online: online.has(id) && other.status !== 'invisible',
+        status
+    };
+}
+
+function friendsView(state, account) {
+    ensureFunAccount(account);
+    const online = deps(state).onlineUserIds(state);
+    const list = ids => ids.map(id => friendEntry(state, id, online)).filter(Boolean);
+    return {
+        friends: list(account.friends).sort((a, b) => Number(b.online) - Number(a.online) || a.username.localeCompare(b.username)),
+        incoming: list(account.friendRequestsIn),
+        outgoing: list(account.friendRequestsOut)
+    };
+}
+
+async function friendsRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    ensureFunAccount(account);
+    const me = userId(account);
+    if (request.method === 'GET' && !match[1]) {
+        d.sendJson(ctx.response, 200, friendsView(state, account));
+        return true;
+    }
+    if (request.method !== 'POST' || !match[1]) return false;
+    const body = await d.readJson(request);
+    const target = findMember(state, body.username);
+    if (!target || target.banned) throw httpError(404, 'That member could not be found.');
+    ensureFunAccount(target);
+    const them = userId(target);
+    if (them === me) throw httpError(400, 'You can’t friend yourself.');
+    const without = (list, id) => list.filter(item => item !== id);
+    const action = match[1];
+    let mine = {};
+    let theirs = {};
+    let notify = null;
+    if (action === 'request') {
+        if (account.friends.includes(them)) throw httpError(409, 'You’re already friends.');
+        if (account.blockedUsers?.includes(them) || target.blockedUsers?.includes(me)) throw httpError(403, 'You can’t send that person a friend request.');
+        if (account.friendRequestsIn.includes(them)) {
+            // They already asked you, so this just accepts.
+            mine = { friends: [...account.friends, them], friendRequestsIn: without(account.friendRequestsIn, them) };
+            theirs = { friends: [...target.friends, me], friendRequestsOut: without(target.friendRequestsOut, me) };
+            notify = { type: 'accepted' };
+        } else {
+            if (account.friendRequestsOut.includes(them)) throw httpError(409, 'You already sent a request.');
+            if (account.friends.length >= MAX_FRIENDS) throw httpError(400, `You can have up to ${MAX_FRIENDS} friends.`);
+            if (account.friendRequestsOut.length >= MAX_FRIEND_REQUESTS || target.friendRequestsIn.length >= MAX_FRIEND_REQUESTS) {
+                throw httpError(429, 'Too many pending friend requests.');
+            }
+            mine = { friendRequestsOut: [...account.friendRequestsOut, them] };
+            theirs = { friendRequestsIn: [...target.friendRequestsIn, me] };
+            notify = { type: 'request' };
+        }
+    } else if (action === 'accept') {
+        if (!account.friendRequestsIn.includes(them)) throw httpError(404, 'There’s no request from that person.');
+        mine = { friends: [...new Set([...account.friends, them])], friendRequestsIn: without(account.friendRequestsIn, them) };
+        theirs = { friends: [...new Set([...target.friends, me])], friendRequestsOut: without(target.friendRequestsOut, me) };
+        notify = { type: 'accepted' };
+    } else if (action === 'decline') {
+        mine = { friendRequestsIn: without(account.friendRequestsIn, them) };
+        theirs = { friendRequestsOut: without(target.friendRequestsOut, me) };
+    } else if (action === 'cancel') {
+        mine = { friendRequestsOut: without(account.friendRequestsOut, them) };
+        theirs = { friendRequestsIn: without(target.friendRequestsIn, me) };
+    } else {
+        mine = { friends: without(account.friends, them) };
+        theirs = { friends: without(target.friends, me) };
+    }
+    Object.assign(account, mine);
+    Object.assign(target, theirs);
+    await d.saveAccountsNow([me, them]);
+    d.liveSend(state, [them], 'friends', { from: account.username, ...(notify || { type: 'changed' }) });
+    d.sendJson(ctx.response, 200, friendsView(state, account));
     return true;
 }
 

@@ -184,6 +184,8 @@ function voiceMembers(state, room, exceptUserId = null) {
                 muted: Boolean(participant.muted),
                 deafened: Boolean(participant.deafened),
                 sharing: Boolean(participant.sharing),
+                camera: Boolean(participant.camera),
+                serverMuted: Boolean(state.voiceServerMutes?.has(userId)),
                 joinedAt: participant.joinedAt
             };
         });
@@ -588,6 +590,7 @@ function createChatState() {
         privateChannels: new Map(),
         reports: [],
         voiceRooms: new Map(),
+        voiceServerMutes: new Set(),
         voiceSignals: [],
         nextVoiceSignalId: 1,
         messageStorePath: null,
@@ -2425,6 +2428,7 @@ async function createChatServer({
         validAudiusId,
         audiusStreamUrl,
         birthdayMatches,
+        mediaUrl,
         onlineUserIds: current => new Set([...current.sessions.values()]
             .filter(item => Date.now() - item.lastSeenAt < 45000)
             .map(item => item.userId))
@@ -4891,14 +4895,16 @@ async function createChatServer({
                     username: signedInAccount.username,
                     lastSeenAt: now,
                     joinedAt: previous?.joinedAt || now,
-                    muted: Boolean(body.muted),
+                    muted: Boolean(body.muted) || Boolean(state.voiceServerMutes?.has(session.userId)),
                     deafened: Boolean(body.deafened),
-                    sharing: false
+                    sharing: false,
+                    camera: false
                 });
                 const others = voiceMembers(state, room, session.userId);
                 sendJson(response, 200, {
                     participants: others.map(member => member.username),
                     members: others,
+                    serverMuted: Boolean(state.voiceServerMutes?.has(session.userId)),
                     cursor: state.nextVoiceSignalId - 1
                 });
                 if (!previous) announceVoiceRoom(state, roomId);
@@ -4999,11 +5005,50 @@ async function createChatServer({
                     sendJson(response, 404, { error: 'You are not in this voice room.' });
                     return;
                 }
-                for (const key of ['muted', 'deafened', 'sharing']) {
+                for (const key of ['muted', 'deafened', 'sharing', 'camera']) {
                     if (typeof body[key] === 'boolean') participant[key] = body[key];
                 }
+                // Someone a developer muted stays muted until they're unmuted.
+                if (state.voiceServerMutes?.has(session.userId)) participant.muted = true;
                 participant.lastSeenAt = Date.now();
                 sendJson(response, 200, { ok: true });
+                announceVoiceRoom(state, body.channel);
+            } catch (error) {
+                sendJson(response, error.statusCode || 400, { error: error.message });
+            }
+            return;
+        }
+
+        // Developers can mute anyone in a voice room for everyone.
+        if (pathname === '/api/voice/moderate' && request.method === 'POST') {
+            try {
+                if (signedInAccount.role !== 'developer') {
+                    sendJson(response, 403, { error: 'Only developers can mute people in voice.' });
+                    return;
+                }
+                const body = await readJson(request);
+                const room = state.voiceRooms.get(typeof body.channel === 'string' ? body.channel : '');
+                const targetId = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
+                const participant = room?.get(targetId);
+                if (!participant || typeof body.muted !== 'boolean') {
+                    sendJson(response, 404, { error: 'That person is not in this voice room.' });
+                    return;
+                }
+                if (!state.voiceServerMutes) state.voiceServerMutes = new Set();
+                if (body.muted) {
+                    state.voiceServerMutes.add(targetId);
+                    participant.muted = true;
+                } else {
+                    state.voiceServerMutes.delete(targetId);
+                }
+                plus.recordAudit(state, {
+                    actor: signedInAccount.username,
+                    action: body.muted ? 'voice.mute' : 'voice.unmute',
+                    target: participant.username,
+                    details: body.channel
+                });
+                plus.liveSend(state, [targetId], 'voiceServerMute', { room: body.channel, muted: body.muted, by: signedInAccount.username });
+                sendJson(response, 200, { ok: true, muted: body.muted });
                 announceVoiceRoom(state, body.channel);
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
@@ -5268,6 +5313,26 @@ async function createChatServer({
             return;
         }
 
+        // Your own reports and what staff decided about them.
+        if (pathname === '/api/reports/mine' && request.method === 'GET') {
+            sendJson(response, 200, {
+                reports: state.reports.filter(report => report.reporter === session.userId).map(report => {
+                    const message = getChannelMessage(state, report.channelId, report.messageId);
+                    return {
+                        id: report.id,
+                        channelId: report.channelId,
+                        messageId: report.messageId,
+                        reason: report.reason,
+                        status: report.status,
+                        createdAt: report.createdAt,
+                        reviewedAt: report.reviewedAt || null,
+                        message: message ? { author: message.author, text: message.deleted ? '' : String(message.content || '').slice(0, 200), deleted: Boolean(message.deleted) } : null
+                    };
+                }).reverse()
+            });
+            return;
+        }
+
         if (pathname === '/api/reports' && request.method === 'GET') {
             if (!STAFF_ROLES.has(signedInAccount.role)) {
                 sendJson(response, 403, { error: 'Staff access is required to review reports.' });
@@ -5311,6 +5376,9 @@ async function createChatServer({
                     target: getChannelMessage(state, report.channelId, report.messageId)?.author || null,
                     details: `Report #${report.id}`
                 });
+                if (previous.status !== report.status) {
+                    plus.liveSend(state, [report.reporter], 'reportUpdate', { id: report.id, status: report.status, reviewedAt: report.reviewedAt });
+                }
                 sendJson(response, 200, { report });
             } catch (error) {
                 console.error(`Could not update message report: ${error.message}`);
