@@ -855,3 +855,24 @@ test('myinstants search: troll menu people search, play and load clips through O
     assert.equal(calls.filter(url => url.endsWith('movie_1.mp3')).length, 1, 'clips are cached');
     assert.equal((await alice.get('/api/fun/instants/audio/missing.mp3')).status, 404);
 });
+
+test('direct messages load in pages: newest first page, then older with before', async t => {
+    const { baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    for (const text of ['one', 'two', 'three', 'four', 'five']) {
+        await sleep(350);
+        assert.equal((await alice.post('/api/dms', { recipient: 'Bobby', content: text })).status, 201);
+    }
+    const first = (await bob.get('/api/dms/Alice?limit=2')).json;
+    assert.deepEqual(first.messages.map(message => message.content), ['four', 'five']);
+    assert.equal(first.hasMore, true);
+    const older = (await bob.get(`/api/dms/Alice?limit=2&before=${first.messages[0].id}`)).json;
+    assert.deepEqual(older.messages.map(message => message.content), ['two', 'three']);
+    assert.equal(older.hasMore, true);
+    const oldest = (await bob.get(`/api/dms/Alice?limit=2&before=${older.messages[0].id}`)).json;
+    assert.deepEqual(oldest.messages.map(message => message.content), ['one']);
+    assert.equal(oldest.hasMore, false);
+    assert.equal((await bob.get('/api/dms/Alice?limit=500')).status, 400);
+    assert.equal((await bob.get('/api/dms/Alice?before=2&after=1')).status, 400);
+});

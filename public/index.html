@@ -3887,9 +3887,38 @@
             if (!code) input.select();
         }
 
+        // How many messages a page loads, and how many stay on screen at once.
+        const MESSAGE_PAGE_SIZE = 40;
+        const MAX_RENDERED_MESSAGES = 120;
+
+        function setHasMoreMessages(value) {
+            appState.hasMoreMessages = Boolean(value);
+            document.getElementById('load-older').hidden = !appState.hasMoreMessages;
+            // "This is the beginning of the channel" only once you can actually see the start.
+            document.querySelector('.welcome').hidden = appState.hasMoreMessages;
+        }
+
+        // Long sessions in a busy channel would otherwise keep every message on the page.
+        // While you're at the bottom, the oldest ones are dropped (Load older brings them back).
+        let trimScheduled = false;
+        function scheduleMessageTrim() {
+            if (trimScheduled) return;
+            trimScheduled = true;
+            requestAnimationFrame(() => {
+                trimScheduled = false;
+                const rows = messageList.querySelectorAll(':scope > .message[data-message-id]');
+                if (rows.length <= MAX_RENDERED_MESSAGES || !isNearBottom() || appState.loadingOlder) return;
+                const remove = rows.length - (MAX_RENDERED_MESSAGES - MESSAGE_PAGE_SIZE);
+                for (let index = 0; index < remove; index += 1) rows[index].remove();
+                setHasMoreMessages(true);
+                messageScroll.scrollTop = messageScroll.scrollHeight;
+                scheduleRegroup();
+            });
+        }
+
         async function loadOlderMessages() {
-            if (!appState.user || appState.activeDm || appState.loadingOlder || !appState.hasMoreMessages) return;
-            const oldest = messageList.firstElementChild;
+            if (!appState.user || appState.loadingOlder || !appState.hasMoreMessages) return;
+            const oldest = messageList.querySelector(':scope > .message[data-message-id]');
             const beforeId = Number(oldest?.dataset.messageId);
             if (!beforeId) return;
             appState.loadingOlder = true;
@@ -3897,12 +3926,14 @@
             button.disabled = true;
             const oldHeight = messageScroll.scrollHeight;
             try {
-                const result = await request(
-                    `/api/messages?channel=${encodeURIComponent(appState.channel)}&before=${beforeId}&limit=50`
-                );
-                if (appState.channel !== result.messages[0]?.channelId && result.messages.length) return;
-                result.messages.forEach(message => appendMessage(message));
-                appState.hasMoreMessages = result.hasMore;
+                const dm = appState.activeDm;
+                const channel = appState.channel;
+                const result = await request(dm
+                    ? `/api/dms/${encodeURIComponent(dm)}?before=${beforeId}&limit=${MESSAGE_PAGE_SIZE}`
+                    : `/api/messages?channel=${encodeURIComponent(channel)}&before=${beforeId}&limit=${MESSAGE_PAGE_SIZE}`);
+                if (dm ? appState.activeDm !== dm : appState.activeDm || appState.channel !== channel) return;
+                result.messages.forEach(message => appendMessage(message, { animate: false }));
+                setHasMoreMessages(result.hasMore);
                 messageScroll.scrollTop += messageScroll.scrollHeight - oldHeight;
             } catch (error) {
                 showToast(error.message);
@@ -3910,6 +3941,7 @@
                 appState.loadingOlder = false;
                 button.disabled = false;
                 button.hidden = !appState.hasMoreMessages;
+                if (appState.activeDm && document.querySelector('.welcome')) document.querySelector('.welcome').hidden = true;
             }
         }
 
@@ -4215,7 +4247,8 @@
         function appendMessage(message, {
             notify = false,
             targetList = messageList,
-            trackCursor = targetList === messageList
+            trackCursor = targetList === messageList,
+            animate = true
         } = {}) {
             const isNewest = message.id > appState.lastMessageId;
             if (trackCursor) {
@@ -4231,7 +4264,8 @@
             const atBottom = targetList === messageList
                 && messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100;
             const row = document.createElement('article');
-            row.className = `message message-enter${message.kind === 'system' ? ' system' : ''}${message.replyTo ? ' has-reply' : ''}`;
+            // Only messages that arrive live slide in; whole pages just appear.
+            row.className = `message${animate ? ' message-enter' : ''}${message.kind === 'system' ? ' system' : ''}${message.replyTo ? ' has-reply' : ''}`;
             row.dataset.messageId = message.id;
             row._message = message;
             if (message.channelId) row.dataset.channelId = message.channelId;
@@ -4474,9 +4508,14 @@
             }
             if (existing) existing.replaceWith(row);
             else if (targetList === messageList) {
-                const nextMessage = [...targetList.children]
-                    .find(item => Number(item.dataset.messageId) > message.id);
-                targetList.insertBefore(row, nextMessage || null);
+                // New messages almost always go at the end, so skip the scan for those.
+                const last = targetList.lastElementChild;
+                if (!last || Number(last.dataset.messageId) < message.id) targetList.append(row);
+                else {
+                    const nextMessage = [...targetList.children]
+                        .find(item => Number(item.dataset.messageId) > message.id);
+                    targetList.insertBefore(row, nextMessage || null);
+                }
             } else targetList.append(row);
             if (atBottom) messageScroll.scrollTop = messageScroll.scrollHeight;
             if (targetList === messageList) {
@@ -4485,6 +4524,7 @@
                     unseenWhileScrolled += 1;
                     updateJumpLatest();
                 }
+                if (!existing && isNewest && atBottom) scheduleMessageTrim();
             }
         }
 
@@ -6128,12 +6168,11 @@
                 link.classList.toggle('active', link.dataset.channel === appState.channel);
             });
             try {
-                const result = await request(`/api/messages?channel=${encodeURIComponent(channelId)}`);
+                const result = await request(`/api/messages?channel=${encodeURIComponent(channelId)}&limit=${MESSAGE_PAGE_SIZE}`);
                 if (appState.channel !== channelId) return;
-                result.messages.forEach(appendMessage);
+                result.messages.forEach(message => appendMessage(message, { animate: false }));
                 appState.lastMessageRevision = result.revision || appState.lastMessageRevision;
-                appState.hasMoreMessages = Boolean(result.hasMore);
-                document.getElementById('load-older').hidden = !appState.hasMoreMessages;
+                setHasMoreMessages(result.hasMore);
                 replayEntrance(document.querySelector('.welcome'), 'channel-enter');
                 messageScroll.scrollTop = messageScroll.scrollHeight;
                 await markChannelRead(channelId);
@@ -6792,9 +6831,11 @@
             });
             appState.dmUnread.delete(userId);
             try {
-                const result = await request(`/api/dms/${encodeURIComponent(username)}`);
+                const result = await request(`/api/dms/${encodeURIComponent(username)}?limit=${MESSAGE_PAGE_SIZE}`);
                 if (appState.activeDm?.toLowerCase() !== userId) return;
-                result.messages.forEach(appendMessage);
+                result.messages.forEach(message => appendMessage(message, { animate: false }));
+                appState.hasMoreMessages = Boolean(result.hasMore);
+                document.getElementById('load-older').hidden = !appState.hasMoreMessages;
                 const lastIncomingId = result.messages
                     .filter(message => message.author.toLowerCase() !== appState.user.name.toLowerCase())
                     .reduce((latest, message) => Math.max(latest, message.id), 0);
@@ -10007,6 +10048,7 @@
         function updateJumpLatest() {
             const away = !isNearBottom();
             if (!away) unseenWhileScrolled = 0;
+            if (!away && !appState.channelLoading) scheduleMessageTrim();
             jumpLatest.hidden = !away;
             jumpLatest.querySelector('span').textContent = unseenWhileScrolled
                 ? `${unseenWhileScrolled} new message${unseenWhileScrolled === 1 ? '' : 's'}`
