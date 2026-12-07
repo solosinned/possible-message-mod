@@ -84,6 +84,18 @@ Developer tools has a **Possible alts** filter, and each member's row shows acco
 
 Raw IP addresses aren't stored, only keyed hashes. Someone who clears cookies and uses a VPN won't be linked. Only developers can see this.
 
+## Mirror links
+
+Members can open **Mirror links** in the sidebar to get another address for Orbit, such as `k3x9q2ab.esakura.lol`, for networks that block the main domain. Each member can make 3 links in any rolling 7 days; a slot frees up 7 days after it was used. Links keep working after that, unless the member is banned. Logins don't carry across domains, so people sign in again on a mirror.
+
+Only generated subdomains are served. Any other subdomain of the mirror domain gets a "link doesn't exist" page, so the weekly limit can't be skipped by typing a random address.
+
+To turn mirrors on in production:
+
+1. In your DNS provider, add a wildcard record for `*.esakura.lol` pointing at the Railway service (the same target as the main domain's record).
+2. In Railway, open the service's **Settings → Networking** and add `*.esakura.lol` as a custom domain so Railway serves and issues certificates for every subdomain.
+3. Set `MIRROR_DOMAIN` if your domain isn't `esakura.lol`. Set it to an empty value to hide the feature.
+
 ## Events and fun
 
 The Events button (and the banner over the chat) shows what's going on:
@@ -127,6 +139,7 @@ Setup:
 | `SUPABASE_IMPORT_JSON` | `false` | Import local JSON data into Supabase on the first startup only |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving the site over HTTPS |
 | `VOICE_ICE_SERVERS` | Cloudflare STUN | Optional JSON array of WebRTC ICE server objects; configure TURN credentials as deployment secrets for networks that need a relay |
+| `MIRROR_DOMAIN` | `esakura.lol` | Domain whose random subdomains are handed out as mirror links; empty turns mirror links off |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | generated | Optional Web Push keys. If unset, Orbit generates a pair once and stores it with the community data, so push keeps working across deploys |
 | `VAPID_SUBJECT` | `https://esakura.lol` | Contact URL or `mailto:` sent to push services |
 

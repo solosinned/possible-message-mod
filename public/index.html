@@ -1865,6 +1865,7 @@
         .plus-empty { padding: 14px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); color: var(--fg-3); font-size: var(--t-md); text-align: center; }
         .plus-section-title { margin: 4px 0 0; color: var(--fg-2); font-size: var(--t-sm); font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
         .plus-copy-field { display: flex; gap: 8px; }
+        .mirror-url { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
         .plus-copy-field input { flex: 1; min-width: 0; min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); outline: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--t-sm) !important; }
         .plus-stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
         .plus-stat { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); }
@@ -2367,6 +2368,7 @@
                         <button id="daily-open" type="button" data-icon="gift">Daily reward <span class="you-badge" id="daily-badge" hidden>Ready</span></button>
                         <button id="shop-open" type="button" data-icon="bag">XP shop</button>
                         <button id="invite-friends-open" type="button" data-icon="user-plus">Invite friends</button>
+                        <button id="mirrors-open" type="button" data-icon="link">Mirror links</button>
                         <button id="roles-open" type="button" data-icon="tag">Interest roles</button>
                         <button id="security-open" type="button" data-icon="key">Security &amp; devices</button>
                         <button class="music-open-mobile" id="music-open-mobile" type="button" data-icon="music">Music</button>
@@ -3361,6 +3363,15 @@
                 <button class="feature-dialog-close" data-close-dialog="invite-friends-dialog" type="button">Close</button>
             </header>
             <div class="plus-body" id="invite-friends-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog" id="mirrors-dialog" aria-labelledby="mirrors-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="mirrors-title">Mirror links</h2><p>Another address for Orbit, for when the main one is blocked. You’ll sign in again on a mirror.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="mirrors-dialog" type="button">Close</button>
+            </header>
+            <div class="plus-body" id="mirrors-body"></div>
         </div>
     </dialog>
     <dialog class="feature-dialog" id="roles-dialog" aria-labelledby="roles-title">
@@ -14102,6 +14113,75 @@
 
         document.getElementById('invite-friends-open').addEventListener('click', () => openPlusDialog('invite-friends-dialog', loadInvites));
 
+        // ---- Mirror links ---------------------------------------------------------------------
+
+        async function loadMirrors() {
+            const body = document.getElementById('mirrors-body');
+            plusLoading(body);
+            try {
+                renderMirrors(body, await request('/api/mirrors'));
+            } catch (error) {
+                plusError(body, error);
+            }
+        }
+
+        async function makeMirror() {
+            const body = document.getElementById('mirrors-body');
+            try {
+                const result = await request('/api/mirrors', { method: 'POST', body: '{}' });
+                renderMirrors(body, result);
+                if (result.links[0]) {
+                    await navigator.clipboard?.writeText(result.links[0].url).catch(() => {});
+                    showToast('Mirror link made and copied.');
+                }
+            } catch (error) {
+                showToast(error.message);
+                await loadMirrors();
+            }
+        }
+
+        function renderMirrors(body, result) {
+            body.replaceChildren();
+            if (!result.enabled) {
+                body.append(el('p', 'plus-empty', 'Mirror links aren’t set up on this server yet.'));
+                return;
+            }
+            const formatDate = value => new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(value));
+            const stats = el('div', 'plus-stat-row');
+            const left = el('div', 'plus-stat');
+            left.append(el('strong', '', `${result.remaining} of ${result.limit}`), el('span', '', `links left this week`));
+            stats.append(left);
+            if (result.nextAvailableAt) {
+                const next = el('div', 'plus-stat');
+                next.append(el('strong', '', formatDate(result.nextAvailableAt)), el('span', '', 'next link available'));
+                stats.append(next);
+            }
+            const actions = el('div', 'plus-actions');
+            const make = plusButton('Make a mirror link', makeMirror, 'primary', 'plus');
+            make.disabled = result.remaining <= 0;
+            actions.append(make);
+            body.append(stats, actions, el('h3', 'plus-section-title', 'Your links'));
+            if (!result.links.length) {
+                body.append(el('p', 'plus-empty', `You haven’t made a mirror link yet. You can make ${result.limit} every ${result.windowDays} days.`));
+                return;
+            }
+            const list = el('ul', 'plus-list');
+            for (const link of result.links) {
+                const row = el('li', 'plus-row');
+                const main = el('div', 'plus-row-main');
+                main.append(el('span', 'plus-row-title mirror-url', link.url.replace(/^https:\/\/|\/$/g, '')),
+                    el('span', 'plus-row-sub', `Made ${formatDate(link.createdAt)}`));
+                row.append(main, plusButton('Copy', async () => {
+                    await navigator.clipboard.writeText(link.url);
+                    showToast('Mirror link copied.');
+                }, '', 'copy'));
+                list.append(row);
+            }
+            body.append(list);
+        }
+
+        document.getElementById('mirrors-open').addEventListener('click', () => openPlusDialog('mirrors-dialog', loadMirrors));
+
         // ---- Interest roles -------------------------------------------------------------------
 
         async function loadRoles() {
@@ -16175,7 +16255,7 @@
             document.getElementById('daily-badge').hidden = true;
             funState.data = null;
             document.getElementById('event-banner').hidden = true;
-            for (const id of ['events-dialog', 'update-log-dialog', 'daily-dialog', 'shop-dialog', 'invite-friends-dialog', 'roles-dialog', 'group-dialog', 'security-dialog', 'gallery-dialog', 'watch-dialog']) {
+            for (const id of ['events-dialog', 'update-log-dialog', 'daily-dialog', 'shop-dialog', 'invite-friends-dialog', 'mirrors-dialog', 'roles-dialog', 'group-dialog', 'security-dialog', 'gallery-dialog', 'watch-dialog']) {
                 const dialog = document.getElementById(id);
                 if (dialog.open) dialog.close();
             }

@@ -10,6 +10,7 @@ const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
 const fun = require('./orbit-fun.js');
 const alts = require('./orbit-alts.js');
+const mirrors = require('./orbit-mirrors.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -2453,6 +2454,11 @@ async function createChatServer({
         }
         response.setHeader('X-Frame-Options', 'DENY');
         response.setHeader('Referrer-Policy', 'same-origin');
+        if (!mirrors.isServedHost(state, request)) {
+            response.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+            response.end(request.method === 'HEAD' ? undefined : mirrors.notFoundPage());
+            return;
+        }
         response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
 
         if (request.method === 'GET' && pathname === '/') {
@@ -5129,6 +5135,22 @@ async function createChatServer({
                 sendJson(response, error.statusCode || 500, {
                     error: error.statusCode ? error.message : 'The channel read position could not be saved.'
                 });
+            }
+            return;
+        }
+
+        if (pathname === '/api/mirrors' && (request.method === 'GET' || request.method === 'POST')) {
+            if (request.method === 'GET') {
+                sendJson(response, 200, mirrors.summary(signedInAccount));
+                return;
+            }
+            try {
+                const result = await mirrors.generate(state, signedInAccount,
+                    (account, changes) => updateAccountFields(state, account, changes, userStorePath));
+                sendJson(response, 200, result);
+            } catch (error) {
+                if (!error.status) throw error;
+                sendJson(response, error.status, { error: error.message, nextAvailableAt: error.nextAvailableAt ?? null });
             }
             return;
         }
