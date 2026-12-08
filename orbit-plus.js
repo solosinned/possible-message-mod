@@ -47,6 +47,8 @@ const FORUM_CHANNEL_ID = 'forum';
 const MANAGER_ROLES = new Set(['developer', 'owner', 'coowner']);
 const EMOJI_MANAGER_ROLES = new Set(['developer', 'owner', 'coowner', 'manager', 'admin']);
 const STAFF_ROLES = new Set(['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod']);
+// Judges can read and post in #staff-general but aren't staff.
+const STAFF_CHAT_ROLES = new Set([...STAFF_ROLES, 'judge']);
 
 const DEFAULT_ROLES = [
     { id: 'gamers', name: 'Gamers', color: '#7c9cf5', mentionable: true },
@@ -273,7 +275,9 @@ function normalizeExtras(extras, raw = null) {
         vapid: plainObject(plus.vapid) && typeof plus.vapid.publicKey === 'string' && typeof plus.vapid.privateKey === 'string'
             ? plus.vapid : null,
         // Events, giveaways, quests and update logs (orbit-fun.js keeps it tidy).
-        fun: plainObject(plus.fun) ? plus.fun : {}
+        fun: plainObject(plus.fun) ? plus.fun : {},
+        // Court cases (orbit-court.js).
+        court: plainObject(plus.court) ? plus.court : {}
     };
     if (!Array.isArray(extras.plus.automod.blockedWords)) extras.plus.automod.blockedWords = [];
     const audit = plainObject(source?.audit) ? source.audit : {};
@@ -974,7 +978,7 @@ function liveSend(state, userIds, event, data) {
 
 function channelAudience(state, channelId) {
     if (channelId === STAFF_CHANNEL_ID || channelId === STAFF_PRIVATE_CHANNEL_ID) {
-        const roles = channelId === STAFF_CHANNEL_ID ? STAFF_ROLES : STAFF_PRIVATE_ROLES;
+        const roles = channelId === STAFF_CHANNEL_ID ? STAFF_CHAT_ROLES : STAFF_PRIVATE_ROLES;
         return [...state.accounts.values()].filter(account => roles.has(account.role)).map(account => account.username.toLowerCase());
     }
     const privateChannel = state.privateChannels.get(channelId);
@@ -1652,7 +1656,7 @@ async function communityRolesRoute(ctx) {
 }
 
 const CUSTOM_ROLE_GIVER_ROLES = new Set(['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod']);
-const RANK_ORDER = ['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod', 'member'];
+const RANK_ORDER = ['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'judge', 'trialmod', 'member'];
 
 function rankIndex(role) {
     const index = RANK_ORDER.indexOf(role);

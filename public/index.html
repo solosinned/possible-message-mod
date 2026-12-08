@@ -270,6 +270,7 @@
         [data-icon="link"] { --icon: var(--i-link); }
         [data-icon="compass"] { --icon: var(--i-compass); }
         [data-icon="shield"] { --icon: var(--i-shield); }
+        [data-icon="scale"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/%3E%3Cpath d='m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/%3E%3Cpath d='M7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2'/%3E%3C/svg%3E"); }
         [data-icon="volume"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 5 6 9H3v6h3l5 4V5z'/%3E%3Cpath d='M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13'/%3E%3C/svg%3E"); }
         [data-icon="paperclip"] { --icon: var(--i-paperclip); }
         [data-icon="file"] { --icon: var(--i-file); }
@@ -936,6 +937,7 @@
         .message-role-badge.rank-headmod, .member-role.rank-headmod, .profile-rank.rank-headmod, .admin-rank-select.rank-headmod { --rank: #c58af5; }
         .message-role-badge.rank-seniormod, .member-role.rank-seniormod, .profile-rank.rank-seniormod, .admin-rank-select.rank-seniormod { --rank: #5a9bf0; }
         .message-role-badge.rank-trialmod, .member-role.rank-trialmod, .profile-rank.rank-trialmod, .admin-rank-select.rank-trialmod { --rank: #8fd08a; }
+        .message-role-badge.rank-judge, .member-role.rank-judge, .profile-rank.rank-judge, .admin-rank-select.rank-judge { --rank: #d9a066; }
         .message-role-badge.rank-member, .member-role.rank-member, .profile-rank.rank-member { --rank: #9a9aa6; }
         .message-role-badge, .member-role { color: var(--rank); background: color-mix(in srgb, var(--rank) 16%, transparent); }
         .message-role-badge.rank-member, .member-role.rank-member { display: none; }
@@ -2367,6 +2369,57 @@
         .role-editor-row label { display: flex; align-items: center; gap: 6px; color: var(--fg-2); font-size: var(--t-sm); white-space: nowrap; }
 
         /* Connection status */
+        /* Court */
+        .court-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 20px; border-bottom: 1px solid color-mix(in srgb, #d9a066 35%, transparent); color: var(--fg); background: color-mix(in srgb, #d9a066 12%, var(--panel)); font-size: var(--t-sm); }
+        .court-banner[hidden] { display: none; }
+        .court-banner > [data-icon] { display: grid; color: #d9a066; }
+        .court-banner-text { flex: 1 1 260px; min-width: 0; }
+        .court-banner-text strong { font-weight: 650; }
+        .court-banner-state { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--sunken); color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+        .court-banner-state.live { color: #fff; background: #c0392b; }
+        .court-banner-state.overturned { color: #0b3d1f; background: #6fd39a; }
+        .court-banner-state.upheld { color: #fff; background: #8a6d4c; }
+        .court-banner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .court-banner-actions input { width: 170px; min-height: 28px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-sm); }
+        .court-banner-actions button { min-height: 28px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-sm); font-weight: 600; }
+        .court-banner-actions button.uphold { border-color: color-mix(in srgb, #d9a066 60%, transparent); }
+        .court-banner-actions button.overturn { border-color: color-mix(in srgb, #6fd39a 60%, transparent); }
+        .court-alert .reward-alert-note { font-style: normal; color: var(--fg); }
+        .court-alert-buttons { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
+        .court-alert-buttons button { margin: 0 !important; min-width: 120px; }
+        .court-alert-buttons .secondary { color: var(--fg); background: var(--sunken); border: 1px solid var(--line-strong); }
+        .court-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+        .court-list li { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); font-size: var(--t-sm); }
+        .court-list .court-list-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+        .court-list .court-list-top strong { font-weight: 650; }
+        .court-list small { color: var(--muted); }
+        .court-list button { justify-self: start; min-height: 28px; padding: 0 11px; font-size: var(--t-sm); }
+        .court-empty { margin-top: 14px; color: var(--muted); font-size: var(--t-sm); }
+        /* "COURT IS IN SESSION": the gavel comes down. */
+        .court-session { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; align-content: center; gap: 18px; padding: 24px; background: radial-gradient(circle at 50% 45%, rgb(40 24 10 / .82), rgb(0 0 0 / .9)); cursor: pointer; animation: court-fade-in .25s ease both; }
+        .court-session[hidden] { display: none; }
+        .court-session.leaving { animation: court-fade-out .4s ease both; }
+        .court-stage { position: relative; width: 220px; height: 170px; }
+        .court-gavel { position: absolute; left: 30px; top: 0; width: 170px; height: 170px; transform-origin: 82% 82%; animation: court-gavel-swing .9s cubic-bezier(.55, 0, .85, .3) both; }
+        .court-block { position: absolute; left: 34px; bottom: 6px; width: 150px; height: 26px; border-radius: 6px; background: linear-gradient(#8a5a2b, #5c3a19); box-shadow: inset 0 3px 0 rgb(255 255 255 / .15), 0 8px 18px rgb(0 0 0 / .5); animation: court-block-hit .35s ease-out .62s both; }
+        .court-ring { position: absolute; left: 50%; bottom: 14px; width: 40px; height: 14px; margin-left: -20px; border: 3px solid #f2c27b; border-radius: 50%; opacity: 0; animation: court-ring .6s ease-out .62s both; }
+        .court-session h2 { margin: 0; color: #f6d9a6; font-family: Georgia, "Times New Roman", serif; font-size: clamp(30px, 7vw, 64px); font-weight: 800; letter-spacing: .06em; text-align: center; text-shadow: 0 4px 0 #5c3a19, 0 10px 30px rgb(0 0 0 / .6); animation: court-title .5s cubic-bezier(.2, 1.6, .4, 1) .62s both; }
+        .court-session p { margin: 0; color: #e8d6bb; font-size: var(--t-md); text-align: center; animation: court-fade-in .4s ease 1s both; }
+        @keyframes court-fade-in { from { opacity: 0; } }
+        @keyframes court-fade-out { to { opacity: 0; } }
+        @keyframes court-gavel-swing {
+            0% { transform: rotate(-75deg) translateY(-20px); opacity: 0; }
+            25% { transform: rotate(-80deg) translateY(-24px); opacity: 1; }
+            68% { transform: rotate(4deg); }
+            78% { transform: rotate(-9deg); }
+            100% { transform: rotate(0); }
+        }
+        @keyframes court-block-hit { 0% { transform: scale(1, 1); } 30% { transform: scale(1.06, .82) translateY(3px); } 100% { transform: none; } }
+        @keyframes court-ring { 0% { opacity: .9; transform: scale(.6); } 100% { opacity: 0; transform: scale(5.5, 4); } }
+        @keyframes court-title { 0% { opacity: 0; transform: scale(2.2); } 60% { opacity: 1; } 75% { transform: scale(.94) translateX(-4px); } 85% { transform: scale(1.02) translateX(3px); } 100% { transform: none; } }
+        @media (prefers-reduced-motion: reduce) {
+            .court-gavel, .court-block, .court-ring, .court-session h2, .court-session p { animation: none; }
+        }
         .broadcast-bar { position: fixed; z-index: 41; left: 50%; top: 66px; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 6px 8px 6px 12px; border: 1px solid rgb(237 66 69 / .45); border-radius: 999px; color: var(--fg); background: var(--raised); box-shadow: var(--shadow-pop); font-size: var(--t-sm); transform: translateX(-50%); }
         .broadcast-bar[hidden] { display: none; }
         .broadcast-bar strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2418,6 +2471,7 @@
                     <div class="channel-management staff-tools">
                         <button id="staff-actions-open" type="button" data-icon="shield" hidden>Staff actions</button>
                         <button id="staff-guide-open" type="button" data-icon="compass" hidden>Staff guide</button>
+                        <button id="court-open" type="button" data-icon="scale" hidden>Court &amp; staff log</button>
                         <button id="staff-community-open" type="button" data-icon="sliders" hidden>Community</button>
                     </div>
                 </section>
@@ -2547,6 +2601,7 @@
                 <span data-icon="alert" aria-hidden="true"></span>
                 <span id="maintenance-text"></span>
             </div>
+            <div class="court-banner" id="court-banner" role="status" hidden></div>
             <header class="topbar">
                 <button class="mobile-channel-toggle" id="channels-open" type="button" aria-label="Open channels" aria-expanded="false" data-icon="menu"></button>
                 <span class="topbar-hash" aria-hidden="true">#</span>
@@ -2711,6 +2766,7 @@
                     <option value="headmod">Head Mod</option>
                     <option value="seniormod">Senior Mod</option>
                     <option value="moderator">Mod</option>
+                    <option value="judge">Judge</option>
                     <option value="trialmod">Trial Mod</option>
                     <option value="member">Member</option>
                 </select>
@@ -3049,6 +3105,7 @@
                     <option value="headmod">Head Mod</option>
                     <option value="seniormod">Senior Mod</option>
                     <option value="moderator">Moderator</option>
+                    <option value="judge">Judge</option>
                     <option value="trialmod">Trial Mod</option>
                     <option value="member">Member</option>
                 </select>
@@ -3148,6 +3205,49 @@
             <div class="announcement-alert-meta" id="reward-alert-meta"></div>
             <div class="announcement-error" id="reward-alert-error" role="alert"></div>
             <button id="reward-alert-action" type="button"></button>
+        </div>
+    </dialog>
+    <dialog class="announcement-alert reward-alert court-alert" id="court-alert" aria-labelledby="court-alert-title">
+        <div class="announcement-alert-content">
+            <div class="reward-alert-icon" aria-hidden="true">⚖️</div>
+            <div class="announcement-alert-kicker" id="court-alert-kicker">Court</div>
+            <h2 id="court-alert-title"></h2>
+            <div class="announcement-alert-body reward-alert-note" id="court-alert-body"></div>
+            <div class="announcement-alert-meta" id="court-alert-meta"></div>
+            <div class="announcement-error" id="court-alert-error" role="alert"></div>
+            <div class="court-alert-buttons">
+                <button class="secondary" id="court-alert-no" type="button"></button>
+                <button id="court-alert-yes" type="button"></button>
+            </div>
+        </div>
+    </dialog>
+    <div class="court-session" id="court-session" role="alertdialog" aria-labelledby="court-session-title" hidden>
+        <div class="court-stage" aria-hidden="true">
+            <div class="court-block"></div>
+            <div class="court-ring"></div>
+            <svg class="court-gavel" viewBox="0 0 170 170">
+                <rect x="58" y="96" width="92" height="12" rx="6" transform="rotate(-40 104 102)" fill="#a86f38"/>
+                <g transform="rotate(-40 60 70)">
+                    <rect x="28" y="50" width="64" height="40" rx="8" fill="#7a4a1e"/>
+                    <rect x="22" y="47" width="10" height="46" rx="4" fill="#c99257"/>
+                    <rect x="88" y="47" width="10" height="46" rx="4" fill="#c99257"/>
+                </g>
+            </svg>
+        </div>
+        <h2 id="court-session-title">COURT IS IN SESSION</h2>
+        <p id="court-session-text"></p>
+    </div>
+    <dialog class="feature-dialog" id="court-dialog" aria-labelledby="court-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="court-dialog-title">Court &amp; staff log</h2><p>Appeals, rulings and every staff action.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="court-dialog" type="button">Close</button>
+            </header>
+            <div class="segmented" role="tablist" aria-label="Court view">
+                <button type="button" role="tab" data-court-tab="cases" aria-selected="true">Cases</button>
+                <button type="button" role="tab" data-court-tab="log" aria-selected="false">Staff actions</button>
+            </div>
+            <div id="court-dialog-body"></div>
         </div>
     </dialog>
     <dialog class="feature-dialog" id="message-search-dialog" aria-labelledby="message-search-title">
@@ -3802,11 +3902,12 @@
             refreshMessageRoles();
             const staffButton = document.getElementById('staff-actions-open');
             staffButton.hidden = !isStaffRole(profile.role);
-            document.getElementById('staff-section').hidden = !isStaffRole(profile.role);
+            document.getElementById('staff-section').hidden = !isCourtRole(profile.role);
+            document.getElementById('court-open').hidden = !isCourtRole(profile.role);
             document.getElementById('staff-community-open').hidden = !OWNER_TOOL_ROLES.includes(profile.role);
             staffButton.textContent = profile.role === 'developer' ? 'Developer tools'
                 : OWNER_TOOL_ROLES.includes(profile.role) ? 'Owner tools' : 'Staff actions';
-            document.getElementById('staff-guide-open').hidden = !isStaffRole(profile.role);
+            document.getElementById('staff-guide-open').hidden = !isCourtRole(profile.role);
             document.getElementById('staff-apps-open').hidden = false;
             document.getElementById('staff-apps-open-mobile').hidden = false;
             updateTrollButton();
@@ -3845,7 +3946,8 @@
                 marker.setAttribute('aria-hidden', 'true');
                 if (channel.private || channel.forum || channel.staffOnly) {
                     marker.className = 'channel-link-lock';
-                    marker.dataset.icon = channel.forum ? 'forum' : channel.devView || channel.staffOnly ? 'shield' : 'lock';
+                    marker.dataset.icon = channel.court ? 'scale' : channel.forum ? 'forum' : channel.devView || channel.staffOnly ? 'shield' : 'lock';
+                    if (channel.court) link.title = channel.court.closed ? 'Court case (closed)' : 'Court is in session';
                     if (channel.staffOnly) link.title = 'Only staff can see this channel';
                     if (channel.devView) link.title = `Owner: ${channel.owner || 'nobody'} · ${channel.members?.length || 0} member${channel.members?.length === 1 ? '' : 's'}`;
                 } else {
@@ -3879,6 +3981,7 @@
             }
             renderChannelList();
             if (appState.maintenance) applyMaintenance();
+            if (typeof renderCourtBanner === 'function') renderCourtBanner();
         }
 
         async function refreshUnread() {
@@ -6386,7 +6489,7 @@
             }
         }
 
-        const memberRoleOrder = ['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod', 'member'];
+        const memberRoleOrder = ['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'judge', 'trialmod', 'member'];
         const memberRoleLabels = {
             developer: 'Developer',
             owner: 'Owner',
@@ -6396,12 +6499,13 @@
             headmod: 'Head Mod',
             seniormod: 'Senior Mod',
             moderator: 'Moderator',
+            judge: 'Judge',
             trialmod: 'Trial Mod',
             member: 'Member'
         };
         const memberRolePlurals = {
             developer: 'Developers', owner: 'Owner', coowner: 'Co-Owners', manager: 'Managers', admin: 'Admins',
-            headmod: 'Head Mods', seniormod: 'Senior Mods', moderator: 'Moderators', trialmod: 'Trial Mods', member: 'Members'
+            headmod: 'Head Mods', seniormod: 'Senior Mods', moderator: 'Moderators', judge: 'Judges', trialmod: 'Trial Mods', member: 'Members'
         };
         // Mirrors the server's rank rules (bot.js); the server has the final say.
         const OWNER_TOOL_ROLES = ['developer', 'owner', 'coowner'];
@@ -6422,8 +6526,13 @@
         function roleAtLeast(role, minimum) {
             return roleRank(role) <= memberRoleOrder.indexOf(minimum);
         }
+        // Judges rank above Trial Mods but aren't staff: they only get #staff-general,
+        // the staff action log and court.
         function isStaffRole(role) {
-            return Boolean(role) && role !== 'member' && memberRoleOrder.includes(role);
+            return Boolean(role) && role !== 'member' && role !== 'judge' && memberRoleOrder.includes(role);
+        }
+        function isCourtRole(role = appState.profile?.role) {
+            return role === 'judge' || isStaffRole(role);
         }
         function usesStaffPanel(role = appState.profile?.role) {
             return STAFF_PANEL_ROLES.includes(role);
@@ -6472,6 +6581,12 @@
             seniormod: [
                 { tag: 'path', attributes: { d: 'M5 4h14v11H11l-4.5 4V15H5V4Z', fill: 'currentColor' } },
                 { tag: 'path', attributes: { d: 'm8.5 11 3.5-2.5 3.5 2.5M8.5 13.5 12 11l3.5 2.5', fill: 'none', stroke: '#211d2b', 'stroke-width': '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } }
+            ],
+            judge: [
+                { tag: 'path', attributes: { d: 'M12 3.5v16M7 20.5h10', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round' } },
+                { tag: 'path', attributes: { d: 'M4 7h16', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' } },
+                { tag: 'path', attributes: { d: 'M1.8 14.5 5 8l3.2 6.5c-.9.7-2 1-3.2 1s-2.3-.3-3.2-1Z', fill: 'currentColor' } },
+                { tag: 'path', attributes: { d: 'M15.8 14.5 19 8l3.2 6.5c-.9.7-2 1-3.2 1s-2.3-.3-3.2-1Z', fill: 'currentColor' } }
             ],
             trialmod: [
                 { tag: 'path', attributes: { d: 'M12 21v-8', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round' } },
@@ -8948,6 +9063,19 @@
             'Abusing staff tools gets you demoted.'
         ];
         const STAFF_GUIDE = {
+            judge: {
+                summary: 'Not staff. Judges run court: when someone appeals a staff action, the Judge hears both sides and makes the call.',
+                can: ['Read and post in #staff-general', 'See every staff action (Court & staff log)', 'Join any court case', 'Rule on cases: uphold the punishment or overturn it'],
+                cant: ['Warn, mute, time out, ghost or ban anyone', 'Delete messages or review reports', 'Use Staff actions or Staff VC'],
+                duties: [
+                    'When a court pop-up appears, join if you can. The person is waiting.',
+                    'Hear the member out, then ask the staff member who acted to explain.',
+                    'Rule on the facts and the rules, not on who you like.',
+                    'Overturn when the action was wrong or way too harsh. Uphold when it was fair.',
+                    'Keep what\'s said in court and #staff-general private.'
+                ],
+                promotion: 'Judges who show good judgment can apply for staff and start as a Trial Mod.'
+            },
             trialmod: {
                 summary: 'A probation rank for new staff. Learn the ropes, handle small issues, and pass anything bigger up.',
                 can: ['Warn members', 'Mute members for up to 1 hour', 'Delete messages from lower ranks', 'Review message reports', 'Start polls and events'],
@@ -9048,7 +9176,10 @@
         // Every staff tool: what it does, where it is, how to use it, and the lowest rank
         // that has it. Rank pages list the ones that rank can use.
         const STAFF_TOOLS = [
-            { name: 'Staff section', min: 'trialmod', where: 'Left sidebar, under Voice channels: the Staff heading.',
+            { name: 'Court', min: 'trialmod', judge: true, where: 'Pop-ups when someone appeals, and Staff section → Court & staff log.',
+              what: 'When staff warn, mute, time out or ghost someone, that person can take it to court. Everyone on staff and every Judge gets a pop-up to join a private courtroom channel. A Judge (or any staff member who didn\'t take the action) rules: Uphold keeps the punishment, Overturn removes it.',
+              how: ['Join, let the member explain, then let the staff member who acted explain.', 'If you took the action, argue your side. You can\'t rule on your own case.', 'Rule with the Uphold or Overturn buttons at the top of the courtroom. Add a short note saying why.'] },
+            { name: 'Staff section', min: 'trialmod', judge: true, where: 'Left sidebar, under Voice channels: the Staff heading.',
               what: 'Your home base: #staff-general for the whole team, #staff-private for Admins and up, the Staff VC voice room, and buttons for Staff actions, the Staff guide and (Owner tools) Community.',
               how: ['Talk cases through in #staff-general before acting on anything unclear.', 'Hop in Staff VC to sort out bigger problems by voice. Only staff can see or join it.'] },
             { name: 'Delete messages', min: 'trialmod', where: 'Hover a message (or long-press on a phone) and press the trash icon.',
@@ -9129,7 +9260,7 @@
             const mine = appState.profile?.role;
             const cards = STAFF_TOOLS.map(tool => {
                 const card = staffToolCard(tool);
-                if (mine && !staffRankAtLeast(mine, tool.min)) card.classList.add('is-locked');
+                if (mine && (mine === 'judge' ? !tool.judge : !staffRankAtLeast(mine, tool.min))) card.classList.add('is-locked');
                 return card;
             });
             body.replaceChildren(heading, intro, ...cards);
@@ -9191,7 +9322,7 @@
             const toolsWrap = document.createElement('section');
             toolsWrap.className = 'staff-guide-tools';
             toolsWrap.append(Object.assign(document.createElement('h4'), { textContent: 'Your tools and where to find them' }),
-                ...STAFF_TOOLS.filter(tool => staffRankAtLeast(role, tool.min)).map(staffToolCard));
+                ...STAFF_TOOLS.filter(tool => role === 'judge' ? tool.judge : staffRankAtLeast(role, tool.min)).map(staffToolCard));
             const parts = [heading, summary,
                 section('You can', guide.can, 'staff-guide-can'),
                 section('You can\'t', guide.cant, 'staff-guide-cant'),
@@ -10542,7 +10673,7 @@
 
         // ---- Community features --------------------------------------------
 
-        const STAFF_ROLE_NAMES = memberRoleOrder.filter(role => role !== 'member');
+        const STAFF_ROLE_NAMES = memberRoleOrder.filter(role => role !== 'member' && role !== 'judge');
 
         function displayName(username) {
             const profile = appState.memberProfiles.get(String(username || '').toLowerCase());
@@ -11955,12 +12086,14 @@
             const maintenanceLocked = maintenance.enabled && maintenance.lockChat && !isStaff;
             const channel = !appState.activeDm && appState.channels?.find(item => item.id === appState.channel);
             const staffOnly = Boolean(channel?.staffPost && !isStaff);
-            const locked = maintenanceLocked || staffOnly;
+            const adjourned = Boolean(channel?.court?.closed);
+            const locked = maintenanceLocked || staffOnly || adjourned;
             const form = document.getElementById('message-form');
             form.classList.toggle('locked', locked);
             messageInput.disabled = locked;
-            const lockedText = [/^Chat is read-only during maintenance$/, /^Only staff can post in #/];
+            const lockedText = [/^Chat is read-only during maintenance$/, /^Only staff can post in #/, /^Court is adjourned/];
             if (maintenanceLocked) messageInput.placeholder = 'Chat is read-only during maintenance';
+            else if (adjourned) messageInput.placeholder = 'Court is adjourned. This courtroom is read-only.';
             else if (staffOnly) messageInput.placeholder = `Only staff can post in #${channel.name}`;
             else if (lockedText.some(pattern => pattern.test(messageInput.placeholder))) {
                 messageInput.placeholder = appState.activeDm ? `Message @${appState.activeDm}` : `Message #${channelDetails[appState.channel]?.name || appState.channel}`;
@@ -14477,6 +14610,340 @@
                 el('p', 'soundboard-hint', 'MP3, OGG, WAV, M4A or FLAC, up to 3 MB. People hear sounds once they’ve clicked somewhere on Orbit.'));
         }
 
+        // ---- Court ---------------------------------------------------------------------
+        // Someone a staff member acted on can appeal. Staff and Judges are called into a
+        // private courtroom; once they're in, everyone sees COURT IS IN SESSION.
+        const courtState = { cases: new Map(), myCase: null, queue: [], current: null, tab: 'cases', loaded: false };
+        function courtCharge(item) {
+            const minutes = Number(item.minutes);
+            const length = !Number.isInteger(minutes) || minutes < 1 ? ''
+                : minutes % 1440 === 0 ? `${minutes / 1440} day `
+                    : minutes % 60 === 0 ? `${minutes / 60} hour `
+                        : `${minutes} minute `;
+            return `${length}${item.actionWord || item.action} from ${item.actor}`;
+        }
+        function courtRemember(item) {
+            if (!item) return;
+            courtState.cases.set(item.id, { ...(courtState.cases.get(item.id) || {}), ...item });
+        }
+        function courtSeen(kind, id) {
+            try {
+                const key = 'orbit-court-seen';
+                const seen = JSON.parse(sessionStorage.getItem(key) || '[]');
+                if (seen.includes(`${kind}:${id}`)) return true;
+                seen.push(`${kind}:${id}`);
+                sessionStorage.setItem(key, JSON.stringify(seen.slice(-100)));
+            } catch {}
+            return false;
+        }
+
+        async function refreshCourt() {
+            if (!appState.user) return null;
+            try {
+                const result = await request('/api/court');
+                courtState.loaded = true;
+                courtState.myCase = result.myCase;
+                for (const item of [...(result.cases || []), result.myCase, result.offer].filter(Boolean)) courtRemember(item);
+                if (result.offer) queueCourtAlert('offer', result.offer);
+                for (const call of result.calls || []) queueCourtAlert('call', call);
+                renderCourtBanner();
+                if (document.getElementById('court-dialog').open) renderCourtDialog();
+                return result;
+            } catch {
+                return null;
+            }
+        }
+
+        function queueCourtAlert(kind, item) {
+            if (courtState.current?.item.id === item.id && courtState.current.kind === kind) return;
+            if (courtState.queue.some(entry => entry.kind === kind && entry.item.id === item.id)) return;
+            // A call pops up once per tab; the Court panel still lists it.
+            if (kind === 'call' && courtSeen('call', item.id)) return;
+            courtState.queue.push({ kind, item });
+            showNextCourtAlert();
+        }
+
+        function showNextCourtAlert() {
+            const dialog = document.getElementById('court-alert');
+            if (courtState.current || !courtState.queue.length) return;
+            // Let a warning pop-up finish first.
+            const reward = document.getElementById('reward-alert');
+            if (reward.open) {
+                reward.addEventListener('close', () => setTimeout(showNextCourtAlert, 150), { once: true });
+                return;
+            }
+            courtState.current = courtState.queue.shift();
+            const { kind, item } = courtState.current;
+            const title = document.getElementById('court-alert-title');
+            const body = document.getElementById('court-alert-body');
+            const meta = document.getElementById('court-alert-meta');
+            const yes = document.getElementById('court-alert-yes');
+            const no = document.getElementById('court-alert-no');
+            document.getElementById('court-alert-error').textContent = '';
+            document.getElementById('court-alert-kicker').textContent = kind === 'verdict' ? 'The court has ruled' : kind === 'call' ? 'Court summons' : 'Court';
+            yes.disabled = no.disabled = false;
+            no.hidden = kind === 'verdict';
+            meta.textContent = '';
+            if (kind === 'offer') {
+                title.textContent = 'Take it to court?';
+                body.textContent = `You got a ${courtCharge(item)}.${item.reason ? ` Reason: “${item.reason}”.` : ''} If you think it wasn't fair, you can argue your side. Staff and Judges will be called into a courtroom with you.`;
+                if (item.expiresAt) meta.textContent = `This offer runs out at ${new Date(item.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
+                yes.textContent = 'Go to court';
+                no.textContent = 'No thanks';
+            } else if (kind === 'call') {
+                title.textContent = `${item.defendant} wants a hearing`;
+                body.textContent = `${item.defendant} is appealing a ${courtCharge(item)}.${item.reason ? ` Reason given: “${item.reason}”.` : ''} Join the courtroom?`;
+                yes.textContent = 'Join court';
+                no.textContent = 'Not now';
+            } else {
+                const overturned = item.verdict === 'overturned';
+                title.textContent = overturned ? 'Overturned!' : 'Upheld';
+                body.textContent = overturned
+                    ? `${item.ruledBy} overturned your ${item.actionWord}. It's been removed.`
+                    : `${item.ruledBy} upheld your ${item.actionWord}. It stays.`;
+                yes.textContent = 'OK';
+            }
+            if (!dialog.open) dialog.showModal();
+            yes.focus();
+        }
+
+        function finishCourtAlert() {
+            courtState.current = null;
+            if (courtState.queue.length) showNextCourtAlert();
+            else {
+                const dialog = document.getElementById('court-alert');
+                if (dialog.open) dialog.close();
+            }
+        }
+
+        async function goToChannel(channelId) {
+            await refreshChannels();
+            if (!appState.channels.some(channel => channel.id === channelId)) return;
+            if (voiceUi.open) setVoiceStage(false);
+            appState.channel = channelId;
+            setChannelDrawer(false);
+            await loadChannel();
+        }
+
+        async function courtAnswer(answer) {
+            const entry = courtState.current;
+            if (!entry) return;
+            const { kind, item } = entry;
+            if (kind === 'verdict') return finishCourtAlert();
+            const yes = document.getElementById('court-alert-yes');
+            const no = document.getElementById('court-alert-no');
+            const step = kind === 'offer' ? (answer ? 'accept' : 'decline') : (answer ? 'join' : 'pass');
+            yes.disabled = no.disabled = true;
+            try {
+                const result = await request(`/api/court/${item.id}/${step}`, { method: 'POST', body: '{}' });
+                if (result.case) courtRemember(result.case);
+                if (kind === 'offer' && answer) courtState.myCase = result.case;
+                finishCourtAlert();
+                if (result.channel) {
+                    await goToChannel(result.channel);
+                    if (kind === 'offer') showToast('Court has been called. Hang tight while staff and Judges join.');
+                }
+            } catch (error) {
+                yes.disabled = no.disabled = false;
+                document.getElementById('court-alert-error').textContent = error.message;
+                if (error.status === 409 || error.status === 404) setTimeout(finishCourtAlert, 1500);
+            }
+        }
+        document.getElementById('court-alert-yes').addEventListener('click', () => courtAnswer(true));
+        document.getElementById('court-alert-no').addEventListener('click', () => courtAnswer(false));
+        document.getElementById('court-alert').addEventListener('cancel', event => {
+            event.preventDefault();
+            if (courtState.current?.kind === 'verdict') finishCourtAlert();
+            else courtAnswer(false);
+        });
+
+        // The big moment.
+        let courtAudio = null;
+        function courtThud() {
+            try {
+                courtAudio ||= new (window.AudioContext || window.webkitAudioContext)();
+                const at = courtAudio.currentTime + 0.6;
+                for (const [delay, gainValue] of [[0, 1], [0.32, 0.45]]) {
+                    const osc = courtAudio.createOscillator();
+                    const gain = courtAudio.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(150, at + delay);
+                    osc.frequency.exponentialRampToValueAtTime(45, at + delay + 0.18);
+                    gain.gain.setValueAtTime(0.0001, at + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.7 * gainValue, at + delay + 0.01);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, at + delay + 0.25);
+                    osc.connect(gain).connect(courtAudio.destination);
+                    osc.start(at + delay);
+                    osc.stop(at + delay + 0.3);
+                }
+            } catch {}
+        }
+        let courtSessionTimer = null;
+        function playCourtSession(item) {
+            if (courtSeen('session', item.id)) return;
+            const overlay = document.getElementById('court-session');
+            document.getElementById('court-session-text').textContent = `${item.defendant} vs. their ${courtCharge(item)}`;
+            overlay.classList.remove('leaving');
+            overlay.hidden = true;
+            void overlay.offsetWidth;
+            overlay.hidden = false;
+            courtThud();
+            clearTimeout(courtSessionTimer);
+            courtSessionTimer = setTimeout(hideCourtSession, 3600);
+        }
+        function hideCourtSession() {
+            const overlay = document.getElementById('court-session');
+            if (overlay.hidden) return;
+            clearTimeout(courtSessionTimer);
+            overlay.classList.add('leaving');
+            setTimeout(() => { overlay.hidden = true; overlay.classList.remove('leaving'); }, 380);
+        }
+        document.getElementById('court-session').addEventListener('click', hideCourtSession);
+
+        // The strip at the top of a courtroom: who's on trial, status, and the ruling buttons.
+        let courtBannerFetch = 0;
+        function renderCourtBanner() {
+            const banner = document.getElementById('court-banner');
+            const channel = !appState.activeDm && channelDetails[appState.channel];
+            if (!channel?.court) {
+                banner.hidden = true;
+                return;
+            }
+            const item = courtState.cases.get(channel.court.caseId);
+            if (!item || Boolean(channel.court.closed) !== (item.status === 'closed')) {
+                // Refresh once in a while if what we know is out of date.
+                if (Date.now() - courtBannerFetch > 2000) {
+                    courtBannerFetch = Date.now();
+                    refreshCourt();
+                }
+                if (!item) {
+                    banner.hidden = true;
+                    return;
+                }
+            }
+            const text = el('div', 'court-banner-text');
+            text.append(el('strong', '', `Case #${item.id}`), document.createTextNode(` · ${item.defendant} vs. their ${courtCharge(item)}`));
+            const stateTag = item.status === 'closed'
+                ? el('span', `court-banner-state ${item.verdict}`, `${item.verdict} by ${item.ruledBy}`)
+                : item.inSession
+                    ? el('span', 'court-banner-state live', 'In session')
+                    : el('span', 'court-banner-state', item.waitingOn ? `Waiting on ${item.waitingOn} more` : 'Waiting for people to join');
+            text.append(stateTag);
+            const actions = el('div', 'court-banner-actions');
+            const inRoom = channel.member !== false && isCourtRole();
+            if (item.status === 'open' && !item.inSession && inRoom && item.joined?.length) {
+                const start = el('button', '', 'Start now');
+                start.type = 'button';
+                start.addEventListener('click', async () => {
+                    start.disabled = true;
+                    try { courtRemember((await request(`/api/court/${item.id}/start`, { method: 'POST', body: '{}' })).case); } catch (error) { showToast(error.message); }
+                    start.disabled = false;
+                    renderCourtBanner();
+                });
+                actions.append(start);
+            }
+            if (item.status === 'open' && item.canRule) {
+                const note = document.createElement('input');
+                note.type = 'text';
+                note.maxLength = 240;
+                note.placeholder = 'Why? (optional)';
+                note.setAttribute('aria-label', 'Reason for your ruling');
+                const rule = verdict => async event => {
+                    const label = verdict === 'overturned' ? 'Overturn' : 'Uphold';
+                    if (!confirm(`${label} ${item.defendant}'s ${item.actionWord}? This closes the case.`)) return;
+                    event.target.disabled = true;
+                    try {
+                        courtRemember((await request(`/api/court/${item.id}/rule`, { method: 'POST', body: JSON.stringify({ verdict, note: note.value }) })).case);
+                        await refreshChannels();
+                    } catch (error) {
+                        showToast(error.message);
+                    }
+                    event.target.disabled = false;
+                    renderCourtBanner();
+                };
+                const uphold = el('button', 'uphold', 'Uphold');
+                uphold.type = 'button';
+                uphold.addEventListener('click', rule('upheld'));
+                const overturn = el('button', 'overturn', 'Overturn');
+                overturn.type = 'button';
+                overturn.addEventListener('click', rule('overturned'));
+                actions.append(note, uphold, overturn);
+            }
+            const icon = el('span');
+            icon.dataset.icon = 'scale';
+            icon.setAttribute('aria-hidden', 'true');
+            banner.replaceChildren(icon, text, actions);
+            banner.hidden = false;
+            applyMaintenance();
+        }
+
+        // Court & staff log panel.
+        function renderCourtDialog() {
+            const body = document.getElementById('court-dialog-body');
+            document.querySelectorAll('[data-court-tab]').forEach(button => button.setAttribute('aria-selected', String(button.dataset.courtTab === courtState.tab)));
+            if (courtState.tab === 'log') {
+                body.replaceChildren(el('p', 'court-empty', 'Loading…'));
+                request('/api/court/log').then(result => {
+                    if (courtState.tab !== 'log') return;
+                    if (!result.items.length) return body.replaceChildren(el('p', 'court-empty', 'No staff actions yet.'));
+                    const list = el('ul', 'court-list');
+                    for (const entry of result.items) {
+                        const li = document.createElement('li');
+                        const top = el('div', 'court-list-top');
+                        const verb = entry.action.replace(/^member\./, '').replace(/^court\./, 'court: ');
+                        top.append(el('strong', '', entry.actor), document.createTextNode(` ${verb} `), el('strong', '', entry.target || ''));
+                        li.append(top);
+                        if (entry.details) li.append(el('span', '', entry.details));
+                        li.append(el('small', '', new Date(entry.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })));
+                        list.append(li);
+                    }
+                    body.replaceChildren(list);
+                }).catch(error => body.replaceChildren(el('p', 'court-empty', error.message)));
+                return;
+            }
+            const cases = [...courtState.cases.values()].filter(item => item.status !== 'offered' && item.status !== 'expired')
+                .sort((a, b) => b.id - a.id).slice(0, 60);
+            if (!cases.length) return body.replaceChildren(el('p', 'court-empty', 'No court cases yet. When someone appeals a staff action, it shows up here.'));
+            const list = el('ul', 'court-list');
+            for (const item of cases) {
+                const li = document.createElement('li');
+                const top = el('div', 'court-list-top');
+                const status = item.status === 'closed' ? `${item.verdict} by ${item.ruledBy}`
+                    : item.status === 'declined' ? 'Declined' : item.inSession ? 'In session' : 'Waiting';
+                top.append(el('strong', '', `#${item.id} ${item.defendant}`),
+                    el('span', `court-banner-state${item.inSession && item.status === 'open' ? ' live' : ''}${item.verdict ? ` ${item.verdict}` : ''}`, status));
+                li.append(top, el('span', '', `${courtCharge(item)}${item.reason ? ` · ${item.reason}` : ''}`));
+                if (item.joined?.length) li.append(el('small', '', `In court: ${item.joined.join(', ')}`));
+                if (item.status === 'open') {
+                    const go = el('button', '', item.inCourt ? 'Open courtroom' : 'Join court');
+                    go.type = 'button';
+                    go.addEventListener('click', async () => {
+                        try {
+                            const result = item.inCourt ? { channel: item.channelId } : await request(`/api/court/${item.id}/join`, { method: 'POST', body: '{}' });
+                            if (result.case) courtRemember(result.case);
+                            document.getElementById('court-dialog').close();
+                            await goToChannel(result.channel);
+                        } catch (error) {
+                            showToast(error.message);
+                        }
+                    });
+                    li.append(go);
+                }
+                list.append(li);
+            }
+            body.replaceChildren(list);
+        }
+        document.querySelectorAll('[data-court-tab]').forEach(button => button.addEventListener('click', () => {
+            courtState.tab = button.dataset.courtTab;
+            renderCourtDialog();
+        }));
+        document.getElementById('court-open').addEventListener('click', async () => {
+            courtState.tab = 'cases';
+            renderCourtDialog();
+            document.getElementById('court-dialog').showModal();
+            await refreshCourt();
+        });
+
         // ---- Broadcast: a developer talks live to everyone --------------------------------
         // The host sends their mic straight to each listener (audio only, so it's light).
         const broadcastState = { active: false, host: null, isHost: false, stream: null, peers: new Map(), listener: null, iceServers: null, micMuted: false, needsClick: false };
@@ -16555,6 +17022,7 @@
 
         function plusOnChannel() {
             const channel = appState.activeDm ? null : channelDetails[appState.channel];
+            renderCourtBanner();
             if (!isForumView()) plusState.forumFilter = null;
             renderForumComposer();
             document.getElementById('group-manage-open').hidden = !channel?.group;
@@ -17282,6 +17750,11 @@
                 if (voiceUi.open) renderVoiceStage();
             });
             on('broadcast', data => applyBroadcast(data));
+            on('courtOffer', item => { courtRemember(item); queueCourtAlert('offer', item); });
+            on('courtCall', item => { courtRemember(item); queueCourtAlert('call', item); renderCourtBanner(); });
+            on('courtUpdate', item => { courtRemember(item); renderCourtBanner(); });
+            on('courtSession', item => { courtRemember(item); renderCourtBanner(); playCourtSession(item); });
+            on('courtVerdict', item => { courtRemember(item); queueCourtAlert('verdict', item); refreshChannels().catch(() => {}); });
             on('broadcastSignal', data => handleBroadcastSignal(data));
             on('friends', data => {
                 if (data.type === 'request') showToast(`${data.from} sent you a friend request.`);
@@ -17372,6 +17845,7 @@
             startLive();
             refreshFriends();
             refreshBroadcast();
+            refreshCourt();
             if (pushSupported() && Notification.permission === 'granted') {
                 // Keep this device's subscription on the account after sign-in.
                 currentPushSubscription().then(subscription => {
