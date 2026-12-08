@@ -945,3 +945,50 @@ test('soundboard: pressing a playing sound again stops it for everyone who heard
     assert.equal((await dev.post('/api/fun/sounds-stop', { username: 'alice' })).status, 200);
     assert.deepEqual(sent.at(-1), { ids: ['alice'], event: 'sfxStop' });
 });
+
+test('owners can cancel a giveaway so no one wins', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const owner = await join(baseUrl, 'Olive');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('olive').role = 'owner';
+    const created = await owner.post('/api/fun/giveaways', { title: 'Oops prize', prize: 500, winners: 1, minutes: 10, channel: 'general' });
+    const id = created.json.giveaway.id;
+    await alice.post(`/api/fun/giveaways/${id}/enter`);
+    assert.equal((await alice.post(`/api/fun/giveaways/${id}/cancel`)).status, 403);
+    const cancelled = await owner.post(`/api/fun/giveaways/${id}/cancel`);
+    assert.equal(cancelled.status, 200);
+    assert.equal(cancelled.json.giveaway.status, 'cancelled');
+    assert.equal(cancelled.json.giveaway.cancelledBy, 'Olive');
+    assert.equal((await alice.post(`/api/fun/giveaways/${id}/enter`)).status, 409);
+    assert.equal((await owner.post(`/api/fun/giveaways/${id}/end`)).status, 409);
+    assert.equal((await owner.post(`/api/fun/giveaways/${id}/cancel`)).status, 409);
+    await fun.tick(state, Date.now() + 20 * 60000);
+    assert.equal((await alice.get('/api/me/plus')).json.gifts.length, 0);
+    const messages = (await alice.get('/api/messages?channel=general')).json.messages;
+    assert.ok(messages.some(item => /was cancelled/.test(item.content)));
+});
+
+test('developers can remove XP from a member', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const owner = await join(baseUrl, 'Olive');
+    await join(baseUrl, 'Alice');
+    state.accounts.get('devon').role = 'developer';
+    state.accounts.get('olive').role = 'owner';
+    const alice = state.accounts.get('alice');
+    alice.xp = 1200;
+    alice.weeklyXp = 300;
+    assert.equal((await owner.post('/api/admin/accounts/Alice', { action: 'removeXp', amount: 100 })).status, 403);
+    assert.equal((await dev.post('/api/admin/accounts/Alice', { action: 'removeXp', amount: 0 })).status, 400);
+    const first = await dev.post('/api/admin/accounts/Alice', { action: 'removeXp', amount: 500 });
+    assert.equal(first.status, 200);
+    assert.equal(first.json.removed, 500);
+    assert.equal(alice.xp, 700);
+    assert.equal(alice.weeklyXp, 0);
+    const rest = await dev.post('/api/admin/accounts/Alice', { action: 'removeXp', amount: 99999 });
+    assert.equal(rest.json.removed, 700);
+    assert.equal(alice.xp, 0);
+    assert.equal((await dev.post('/api/admin/accounts/Alice', { action: 'removeXp', amount: 1 })).status, 400);
+    const listed = (await dev.get('/api/admin/accounts')).json.accounts.find(item => item.username === 'Alice');
+    assert.equal(listed.xp, 0);
+});
