@@ -876,3 +876,56 @@ test('direct messages load in pages: newest first page, then older with before',
     assert.equal((await bob.get('/api/dms/Alice?limit=500')).status, 400);
     assert.equal((await bob.get('/api/dms/Alice?before=2&after=1')).status, 400);
 });
+
+test('voice broadcast: developers go live, listeners and host exchange signals', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const dev2 = await join(baseUrl, 'Dana');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('devon').role = 'developer';
+    state.accounts.get('dana').role = 'developer';
+    // Fake live streams so pushes can be read back.
+    const got = { devon: [], dana: [], alice: [] };
+    for (const name of Object.keys(got)) {
+        state.live.clients.set(name, new Set([{ end() {}, write: payload => {
+            const [, event, data] = payload.match(/^event: (\S+)\ndata: (.*)\n/);
+            got[name].push({ event, data: JSON.parse(data) });
+        } }]));
+    }
+
+    assert.deepEqual((await alice.get('/api/broadcast')).json, { active: false });
+    assert.equal((await alice.post('/api/broadcast/start')).status, 403, 'only developers broadcast');
+    assert.equal((await alice.post('/api/broadcast/signal', { to: 'devon', type: 'join' })).status, 404, 'nothing to join yet');
+
+    assert.equal((await dev.post('/api/broadcast/start')).status, 200);
+    assert.deepEqual(got.alice.at(-1), { event: 'broadcast', data: { active: true, host: 'Devon' } });
+    assert.equal((await dev2.post('/api/broadcast/start')).status, 409, 'one broadcast at a time');
+    const seen = (await alice.get('/api/broadcast')).json;
+    assert.equal(seen.active, true);
+    assert.equal(seen.host, 'Devon');
+    assert.equal(seen.isHost, false);
+    assert.equal((await dev.get('/api/broadcast')).json.isHost, true);
+
+    // A listener's signal always goes to the host, whoever they name.
+    assert.equal((await alice.post('/api/broadcast/signal', { to: 'dana', type: 'join' })).status, 200);
+    assert.deepEqual(got.devon.at(-1), { event: 'broadcastSignal', data: { from: 'Alice', type: 'join', data: null } });
+    assert.equal(got.dana.filter(item => item.event === 'broadcastSignal').length, 0);
+    // The host answers one listener.
+    assert.equal((await dev.post('/api/broadcast/signal', { to: 'alice', type: 'offer', data: { type: 'offer', sdp: 'v=0' } })).status, 200);
+    assert.deepEqual(got.alice.at(-1), { event: 'broadcastSignal', data: { from: 'Devon', type: 'offer', data: { type: 'offer', sdp: 'v=0' } } });
+    assert.equal((await dev.post('/api/broadcast/signal', { to: 'nobody', type: 'offer' })).status, 400);
+    assert.equal((await dev.post('/api/broadcast/signal', { to: 'alice', type: 'hack' })).status, 404);
+    assert.equal((await dev.post('/api/broadcast/signal', { to: 'alice', type: 'candidate', data: { x: 'y'.repeat(25000) } })).status, 413);
+
+    // Someone else stopping does nothing; the host stopping ends it for everyone.
+    await dev2.post('/api/broadcast/stop');
+    assert.equal((await alice.get('/api/broadcast')).json.active, true);
+    assert.equal((await dev.post('/api/broadcast/stop')).status, 200);
+    assert.deepEqual(got.alice.at(-1), { event: 'broadcast', data: { active: false } });
+    assert.equal((await dev2.post('/api/broadcast/start')).status, 200, 'free for the next developer');
+
+    // A host who vanished ends the broadcast.
+    state.live.clients.delete('dana');
+    state.broadcast.startedAt -= 20000;
+    assert.equal((await alice.get('/api/broadcast')).json.active, false);
+});

@@ -2367,6 +2367,16 @@
         .role-editor-row label { display: flex; align-items: center; gap: 6px; color: var(--fg-2); font-size: var(--t-sm); white-space: nowrap; }
 
         /* Connection status */
+        .broadcast-bar { position: fixed; z-index: 41; left: 50%; top: 66px; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 6px 8px 6px 12px; border: 1px solid rgb(237 66 69 / .45); border-radius: 999px; color: var(--fg); background: var(--raised); box-shadow: var(--shadow-pop); font-size: var(--t-sm); transform: translateX(-50%); }
+        .broadcast-bar[hidden] { display: none; }
+        .broadcast-bar strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .broadcast-live { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 4px; color: #fff; background: #ed4245; font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+        .broadcast-live::before { width: 6px; height: 6px; border-radius: 50%; background: #fff; content: ""; animation: broadcast-pulse 1.2s ease-in-out infinite; }
+        @keyframes broadcast-pulse { 50% { opacity: .3; } }
+        .broadcast-bar button { min-height: 26px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg); background: var(--panel); font-size: var(--t-sm); white-space: nowrap; }
+        .broadcast-bar button.danger { border-color: rgb(237 66 69 / .5); color: #f23f43; }
+        .broadcast-bar input[type="range"] { width: 80px; accent-color: #ed4245; }
+        @media (max-width: 520px) { .broadcast-bar input[type="range"] { display: none; } }
         .live-status { position: fixed; z-index: 40; left: 50%; top: 10px; padding: 5px 12px; border-radius: 999px; color: var(--fg-2); background: var(--raised); box-shadow: var(--shadow-pop); font-size: var(--t-sm); transform: translateX(-50%); }
         .live-status[hidden] { display: none; }
 
@@ -3380,12 +3390,14 @@
                 <button type="button" role="tab" data-troll-tab="gift" aria-selected="true">Troll gift</button>
                 <button type="button" role="tab" data-troll-tab="pranks" aria-selected="false">Pranks</button>
                 <button type="button" role="tab" data-troll-tab="sounds" aria-selected="false">Soundboard</button>
+                <button type="button" role="tab" data-troll-tab="broadcast" aria-selected="false" hidden>Broadcast</button>
                 <button type="button" role="tab" data-troll-tab="access" aria-selected="false" hidden>Who can use this</button>
             </div>
             <div class="plus-body" id="troll-gift-body" role="tabpanel"></div>
             <div class="plus-body" id="troll-pranks-body" role="tabpanel" hidden></div>
             <div class="plus-body" id="soundboard-body" role="tabpanel" hidden></div>
             <div class="plus-body" id="troll-access-body" role="tabpanel" hidden></div>
+            <div class="plus-body" id="troll-broadcast-body" role="tabpanel" hidden></div>
         </div>
     </dialog>
     <dialog class="prank-screen" id="prank-screen" aria-labelledby="prank-title">
@@ -3500,6 +3512,7 @@
     </dialog>
     <div class="achievement-toast" id="achievement-toast" role="status" aria-live="polite" hidden></div>
     <div class="live-status" id="live-status" role="status" hidden>Reconnecting…</div>
+    <div class="broadcast-bar" id="broadcast-bar" role="status" aria-live="polite" hidden></div>
     <script>
         const themeSelect = document.getElementById('theme-select');
         const availableThemes = new Set(['violet', 'ocean', 'rose', 'orange']);
@@ -14464,6 +14477,280 @@
                 el('p', 'soundboard-hint', 'MP3, OGG, WAV, M4A or FLAC, up to 3 MB. People hear sounds once they’ve clicked somewhere on Orbit.'));
         }
 
+        // ---- Broadcast: a developer talks live to everyone --------------------------------
+        // The host sends their mic straight to each listener (audio only, so it's light).
+        const broadcastState = { active: false, host: null, isHost: false, stream: null, peers: new Map(), listener: null, iceServers: null, micMuted: false, needsClick: false };
+        function broadcastVolume() {
+            try {
+                const value = Number(localStorage.getItem('orbit-broadcast-volume'));
+                return Number.isFinite(value) && localStorage.getItem('orbit-broadcast-volume') !== null ? Math.min(1, Math.max(0, value)) : 1;
+            } catch {
+                return 1;
+            }
+        }
+        async function broadcastIce() {
+            if (!broadcastState.iceServers) {
+                try { broadcastState.iceServers = (await request('/api/voice/config')).iceServers || []; } catch { broadcastState.iceServers = []; }
+            }
+            return broadcastState.iceServers;
+        }
+        function broadcastSignal(to, type, data = null) {
+            return request('/api/broadcast/signal', { method: 'POST', body: JSON.stringify({ to, type, data }) }).catch(() => {});
+        }
+
+        function renderBroadcastBar() {
+            const bar = document.getElementById('broadcast-bar');
+            const b = broadcastState;
+            bar.hidden = !b.active || !appState.user;
+            if (bar.hidden) return;
+            const live = el('span', 'broadcast-live', 'LIVE');
+            if (b.isHost) {
+                const listening = [...b.peers.values()].filter(peer => peer.connectionState === 'connected').length;
+                const mic = el('button', '', b.micMuted ? 'Unmute mic' : 'Mute mic');
+                mic.type = 'button';
+                mic.addEventListener('click', () => {
+                    b.micMuted = !b.micMuted;
+                    b.stream?.getAudioTracks().forEach(track => { track.enabled = !b.micMuted; });
+                    renderBroadcastBar();
+                });
+                const stop = el('button', 'danger', 'End broadcast');
+                stop.type = 'button';
+                stop.addEventListener('click', () => stopBroadcast());
+                bar.replaceChildren(live, el('strong', '', `You’re live to everyone · ${listening} listening`), mic, stop);
+                return;
+            }
+            const muted = (() => { try { return localStorage.getItem('orbit-broadcast-muted') === '1'; } catch { return false; } })();
+            const nodes = [live, el('strong', '', `${b.host} is talking to everyone`)];
+            if (b.needsClick) {
+                const listen = el('button', '', 'Click to listen');
+                listen.type = 'button';
+                listen.addEventListener('click', () => {
+                    b.needsClick = false;
+                    b.listener?.audio?.play().catch(() => {});
+                    renderBroadcastBar();
+                });
+                nodes.push(listen);
+            } else {
+                const volume = document.createElement('input');
+                volume.type = 'range';
+                volume.min = '0';
+                volume.max = '100';
+                volume.value = String(Math.round(broadcastVolume() * 100));
+                volume.setAttribute('aria-label', 'Broadcast volume');
+                volume.addEventListener('input', () => {
+                    try { localStorage.setItem('orbit-broadcast-volume', String(Number(volume.value) / 100)); } catch {}
+                    if (b.listener?.audio) b.listener.audio.volume = Number(volume.value) / 100;
+                });
+                const mute = el('button', '', muted ? 'Unmute' : 'Mute');
+                mute.type = 'button';
+                mute.addEventListener('click', () => {
+                    try { localStorage.setItem('orbit-broadcast-muted', muted ? '0' : '1'); } catch {}
+                    if (b.listener?.audio) b.listener.audio.muted = !muted;
+                    renderBroadcastBar();
+                });
+                nodes.push(volume, mute);
+            }
+            bar.replaceChildren(...nodes);
+        }
+
+        function applyBroadcast(data) {
+            const b = broadcastState;
+            const wasHost = b.isHost;
+            b.active = Boolean(data?.active);
+            b.host = data?.host || null;
+            b.isHost = b.active && Boolean(data?.isHost ?? (appState.user && b.host?.toLowerCase() === appState.user.name.toLowerCase()));
+            if (!b.active) {
+                closeBroadcastListener();
+                if (wasHost) endHostConnections();
+            } else if (!b.isHost) {
+                if (!b.listener) joinBroadcast();
+            } else if (!b.stream) {
+                // A host whose page reloaded: end it rather than leave everyone hearing nothing.
+                request('/api/broadcast/stop', { method: 'POST' }).catch(() => {});
+            }
+            renderBroadcastBar();
+            if (!document.getElementById('troll-broadcast-body').hidden) renderBroadcastPanel();
+        }
+
+        async function refreshBroadcast() {
+            if (!appState.user) return;
+            try { applyBroadcast(await request('/api/broadcast')); } catch {}
+        }
+
+        // ---- Listener side ----
+        async function joinBroadcast() {
+            const b = broadcastState;
+            if (!b.active || b.isHost || !b.host) return;
+            closeBroadcastListener();
+            b.listener = { pc: null, audio: null, pending: [], host: b.host };
+            await broadcastSignal(b.host, 'join');
+        }
+
+        function closeBroadcastListener() {
+            const listener = broadcastState.listener;
+            if (!listener) return;
+            listener.pc?.close();
+            listener.audio?.remove();
+            broadcastState.listener = null;
+            broadcastState.needsClick = false;
+        }
+
+        async function listenerSignal(signal) {
+            const b = broadcastState;
+            if (!b.listener || signal.from.toLowerCase() !== b.host?.toLowerCase()) return;
+            const listener = b.listener;
+            if (signal.type === 'offer') {
+                listener.pc?.close();
+                const pc = new RTCPeerConnection({ iceServers: await broadcastIce() });
+                listener.pc = pc;
+                pc.addEventListener('icecandidate', event => {
+                    if (event.candidate) broadcastSignal(b.host, 'candidate', event.candidate.toJSON());
+                });
+                pc.addEventListener('track', event => {
+                    if (!listener.audio) {
+                        listener.audio = document.createElement('audio');
+                        listener.audio.autoplay = true;
+                        document.getElementById('voice-audio').append(listener.audio);
+                    }
+                    listener.audio.srcObject = event.streams[0] || new MediaStream([event.track]);
+                    listener.audio.volume = broadcastVolume();
+                    try { listener.audio.muted = localStorage.getItem('orbit-broadcast-muted') === '1'; } catch {}
+                    listener.audio.play().catch(error => {
+                        if (error.name === 'NotAllowedError') {
+                            b.needsClick = true;
+                            renderBroadcastBar();
+                        }
+                    });
+                });
+                pc.addEventListener('connectionstatechange', () => {
+                    if (pc.connectionState === 'failed' && b.listener === listener && b.active) setTimeout(() => { if (b.listener === listener) joinBroadcast(); }, 3000);
+                });
+                await pc.setRemoteDescription(signal.data);
+                for (const candidate of listener.pending.splice(0)) await pc.addIceCandidate(candidate).catch(() => {});
+                const answer = await pc.createAnswer();
+                await pc.setLocalDescription(answer);
+                await broadcastSignal(b.host, 'answer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp });
+            } else if (signal.type === 'candidate' && signal.data) {
+                if (listener.pc?.remoteDescription) await listener.pc.addIceCandidate(signal.data).catch(() => {});
+                else listener.pending.push(signal.data);
+            }
+        }
+
+        // ---- Host side ----
+        async function startBroadcast() {
+            const b = broadcastState;
+            if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) throw new Error('Broadcasting isn’t supported in this browser.');
+            let stream;
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+            } catch (error) {
+                throw new Error(error.name === 'NotAllowedError' ? 'Allow microphone access to broadcast.' : `Couldn’t use your microphone: ${error.message}`);
+            }
+            // Ready before the server says we're live, so early listeners get audio.
+            b.stream = stream;
+            await broadcastIce();
+            try {
+                await request('/api/broadcast/start', { method: 'POST' });
+            } catch (error) {
+                if (b.stream === stream) b.stream = null;
+                stream.getTracks().forEach(track => track.stop());
+                throw error;
+            }
+            b.micMuted = false;
+            b.isHost = true;
+            b.active = true;
+            b.host = appState.user.name;
+            renderBroadcastBar();
+            showToast('You’re live. Everyone on Orbit can hear you.');
+        }
+
+        function endHostConnections() {
+            const b = broadcastState;
+            for (const peer of b.peers.values()) peer.close();
+            b.peers.clear();
+            b.stream?.getTracks().forEach(track => track.stop());
+            b.stream = null;
+        }
+
+        async function stopBroadcast() {
+            endHostConnections();
+            broadcastState.isHost = false;
+            broadcastState.active = false;
+            renderBroadcastBar();
+            await request('/api/broadcast/stop', { method: 'POST' }).catch(() => {});
+            if (!document.getElementById('troll-broadcast-body').hidden) renderBroadcastPanel();
+        }
+
+        async function hostSignal(signal) {
+            const b = broadcastState;
+            if (!b.stream) return;
+            const id = signal.from.toLowerCase();
+            if (signal.type === 'join') {
+                b.peers.get(id)?.close();
+                const iceServers = await broadcastIce();
+                if (!b.stream) return;
+                const pc = new RTCPeerConnection({ iceServers });
+                pc.pending = [];
+                b.peers.set(id, pc);
+                for (const track of b.stream.getAudioTracks()) pc.addTrack(track, b.stream);
+                pc.addEventListener('icecandidate', event => {
+                    if (event.candidate) broadcastSignal(signal.from, 'candidate', event.candidate.toJSON());
+                });
+                pc.addEventListener('connectionstatechange', () => {
+                    if (['failed', 'closed'].includes(pc.connectionState) && b.peers.get(id) === pc) {
+                        pc.close();
+                        b.peers.delete(id);
+                    }
+                    renderBroadcastBar();
+                });
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+                await broadcastSignal(signal.from, 'offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp });
+            } else if (signal.type === 'answer') {
+                const pc = b.peers.get(id);
+                if (!pc || pc.signalingState !== 'have-local-offer') return;
+                await pc.setRemoteDescription(signal.data);
+                for (const candidate of pc.pending.splice(0)) await pc.addIceCandidate(candidate).catch(() => {});
+            } else if (signal.type === 'candidate' && signal.data) {
+                const pc = b.peers.get(id);
+                if (!pc) return;
+                if (pc.remoteDescription) await pc.addIceCandidate(signal.data).catch(() => {});
+                else pc.pending.push(signal.data);
+            } else if (signal.type === 'leave') {
+                b.peers.get(id)?.close();
+                b.peers.delete(id);
+                renderBroadcastBar();
+            }
+        }
+
+        let broadcastChain = Promise.resolve();
+        function handleBroadcastSignal(signal) {
+            broadcastChain = broadcastChain.then(() => (broadcastState.isHost ? hostSignal(signal) : listenerSignal(signal)))
+                .catch(error => console.warn(`Broadcast signal failed: ${error.message}`));
+        }
+
+        function renderBroadcastPanel() {
+            const body = document.getElementById('troll-broadcast-body');
+            const b = broadcastState;
+            const nodes = [el('p', 'soundboard-hint', 'Talk live to everyone on Orbit. Everyone online hears you right away and gets a LIVE bar at the top with your name. People who open the site while you’re live join in automatically. Listeners can mute you or turn you down just for themselves.')];
+            if (b.isHost && b.stream) {
+                const listening = [...b.peers.values()].filter(peer => peer.connectionState === 'connected').length;
+                nodes.push(el('p', '', `You’re live · ${listening} listening`), plusButton('End broadcast', () => stopBroadcast(), 'danger'));
+            } else if (b.active) {
+                nodes.push(el('p', '', `${b.host} is broadcasting right now.`));
+            } else {
+                nodes.push(plusButton('Go live', async () => {
+                    await startBroadcast();
+                    renderBroadcastPanel();
+                }, 'primary', 'mic'));
+            }
+            body.replaceChildren(...nodes);
+        }
+        window.addEventListener('pagehide', () => {
+            if (broadcastState.isHost) navigator.sendBeacon('/api/broadcast/stop', new Blob(['{}'], { type: 'application/json' }));
+            else if (broadcastState.listener && broadcastState.host) navigator.sendBeacon('/api/broadcast/signal', new Blob([JSON.stringify({ to: broadcastState.host, type: 'leave' })], { type: 'application/json' }));
+        });
+
         // ---- Troll menu ------------------------------------------------------------------
         // Developers always have it; a developer can give it to (and take it from) anyone.
 
@@ -14483,10 +14770,10 @@
         let trollTab = 'gift';
         function setTrollTab(tab) {
             const developer = appState.profile?.role === 'developer';
-            if (tab === 'access' && !developer) tab = 'gift';
+            if ((tab === 'access' || tab === 'broadcast') && !developer) tab = 'gift';
             trollTab = tab;
             document.querySelectorAll('[data-troll-tab]').forEach(button => {
-                if (button.dataset.trollTab === 'access') button.hidden = !developer;
+                if (button.dataset.trollTab === 'access' || button.dataset.trollTab === 'broadcast') button.hidden = !developer;
                 button.setAttribute('aria-selected', String(button.dataset.trollTab === tab));
             });
             document.getElementById('troll-gift-body').hidden = tab !== 'gift';
@@ -14494,6 +14781,8 @@
             if (tab === 'pranks') renderTrollPranks();
             document.getElementById('soundboard-body').hidden = tab !== 'sounds';
             document.getElementById('troll-access-body').hidden = tab !== 'access';
+            document.getElementById('troll-broadcast-body').hidden = tab !== 'broadcast';
+            if (tab === 'broadcast') renderBroadcastPanel();
             if (tab === 'gift') renderTrollGift();
             if (tab === 'sounds') loadSoundboard();
             if (tab === 'access') loadTrollAccess();
@@ -16992,6 +17281,8 @@
                 renderVoiceSidebar();
                 if (voiceUi.open) renderVoiceStage();
             });
+            on('broadcast', data => applyBroadcast(data));
+            on('broadcastSignal', data => handleBroadcastSignal(data));
             on('friends', data => {
                 if (data.type === 'request') showToast(`${data.from} sent you a friend request.`);
                 else if (data.type === 'accepted') showToast(`${data.from} is now your friend.`);
@@ -17080,6 +17371,7 @@
             loadFun();
             startLive();
             refreshFriends();
+            refreshBroadcast();
             if (pushSupported() && Notification.permission === 'granted') {
                 // Keep this device's subscription on the account after sign-in.
                 currentPushSubscription().then(subscription => {

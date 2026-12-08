@@ -597,6 +597,7 @@ function createChatState() {
         reports: [],
         voiceRooms: new Map(),
         voiceServerMutes: new Set(),
+        broadcast: null,
         voiceSignals: [],
         nextVoiceSignalId: 1,
         messageStorePath: null,
@@ -5019,6 +5020,71 @@ async function createChatServer({
                 participant.lastSeenAt = Date.now();
                 sendJson(response, 200, { ok: true });
                 announceVoiceRoom(state, body.channel);
+            } catch (error) {
+                sendJson(response, error.statusCode || 400, { error: error.message });
+            }
+            return;
+        }
+
+        // ---- Broadcast: a developer talks live to everyone on the site ----
+        // The host's browser sends audio straight to each listener; the server only
+        // passes the connection messages between them over the live stream.
+        if (pathname === '/api/broadcast' && request.method === 'GET') {
+            const live = state.broadcast;
+            // A host who closed the page without stopping ends it.
+            if (live && !state.live?.clients?.get(live.hostId)?.size && Date.now() - live.startedAt > 15000) {
+                state.broadcast = null;
+                plus.liveSend(state, null, 'broadcast', { active: false });
+            }
+            sendJson(response, 200, state.broadcast
+                ? { active: true, host: state.broadcast.host, startedAt: new Date(state.broadcast.startedAt).toISOString(), isHost: state.broadcast.hostId === session.userId }
+                : { active: false });
+            return;
+        }
+        if ((pathname === '/api/broadcast/start' || pathname === '/api/broadcast/stop') && request.method === 'POST') {
+            if (signedInAccount.role !== 'developer') {
+                sendJson(response, 403, { error: 'Only developers can broadcast.' });
+                return;
+            }
+            if (pathname.endsWith('/start')) {
+                if (state.broadcast && state.broadcast.hostId !== session.userId) {
+                    sendJson(response, 409, { error: `${state.broadcast.host} is already broadcasting.` });
+                    return;
+                }
+                state.broadcast = { hostId: session.userId, host: signedInAccount.username, startedAt: Date.now() };
+                plus.recordAudit(state, { actor: signedInAccount.username, action: 'broadcast.start', target: null, details: 'Live voice broadcast' });
+                plus.liveSend(state, null, 'broadcast', { active: true, host: signedInAccount.username });
+            } else if (state.broadcast?.hostId === session.userId) {
+                state.broadcast = null;
+                plus.liveSend(state, null, 'broadcast', { active: false });
+            }
+            sendJson(response, 200, { active: Boolean(state.broadcast) });
+            return;
+        }
+        if (pathname === '/api/broadcast/signal' && request.method === 'POST') {
+            try {
+                const body = await readJson(request);
+                const live = state.broadcast;
+                const type = typeof body.type === 'string' ? body.type : '';
+                const target = typeof body.to === 'string' ? body.to.trim().toLowerCase() : '';
+                if (!live || !['join', 'offer', 'answer', 'candidate', 'leave'].includes(type)) {
+                    sendJson(response, 404, { error: 'Nobody is broadcasting.' });
+                    return;
+                }
+                const fromHost = live.hostId === session.userId;
+                // Listeners can only talk to the host; the host can talk to anyone.
+                const to = fromHost ? target : live.hostId;
+                if (!to || to === session.userId || !state.accounts.has(to)) {
+                    sendJson(response, 400, { error: 'Unknown listener.' });
+                    return;
+                }
+                const data = body.data && typeof body.data === 'object' ? body.data : null;
+                if (data && JSON.stringify(data).length > 20000) {
+                    sendJson(response, 413, { error: 'Signal too large.' });
+                    return;
+                }
+                plus.liveSend(state, [to], 'broadcastSignal', { from: signedInAccount.username, type, data });
+                sendJson(response, 200, { ok: true });
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
             }
