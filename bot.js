@@ -1096,6 +1096,7 @@ function adminListAccount(account) {
         email: account.email,
         createdAt: account.createdAt,
         messageCount: account.messageCount,
+        xp: Math.max(0, Math.floor(Number(account.xp) || 0)),
         activeSeconds: Math.floor(account.activeSeconds),
         muteUntil: account.muteUntil,
         mutedUntil: account.mutedUntil,
@@ -4203,6 +4204,25 @@ async function createChatServer({
                         }
                         // The XP is added when they press "Claim".
                         plus.queueXpGift(state, target, { amount, from: signedInAccount.username, note });
+                    } else if (action === 'removeXp') {
+                        const amount = Number(body.amount);
+                        if (signedInAccount.role !== 'developer') {
+                            sendJson(response, 403, { error: 'Only developers can remove XP.' });
+                            return;
+                        }
+                        if (!Number.isInteger(amount) || amount < 1 || amount > 1000000000) {
+                            sendJson(response, 400, { error: 'Remove a whole number of XP, at least 1.' });
+                            return;
+                        }
+                        const current = Math.max(0, Math.floor(Number(target.xp) || 0));
+                        if (!current) {
+                            sendJson(response, 400, { error: `${target.username} has no XP to remove.` });
+                            return;
+                        }
+                        const removed = Math.min(amount, current);
+                        target.xp = current - removed;
+                        target.weeklyXp = Math.max(0, Math.floor(Number(target.weeklyXp) || 0) - removed);
+                        body.removed = removed;
                     } else if (action === 'unghost') {
                         target.ghosted = false;
                         target.ghostedUntil = null;
@@ -4231,6 +4251,7 @@ async function createChatServer({
                         details: [
                             action === 'role' ? `Now ${body.role}` : '',
                             action === 'giftXp' ? `+${Number(body.amount).toLocaleString('en-US')} XP` : '',
+                            action === 'removeXp' ? `-${Number(body.removed).toLocaleString('en-US')} XP` : '',
                             Number.isInteger(Number(body.minutes)) && ['mute', 'ghost', 'timeout'].includes(action) ? `${body.minutes} min` : '',
                             typeof body.reason === 'string' ? body.reason.trim().slice(0, 200) : ''
                         ].filter(Boolean).join(' · ')
@@ -4249,6 +4270,11 @@ async function createChatServer({
                     if (action === 'giftXp') {
                         plus.liveSend(state, [target.username.toLowerCase()], 'xpGift', plus.giftView(target.xpGifts.at(-1)));
                         sendJson(response, 200, { ok: true, pending: true });
+                        return;
+                    }
+                    if (action === 'removeXp') {
+                        state.usersCache = null;
+                        sendJson(response, 200, { ok: true, removed: body.removed, xp: target.xp });
                         return;
                     }
                     if (action === 'ban') {

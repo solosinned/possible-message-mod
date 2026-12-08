@@ -690,6 +690,16 @@
         .instants-search .soundboard-grid { max-height: 320px; overflow-y: auto; }
         .instants-more { justify-self: center; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); }
         .instants-more[hidden] { display: none; }
+        .member-menu { position: fixed; z-index: 60; display: grid; gap: 2px; min-width: 200px; max-width: 260px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--raised); box-shadow: var(--shadow-pop); }
+        .member-menu[hidden] { display: none; }
+        .member-menu-head { display: grid; gap: 1px; padding: 6px 8px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+        .member-menu-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .member-menu-head small { color: var(--muted); font-size: var(--t-xs); }
+        .member-menu-label { padding: 6px 8px 2px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+        .member-menu button { padding: 7px 8px; border: 0; border-radius: 6px; color: var(--fg); background: none; font-size: var(--t-sm); text-align: left; }
+        .member-menu button:hover, .member-menu button:focus-visible { background: var(--hover); }
+        .member-menu button.lift { color: var(--success); }
+        .member-menu button.danger { color: var(--danger); }
         .voice-user-menu { position: fixed; z-index: 60; display: grid; gap: 8px; width: 240px; padding: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel, #2b2d31); box-shadow: 0 12px 32px rgb(0 0 0 / .45); }
         .voice-user-menu[hidden] { display: none; }
         .voice-user-menu strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2457,6 +2467,7 @@
         .plus-actions button:hover:not(:disabled), .plus-row button:hover:not(:disabled), .plus-copy-field > button:hover:not(:disabled) { border-color: var(--fg-3); background: var(--selected); }
         .plus-actions button.primary, .plus-copy-field > button.primary { border-color: transparent; color: var(--accent-fg); background: var(--accent); font-weight: 600; }
         .plus-actions button.primary:hover:not(:disabled), .plus-copy-field > button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+        .announcement-buttons button.danger { border-color: transparent; color: #fff; background: var(--danger); }
         .plus-actions button.danger, .plus-row button.danger { border-color: rgb(240 106 106 / .35); color: var(--danger); }
         .plus-error { min-height: 0; margin: 0; color: var(--danger); font-size: var(--t-md); }
         .plus-error:empty { display: none; }
@@ -3070,6 +3081,21 @@
             <div class="announcement-buttons">
                 <button type="button" data-close-dialog="gift-dialog">Cancel</button>
                 <button class="primary" id="gift-submit" type="submit">Send gift</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog class="announcement-dialog" id="remove-xp-dialog" aria-labelledby="remove-xp-title">
+        <form class="announcement-form" id="remove-xp-form">
+            <h2 id="remove-xp-title">Remove XP</h2>
+            <p id="remove-xp-description">Take XP away from this member. Their level drops to match.</p>
+            <label for="remove-xp-amount">Amount
+                <input id="remove-xp-amount" type="number" min="1" step="1" value="100" required>
+            </label>
+            <div class="gift-presets" id="remove-xp-presets"></div>
+            <div class="announcement-error" id="remove-xp-error" role="alert"></div>
+            <div class="announcement-buttons">
+                <button type="button" data-close-dialog="remove-xp-dialog">Cancel</button>
+                <button class="danger" id="remove-xp-submit" type="submit">Remove XP</button>
             </div>
         </form>
     </dialog>
@@ -3718,6 +3744,7 @@
         </div>
     </dialog>
     <div class="voice-user-menu" id="voice-user-menu" role="dialog" aria-label="Voice options" hidden></div>
+    <div class="member-menu" id="member-menu" role="menu" aria-label="Member actions" hidden></div>
     <div class="voice-float" id="voice-float" role="group" aria-label="People in your call. Drag to move, click to open the call." hidden></div>
     <dialog class="feature-dialog" id="friends-dialog" aria-labelledby="friends-title">
         <div class="feature-dialog-content">
@@ -8383,6 +8410,51 @@
             }
         });
 
+        function openRemoveXpDialog(account) {
+            const dialog = document.getElementById('remove-xp-dialog');
+            const current = Math.max(0, Math.floor(Number(account.xp) || 0));
+            dialog.dataset.username = account.username;
+            document.getElementById('remove-xp-title').textContent = `Remove XP from ${account.username}`;
+            document.getElementById('remove-xp-description').textContent = `${account.username} has ${current.toLocaleString()} XP. Their level drops to match.`;
+            document.getElementById('remove-xp-error').textContent = '';
+            const amount = document.getElementById('remove-xp-amount');
+            amount.max = String(Math.max(1, current));
+            amount.value = String(Math.min(100, Math.max(1, current)));
+            const presets = [100, 500, 1000, 5000].filter(value => value < current).map(value => [`${value.toLocaleString()} XP`, value]);
+            if (current) presets.push(['All of it', current]);
+            document.getElementById('remove-xp-presets').replaceChildren(...presets.map(([label, value]) => {
+                const button = el('button', '', label);
+                button.type = 'button';
+                button.addEventListener('click', () => { amount.value = String(value); amount.focus(); });
+                return button;
+            }));
+            if (!dialog.open) dialog.showModal();
+            amount.select();
+        }
+
+        document.getElementById('remove-xp-form').addEventListener('submit', async event => {
+            event.preventDefault();
+            const dialog = document.getElementById('remove-xp-dialog');
+            const submit = document.getElementById('remove-xp-submit');
+            const error = document.getElementById('remove-xp-error');
+            const username = dialog.dataset.username;
+            submit.disabled = true;
+            error.textContent = '';
+            try {
+                const result = await request(`/api/admin/accounts/${encodeURIComponent(username)}`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'removeXp', amount: Number(document.getElementById('remove-xp-amount').value) })
+                });
+                dialog.close();
+                showToast(`Removed ${result.removed.toLocaleString()} XP from ${username}. They have ${result.xp.toLocaleString()} XP now.`);
+                if (document.getElementById('admin-dialog').open) loadAdminAccounts().catch(() => {});
+            } catch (requestError) {
+                error.textContent = requestError.message;
+            } finally {
+                submit.disabled = false;
+            }
+        });
+
         // XP gifts and kudos pop up one at a time. Gifts stay until claimed
         // (the XP is added on claim); kudos stay until closed.
 
@@ -9058,6 +9130,7 @@
             }
             if (!staffOnly && !isSelf && myRole === 'developer') {
                 profileButtons.push(adminActionButton('Gift XP', () => openGiftDialog(account.username)));
+                profileButtons.push(adminActionButton('Remove XP', () => openRemoveXpDialog(account)));
                 if (account.role !== 'developer') {
                     profileButtons.push(adminActionButton('Reset password', () => openPasswordReset(account.username)));
                 }
@@ -10002,6 +10075,98 @@
             const member = event.target.closest('[data-profile]');
             if (member && appState.user) openProfile(member.dataset.profile);
         });
+
+        // Right-click a member (or long-press on touch) to moderate them without opening the panel.
+        const memberMenu = document.getElementById('member-menu');
+        function closeMemberMenu() { memberMenu.hidden = true; memberMenu.replaceChildren(); }
+        function memberMenuTarget(username) {
+            const key = username.toLowerCase();
+            const cached = adminState.accounts.find(item => item.username.toLowerCase() === key);
+            const listed = appState.memberProfiles?.get(key);
+            return cached || (listed ? { username: listed.username || listed.name, role: listed.role || 'member' } : null);
+        }
+        function renderMemberMenu(username) {
+            const account = memberMenuTarget(username);
+            if (!account) return false;
+            const myRole = appState.profile?.role;
+            const staffOnly = usesStaffPanel(myRole);
+            const isSelf = account.username.toLowerCase() === appState.user?.name.toLowerCase();
+            const role = account.role || 'member';
+            const canModerate = !isSelf && role !== 'developer'
+                && (role !== 'owner' || myRole === 'developer')
+                && (role !== 'coowner' || ['developer', 'owner'].includes(myRole))
+                && (!staffOnly || roleRank(role) > roleRank(myRole));
+            const items = [];
+            const add = (label, run, className = '') => {
+                const button = el('button', className, label);
+                button.type = 'button';
+                button.setAttribute('role', 'menuitem');
+                button.addEventListener('click', async () => {
+                    closeMemberMenu();
+                    try { await run(); } catch (error) { showToast(error.message || 'That didn’t work.'); }
+                });
+                items.push(button);
+            };
+            const head = el('div', 'member-menu-head');
+            head.append(el('strong', '', account.username), el('small', '', memberRoleLabels[role] || 'Member'));
+            add('View profile', () => openProfile(account.username));
+            if (!isSelf) add('Message', () => loadDirectMessage(account.username));
+            if (canModerate) {
+                items.push(el('div', 'member-menu-label', 'Moderation'));
+                const names = { warn: 'Warn', mute: 'Mute', timeout: 'Time out', ghost: 'Ghost' };
+                for (const action of ['warn', 'mute', 'timeout', 'ghost']) {
+                    if (canStaff(action)) add(`${names[action]}…`, () => openModeration(account, action));
+                }
+                const kinds = new Set(adminRestrictions(account).map(item => item.kind));
+                const lift = async (action, done) => { await adminAction(account.username, action); showToast(`${done} ${account.username}.`); };
+                if (kinds.has('muted') && canStaff('unmute')) add('Unmute', () => lift('unmute', 'Unmuted'), 'lift');
+                if (kinds.has('timeout') && canStaff('untimeout')) add('Remove timeout', () => lift('untimeout', 'Removed the timeout for'), 'lift');
+                if (kinds.has('ghosted') && canStaff('unghost')) add('Un-ghost', () => lift('unghost', 'Un-ghosted'), 'lift');
+            }
+            if (myRole === 'developer' && !isSelf) {
+                items.push(el('div', 'member-menu-label', 'XP'));
+                add('Gift XP…', () => openGiftDialog(account.username));
+                add('Remove XP…', () => openRemoveXpDialog(account), 'danger');
+            }
+            add(staffOnly ? 'Open in Staff actions' : 'Open in panel', async () => {
+                await openAdminPanel();
+                selectAdminAccount(account.username.toLowerCase());
+            });
+            memberMenu.replaceChildren(head, ...items);
+            return true;
+        }
+        function openMemberMenu(username, x, y) {
+            if (!renderMemberMenu(username)) return;
+            memberMenu.hidden = false;
+            const rect = memberMenu.getBoundingClientRect();
+            memberMenu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))}px`;
+            memberMenu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - rect.height - 8))}px`;
+            memberMenu.dataset.username = username;
+            memberMenu.querySelector('button')?.focus({ preventScroll: true });
+            // The rank and restrictions come from the staff list; load it once so undo actions show up.
+            if (!adminState.accounts.length) {
+                loadAdminAccounts().then(() => {
+                    if (!memberMenu.hidden && memberMenu.dataset.username === username) renderMemberMenu(username);
+                }).catch(() => {});
+            }
+        }
+        for (const id of ['member-list', 'offline-list']) {
+            document.getElementById(id).addEventListener('contextmenu', event => {
+                const member = event.target.closest('[data-profile]');
+                if (!member || !appState.user || !isStaffRole(appState.profile?.role)) return;
+                if (member.dataset.profile === 'Orbit') return;
+                event.preventDefault();
+                openMemberMenu(member.dataset.profile, event.clientX, event.clientY);
+            });
+        }
+        document.addEventListener('pointerdown', event => {
+            if (!memberMenu.hidden && !memberMenu.contains(event.target)) closeMemberMenu();
+        }, true);
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !memberMenu.hidden) closeMemberMenu();
+        });
+        window.addEventListener('blur', () => { if (!memberMenu.hidden) closeMemberMenu(); });
+        document.querySelector('.members')?.addEventListener('scroll', () => { if (!memberMenu.hidden) closeMemberMenu(); }, true);
         document.getElementById('profile-open').addEventListener('click', () => {
             if (appState.user) openProfile(appState.user.name);
         });
@@ -13981,7 +14146,7 @@
             const open = !giveaway || giveaway.status === 'open';
             button.disabled = !open || button.dataset.busy === '1';
             button.classList.toggle('is-entered', Boolean(giveaway?.entered && open));
-            button.textContent = !open ? '🎁 Giveaway ended'
+            button.textContent = !open ? (giveaway?.status === 'cancelled' ? '🎁 Giveaway cancelled' : '🎁 Giveaway ended')
                 : giveaway?.entered ? `✓ You’re in · ${giveaway.entrantCount} entered`
                     : `🎁 Join giveaway${giveaway ? ` · ${giveaway.entrantCount} entered` : ''}`;
             button.setAttribute('aria-pressed', String(Boolean(giveaway?.entered)));
@@ -14203,7 +14368,8 @@
                 main.append(el('strong', '', giveaway.title),
                     el('small', '', open
                         ? `${giveaway.prize.toLocaleString()} XP · ${giveaway.winners} winner${giveaway.winners === 1 ? '' : 's'} · ${giveaway.entrantCount} entered · ${funTimeLeft(giveaway.endsAt)}`
-                        : giveaway.winnerNames.length ? `Won by ${giveaway.winnerNames.join(', ')} · ${giveaway.prize.toLocaleString()} XP each` : 'Ended with no entries'));
+                        : giveaway.status === 'cancelled' ? `Cancelled${giveaway.cancelledBy ? ` by ${giveaway.cancelledBy}` : ''} · no one won`
+                            : giveaway.winnerNames.length ? `Won by ${giveaway.winnerNames.join(', ')} · ${giveaway.prize.toLocaleString()} XP each` : 'Ended with no entries'));
                 row.append(main);
                 if (open) {
                     row.append(plusButton(giveaway.entered ? 'Leave' : 'Enter', async () => {
@@ -14215,6 +14381,12 @@
                     if (ownerTools) {
                         row.append(plusButton('Draw now', async () => {
                             await request(`/api/fun/giveaways/${giveaway.id}/end`, { method: 'POST', body: '{}' });
+                            await loadFun();
+                        }));
+                        row.append(plusButton('Cancel', async () => {
+                            if (!confirm(`Cancel "${giveaway.title}"? No one will win.`)) return;
+                            await request(`/api/fun/giveaways/${giveaway.id}/cancel`, { method: 'POST', body: '{}' });
+                            showToast('Giveaway cancelled.');
                             await loadFun();
                         }));
                     }

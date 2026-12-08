@@ -325,7 +325,7 @@ async function endGiveaway(state, giveaway) {
     for (const id of winners) giftXp(state, state.accounts.get(id), giveaway.prize, 'Giveaway', `You won: ${giveaway.title}`);
     if (winners.length) await deps(state).saveAccountsNow(winners).catch(error => console.error(`Could not save giveaway prizes: ${error.message}`));
     const fun = funState(state);
-    const ended = fun.giveaways.filter(item => item.status === 'ended');
+    const ended = fun.giveaways.filter(item => item.status !== 'open');
     if (ended.length > ENDED_GIVEAWAYS_KEPT) {
         const drop = new Set(ended.slice(0, ended.length - ENDED_GIVEAWAYS_KEPT).map(item => item.id));
         fun.giveaways = fun.giveaways.filter(item => !drop.has(item.id));
@@ -391,7 +391,7 @@ async function handle(ctx) {
     const routes = [
         [/^\/api\/fun$/, overviewRoute],
         [/^\/api\/fun\/xp-event$/, xpEventRoute],
-        [/^\/api\/fun\/giveaways(?:\/([a-f0-9]{12})\/(enter|end))?$/, giveawaysRoute],
+        [/^\/api\/fun\/giveaways(?:\/([a-f0-9]{12})\/(enter|end|cancel))?$/, giveawaysRoute],
         [/^\/api\/fun\/giveaways\/([a-f0-9]{12})$/, giveawayDeleteRoute],
         [/^\/api\/fun\/quest$/, questRoute],
         [/^\/api\/fun\/mystery-box$/, mysteryBoxRoute],
@@ -658,6 +658,25 @@ async function giveawaysRoute(ctx, match) {
         if (giveaway.status !== 'open') throw httpError(409, 'That giveaway already ended.');
         await endGiveaway(state, giveaway);
         await save(state);
+        d.sendJson(ctx.response, 200, { giveaway: giveawayView(giveaway, viewer) });
+        return true;
+    }
+    if (match[2] === 'cancel') {
+        requireOwnerTools(ctx);
+        if (giveaway.status !== 'open') throw httpError(409, 'That giveaway already ended.');
+        const before = { status: giveaway.status, endedAt: giveaway.endedAt, cancelledBy: giveaway.cancelledBy };
+        giveaway.status = 'cancelled';
+        giveaway.endedAt = new Date().toISOString();
+        giveaway.cancelledBy = account.username;
+        try {
+            await save(state);
+        } catch (error) {
+            Object.assign(giveaway, before);
+            throw error;
+        }
+        d.recordAudit?.(state, { actor: account.username, action: 'giveaway.cancel', target: giveaway.title, details: `${giveaway.prize} XP` });
+        d.postChannelMessage(state, giveaway.channelId, 'System', `Giveaway **${giveaway.title}** was cancelled. No one won.`, 'system').catch(() => {});
+        broadcast(state, 'giveaways');
         d.sendJson(ctx.response, 200, { giveaway: giveawayView(giveaway, viewer) });
         return true;
     }
