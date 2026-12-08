@@ -196,6 +196,19 @@
             --accent-text: #fcc66b;
         }
 
+        /* Holiday mode: festive red accent (a custom accent still wins via inline style) */
+        :root.holiday {
+            --accent: #d9434f;
+            --accent-hover: #e45d68;
+            --accent-deep: #a92f3a;
+            --accent-fg: #ffffff;
+            --accent-soft: rgb(217 67 79 / .15);
+            --accent-line: rgb(217 67 79 / .4);
+            --accent-text: #ff9ea6;
+            --holiday-green: #3fae6a;
+            --holiday-gold: #f4c95d;
+        }
+
         /* ==========================================================
            Base
            ========================================================== */
@@ -719,6 +732,30 @@
         .workspace-name { display: flex; align-items: center; justify-content: space-between; height: 56px; flex: 0 0 auto; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: var(--t-base); font-weight: 600; }
         .workspace-name span:last-child { display: grid; color: var(--fg-3); }
         .channel-groups { flex: 1; overflow-y: auto; padding: 16px 8px; }
+        /* holiday decorations: lights under the server name, hat on the logo, snow */
+        html.holiday .workspace-name { position: relative; }
+        html.holiday .workspace-name::before, html.holiday .workspace-name::after { position: absolute; left: 0; right: 0; bottom: -9px; height: 16px; z-index: 2; pointer-events: none; background-repeat: repeat-x; background-size: 56px 16px; content: ""; }
+        html.holiday .workspace-name::before {
+            background-image:
+                radial-gradient(ellipse 3.5px 5px at 8px 9px, #ff5a64 0 90%, transparent 100%),
+                radial-gradient(ellipse 3.5px 5px at 36px 9px, var(--holiday-green) 0 90%, transparent 100%);
+            animation: holiday-twinkle 1.6s ease-in-out infinite;
+        }
+        html.holiday .workspace-name::after {
+            background-image:
+                radial-gradient(ellipse 3.5px 5px at 22px 9px, var(--holiday-gold) 0 90%, transparent 100%),
+                radial-gradient(ellipse 3.5px 5px at 50px 9px, #6aa8f0 0 90%, transparent 100%);
+            animation: holiday-twinkle 1.6s ease-in-out -.8s infinite;
+        }
+        @keyframes holiday-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+        html.holiday .brand-mark { position: relative; overflow: visible; }
+        html.holiday .brand-mark::after {
+            position: absolute; top: -9px; right: -9px; width: 26px; height: 22px; transform: rotate(16deg); pointer-events: none; content: "";
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 28'%3E%3Cpath d='M4 21C6 10 13 3 21 3c5 0 8 4 7 11l-4-3c-2 3-2 6-2 10z' fill='%23d9434f'/%3E%3Cpath d='M21 3c5 0 8 4 7 11l-4-3c-1-4-2-6-3-8z' fill='%23a92f3a'/%3E%3Crect x='2' y='19' width='23' height='7' rx='3.5' fill='%23f4f4f6'/%3E%3Ccircle cx='27.5' cy='15.5' r='3.5' fill='%23f4f4f6'/%3E%3C/svg%3E") center / contain no-repeat;
+        }
+        .holiday-snow { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; pointer-events: none; }
+        @media (prefers-reduced-motion: reduce) { html.holiday .workspace-name::before, html.holiday .workspace-name::after { animation: none; } }
+
         .group-title, .dm-section-title, .member-section-title, .members h2 { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 0 8px 6px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
         .channel-link { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin: 1px 0; padding: 0 8px; border: 0; border-radius: var(--r-sm); color: var(--muted); background: transparent; text-align: left; font-size: var(--t-base); }
         .channel-link > span:first-child { display: grid; place-items: center; width: 16px; color: var(--fg-3); font-size: 16px; line-height: 1; }
@@ -3496,6 +3533,19 @@
                     <button type="button" data-text-size="default" aria-pressed="true">Default</button>
                     <button type="button" data-text-size="large" aria-pressed="false">Large</button>
                 </div>
+            </fieldset>
+            <fieldset class="appearance-group">
+                <legend>Holiday theme</legend>
+                <div class="segmented" id="holiday-options">
+                    <button type="button" data-holiday="auto" aria-pressed="true">Auto</button>
+                    <button type="button" data-holiday="on" aria-pressed="false">On</button>
+                    <button type="button" data-holiday="off" aria-pressed="false">Off</button>
+                </div>
+                <div class="segmented" id="snow-options" style="margin-top: 8px">
+                    <button type="button" data-snow="on" aria-pressed="true">Snow on</button>
+                    <button type="button" data-snow="off" aria-pressed="false">Snow off</button>
+                </div>
+                <small class="volume-note">Auto turns on the festive colors, lights and snow from December 1 to January 6.</small>
             </fieldset>
             <fieldset class="appearance-group">
                 <legend>Chat sounds</legend>
@@ -11775,7 +11825,8 @@
 
         const APPEARANCE_KEY = 'orbit-appearance';
         const accentPresets = ['#8b7cf6', '#4fb3c6', '#e5839f', '#f59e0b', '#4cc38a', '#6aa8f0', '#f06a6a', '#c084fc'];
-        let appearance = { accent: null, density: 'comfortable', textSize: 'default' };
+        const APPEARANCE_DEFAULTS = { accent: null, density: 'comfortable', textSize: 'default', holiday: 'auto', snow: true };
+        let appearance = { ...APPEARANCE_DEFAULTS };
         try { appearance = { ...appearance, ...JSON.parse(localStorage.getItem(APPEARANCE_KEY) || '{}') }; } catch {}
 
         function hexToRgb(hex) {
@@ -11816,7 +11867,90 @@
             document.querySelectorAll('[data-text-size]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.textSize === root.dataset.textSize)));
             document.querySelectorAll('.accent-swatch').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.accent === (appearance.accent || ''))));
             document.getElementById('accent-custom').value = appearance.accent || '#8b7cf6';
+            const holidayMode = ['on', 'off'].includes(appearance.holiday) ? appearance.holiday : 'auto';
+            const holidayOn = holidayMode === 'on' || (holidayMode === 'auto' && inHolidaySeason());
+            root.classList.toggle('holiday', holidayOn);
+            document.querySelectorAll('[data-holiday]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.holiday === holidayMode)));
+            document.querySelectorAll('[data-snow]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.snow === (appearance.snow === false ? 'off' : 'on'))));
+            holidaySnow.set(holidayOn && appearance.snow !== false);
         }
+        function inHolidaySeason(date = new Date()) {
+            const month = date.getMonth();
+            return month === 11 || (month === 0 && date.getDate() <= 6);
+        }
+        // Lightweight snowfall: one canvas, ~30fps, stops when hidden or turned off.
+        const holidaySnow = (() => {
+            const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+            let canvas = null, ctx = null, flakes = [], frame = 0, last = 0, wanted = false, width = 0, height = 0;
+            function resize() {
+                if (!canvas) return;
+                const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = Math.round(width * ratio);
+                canvas.height = Math.round(height * ratio);
+                ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            }
+            function makeFlake(top) {
+                const r = 1 + Math.random() * 2.2;
+                return { x: Math.random() * width, y: top ? -10 : Math.random() * height, r, speed: 18 + r * 14, drift: Math.random() * Math.PI * 2, sway: 8 + Math.random() * 16, alpha: .35 + Math.random() * .45 };
+            }
+            function tick(now) {
+                frame = requestAnimationFrame(tick);
+                if (now - last < 33) return;
+                const dt = Math.min((now - last) / 1000, .1);
+                last = now;
+                ctx.clearRect(0, 0, width, height);
+                ctx.fillStyle = '#ffffff';
+                for (const flake of flakes) {
+                    flake.y += flake.speed * dt;
+                    flake.drift += dt * .8;
+                    if (flake.y > height + 6) Object.assign(flake, makeFlake(true));
+                    ctx.globalAlpha = flake.alpha;
+                    ctx.beginPath();
+                    ctx.arc(flake.x + Math.sin(flake.drift) * flake.sway, flake.y, flake.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+            }
+            function running() { return Boolean(frame); }
+            function start() {
+                if (running() || document.hidden || reduced?.matches) return;
+                if (!canvas) {
+                    canvas = document.createElement('canvas');
+                    canvas.className = 'holiday-snow';
+                    canvas.setAttribute('aria-hidden', 'true');
+                    ctx = canvas.getContext('2d');
+                    window.addEventListener('resize', resize, { passive: true });
+                }
+                document.body.append(canvas);
+                resize();
+                const count = Math.round(Math.min(70, Math.max(25, width * height / 22000)));
+                flakes = Array.from({ length: count }, () => makeFlake(false));
+                last = performance.now();
+                frame = requestAnimationFrame(tick);
+            }
+            function stop() {
+                if (frame) cancelAnimationFrame(frame);
+                frame = 0;
+                canvas?.remove();
+            }
+            document.addEventListener('visibilitychange', () => (wanted && !document.hidden ? start() : stop()));
+            reduced?.addEventListener?.('change', () => (wanted && !reduced.matches ? start() : stop()));
+            return { set(on) { wanted = on; on ? start() : stop(); } };
+        })();
+        document.getElementById('holiday-options').addEventListener('click', event => {
+            const button = event.target.closest('[data-holiday]');
+            if (!button) return;
+            appearance.holiday = button.dataset.holiday;
+            saveAppearance();
+        });
+        document.getElementById('snow-options').addEventListener('click', event => {
+            const button = event.target.closest('[data-snow]');
+            if (!button) return;
+            appearance.snow = button.dataset.snow === 'on';
+            saveAppearance();
+        });
         function saveAppearance() {
             try { localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance)); } catch {}
             applyAppearance();
@@ -11860,7 +11994,7 @@
             saveAppearance();
         });
         document.getElementById('appearance-reset').addEventListener('click', () => {
-            appearance = { accent: null, density: 'comfortable', textSize: 'default' };
+            appearance = { ...APPEARANCE_DEFAULTS };
             saveAppearance();
         });
         document.getElementById('appearance-open').addEventListener('click', () => {
