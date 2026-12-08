@@ -10,6 +10,7 @@ const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
 const fun = require('./orbit-fun.js');
 const alts = require('./orbit-alts.js');
+const court = require('./orbit-court.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -31,10 +32,13 @@ const DEVELOPER_USERNAMES = new Set(['solosinned', OWNER_USERNAME]);
 // Ranks from highest to lowest. Staff can only act on accounts ranked below them.
 const ROLE_ORDER = {
     developer: 0, owner: 1, coowner: 2, manager: 3, admin: 4,
-    headmod: 5, seniormod: 6, moderator: 7, trialmod: 8, member: 9
+    headmod: 5, seniormod: 6, moderator: 7, judge: 8, trialmod: 9, member: 10
 };
 const ACCOUNT_ROLES = new Set(Object.keys(ROLE_ORDER));
-const STAFF_ROLES = new Set(Object.keys(ROLE_ORDER).filter(role => role !== 'member'));
+// Judges rank above Trial Mods but aren't staff: no staff tools, just #staff-general,
+// the staff action log and court.
+const STAFF_ROLES = new Set(Object.keys(ROLE_ORDER).filter(role => role !== 'member' && role !== 'judge'));
+const STAFF_CHAT_ROLES = new Set([...STAFF_ROLES, 'judge']);
 // Owner tools (the full account directory) vs. the Staff actions panel.
 const OWNER_TOOL_ROLES = new Set(['developer', 'owner', 'coowner']);
 const STAFF_PANEL_ROLES = new Set(['manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod']);
@@ -361,7 +365,7 @@ function readStaticFile(pathname) {
 }
 const CHANNELS = [
     { id: 'rules', name: 'rules', topic: 'Read these before chatting. Only staff can post here.', staffPost: true },
-    { id: plus.STAFF_CHANNEL_ID, name: 'staff-general', topic: 'Chat for the whole staff team.', staffOnly: true },
+    { id: plus.STAFF_CHANNEL_ID, name: 'staff-general', topic: 'Chat for the whole staff team.', staffOnly: true, staffRoles: STAFF_CHAT_ROLES },
     { id: plus.STAFF_PRIVATE_CHANNEL_ID, name: 'staff-private', topic: 'Private staff chat for Admins and up.', staffOnly: true, staffRoles: plus.STAFF_PRIVATE_ROLES },
     { id: 'general', name: 'general', topic: 'The place for everyday conversation.' },
     { id: 'ai-lab', name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
@@ -1079,6 +1083,30 @@ function adminAccount(account) {
     };
 }
 
+// The list in Developer/Owner tools: only what the panel shows (the full profile
+// is fetched when someone opens Edit profile), so it stays small with many members.
+function adminListAccount(account) {
+    const now = Date.now();
+    return {
+        username: account.username,
+        nickname: account.nickname || '',
+        avatar: mediaUrl(account, 'avatar'),
+        role: account.role || 'member',
+        status: account.status === 'invisible' ? 'online' : account.status,
+        email: account.email,
+        createdAt: account.createdAt,
+        messageCount: account.messageCount,
+        activeSeconds: Math.floor(account.activeSeconds),
+        muteUntil: account.muteUntil,
+        mutedUntil: account.mutedUntil,
+        muted: account.muted || account.muteUntil > now,
+        banned: account.banned,
+        ghosted: accountIsGhosted(account, now),
+        warnings: account.warnings,
+        customRoles: plus.allMemberCustomRoles(account, currentExtras)
+    };
+}
+
 function staffAccount(account) {
     const now = Date.now();
     return {
@@ -1309,7 +1337,8 @@ async function loadMessages(state, userStorePath) {
 }
 
 function loadStoredMessages(state, stored, messageStorePath = 'Supabase app data') {
-    if (stored.privateChannels.length > MAX_PRIVATE_CHANNELS) {
+    if (stored.privateChannels.filter(channel => !channel?.court).length > MAX_PRIVATE_CHANNELS
+        || stored.privateChannels.filter(channel => channel?.court).length > court.MAX_COURTROOMS) {
         throw new Error(`Message store at ${messageStorePath} contains too many private channels.`);
     }
     for (const channel of stored.privateChannels) {
@@ -1789,6 +1818,11 @@ function visibleChannel(state, channel, userId) {
         if (!visible.member) visible.devView = true;
     }
     if (channel.forum) visible.forum = true;
+    if (channel.court) {
+        visible.court = { caseId: channel.court.caseId, closed: Boolean(channel.court.closed) };
+        visible.canInvite = false;
+        if (channel.court.closed) visible.readOnly = true;
+    }
     if (channel.staffOnly) visible.staffOnly = true;
     if (channel.staffPost) {
         visible.staffPost = true;
@@ -2395,6 +2429,19 @@ async function createChatServer({
     await loadExtras(state, userStorePath);
     await loadSessions(state, userStorePath);
     currentExtras = state.extras;
+    const ROLE_LABELS = { developer: 'Developer', owner: 'Owner', coowner: 'Co-Owner', manager: 'Manager', admin: 'Admin', headmod: 'Head Mod', seniormod: 'Senior Mod', moderator: 'Moderator', judge: 'Judge', trialmod: 'Trial Mod', member: 'Member' };
+    const courtDeps = {
+        sendJson,
+        readJson,
+        saveMessages,
+        postChannelMessage,
+        liveSend: (...args) => plus.liveSend(...args),
+        recordAudit: (...args) => plus.recordAudit(...args),
+        saveAccounts: (current, keys) => saveAccounts(current, userStorePath, keys),
+        isStaff: role => STAFF_ROLES.has(role),
+        isOnline: (current, userId) => Boolean(current.live?.clients?.get(userId)?.size),
+        roleLabel: role => ROLE_LABELS[role] || 'Staff'
+    };
     const plusDeps = {
         sendJson,
         readJson,
@@ -3985,7 +4032,7 @@ async function createChatServer({
                         !account.banned
                         && roleRank(account.role) > roleRank(signedInAccount.role)
                     ))
-                    .map(isStaffRoute ? staffAccount : adminAccount)
+                    .map(isStaffRoute ? staffAccount : adminListAccount)
                     .sort(compareMembersByRole);
                 sendJson(response, 200, { accounts });
                 return;
@@ -4189,6 +4236,16 @@ async function createChatServer({
                         ].filter(Boolean).join(' · ')
                     });
                     if (warningAlert) plus.liveSend(state, [target.username.toLowerCase()], 'warning', warningAlert);
+                    if (court.COURT_ACTIONS.has(action)) {
+                        court.offerCourt(state, courtDeps, {
+                            actor: signedInAccount,
+                            target,
+                            action,
+                            reason: body.reason,
+                            minutes: action === 'warn' ? null : Number(body.minutes),
+                            warningAt: action === 'warn' ? target.warnings.at(-1)?.createdAt : null
+                        });
+                    }
                     if (action === 'giftXp') {
                         plus.liveSend(state, [target.username.toLowerCase()], 'xpGift', plus.giftView(target.xpGifts.at(-1)));
                         sendJson(response, 200, { ok: true, pending: true });
@@ -4550,7 +4607,7 @@ async function createChatServer({
                     });
                     return;
                 }
-                const regularChannels = [...state.privateChannels.values()].filter(channel => !channel.group);
+                const regularChannels = [...state.privateChannels.values()].filter(channel => !channel.group && !channel.court);
                 const ownedChannels = regularChannels.filter(channel => channel.owner === session.userId).length;
                 if (regularChannels.length >= MAX_PRIVATE_CHANNELS
                     || ownedChannels >= MAX_PRIVATE_CHANNELS_PER_OWNER) {
@@ -5024,6 +5081,10 @@ async function createChatServer({
                 sendJson(response, error.statusCode || 400, { error: error.message });
             }
             return;
+        }
+
+        if (pathname.startsWith('/api/court')) {
+            if (await court.handleCourtRoute({ request, response, pathname, state, session, account: signedInAccount, deps: courtDeps })) return;
         }
 
         // ---- Broadcast: a developer talks live to everyone on the site ----
@@ -6099,7 +6160,11 @@ async function createChatServer({
                     return;
                 }
                 const currentAccount = state.accounts.get(session.userId);
-                if (accountIsMuted(currentAccount)) {
+                if (channel.court?.closed) {
+                    sendJson(response, 403, { error: 'Court is adjourned. This courtroom is read-only now.' });
+                    return;
+                }
+                if (accountIsMuted(currentAccount) && !court.canSpeakInCourt(channel, session.userId)) {
                     sendJson(response, 403, { error: currentAccount.muted ? 'Your account is muted.' : 'Your account is timed out.' });
                     return;
                 }

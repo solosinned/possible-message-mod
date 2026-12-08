@@ -403,6 +403,7 @@ async function handle(ctx) {
         [/^\/api\/fun\/invisible\/access(?:\/([^/]{1,64}))?$/, invisibleAccessRoute],
         [/^\/api\/fun\/friends(?:\/(request|accept|decline|cancel|remove))?$/, friendsRoute],
         [/^\/api\/fun\/instants\/(search|play)$/, instantsRoute],
+        [/^\/api\/fun\/sounds-stop$/, soundStopRoute],
         [/^\/api\/fun\/instants\/audio\/([A-Za-z0-9_.%-]{1,160}\.mp3)$/, instantAudioRoute],
         [/^\/api\/fun\/troll\/gift$/, trollGiftRoute],
         [/^\/api\/fun\/troll\/prank$/, trollPrankRoute],
@@ -1032,6 +1033,19 @@ async function searchInstants(state, query, page) {
     if (state.instantsSearchCache.size > 300) state.instantsSearchCache.clear();
     state.instantsSearchCache.set(key, { at: Date.now(), results });
     return results;
+}
+
+// Pressing a playing sound again stops it for everyone who heard it.
+async function soundStopRoute(ctx) {
+    const { state, request, deps: d } = ctx;
+    requireTroll(ctx);
+    if (request.method !== 'POST') return false;
+    const body = await d.readJson(request).catch(() => ({}));
+    let listeners = null;
+    if (typeof body?.username === 'string' && body.username.trim()) listeners = [userId(trollTarget(ctx, body.username))];
+    d.liveSend(state, listeners, 'sfxStop', {});
+    d.sendJson(ctx.response, 200, { ok: true });
+    return true;
 }
 
 async function instantsRoute(ctx, match) {

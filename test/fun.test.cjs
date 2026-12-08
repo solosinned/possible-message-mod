@@ -929,3 +929,19 @@ test('voice broadcast: developers go live, listeners and host exchange signals',
     state.broadcast.startedAt -= 20000;
     assert.equal((await alice.get('/api/broadcast')).json.active, false);
 });
+
+test('soundboard: pressing a playing sound again stops it for everyone who heard it', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('devon').role = 'developer';
+    const sent = [];
+    const original = state.funDeps.liveSend;
+    state.funDeps.liveSend = (current, ids, event, data) => { sent.push({ ids, event }); return original(current, ids, event, data); };
+    assert.equal((await alice.post('/api/fun/sounds-stop')).status, 403, 'troll menu only');
+    assert.equal((await dev.post('/api/fun/sounds-stop')).status, 200);
+    assert.deepEqual(sent.at(-1), { ids: null, event: 'sfxStop' });
+    state.live.clients.set('alice', new Set([{ end() {}, write() {} }]));
+    assert.equal((await dev.post('/api/fun/sounds-stop', { username: 'alice' })).status, 200);
+    assert.deepEqual(sent.at(-1), { ids: ['alice'], event: 'sfxStop' });
+});

@@ -196,6 +196,19 @@
             --accent-text: #fcc66b;
         }
 
+        /* Holiday mode: festive red accent (a custom accent still wins via inline style) */
+        :root.holiday {
+            --accent: #d9434f;
+            --accent-hover: #e45d68;
+            --accent-deep: #a92f3a;
+            --accent-fg: #ffffff;
+            --accent-soft: rgb(217 67 79 / .15);
+            --accent-line: rgb(217 67 79 / .4);
+            --accent-text: #ff9ea6;
+            --holiday-green: #3fae6a;
+            --holiday-gold: #f4c95d;
+        }
+
         /* ==========================================================
            Base
            ========================================================== */
@@ -270,6 +283,7 @@
         [data-icon="link"] { --icon: var(--i-link); }
         [data-icon="compass"] { --icon: var(--i-compass); }
         [data-icon="shield"] { --icon: var(--i-shield); }
+        [data-icon="scale"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/%3E%3Cpath d='m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/%3E%3Cpath d='M7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2'/%3E%3C/svg%3E"); }
         [data-icon="volume"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 5 6 9H3v6h3l5 4V5z'/%3E%3Cpath d='M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13'/%3E%3C/svg%3E"); }
         [data-icon="paperclip"] { --icon: var(--i-paperclip); }
         [data-icon="file"] { --icon: var(--i-file); }
@@ -520,6 +534,8 @@
         .sound-pad:active, .sound-pad.is-playing { transform: scale(.96); border-color: var(--accent-line); }
         .sound-pad-emoji { font-size: 26px; line-height: 1; }
         .sound-pad-name { max-width: 100%; overflow: hidden; font-size: var(--t-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+        .sound-pad.is-live { border-color: #ed4245; background: color-mix(in srgb, #ed4245 12%, var(--panel)); }
+        .sound-pad.is-live::after { position: absolute; left: 6px; top: 6px; padding: 1px 6px; border-radius: 999px; color: #fff; background: #ed4245; font-size: 10px; font-weight: 700; content: "■ Stop"; }
         .sound-pad-delete { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--fg-3); font-size: 14px; line-height: 22px; cursor: pointer; }
         .sound-pad-delete:hover { background: var(--danger, #e5484d); color: #fff; }
         .soundboard-upload { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--r-md); }
@@ -716,6 +732,30 @@
         .workspace-name { display: flex; align-items: center; justify-content: space-between; height: 56px; flex: 0 0 auto; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: var(--t-base); font-weight: 600; }
         .workspace-name span:last-child { display: grid; color: var(--fg-3); }
         .channel-groups { flex: 1; overflow-y: auto; padding: 16px 8px; }
+        /* holiday decorations: lights under the server name, hat on the logo, snow */
+        html.holiday .workspace-name { position: relative; }
+        html.holiday .workspace-name::before, html.holiday .workspace-name::after { position: absolute; left: 0; right: 0; bottom: -9px; height: 16px; z-index: 2; pointer-events: none; background-repeat: repeat-x; background-size: 56px 16px; content: ""; }
+        html.holiday .workspace-name::before {
+            background-image:
+                radial-gradient(ellipse 3.5px 5px at 8px 9px, #ff5a64 0 90%, transparent 100%),
+                radial-gradient(ellipse 3.5px 5px at 36px 9px, var(--holiday-green) 0 90%, transparent 100%);
+            animation: holiday-twinkle 1.6s ease-in-out infinite;
+        }
+        html.holiday .workspace-name::after {
+            background-image:
+                radial-gradient(ellipse 3.5px 5px at 22px 9px, var(--holiday-gold) 0 90%, transparent 100%),
+                radial-gradient(ellipse 3.5px 5px at 50px 9px, #6aa8f0 0 90%, transparent 100%);
+            animation: holiday-twinkle 1.6s ease-in-out -.8s infinite;
+        }
+        @keyframes holiday-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+        html.holiday .brand-mark { position: relative; overflow: visible; }
+        html.holiday .brand-mark::after {
+            position: absolute; top: -9px; right: -9px; width: 26px; height: 22px; transform: rotate(16deg); pointer-events: none; content: "";
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 28'%3E%3Cpath d='M4 21C6 10 13 3 21 3c5 0 8 4 7 11l-4-3c-2 3-2 6-2 10z' fill='%23d9434f'/%3E%3Cpath d='M21 3c5 0 8 4 7 11l-4-3c-1-4-2-6-3-8z' fill='%23a92f3a'/%3E%3Crect x='2' y='19' width='23' height='7' rx='3.5' fill='%23f4f4f6'/%3E%3Ccircle cx='27.5' cy='15.5' r='3.5' fill='%23f4f4f6'/%3E%3C/svg%3E") center / contain no-repeat;
+        }
+        .holiday-snow { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; pointer-events: none; }
+        @media (prefers-reduced-motion: reduce) { html.holiday .workspace-name::before, html.holiday .workspace-name::after { animation: none; } }
+
         .group-title, .dm-section-title, .member-section-title, .members h2 { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 0 8px 6px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
         .channel-link { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin: 1px 0; padding: 0 8px; border: 0; border-radius: var(--r-sm); color: var(--muted); background: transparent; text-align: left; font-size: var(--t-base); }
         .channel-link > span:first-child { display: grid; place-items: center; width: 16px; color: var(--fg-3); font-size: 16px; line-height: 1; }
@@ -936,6 +976,7 @@
         .message-role-badge.rank-headmod, .member-role.rank-headmod, .profile-rank.rank-headmod, .admin-rank-select.rank-headmod { --rank: #c58af5; }
         .message-role-badge.rank-seniormod, .member-role.rank-seniormod, .profile-rank.rank-seniormod, .admin-rank-select.rank-seniormod { --rank: #5a9bf0; }
         .message-role-badge.rank-trialmod, .member-role.rank-trialmod, .profile-rank.rank-trialmod, .admin-rank-select.rank-trialmod { --rank: #8fd08a; }
+        .message-role-badge.rank-judge, .member-role.rank-judge, .profile-rank.rank-judge, .admin-rank-select.rank-judge { --rank: #d9a066; }
         .message-role-badge.rank-member, .member-role.rank-member, .profile-rank.rank-member { --rank: #9a9aa6; }
         .message-role-badge, .member-role { color: var(--rank); background: color-mix(in srgb, var(--rank) 16%, transparent); }
         .message-role-badge.rank-member, .member-role.rank-member { display: none; }
@@ -1776,22 +1817,107 @@
         .admin-message:empty { display: none; }
         .moderation-target { margin: -6px 0 0; color: var(--muted); font-size: var(--t-md); line-height: 1.5; }
         .moderation-target:empty, #moderation-duration-field[hidden] { display: none; }
+        /* Panel layout: sidebar navigation, then a member list beside the selected member. */
+        .admin-dialog { width: min(1180px, calc(100% - 32px)); max-width: 1180px; }
+        .admin-header-id { display: flex; min-width: 0; align-items: center; gap: 12px; }
+        .admin-header-badge { display: grid; place-items: center; }
+        .admin-header-badge:empty { display: none; }
+        .admin-body { display: flex; flex: 1; min-height: 0; }
+        .admin-side { display: flex; flex: 0 0 208px; flex-direction: column; gap: 14px; overflow-y: auto; padding: 12px 10px; border-right: 1px solid var(--line); background: var(--side); }
+        .admin-side:has(> .admin-tabs[hidden]):has(> .admin-powers[hidden]) { display: none; }
+        .admin-main { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+        .admin-tabs { display: flex; flex-direction: column; gap: 1px; overflow: visible; padding: 0; border: 0; }
+        .admin-tabs button { justify-content: flex-start; gap: 9px; min-height: 34px; padding: 0 10px; border-radius: var(--r-sm); font-size: var(--t-md); }
+        .admin-tabs button[data-icon]::before { width: 16px; height: 16px; opacity: .8; }
+        .admin-tabs button:hover { background: var(--hover); }
+        .admin-tabs button[aria-selected="true"] { color: var(--fg); background: var(--selected); font-weight: 600; }
+        .admin-tabs button[aria-selected="true"]::after { display: none; }
+        .admin-tabs .admin-tab-count { margin-left: auto; }
+        .admin-nav-label { margin: 12px 10px 4px; color: var(--fg-3); font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+        .admin-nav-label:first-child { margin-top: 2px; }
+        .admin-nav-label[hidden] { display: none; }
+        .admin-powers { display: grid; gap: 10px; padding: 4px; }
+        .admin-powers[hidden] { display: none; }
+        .admin-powers h3 { margin: 0; color: var(--fg-3); font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+        .admin-powers ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: var(--t-sm); }
+        .admin-powers li { display: flex; align-items: center; gap: 7px; color: var(--fg-2); }
+        .admin-powers li::before { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: var(--success); content: ""; }
+        .admin-powers li.no { color: var(--fg-3); text-decoration: line-through; }
+        .admin-powers li.no::before { background: var(--fg-3); }
+        .admin-powers-links { display: grid; gap: 4px; }
+        .admin-powers-links button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-sm); font-weight: 500; }
+        .admin-powers-links button:hover { background: var(--hover); }
+        .admin-powers-links button[data-icon]::before { width: 15px; height: 15px; }
+        .admin-powers h3 + ul + h3 { margin-top: 6px; }
+        .admin-members { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+        .admin-dialog[data-tab]:not([data-tab="members"]) .admin-members { display: none; }
+        .admin-toolbar { padding: 12px 16px 8px; border-bottom: 0; }
+        .admin-summary { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; border-bottom: 1px solid var(--line); }
+        .admin-stat { display: inline-flex; grid-auto-flow: unset; align-items: baseline; gap: 6px; padding: 5px 11px; border-radius: 999px; background: var(--sunken); }
+        .admin-stat strong { font-size: var(--t-md); }
+        .admin-stat-online strong::before { margin-bottom: 2px; }
+        .admin-split { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); }
+        .admin-list-wrap { display: flex; min-height: 0; flex-direction: column; border-right: 1px solid var(--line); }
+        .admin-list { padding: 6px; }
+        .admin-footer { padding: 8px 14px; }
+        .admin-message { text-align: left; }
+        .admin-row { display: grid; width: 100%; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 54px; padding: 7px 10px; border: 0; border-radius: var(--r-md); color: var(--fg); background: transparent; text-align: left; content-visibility: auto; contain-intrinsic-size: auto 54px; }
+        .admin-row + .admin-row { margin-top: 1px; }
+        .admin-row:hover { background: var(--hover); }
+        .admin-row[aria-current="true"] { background: var(--selected); box-shadow: inset 2px 0 0 var(--accent); }
+        .admin-row.is-banned .admin-row-copy { opacity: .55; }
+        .admin-row .avatar { position: relative; width: 36px; height: 36px; }
+        .admin-row-copy { display: grid; min-width: 0; gap: 2px; }
+        .admin-row-line { display: flex; min-width: 0; align-items: center; gap: 6px; }
+        .admin-row-name { overflow: hidden; font-size: var(--t-base); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+        .admin-row-sub { overflow: hidden; color: var(--fg-3); font-size: var(--t-sm); text-overflow: ellipsis; white-space: nowrap; }
+        .admin-row .profile-rank, .admin-row .member-role { flex: 0 0 auto; margin: 0; }
+        .admin-row-flags { display: flex; gap: 4px; }
+        .admin-row-flags .admin-pill { height: 20px; padding: 0 7px; font-size: 10.5px; }
+        .admin-more { display: block; width: calc(100% - 12px); margin: 6px; min-height: 34px; font-size: var(--t-sm); }
+        .admin-detail { min-width: 0; overflow-y: auto; padding: 18px 22px 24px; }
+        .admin-detail-empty { display: grid; height: 100%; place-content: center; justify-items: center; gap: 8px; color: var(--fg-3); text-align: center; font-size: var(--t-md); }
+        .admin-detail-empty::before { width: 32px; height: 32px; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; opacity: .6; content: ""; }
+        .admin-detail-back { display: none; }
+        .admin-hero { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+        .admin-hero .avatar { position: relative; width: 64px; height: 64px; font-size: 24px; }
+        .admin-hero .admin-presence { width: 16px; height: 16px; border-color: var(--raised); }
+        .admin-hero-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+        .admin-hero-sub { margin: 3px 0 0; color: var(--fg-3); font-size: var(--t-md); overflow-wrap: anywhere; }
+        .admin-hero-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+        .admin-hero-tags .admin-rank-select { width: auto; min-width: 140px; }
+        .admin-stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 16px 0; }
+        .admin-stats-row > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--side); }
+        .admin-stats-row dt { color: var(--fg-3); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+        .admin-stats-row dd { margin: 3px 0 0; color: var(--fg); font-size: var(--t-base); font-weight: 600; overflow-wrap: anywhere; }
+        .admin-detail .admin-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 0; animation: none; }
+        .admin-detail .admin-facts { display: none; }
+        .admin-action-group { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--side); }
+        .admin-action-group.tone-moderation { border-color: color-mix(in srgb, var(--warning) 30%, var(--line)); }
+        .admin-action-group.tone-danger { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); background: color-mix(in srgb, var(--danger) 5%, var(--side)); }
+        .admin-action-group h3 { display: flex; align-items: center; gap: 6px; }
+        .admin-action-group p.admin-group-hint { margin: -2px 0 8px; color: var(--fg-3); font-size: var(--t-sm); }
+        .admin-controls button { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); font-weight: 600; }
+        .admin-controls button.warn { border-color: color-mix(in srgb, var(--warning) 45%, var(--line-strong)); }
+        .admin-controls button.lift { border-color: color-mix(in srgb, var(--success) 45%, var(--line-strong)); }
+        .admin-warnings { padding-top: 0; border-top: 0; }
         @media (max-width: 860px) {
-            .admin-list-head { display: none; }
-            .admin-account-head { grid-template-columns: minmax(0, 1fr) auto 32px; grid-template-areas: "person rank toggle" "status status status"; row-gap: 6px; }
-            .admin-person { grid-area: person; }
-            .admin-rank { grid-area: rank; }
-            .admin-activity { display: none; }
-            .admin-status { grid-area: status; padding-left: 48px; }
-            .admin-expand { grid-area: toggle; }
-            .admin-details { grid-template-columns: minmax(0, 1fr); padding-left: 16px; }
-            .admin-summary { display: flex; gap: 6px; overflow-x: auto; padding: 12px 12px 2px; scrollbar-width: none; }
-            .admin-stat { flex: 0 0 auto; grid-auto-flow: column; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 999px; }
-            .admin-stat strong { font-size: var(--t-base); }
-            .admin-stat-online strong::before { margin-bottom: 2px; }
-            .admin-toolbar { padding: 10px 12px; }
-            .admin-list { padding: 4px 6px 8px; }
             .admin-dialog { width: calc(100% - 16px); height: calc(100dvh - 16px); max-height: none; }
+            .admin-body { flex-direction: column; }
+            .admin-side { flex: 0 0 auto; flex-direction: row; overflow-x: auto; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+            .admin-tabs { flex-direction: row; }
+            .admin-tabs button { flex: 0 0 auto; }
+            .admin-nav-label { display: none; }
+            .admin-powers { display: none; }
+            .admin-toolbar { padding: 10px 12px 6px; }
+            .admin-summary { flex-wrap: nowrap; overflow-x: auto; padding: 0 12px 10px; scrollbar-width: none; }
+            .admin-stat { flex: 0 0 auto; }
+            .admin-split { grid-template-columns: minmax(0, 1fr); }
+            .admin-list-wrap { border-right: 0; }
+            .admin-detail { display: none; padding: 14px 14px 20px; }
+            .admin-split.show-detail .admin-list-wrap { display: none; }
+            .admin-split.show-detail .admin-detail { display: block; }
+            .admin-detail-back { display: inline-flex; margin-bottom: 12px; min-height: 32px; font-size: var(--t-sm); }
         }
 
         .onboarding-dialog { width: min(600px, calc(100% - 32px)); max-width: 600px; max-height: 88vh; overflow-y: auto; border-radius: var(--r-lg); }
@@ -2367,6 +2493,57 @@
         .role-editor-row label { display: flex; align-items: center; gap: 6px; color: var(--fg-2); font-size: var(--t-sm); white-space: nowrap; }
 
         /* Connection status */
+        /* Court */
+        .court-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 20px; border-bottom: 1px solid color-mix(in srgb, #d9a066 35%, transparent); color: var(--fg); background: color-mix(in srgb, #d9a066 12%, var(--panel)); font-size: var(--t-sm); }
+        .court-banner[hidden] { display: none; }
+        .court-banner > [data-icon] { display: grid; color: #d9a066; }
+        .court-banner-text { flex: 1 1 260px; min-width: 0; }
+        .court-banner-text strong { font-weight: 650; }
+        .court-banner-state { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--sunken); color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+        .court-banner-state.live { color: #fff; background: #c0392b; }
+        .court-banner-state.overturned { color: #0b3d1f; background: #6fd39a; }
+        .court-banner-state.upheld { color: #fff; background: #8a6d4c; }
+        .court-banner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .court-banner-actions input { width: 170px; min-height: 28px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-sm); }
+        .court-banner-actions button { min-height: 28px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-sm); font-weight: 600; }
+        .court-banner-actions button.uphold { border-color: color-mix(in srgb, #d9a066 60%, transparent); }
+        .court-banner-actions button.overturn { border-color: color-mix(in srgb, #6fd39a 60%, transparent); }
+        .court-alert .reward-alert-note { font-style: normal; color: var(--fg); }
+        .court-alert-buttons { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
+        .court-alert-buttons button { margin: 0 !important; min-width: 120px; }
+        .court-alert-buttons .secondary { color: var(--fg); background: var(--sunken); border: 1px solid var(--line-strong); }
+        .court-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+        .court-list li { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); font-size: var(--t-sm); }
+        .court-list .court-list-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+        .court-list .court-list-top strong { font-weight: 650; }
+        .court-list small { color: var(--muted); }
+        .court-list button { justify-self: start; min-height: 28px; padding: 0 11px; font-size: var(--t-sm); }
+        .court-empty { margin-top: 14px; color: var(--muted); font-size: var(--t-sm); }
+        /* "COURT IS IN SESSION": the gavel comes down. */
+        .court-session { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; align-content: center; gap: 18px; padding: 24px; background: radial-gradient(circle at 50% 45%, rgb(40 24 10 / .82), rgb(0 0 0 / .9)); cursor: pointer; animation: court-fade-in .25s ease both; }
+        .court-session[hidden] { display: none; }
+        .court-session.leaving { animation: court-fade-out .4s ease both; }
+        .court-stage { position: relative; width: 220px; height: 170px; }
+        .court-gavel { position: absolute; left: 30px; top: 0; width: 170px; height: 170px; transform-origin: 82% 82%; animation: court-gavel-swing .9s cubic-bezier(.55, 0, .85, .3) both; }
+        .court-block { position: absolute; left: 34px; bottom: 6px; width: 150px; height: 26px; border-radius: 6px; background: linear-gradient(#8a5a2b, #5c3a19); box-shadow: inset 0 3px 0 rgb(255 255 255 / .15), 0 8px 18px rgb(0 0 0 / .5); animation: court-block-hit .35s ease-out .62s both; }
+        .court-ring { position: absolute; left: 50%; bottom: 14px; width: 40px; height: 14px; margin-left: -20px; border: 3px solid #f2c27b; border-radius: 50%; opacity: 0; animation: court-ring .6s ease-out .62s both; }
+        .court-session h2 { margin: 0; color: #f6d9a6; font-family: Georgia, "Times New Roman", serif; font-size: clamp(30px, 7vw, 64px); font-weight: 800; letter-spacing: .06em; text-align: center; text-shadow: 0 4px 0 #5c3a19, 0 10px 30px rgb(0 0 0 / .6); animation: court-title .5s cubic-bezier(.2, 1.6, .4, 1) .62s both; }
+        .court-session p { margin: 0; color: #e8d6bb; font-size: var(--t-md); text-align: center; animation: court-fade-in .4s ease 1s both; }
+        @keyframes court-fade-in { from { opacity: 0; } }
+        @keyframes court-fade-out { to { opacity: 0; } }
+        @keyframes court-gavel-swing {
+            0% { transform: rotate(-75deg) translateY(-20px); opacity: 0; }
+            25% { transform: rotate(-80deg) translateY(-24px); opacity: 1; }
+            68% { transform: rotate(4deg); }
+            78% { transform: rotate(-9deg); }
+            100% { transform: rotate(0); }
+        }
+        @keyframes court-block-hit { 0% { transform: scale(1, 1); } 30% { transform: scale(1.06, .82) translateY(3px); } 100% { transform: none; } }
+        @keyframes court-ring { 0% { opacity: .9; transform: scale(.6); } 100% { opacity: 0; transform: scale(5.5, 4); } }
+        @keyframes court-title { 0% { opacity: 0; transform: scale(2.2); } 60% { opacity: 1; } 75% { transform: scale(.94) translateX(-4px); } 85% { transform: scale(1.02) translateX(3px); } 100% { transform: none; } }
+        @media (prefers-reduced-motion: reduce) {
+            .court-gavel, .court-block, .court-ring, .court-session h2, .court-session p { animation: none; }
+        }
         .broadcast-bar { position: fixed; z-index: 41; left: 50%; top: 66px; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 6px 8px 6px 12px; border: 1px solid rgb(237 66 69 / .45); border-radius: 999px; color: var(--fg); background: var(--raised); box-shadow: var(--shadow-pop); font-size: var(--t-sm); transform: translateX(-50%); }
         .broadcast-bar[hidden] { display: none; }
         .broadcast-bar strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2418,6 +2595,7 @@
                     <div class="channel-management staff-tools">
                         <button id="staff-actions-open" type="button" data-icon="shield" hidden>Staff actions</button>
                         <button id="staff-guide-open" type="button" data-icon="compass" hidden>Staff guide</button>
+                        <button id="court-open" type="button" data-icon="scale" hidden>Court &amp; staff log</button>
                         <button id="staff-community-open" type="button" data-icon="sliders" hidden>Community</button>
                     </div>
                 </section>
@@ -2547,6 +2725,7 @@
                 <span data-icon="alert" aria-hidden="true"></span>
                 <span id="maintenance-text"></span>
             </div>
+            <div class="court-banner" id="court-banner" role="status" hidden></div>
             <header class="topbar">
                 <button class="mobile-channel-toggle" id="channels-open" type="button" aria-label="Open channels" aria-expanded="false" data-icon="menu"></button>
                 <span class="topbar-hash" aria-hidden="true">#</span>
@@ -2711,6 +2890,7 @@
                     <option value="headmod">Head Mod</option>
                     <option value="seniormod">Senior Mod</option>
                     <option value="moderator">Mod</option>
+                    <option value="judge">Judge</option>
                     <option value="trialmod">Trial Mod</option>
                     <option value="member">Member</option>
                 </select>
@@ -3010,36 +3190,48 @@
     <dialog class="admin-dialog" id="admin-dialog" aria-labelledby="admin-title">
         <div class="admin-shell">
             <header class="admin-header">
-                <div><h2 id="admin-title">Staff actions</h2><p id="admin-description">Take moderation actions on community members.</p></div>
+                <div class="admin-header-id">
+                    <span class="admin-header-badge" id="admin-header-badge" aria-hidden="true"></span>
+                    <div><h2 id="admin-title">Staff actions</h2><p id="admin-description">Take moderation actions on community members.</p></div>
+                </div>
                 <button id="admin-close" type="button" aria-label="Close staff actions">×</button>
             </header>
-            <nav class="admin-tabs" id="admin-tabs" role="tablist" aria-label="Tools" hidden>
-                <button type="button" role="tab" data-admin-tab="members" aria-selected="true">Members</button>
-                <button type="button" role="tab" data-admin-tab="analytics" aria-selected="false">Analytics</button>
-                <button type="button" role="tab" data-admin-tab="appeals" aria-selected="false">Appeals <span class="admin-tab-count" id="appeals-count" hidden></span></button>
-                <button type="button" role="tab" data-admin-tab="community" aria-selected="false">Community</button>
-                <button type="button" role="tab" data-admin-tab="safety" aria-selected="false">Safety</button>
-                <button type="button" role="tab" data-admin-tab="audit" aria-selected="false">Audit log</button>
-                <button type="button" role="tab" data-admin-tab="announcements" aria-selected="false" data-dev-only>Announcements</button>
-                <button type="button" role="tab" data-admin-tab="backup" aria-selected="false" data-dev-only>Backup</button>
-            </nav>
-            <div class="admin-panel-view" id="admin-view-analytics" role="tabpanel" hidden></div>
-            <div class="admin-panel-view" id="admin-view-appeals" role="tabpanel" hidden></div>
-            <div class="admin-panel-view" id="admin-view-community" role="tabpanel" hidden></div>
-            <div class="admin-panel-view" id="admin-view-safety" role="tabpanel" hidden></div>
-            <div class="admin-panel-view" id="admin-view-audit" role="tabpanel" hidden></div>
-            <div class="admin-panel-view" id="admin-view-announcements" role="tabpanel" hidden></div>
-            <div class="admin-panel-view" id="admin-view-backup" role="tabpanel" hidden></div>
-            <div class="admin-summary" id="admin-summary" role="group" aria-label="Filter accounts by status"></div>
-            <div class="admin-toolbar">
-                <div class="admin-search">
-                    <span data-icon="search" aria-hidden="true"></span>
-                    <label class="visually-hidden" for="admin-search">Search accounts</label>
-                    <input id="admin-search" type="search" placeholder="Search by username" autocomplete="off" spellcheck="false">
-                    <kbd aria-hidden="true">/</kbd>
-                </div>
-                <label class="visually-hidden" for="admin-rank-filter">Filter by rank</label>
-                <select id="admin-rank-filter">
+            <div class="admin-body">
+                <aside class="admin-side">
+                    <nav class="admin-tabs" id="admin-tabs" role="tablist" aria-label="Tools" aria-orientation="vertical" hidden>
+                        <div class="admin-nav-label">People</div>
+                        <button type="button" role="tab" data-admin-tab="members" data-icon="users" aria-selected="true">Members</button>
+                        <button type="button" role="tab" data-admin-tab="appeals" data-icon="flag" aria-selected="false">Appeals <span class="admin-tab-count" id="appeals-count" hidden></span></button>
+                        <div class="admin-nav-label">Insights</div>
+                        <button type="button" role="tab" data-admin-tab="analytics" data-icon="poll" aria-selected="false">Analytics</button>
+                        <button type="button" role="tab" data-admin-tab="audit" data-icon="clock" aria-selected="false">Audit log</button>
+                        <div class="admin-nav-label">Server</div>
+                        <button type="button" role="tab" data-admin-tab="community" data-icon="sliders" aria-selected="false">Community</button>
+                        <button type="button" role="tab" data-admin-tab="safety" data-icon="shield" aria-selected="false">Safety</button>
+                        <div class="admin-nav-label" data-dev-only>Developer</div>
+                        <button type="button" role="tab" data-admin-tab="announcements" data-icon="bell" aria-selected="false" data-dev-only>Announcements</button>
+                        <button type="button" role="tab" data-admin-tab="backup" data-icon="download" aria-selected="false" data-dev-only>Backup</button>
+                    </nav>
+                    <div class="admin-powers" id="admin-powers" hidden></div>
+                </aside>
+                <main class="admin-main">
+                    <div class="admin-panel-view" id="admin-view-analytics" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-appeals" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-community" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-safety" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-audit" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-announcements" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-backup" role="tabpanel" hidden></div>
+                    <div class="admin-members" id="admin-members">
+                        <div class="admin-toolbar">
+                            <div class="admin-search">
+                                <span data-icon="search" aria-hidden="true"></span>
+                                <label class="visually-hidden" for="admin-search">Search accounts</label>
+                                <input id="admin-search" type="search" placeholder="Search by username" autocomplete="off" spellcheck="false">
+                                <kbd aria-hidden="true">/</kbd>
+                            </div>
+                            <label class="visually-hidden" for="admin-rank-filter">Filter by rank</label>
+                            <select id="admin-rank-filter">
                     <option value="all">All ranks</option>
                     <option value="developer">Developer</option>
                     <option value="owner">Owner</option>
@@ -3049,20 +3241,27 @@
                     <option value="headmod">Head Mod</option>
                     <option value="seniormod">Senior Mod</option>
                     <option value="moderator">Moderator</option>
+                    <option value="judge">Judge</option>
                     <option value="trialmod">Trial Mod</option>
                     <option value="member">Member</option>
                 </select>
-                <label class="visually-hidden" for="admin-sort">Sort accounts</label>
-                <select id="admin-sort"></select>
+                            <label class="visually-hidden" for="admin-sort">Sort accounts</label>
+                            <select id="admin-sort"></select>
+                        </div>
+                        <div class="admin-summary" id="admin-summary" role="group" aria-label="Filter accounts by status"></div>
+                        <div class="admin-split" id="admin-split">
+                            <div class="admin-list-wrap">
+                                <div class="admin-list" id="admin-list" aria-live="polite"></div>
+                                <footer class="admin-footer">
+                                    <span class="admin-count" id="admin-count"></span>
+                                    <div class="admin-message" id="admin-message" role="status"></div>
+                                </footer>
+                            </div>
+                            <section class="admin-detail" id="admin-detail" aria-label="Member details"></section>
+                        </div>
+                    </div>
+                </main>
             </div>
-            <div class="admin-list-head" aria-hidden="true">
-                <span>Account</span><span>Rank</span><span class="admin-col-activity">Activity</span><span>Status</span><span></span>
-            </div>
-            <div class="admin-list" id="admin-list" aria-live="polite"></div>
-            <footer class="admin-footer">
-                <span class="admin-count" id="admin-count"></span>
-                <div class="admin-message" id="admin-message" role="status"></div>
-            </footer>
         </div>
     </dialog>
     <dialog class="moderation-dialog" id="moderation-dialog" aria-labelledby="moderation-title">
@@ -3148,6 +3347,49 @@
             <div class="announcement-alert-meta" id="reward-alert-meta"></div>
             <div class="announcement-error" id="reward-alert-error" role="alert"></div>
             <button id="reward-alert-action" type="button"></button>
+        </div>
+    </dialog>
+    <dialog class="announcement-alert reward-alert court-alert" id="court-alert" aria-labelledby="court-alert-title">
+        <div class="announcement-alert-content">
+            <div class="reward-alert-icon" aria-hidden="true">⚖️</div>
+            <div class="announcement-alert-kicker" id="court-alert-kicker">Court</div>
+            <h2 id="court-alert-title"></h2>
+            <div class="announcement-alert-body reward-alert-note" id="court-alert-body"></div>
+            <div class="announcement-alert-meta" id="court-alert-meta"></div>
+            <div class="announcement-error" id="court-alert-error" role="alert"></div>
+            <div class="court-alert-buttons">
+                <button class="secondary" id="court-alert-no" type="button"></button>
+                <button id="court-alert-yes" type="button"></button>
+            </div>
+        </div>
+    </dialog>
+    <div class="court-session" id="court-session" role="alertdialog" aria-labelledby="court-session-title" hidden>
+        <div class="court-stage" aria-hidden="true">
+            <div class="court-block"></div>
+            <div class="court-ring"></div>
+            <svg class="court-gavel" viewBox="0 0 170 170">
+                <rect x="58" y="96" width="92" height="12" rx="6" transform="rotate(-40 104 102)" fill="#a86f38"/>
+                <g transform="rotate(-40 60 70)">
+                    <rect x="28" y="50" width="64" height="40" rx="8" fill="#7a4a1e"/>
+                    <rect x="22" y="47" width="10" height="46" rx="4" fill="#c99257"/>
+                    <rect x="88" y="47" width="10" height="46" rx="4" fill="#c99257"/>
+                </g>
+            </svg>
+        </div>
+        <h2 id="court-session-title">COURT IS IN SESSION</h2>
+        <p id="court-session-text"></p>
+    </div>
+    <dialog class="feature-dialog" id="court-dialog" aria-labelledby="court-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="court-dialog-title">Court &amp; staff log</h2><p>Appeals, rulings and every staff action.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="court-dialog" type="button">Close</button>
+            </header>
+            <div class="segmented" role="tablist" aria-label="Court view">
+                <button type="button" role="tab" data-court-tab="cases" aria-selected="true">Cases</button>
+                <button type="button" role="tab" data-court-tab="log" aria-selected="false">Staff actions</button>
+            </div>
+            <div id="court-dialog-body"></div>
         </div>
     </dialog>
     <dialog class="feature-dialog" id="message-search-dialog" aria-labelledby="message-search-title">
@@ -3291,6 +3533,19 @@
                     <button type="button" data-text-size="default" aria-pressed="true">Default</button>
                     <button type="button" data-text-size="large" aria-pressed="false">Large</button>
                 </div>
+            </fieldset>
+            <fieldset class="appearance-group">
+                <legend>Holiday theme</legend>
+                <div class="segmented" id="holiday-options">
+                    <button type="button" data-holiday="auto" aria-pressed="true">Auto</button>
+                    <button type="button" data-holiday="on" aria-pressed="false">On</button>
+                    <button type="button" data-holiday="off" aria-pressed="false">Off</button>
+                </div>
+                <div class="segmented" id="snow-options" style="margin-top: 8px">
+                    <button type="button" data-snow="on" aria-pressed="true">Snow on</button>
+                    <button type="button" data-snow="off" aria-pressed="false">Snow off</button>
+                </div>
+                <small class="volume-note">Auto turns on the festive colors, lights and snow from December 1 to January 6.</small>
             </fieldset>
             <fieldset class="appearance-group">
                 <legend>Chat sounds</legend>
@@ -3802,11 +4057,12 @@
             refreshMessageRoles();
             const staffButton = document.getElementById('staff-actions-open');
             staffButton.hidden = !isStaffRole(profile.role);
-            document.getElementById('staff-section').hidden = !isStaffRole(profile.role);
+            document.getElementById('staff-section').hidden = !isCourtRole(profile.role);
+            document.getElementById('court-open').hidden = !isCourtRole(profile.role);
             document.getElementById('staff-community-open').hidden = !OWNER_TOOL_ROLES.includes(profile.role);
             staffButton.textContent = profile.role === 'developer' ? 'Developer tools'
                 : OWNER_TOOL_ROLES.includes(profile.role) ? 'Owner tools' : 'Staff actions';
-            document.getElementById('staff-guide-open').hidden = !isStaffRole(profile.role);
+            document.getElementById('staff-guide-open').hidden = !isCourtRole(profile.role);
             document.getElementById('staff-apps-open').hidden = false;
             document.getElementById('staff-apps-open-mobile').hidden = false;
             updateTrollButton();
@@ -3845,7 +4101,8 @@
                 marker.setAttribute('aria-hidden', 'true');
                 if (channel.private || channel.forum || channel.staffOnly) {
                     marker.className = 'channel-link-lock';
-                    marker.dataset.icon = channel.forum ? 'forum' : channel.devView || channel.staffOnly ? 'shield' : 'lock';
+                    marker.dataset.icon = channel.court ? 'scale' : channel.forum ? 'forum' : channel.devView || channel.staffOnly ? 'shield' : 'lock';
+                    if (channel.court) link.title = channel.court.closed ? 'Court case (closed)' : 'Court is in session';
                     if (channel.staffOnly) link.title = 'Only staff can see this channel';
                     if (channel.devView) link.title = `Owner: ${channel.owner || 'nobody'} · ${channel.members?.length || 0} member${channel.members?.length === 1 ? '' : 's'}`;
                 } else {
@@ -3879,6 +4136,7 @@
             }
             renderChannelList();
             if (appState.maintenance) applyMaintenance();
+            if (typeof renderCourtBanner === 'function') renderCourtBanner();
         }
 
         async function refreshUnread() {
@@ -6386,7 +6644,7 @@
             }
         }
 
-        const memberRoleOrder = ['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod', 'member'];
+        const memberRoleOrder = ['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'judge', 'trialmod', 'member'];
         const memberRoleLabels = {
             developer: 'Developer',
             owner: 'Owner',
@@ -6396,12 +6654,13 @@
             headmod: 'Head Mod',
             seniormod: 'Senior Mod',
             moderator: 'Moderator',
+            judge: 'Judge',
             trialmod: 'Trial Mod',
             member: 'Member'
         };
         const memberRolePlurals = {
             developer: 'Developers', owner: 'Owner', coowner: 'Co-Owners', manager: 'Managers', admin: 'Admins',
-            headmod: 'Head Mods', seniormod: 'Senior Mods', moderator: 'Moderators', trialmod: 'Trial Mods', member: 'Members'
+            headmod: 'Head Mods', seniormod: 'Senior Mods', moderator: 'Moderators', judge: 'Judges', trialmod: 'Trial Mods', member: 'Members'
         };
         // Mirrors the server's rank rules (bot.js); the server has the final say.
         const OWNER_TOOL_ROLES = ['developer', 'owner', 'coowner'];
@@ -6422,8 +6681,13 @@
         function roleAtLeast(role, minimum) {
             return roleRank(role) <= memberRoleOrder.indexOf(minimum);
         }
+        // Judges rank above Trial Mods but aren't staff: they only get #staff-general,
+        // the staff action log and court.
         function isStaffRole(role) {
-            return Boolean(role) && role !== 'member' && memberRoleOrder.includes(role);
+            return Boolean(role) && role !== 'member' && role !== 'judge' && memberRoleOrder.includes(role);
+        }
+        function isCourtRole(role = appState.profile?.role) {
+            return role === 'judge' || isStaffRole(role);
         }
         function usesStaffPanel(role = appState.profile?.role) {
             return STAFF_PANEL_ROLES.includes(role);
@@ -6472,6 +6736,12 @@
             seniormod: [
                 { tag: 'path', attributes: { d: 'M5 4h14v11H11l-4.5 4V15H5V4Z', fill: 'currentColor' } },
                 { tag: 'path', attributes: { d: 'm8.5 11 3.5-2.5 3.5 2.5M8.5 13.5 12 11l3.5 2.5', fill: 'none', stroke: '#211d2b', 'stroke-width': '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } }
+            ],
+            judge: [
+                { tag: 'path', attributes: { d: 'M12 3.5v16M7 20.5h10', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round' } },
+                { tag: 'path', attributes: { d: 'M4 7h16', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' } },
+                { tag: 'path', attributes: { d: 'M1.8 14.5 5 8l3.2 6.5c-.9.7-2 1-3.2 1s-2.3-.3-3.2-1Z', fill: 'currentColor' } },
+                { tag: 'path', attributes: { d: 'M15.8 14.5 19 8l3.2 6.5c-.9.7-2 1-3.2 1s-2.3-.3-3.2-1Z', fill: 'currentColor' } }
             ],
             trialmod: [
                 { tag: 'path', attributes: { d: 'M12 21v-8', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round' } },
@@ -8296,7 +8566,10 @@
             rank: 'all',
             status: 'all',
             sort: 'rank',
-            expanded: new Set(),
+            // The member shown in the details pane (lowercase username).
+            selected: null,
+            // How many list rows are drawn; more are added while scrolling.
+            shown: 0,
             // Possible alt accounts by username (developers only).
             alts: {}
         };
@@ -8405,18 +8678,23 @@
             element.append(text.slice(0, index), mark, text.slice(index + query.length));
         }
 
-        function renderAdminPanel() {
+        const ADMIN_PAGE = 40;
+        let adminVisibleCache = [];
+        let adminRowObserver = null;
+        function renderAdminPanel({ keepRows = false } = {}) {
             const list = document.getElementById('admin-list');
             const scrollTop = list.scrollTop;
             renderAdminSummary();
             const visible = adminVisibleAccounts();
+            adminVisibleCache = visible;
+            if (!keepRows) adminState.shown = 0;
             list.replaceChildren();
             if (visible.length === 0) {
                 const empty = document.createElement('div');
                 empty.className = 'admin-empty';
                 const title = document.createElement('strong');
                 const filtered = adminState.query || adminState.rank !== 'all' || adminState.status !== 'all';
-                title.textContent = adminState.accounts.length === 0 ? 'No accounts yet.'
+                title.textContent = adminState.accounts.length === 0 ? (list.getAttribute('aria-busy') ? 'Loading accounts…' : 'No accounts yet.')
                     : filtered ? 'No accounts match these filters.' : 'No accounts to show.';
                 empty.append(title);
                 if (filtered && adminState.accounts.length) {
@@ -8429,14 +8707,169 @@
                 }
                 list.append(empty);
             } else {
-                const online = adminOnlineNames();
-                for (const account of visible) list.append(renderAdminAccount(account, online));
+                // Keep the selected member in view; on wide screens pick the first one.
+                const wide = !window.matchMedia('(max-width: 860px)').matches;
+                if (wide && (!adminState.selected || !visible.some(account => account.username.toLowerCase() === adminState.selected))) {
+                    adminState.selected = visible[0].username.toLowerCase();
+                }
+                const selectedIndex = visible.findIndex(account => account.username.toLowerCase() === adminState.selected);
+                adminState.shown = Math.min(visible.length, Math.max(adminState.shown, ADMIN_PAGE, selectedIndex + 1));
+                appendAdminRows(0, adminState.shown);
             }
-            list.scrollTop = scrollTop;
+            if (keepRows) list.scrollTop = scrollTop;
             const total = adminState.accounts.length;
             document.getElementById('admin-count').textContent = visible.length === total
                 ? `${total.toLocaleString()} account${total === 1 ? '' : 's'}`
                 : `Showing ${visible.length.toLocaleString()} of ${total.toLocaleString()}`;
+            renderAdminDetailPane();
+        }
+
+        // Rows are drawn a page at a time so big communities open instantly.
+        function appendAdminRows(from, to) {
+            const list = document.getElementById('admin-list');
+            list.querySelector('.admin-more')?.remove();
+            const online = adminOnlineNames();
+            const fragment = document.createDocumentFragment();
+            for (const account of adminVisibleCache.slice(from, to)) fragment.append(renderAdminAccount(account, online));
+            list.append(fragment);
+            adminState.shown = to;
+            if (to < adminVisibleCache.length) {
+                const more = document.createElement('button');
+                more.type = 'button';
+                more.className = 'admin-more';
+                more.textContent = `Show more (${(adminVisibleCache.length - to).toLocaleString()} left)`;
+                more.addEventListener('click', () => appendAdminRows(adminState.shown, Math.min(adminVisibleCache.length, adminState.shown + ADMIN_PAGE)));
+                list.append(more);
+                adminRowObserver ||= new IntersectionObserver(entries => {
+                    if (entries.some(entry => entry.isIntersecting)) {
+                        appendAdminRows(adminState.shown, Math.min(adminVisibleCache.length, adminState.shown + ADMIN_PAGE));
+                    }
+                }, { root: list, rootMargin: '200px' });
+                adminRowObserver.disconnect();
+                adminRowObserver.observe(more);
+            }
+        }
+
+        function selectAdminAccount(key) {
+            adminState.selected = key;
+            document.querySelectorAll('#admin-list .admin-row').forEach(row => {
+                row.setAttribute('aria-current', String(row.dataset.user === key));
+            });
+            document.getElementById('admin-split').classList.add('show-detail');
+            renderAdminDetailPane();
+            document.getElementById('admin-detail').scrollTop = 0;
+        }
+
+        function renderAdminDetailPane() {
+            const pane = document.getElementById('admin-detail');
+            const account = adminState.accounts.find(item => item.username.toLowerCase() === adminState.selected);
+            if (!account) {
+                document.getElementById('admin-split').classList.remove('show-detail');
+                const empty = el('div', 'admin-detail-empty', 'Pick someone from the list to see their details and actions.');
+                empty.dataset.icon = 'users';
+                pane.replaceChildren(empty);
+                return;
+            }
+            const key = account.username.toLowerCase();
+            const isSelf = key === appState.user?.name.toLowerCase();
+            const restrictions = adminRestrictions(account);
+            const warnings = adminWarningCount(account);
+            const back = el('button', 'admin-detail-back', '← Back to list');
+            back.type = 'button';
+            back.addEventListener('click', () => document.getElementById('admin-split').classList.remove('show-detail'));
+            pane.replaceChildren(back, renderAdminHero(account, { isSelf, restrictions, warnings }),
+                renderAdminDetails(account, `admin-details-${encodeURIComponent(key).replace(/%/g, '_')}`, { isSelf, restrictions, warnings }));
+        }
+
+        function adminRankControl(account) {
+            const staffOnly = adminState.staffOnly;
+            const role = normalizedMemberRole(account);
+            const myRank = appState.profile?.role;
+            const assignable = memberRoleOrder.filter(value => value !== 'developer'
+                && (myRank === 'developer' || myRank === 'owner' || roleRank(value) > roleRank(myRank)));
+            const rankLocked = !canStaff('role') || account.role === 'developer'
+                || (account.role === 'owner' && myRank !== 'developer')
+                || (account.role === 'coowner' && !['developer', 'owner'].includes(myRank))
+                || (staffOnly && roleRank(account.role) <= roleRank(myRank));
+            if (rankLocked) {
+                const badge = document.createElement('span');
+                setRankIcon(badge, role, 'profile-rank', true);
+                return badge;
+            }
+            const rank = document.createElement('select');
+            rank.className = `admin-rank-select rank-${role}`;
+            rank.setAttribute('aria-label', `Rank for ${account.username}`);
+            for (const value of [...assignable].reverse()) {
+                rank.append(new Option(memberRoleLabels[value], value, false, account.role === value));
+            }
+            rank.addEventListener('change', async () => {
+                const previous = account.role;
+                if (rank.value === 'owner' && !confirm(`Make ${account.username} an owner? Owners can manage ranks and ban accounts.`)) {
+                    rank.value = previous;
+                    return;
+                }
+                rank.disabled = true;
+                try {
+                    await adminAction(account.username, 'role', { role: rank.value });
+                    showToast(`${account.username} is now ${memberRoleLabels[rank.value]}.`);
+                } catch (error) {
+                    rank.value = previous;
+                    document.getElementById('admin-message').textContent = error.message;
+                } finally {
+                    rank.disabled = false;
+                }
+            });
+            return rank;
+        }
+
+        function adminStatusPills(account, restrictions, warnings, compact = false) {
+            const pills = [];
+            for (const item of restrictions) {
+                const pill = el('span', `admin-pill pill-${item.kind}`, compact ? item.label : item.until ? `${item.label} · ${formatRemaining(item.until)}` : item.label);
+                if (item.until) pill.title = `Until ${new Date(item.until).toLocaleString()}`;
+                pills.push(pill);
+            }
+            if (warnings) pills.push(el('span', 'admin-pill pill-warned', compact ? `${warnings}⚠` : `${warnings} warning${warnings === 1 ? '' : 's'}`));
+            return pills;
+        }
+
+        function renderAdminHero(account, { isSelf, restrictions, warnings }) {
+            const staffOnly = adminState.staffOnly;
+            const key = account.username.toLowerCase();
+            const hero = el('header', 'admin-hero');
+            const avatar = el('div', 'avatar');
+            setAvatar(avatar, account.username, account.avatar);
+            const presence = el('span', `admin-presence${adminOnlineNames().has(key) ? ' online' : ''}`);
+            avatar.append(presence);
+            const copy = el('div');
+            const name = el('h3', 'admin-hero-name', account.username);
+            if (isSelf) name.append(el('span', 'admin-you', 'You'));
+            copy.append(name);
+            const sub = [account.nickname && account.nickname !== account.username ? account.nickname : '', !staffOnly ? account.email : ''].filter(Boolean).join(' · ');
+            if (sub) copy.append(el('p', 'admin-hero-sub', sub));
+            const tags = el('div', 'admin-hero-tags');
+            tags.append(adminRankControl(account), ...adminStatusPills(account, restrictions, warnings));
+            if (!restrictions.length && !warnings) tags.append(el('span', 'admin-ok', 'Good standing'));
+            copy.append(tags);
+            hero.append(avatar, copy);
+            const wrap = document.createDocumentFragment();
+            wrap.append(hero);
+            if (!staffOnly) {
+                const stats = el('dl', 'admin-stats-row');
+                const stat = (term, value) => {
+                    const box = document.createElement('div');
+                    box.append(el('dt', '', term), el('dd', '', value));
+                    stats.append(box);
+                };
+                stat('Joined', formatDate(account.createdAt) || 'Legacy account');
+                stat('Messages', (account.messageCount || 0).toLocaleString());
+                stat('Time active', formatActivity(account.activeSeconds || 0));
+                stat('Warnings', String(warnings));
+                wrap.append(stats);
+            } else {
+                hero.style.marginBottom = '16px';
+            }
+            return wrap;
         }
 
         function resetAdminFilters() {
@@ -8463,7 +8896,7 @@
                 ]);
                 adminState.accounts = result.accounts;
                 adminState.alts = altResult?.alts || {};
-                renderAdminPanel();
+                renderAdminPanel({ keepRows: true });
             } catch (error) {
                 message.textContent = error.message;
             } finally {
@@ -8513,179 +8946,59 @@
             return button;
         }
 
-        function adminActionGroup(title, buttons) {
+        function adminActionGroup(title, buttons, { tone = '', hint = '' } = {}) {
             const group = document.createElement('div');
-            group.className = 'admin-action-group';
+            group.className = `admin-action-group${tone ? ` tone-${tone}` : ''}`;
             const heading = document.createElement('h3');
             heading.textContent = title;
             const row = document.createElement('div');
             row.className = 'admin-controls';
             row.append(...buttons);
-            group.append(heading, row);
+            group.append(heading);
+            if (hint) group.append(el('p', 'admin-group-hint', hint));
+            group.append(row);
             return group;
         }
 
+        // One compact row in the list. The details live in the pane beside it.
         function renderAdminAccount(account, online) {
-            const staffOnly = adminState.staffOnly;
             const key = account.username.toLowerCase();
             const isSelf = key === appState.user?.name.toLowerCase();
-            const isOnline = online.has(key);
-            const expanded = adminState.expanded.has(key);
             const role = normalizedMemberRole(account);
             const restrictions = adminRestrictions(account);
             const warnings = adminWarningCount(account);
-            const detailsId = `admin-details-${encodeURIComponent(key).replace(/%/g, '_')}`;
-
-            const row = document.createElement('article');
-            row.className = `admin-account${expanded ? ' expanded' : ''}${account.banned ? ' is-banned' : ''}`;
-            const head = document.createElement('div');
-            head.className = 'admin-account-head';
-
-            const person = document.createElement('div');
-            person.className = 'admin-person';
-            const avatar = document.createElement('div');
-            avatar.className = 'avatar';
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = `admin-row${account.banned ? ' is-banned' : ''}`;
+            row.dataset.user = key;
+            row.setAttribute('aria-current', String(adminState.selected === key));
+            const avatar = el('div', 'avatar');
             setAvatar(avatar, account.username, account.avatar);
-            const presence = document.createElement('span');
-            presence.className = `admin-presence${isOnline ? ' online' : ''}`;
-            presence.title = isOnline ? 'Online' : 'Offline';
-            avatar.append(presence);
-            const copy = document.createElement('div');
-            copy.className = 'admin-person-copy';
-            const username = document.createElement('div');
-            username.className = 'admin-username';
-            const nameText = document.createElement('span');
-            highlightMatch(nameText, account.username, adminState.query.trim());
-            username.append(nameText);
-            if (isSelf) {
-                const you = document.createElement('span');
-                you.className = 'admin-you';
-                you.textContent = 'You';
-                username.append(you);
-            }
-            const accountAlts = staffOnly ? [] : adminAltsFor(account);
+            avatar.querySelector('img')?.setAttribute('loading', 'lazy');
+            avatar.append(el('span', `admin-presence${online.has(key) ? ' online' : ''}`));
+            const copy = el('span', 'admin-row-copy');
+            const line = el('span', 'admin-row-line');
+            const name = el('span', 'admin-row-name');
+            highlightMatch(name, account.username, adminState.query.trim());
+            line.append(name);
+            if (isSelf) line.append(el('span', 'admin-you', 'You'));
+            const accountAlts = adminState.staffOnly ? [] : adminAltsFor(account);
             if (accountAlts.length) {
-                const chip = document.createElement('span');
-                chip.className = `admin-alt-chip${accountAlts.some(alt => alt.device) ? ' strong' : ''}`;
+                const chip = el('span', `admin-alt-chip${accountAlts.some(alt => alt.device) ? ' strong' : ''}`, `${accountAlts.length} alt${accountAlts.length === 1 ? '' : 's'}`);
                 chip.dataset.icon = 'link';
-                chip.textContent = `${accountAlts.length} possible alt${accountAlts.length === 1 ? '' : 's'}`;
-                chip.title = accountAlts.map(alt => `${alt.username} (${alt.device ? 'same device' : 'same network'})`).join('\n');
-                username.append(chip);
+                line.append(chip);
             }
-            copy.append(username);
-            if (!staffOnly && account.email) {
-                const email = document.createElement('div');
-                email.className = 'admin-email';
-                highlightMatch(email, account.email, adminState.query.trim());
-                copy.append(email);
-            }
-            person.append(avatar, copy);
-
-            const rankCell = document.createElement('div');
-            rankCell.className = 'admin-rank';
-            const myRank = appState.profile?.role;
-            const assignable = memberRoleOrder.filter(value => value !== 'developer'
-                && (myRank === 'developer' || myRank === 'owner' || roleRank(value) > roleRank(myRank)));
-            const rankLocked = !canStaff('role') || account.role === 'developer'
-                || (account.role === 'owner' && myRank !== 'developer')
-                || (account.role === 'coowner' && !['developer', 'owner'].includes(myRank))
-                || (staffOnly && roleRank(account.role) <= roleRank(myRank));
-            if (rankLocked) {
-                const badge = document.createElement('span');
-                setRankIcon(badge, role, 'profile-rank', true);
-                rankCell.append(badge);
-            } else {
-                const rank = document.createElement('select');
-                rank.className = `admin-rank-select rank-${role}`;
-                rank.setAttribute('aria-label', `Rank for ${account.username}`);
-                for (const value of [...assignable].reverse()) {
-                    const option = document.createElement('option');
-                    option.value = value;
-                    option.textContent = memberRoleLabels[value];
-                    option.selected = account.role === value;
-                    rank.append(option);
-                }
-                rank.addEventListener('click', event => event.stopPropagation());
-                rank.addEventListener('change', async () => {
-                    const previous = account.role;
-                    if (rank.value === 'owner' && !confirm(`Make ${account.username} an owner? Owners can manage ranks and ban accounts.`)) {
-                        rank.value = previous;
-                        return;
-                    }
-                    rank.disabled = true;
-                    try {
-                        await adminAction(account.username, 'role', { role: rank.value });
-                        showToast(`${account.username} is now ${memberRoleLabels[rank.value]}.`);
-                    } catch (error) {
-                        rank.value = previous;
-                        document.getElementById('admin-message').textContent = error.message;
-                    } finally {
-                        rank.disabled = false;
-                    }
-                });
-                rankCell.append(rank);
-            }
-
-            const activity = document.createElement('div');
-            activity.className = 'admin-activity';
-            if (!staffOnly) {
-                const primary = document.createElement('span');
-                primary.textContent = `${(account.messageCount || 0).toLocaleString()} msgs · ${formatActivity(account.activeSeconds || 0)}`;
-                const secondary = document.createElement('span');
-                secondary.textContent = formatDate(account.createdAt) ? `Joined ${formatDate(account.createdAt)}` : 'Legacy account';
-                activity.append(primary, secondary);
-            }
-
-            const status = document.createElement('div');
-            status.className = 'admin-status';
-            for (const item of restrictions) {
-                const pill = document.createElement('span');
-                pill.className = `admin-pill pill-${item.kind}`;
-                pill.textContent = item.label;
-                if (item.until) pill.title = `Until ${new Date(item.until).toLocaleString()}`;
-                status.append(pill);
-            }
-            if (warnings) {
-                const pill = document.createElement('span');
-                pill.className = 'admin-pill pill-warned';
-                pill.textContent = `${warnings} warning${warnings === 1 ? '' : 's'}`;
-                status.append(pill);
-            }
-            if (!status.children.length) {
-                const ok = document.createElement('span');
-                ok.className = 'admin-ok';
-                ok.textContent = 'Good standing';
-                status.append(ok);
-            }
-
-            const toggle = document.createElement('button');
-            toggle.type = 'button';
-            toggle.className = 'admin-expand';
-            toggle.dataset.icon = 'chevron';
-            toggle.setAttribute('aria-expanded', String(expanded));
-            toggle.setAttribute('aria-controls', detailsId);
-            toggle.setAttribute('aria-label', `${expanded ? 'Hide' : 'Show'} details for ${account.username}`);
-            const setExpanded = open => {
-                if (open) adminState.expanded.add(key); else adminState.expanded.delete(key);
-                renderAdminPanel();
-                if (open) {
-                    const details = document.getElementById(detailsId);
-                    details?.closest('.admin-account')?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion.matches ? 'auto' : 'smooth' });
-                }
-            };
-            toggle.addEventListener('click', event => {
-                event.stopPropagation();
-                setExpanded(!expanded);
-            });
-            head.addEventListener('click', event => {
-                if (event.target.closest('button, select, a')) return;
-                setExpanded(!expanded);
-            });
-
-            head.append(person, rankCell, activity, status, toggle);
-            row.append(head);
-
-            if (expanded) row.append(renderAdminDetails(account, detailsId, { isSelf, restrictions, warnings }));
+            copy.append(line);
+            const sub = el('span', 'admin-row-sub');
+            if (!adminState.staffOnly && account.email) highlightMatch(sub, account.email, adminState.query.trim());
+            else sub.textContent = memberRoleLabels[role];
+            copy.append(sub);
+            const side = el('span', 'admin-row-flags');
+            const badge = document.createElement('span');
+            setRankIcon(badge, role, 'member-role');
+            side.append(...adminStatusPills(account, restrictions, warnings, true), badge);
+            row.append(avatar, copy, side);
+            row.addEventListener('click', () => selectAdminAccount(key));
             return row;
         }
 
@@ -8745,9 +9058,11 @@
                 }
             }
             if (!staffOnly) {
-                profileButtons.push(adminActionButton('Edit profile', () => {
+                profileButtons.push(adminActionButton('Edit profile', async () => {
+                    // The list only carries what it shows; load the full profile first.
+                    const { profile } = await request(`/api/profile/${encodeURIComponent(account.username)}`);
                     document.getElementById('admin-dialog').close();
-                    renderProfileEditor(account, true);
+                    renderProfileEditor({ ...profile, ...account }, true);
                     document.getElementById('profile-dialog').showModal();
                 }));
                 if (account.email) {
@@ -8757,7 +9072,7 @@
                     }));
                 }
             }
-            groups.append(adminActionGroup('Profile', profileButtons));
+            groups.append(adminActionGroup(staffOnly ? 'Quick links' : 'Profile', profileButtons));
             const accountAlts = adminState.staffOnly ? [] : adminAltsFor(account);
             if (accountAlts.length) {
                 const group = document.createElement('div');
@@ -8782,7 +9097,7 @@
                         event.stopPropagation();
                         adminState.query = alt.username;
                         adminState.status = 'all';
-                        adminState.expanded.add(alt.username.toLowerCase());
+                        adminState.selected = alt.username.toLowerCase();
                         const search = document.getElementById('admin-search');
                         if (search) search.value = alt.username;
                         renderAdminPanel();
@@ -8829,27 +9144,28 @@
             if (canModerate) {
                 const muted = restrictions.some(item => item.kind === 'muted');
                 const timedOut = restrictions.some(item => item.kind === 'timeout');
-                const moderation = [adminActionButton('Warn', () => openModeration(account, 'warn'))];
-                if (muted && canStaff('unmute')) moderation.push(adminActionButton('Unmute', () => adminAction(account.username, 'unmute')));
-                else if (!muted) moderation.push(adminActionButton('Mute', () => openModeration(account, 'mute')));
+                const moderation = [adminActionButton('⚠️ Warn', () => openModeration(account, 'warn'), 'warn')];
+                if (muted && canStaff('unmute')) moderation.push(adminActionButton('Unmute', () => adminAction(account.username, 'unmute'), 'lift'));
+                else if (!muted) moderation.push(adminActionButton('🔇 Mute', () => openModeration(account, 'mute'), 'warn'));
                 if (canStaff('timeout')) {
                     moderation.push(timedOut
-                        ? adminActionButton('Remove timeout', () => adminAction(account.username, 'untimeout'))
-                        : adminActionButton('Time out', () => openModeration(account, 'timeout')));
+                        ? adminActionButton('Remove timeout', () => adminAction(account.username, 'untimeout'), 'lift')
+                        : adminActionButton('⏱️ Time out', () => openModeration(account, 'timeout'), 'warn'));
                 }
                 if (canStaff('ghost')) {
                     moderation.push(account.ghosted
-                        ? adminActionButton('Un-ghost', () => adminAction(account.username, 'unghost'))
-                        : adminActionButton('Ghost', () => openModeration(account, 'ghost')));
+                        ? adminActionButton('Un-ghost', () => adminAction(account.username, 'unghost'), 'lift')
+                        : adminActionButton('👻 Ghost', () => openModeration(account, 'ghost'), 'warn'));
                 }
-                groups.append(adminActionGroup('Moderation', moderation));
+                // Moderation comes first: it's what the panel is opened for most.
+                groups.prepend(adminActionGroup('Moderation', moderation, { tone: 'moderation', hint: 'They can take warnings, mutes, timeouts and ghosts to court.' }));
                 if (canStaff('ban')) {
-                    groups.append(adminActionGroup('Account', [account.banned
-                        ? adminActionButton('Unban', () => adminAction(account.username, 'unban'))
+                    groups.append(adminActionGroup('Danger zone', [account.banned
+                        ? adminActionButton('Unban', () => adminAction(account.username, 'unban'), 'lift')
                         : adminActionButton('Ban account', async () => {
                             if (!confirm(`Ban ${account.username}? Their active sessions will be signed out.`)) return;
                             await adminAction(account.username, 'ban');
-                        }, 'danger')]));
+                        }, 'danger')], { tone: 'danger', hint: 'Banning signs them out everywhere.' }));
                 }
             }
             details.append(groups);
@@ -8905,16 +9221,27 @@
             document.getElementById('admin-search').placeholder = isStaff ? 'Search by username' : 'Search by username or email';
             const dialog = document.getElementById('admin-dialog');
             dialog.classList.toggle('staff-view', isStaff);
+            const badge = document.getElementById('admin-header-badge');
+            badge.replaceChildren();
+            if (staffRole) {
+                const rankBadge = document.createElement('span');
+                setRankIcon(rankBadge, staffRole, 'profile-rank', true);
+                badge.append(rankBadge);
+            }
+            renderAdminPowers(isStaff ? staffRole : null);
+            // Open with what we already have, then refresh in the background.
             dialog.showModal();
             configureAdminTabs();
-            renderAdminPanel();
+            renderAdminPanel({ keepRows: true });
             document.getElementById('admin-search').focus();
             await loadAdminAccounts();
         }
 
+        let adminSearchTimer = null;
         document.getElementById('admin-search').addEventListener('input', event => {
             adminState.query = event.target.value;
-            renderAdminPanel();
+            clearTimeout(adminSearchTimer);
+            adminSearchTimer = setTimeout(() => renderAdminPanel(), 120);
         });
         document.getElementById('admin-rank-filter').addEventListener('change', event => {
             adminState.rank = event.target.value;
@@ -8948,6 +9275,19 @@
             'Abusing staff tools gets you demoted.'
         ];
         const STAFF_GUIDE = {
+            judge: {
+                summary: 'Not staff. Judges run court: when someone appeals a staff action, the Judge hears both sides and makes the call.',
+                can: ['Read and post in #staff-general', 'See every staff action (Court & staff log)', 'Join any court case', 'Rule on cases: uphold the punishment or overturn it'],
+                cant: ['Warn, mute, time out, ghost or ban anyone', 'Delete messages or review reports', 'Use Staff actions or Staff VC'],
+                duties: [
+                    'When a court pop-up appears, join if you can. The person is waiting.',
+                    'Hear the member out, then ask the staff member who acted to explain.',
+                    'Rule on the facts and the rules, not on who you like.',
+                    'Overturn when the action was wrong or way too harsh. Uphold when it was fair.',
+                    'Keep what\'s said in court and #staff-general private.'
+                ],
+                promotion: 'Judges who show good judgment can apply for staff and start as a Trial Mod.'
+            },
             trialmod: {
                 summary: 'A probation rank for new staff. Learn the ropes, handle small issues, and pass anything bigger up.',
                 can: ['Warn members', 'Mute members for up to 1 hour', 'Delete messages from lower ranks', 'Review message reports', 'Start polls and events'],
@@ -9048,7 +9388,10 @@
         // Every staff tool: what it does, where it is, how to use it, and the lowest rank
         // that has it. Rank pages list the ones that rank can use.
         const STAFF_TOOLS = [
-            { name: 'Staff section', min: 'trialmod', where: 'Left sidebar, under Voice channels: the Staff heading.',
+            { name: 'Court', min: 'trialmod', judge: true, where: 'Pop-ups when someone appeals, and Staff section → Court & staff log.',
+              what: 'When staff warn, mute, time out or ghost someone, that person can take it to court. Everyone on staff and every Judge gets a pop-up to join a private courtroom channel. A Judge (or any staff member who didn\'t take the action) rules: Uphold keeps the punishment, Overturn removes it.',
+              how: ['Join, let the member explain, then let the staff member who acted explain.', 'If you took the action, argue your side. You can\'t rule on your own case.', 'Rule with the Uphold or Overturn buttons at the top of the courtroom. Add a short note saying why.'] },
+            { name: 'Staff section', min: 'trialmod', judge: true, where: 'Left sidebar, under Voice channels: the Staff heading.',
               what: 'Your home base: #staff-general for the whole team, #staff-private for Admins and up, the Staff VC voice room, and buttons for Staff actions, the Staff guide and (Owner tools) Community.',
               how: ['Talk cases through in #staff-general before acting on anything unclear.', 'Hop in Staff VC to sort out bigger problems by voice. Only staff can see or join it.'] },
             { name: 'Delete messages', min: 'trialmod', where: 'Hover a message (or long-press on a phone) and press the trash icon.',
@@ -9129,7 +9472,7 @@
             const mine = appState.profile?.role;
             const cards = STAFF_TOOLS.map(tool => {
                 const card = staffToolCard(tool);
-                if (mine && !staffRankAtLeast(mine, tool.min)) card.classList.add('is-locked');
+                if (mine && (mine === 'judge' ? !tool.judge : !staffRankAtLeast(mine, tool.min))) card.classList.add('is-locked');
                 return card;
             });
             body.replaceChildren(heading, intro, ...cards);
@@ -9191,7 +9534,7 @@
             const toolsWrap = document.createElement('section');
             toolsWrap.className = 'staff-guide-tools';
             toolsWrap.append(Object.assign(document.createElement('h4'), { textContent: 'Your tools and where to find them' }),
-                ...STAFF_TOOLS.filter(tool => staffRankAtLeast(role, tool.min)).map(staffToolCard));
+                ...STAFF_TOOLS.filter(tool => role === 'judge' ? tool.judge : staffRankAtLeast(role, tool.min)).map(staffToolCard));
             const parts = [heading, summary,
                 section('You can', guide.can, 'staff-guide-can'),
                 section('You can\'t', guide.cant, 'staff-guide-cant'),
@@ -10542,7 +10885,7 @@
 
         // ---- Community features --------------------------------------------
 
-        const STAFF_ROLE_NAMES = memberRoleOrder.filter(role => role !== 'member');
+        const STAFF_ROLE_NAMES = memberRoleOrder.filter(role => role !== 'member' && role !== 'judge');
 
         function displayName(username) {
             const profile = appState.memberProfiles.get(String(username || '').toLowerCase());
@@ -11482,7 +11825,8 @@
 
         const APPEARANCE_KEY = 'orbit-appearance';
         const accentPresets = ['#8b7cf6', '#4fb3c6', '#e5839f', '#f59e0b', '#4cc38a', '#6aa8f0', '#f06a6a', '#c084fc'];
-        let appearance = { accent: null, density: 'comfortable', textSize: 'default' };
+        const APPEARANCE_DEFAULTS = { accent: null, density: 'comfortable', textSize: 'default', holiday: 'auto', snow: true };
+        let appearance = { ...APPEARANCE_DEFAULTS };
         try { appearance = { ...appearance, ...JSON.parse(localStorage.getItem(APPEARANCE_KEY) || '{}') }; } catch {}
 
         function hexToRgb(hex) {
@@ -11523,7 +11867,90 @@
             document.querySelectorAll('[data-text-size]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.textSize === root.dataset.textSize)));
             document.querySelectorAll('.accent-swatch').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.accent === (appearance.accent || ''))));
             document.getElementById('accent-custom').value = appearance.accent || '#8b7cf6';
+            const holidayMode = ['on', 'off'].includes(appearance.holiday) ? appearance.holiday : 'auto';
+            const holidayOn = holidayMode === 'on' || (holidayMode === 'auto' && inHolidaySeason());
+            root.classList.toggle('holiday', holidayOn);
+            document.querySelectorAll('[data-holiday]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.holiday === holidayMode)));
+            document.querySelectorAll('[data-snow]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.snow === (appearance.snow === false ? 'off' : 'on'))));
+            holidaySnow.set(holidayOn && appearance.snow !== false);
         }
+        function inHolidaySeason(date = new Date()) {
+            const month = date.getMonth();
+            return month === 11 || (month === 0 && date.getDate() <= 6);
+        }
+        // Lightweight snowfall: one canvas, ~30fps, stops when hidden or turned off.
+        const holidaySnow = (() => {
+            const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+            let canvas = null, ctx = null, flakes = [], frame = 0, last = 0, wanted = false, width = 0, height = 0;
+            function resize() {
+                if (!canvas) return;
+                const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = Math.round(width * ratio);
+                canvas.height = Math.round(height * ratio);
+                ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            }
+            function makeFlake(top) {
+                const r = 1 + Math.random() * 2.2;
+                return { x: Math.random() * width, y: top ? -10 : Math.random() * height, r, speed: 18 + r * 14, drift: Math.random() * Math.PI * 2, sway: 8 + Math.random() * 16, alpha: .35 + Math.random() * .45 };
+            }
+            function tick(now) {
+                frame = requestAnimationFrame(tick);
+                if (now - last < 33) return;
+                const dt = Math.min((now - last) / 1000, .1);
+                last = now;
+                ctx.clearRect(0, 0, width, height);
+                ctx.fillStyle = '#ffffff';
+                for (const flake of flakes) {
+                    flake.y += flake.speed * dt;
+                    flake.drift += dt * .8;
+                    if (flake.y > height + 6) Object.assign(flake, makeFlake(true));
+                    ctx.globalAlpha = flake.alpha;
+                    ctx.beginPath();
+                    ctx.arc(flake.x + Math.sin(flake.drift) * flake.sway, flake.y, flake.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+            }
+            function running() { return Boolean(frame); }
+            function start() {
+                if (running() || document.hidden || reduced?.matches) return;
+                if (!canvas) {
+                    canvas = document.createElement('canvas');
+                    canvas.className = 'holiday-snow';
+                    canvas.setAttribute('aria-hidden', 'true');
+                    ctx = canvas.getContext('2d');
+                    window.addEventListener('resize', resize, { passive: true });
+                }
+                document.body.append(canvas);
+                resize();
+                const count = Math.round(Math.min(70, Math.max(25, width * height / 22000)));
+                flakes = Array.from({ length: count }, () => makeFlake(false));
+                last = performance.now();
+                frame = requestAnimationFrame(tick);
+            }
+            function stop() {
+                if (frame) cancelAnimationFrame(frame);
+                frame = 0;
+                canvas?.remove();
+            }
+            document.addEventListener('visibilitychange', () => (wanted && !document.hidden ? start() : stop()));
+            reduced?.addEventListener?.('change', () => (wanted && !reduced.matches ? start() : stop()));
+            return { set(on) { wanted = on; on ? start() : stop(); } };
+        })();
+        document.getElementById('holiday-options').addEventListener('click', event => {
+            const button = event.target.closest('[data-holiday]');
+            if (!button) return;
+            appearance.holiday = button.dataset.holiday;
+            saveAppearance();
+        });
+        document.getElementById('snow-options').addEventListener('click', event => {
+            const button = event.target.closest('[data-snow]');
+            if (!button) return;
+            appearance.snow = button.dataset.snow === 'on';
+            saveAppearance();
+        });
         function saveAppearance() {
             try { localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance)); } catch {}
             applyAppearance();
@@ -11567,7 +11994,7 @@
             saveAppearance();
         });
         document.getElementById('appearance-reset').addEventListener('click', () => {
-            appearance = { accent: null, density: 'comfortable', textSize: 'default' };
+            appearance = { ...APPEARANCE_DEFAULTS };
             saveAppearance();
         });
         document.getElementById('appearance-open').addEventListener('click', () => {
@@ -11955,12 +12382,14 @@
             const maintenanceLocked = maintenance.enabled && maintenance.lockChat && !isStaff;
             const channel = !appState.activeDm && appState.channels?.find(item => item.id === appState.channel);
             const staffOnly = Boolean(channel?.staffPost && !isStaff);
-            const locked = maintenanceLocked || staffOnly;
+            const adjourned = Boolean(channel?.court?.closed);
+            const locked = maintenanceLocked || staffOnly || adjourned;
             const form = document.getElementById('message-form');
             form.classList.toggle('locked', locked);
             messageInput.disabled = locked;
-            const lockedText = [/^Chat is read-only during maintenance$/, /^Only staff can post in #/];
+            const lockedText = [/^Chat is read-only during maintenance$/, /^Only staff can post in #/, /^Court is adjourned/];
             if (maintenanceLocked) messageInput.placeholder = 'Chat is read-only during maintenance';
+            else if (adjourned) messageInput.placeholder = 'Court is adjourned. This courtroom is read-only.';
             else if (staffOnly) messageInput.placeholder = `Only staff can post in #${channel.name}`;
             else if (lockedText.some(pattern => pattern.test(messageInput.placeholder))) {
                 messageInput.placeholder = appState.activeDm ? `Message @${appState.activeDm}` : `Message #${channelDetails[appState.channel]?.name || appState.channel}`;
@@ -12358,19 +12787,48 @@
             if (button) setAdminTab(button.dataset.adminTab);
         });
         document.getElementById('admin-tabs').addEventListener('keydown', event => {
-            if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+            if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+            event.preventDefault();
             const tabs = [...document.querySelectorAll('[data-admin-tab]')].filter(tab => !tab.hidden);
             const index = tabs.findIndex(tab => tab.dataset.adminTab === adminTab);
-            const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+            const next = tabs[(index + (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1) + tabs.length) % tabs.length];
             setAdminTab(next.dataset.adminTab);
             next.focus();
         });
+
+        // Staff see what their rank can do in the sidebar instead of tool tabs.
+        function renderAdminPowers(role) {
+            const box = document.getElementById('admin-powers');
+            box.hidden = !role;
+            if (!role) return box.replaceChildren();
+            const powers = [['warn', 'Warn'], ['mute', role === 'trialmod' ? 'Mute (up to 1 hour)' : 'Mute'], ['unmute', 'Unmute'],
+                ['timeout', 'Time out'], ['ghost', 'Ghost'], ['ban', 'Ban'], ['role', 'Change ranks']];
+            const list = el('ul');
+            for (const [action, label] of powers) list.append(el('li', canStaff(action, role) ? '' : 'no', label));
+            const links = el('div', 'admin-powers-links');
+            const guide = el('button', '', 'Staff guide');
+            guide.type = 'button';
+            guide.dataset.icon = 'compass';
+            guide.addEventListener('click', () => {
+                document.getElementById('admin-dialog').close();
+                document.getElementById('staff-guide-open').click();
+            });
+            const court = el('button', '', 'Court & staff log');
+            court.type = 'button';
+            court.dataset.icon = 'scale';
+            court.addEventListener('click', () => {
+                document.getElementById('admin-dialog').close();
+                document.getElementById('court-open').click();
+            });
+            links.append(guide, court);
+            box.replaceChildren(el('h3', '', 'What you can do'), list, el('h3', '', 'Shortcuts'), links);
+        }
 
         function configureAdminTabs() {
             const role = appState.profile?.role;
             const manager = OWNER_TOOL_ROLES.includes(role);
             document.getElementById('admin-tabs').hidden = !manager;
-            document.querySelectorAll('[data-admin-tab][data-dev-only]').forEach(tab => { tab.hidden = role !== 'developer'; });
+            document.querySelectorAll('#admin-tabs [data-dev-only]').forEach(tab => { tab.hidden = role !== 'developer'; });
             if (!manager || (adminTab !== 'members' && document.querySelector(`[data-admin-tab="${adminTab}"]`)?.hidden)) adminTab = 'members';
             setAdminTab(adminTab);
             if (manager) refreshAppealCount();
@@ -14147,6 +14605,8 @@
             const out = ctx.createGain();
             out.gain.value = 0.35;
             out.connect(ctx.destination);
+            sfxBuiltinOuts.add(out);
+            setTimeout(() => sfxBuiltinOuts.delete(out), 4000);
             const t = ctx.currentTime + 0.02;
             const tone = (type, from, to, start, length, volume = 1, filter = null) => {
                 const osc = ctx.createOscillator();
@@ -14237,8 +14697,22 @@
             if (chatSound) {
                 chatSoundPlaying?.pause();
                 chatSoundPlaying = audio;
+            } else {
+                sfxPlaying.add(audio);
+                audio.addEventListener('ended', () => sfxPlaying.delete(audio), { once: true });
             }
             audio.play().catch(() => {});
+        }
+        // Soundboard sounds playing on this device (so they can be stopped).
+        const sfxPlaying = new Set();
+        const sfxBuiltinOuts = new Set();
+        function stopAllSfx() {
+            for (const audio of sfxPlaying) audio.pause();
+            sfxPlaying.clear();
+            for (const out of sfxBuiltinOuts) {
+                try { out.disconnect(); } catch {}
+            }
+            sfxBuiltinOuts.clear();
         }
 
         {
@@ -14261,15 +14735,59 @@
             });
         }
 
-        function soundPad(emoji, name, onPlay, onDelete = null) {
+        // The pad that's playing right now. Pressing it again stops the sound for
+        // everyone who heard it.
+        const sfxLive = { pad: null, target: '', preview: false, timer: null };
+        function clearLivePad() {
+            clearTimeout(sfxLive.timer);
+            sfxLive.pad?.classList.remove('is-live');
+            if (sfxLive.pad) sfxLive.pad.title = sfxLive.pad.dataset.playTitle;
+            sfxLive.pad = null;
+        }
+        function soundLength(src) {
+            if (!src) return Promise.resolve(2.5);
+            return new Promise(resolve => {
+                const probe = new Audio();
+                probe.preload = 'metadata';
+                const done = value => { probe.src = ''; resolve(value); };
+                const timer = setTimeout(() => done(8), 2500);
+                probe.addEventListener('loadedmetadata', () => { clearTimeout(timer); done(Number.isFinite(probe.duration) && probe.duration > 0 ? Math.min(probe.duration, 120) : 8); }, { once: true });
+                probe.addEventListener('error', () => { clearTimeout(timer); done(8); }, { once: true });
+                probe.src = src;
+            });
+        }
+        async function stopLiveSound() {
+            const { target, preview } = sfxLive;
+            clearLivePad();
+            if (preview) return stopAllSfx();
+            await request('/api/fun/sounds-stop', { method: 'POST', body: JSON.stringify(target ? { username: target } : {}) });
+        }
+        function soundPad(emoji, name, onPlay, onDelete = null, src = null) {
             const pad = el('button', 'sound-pad');
             pad.type = 'button';
-            pad.title = `Play ${name}`;
+            pad.title = pad.dataset.playTitle = `Play ${name}`;
             pad.append(el('span', 'sound-pad-emoji', emoji), el('span', 'sound-pad-name', name));
             pad.addEventListener('click', async () => {
+                if (sfxLive.pad === pad) {
+                    try { await stopLiveSound(); } catch (error) { showToast(error.message); }
+                    return;
+                }
                 pad.classList.add('is-playing');
                 setTimeout(() => pad.classList.remove('is-playing'), 250);
-                try { await onPlay(); } catch (error) { showToast(error.message); }
+                const target = sfxState.target?.trim().replace(/^@/, '') || '';
+                const preview = sfxState.previewOnly;
+                try {
+                    await onPlay();
+                } catch (error) {
+                    showToast(error.message);
+                    return;
+                }
+                clearLivePad();
+                Object.assign(sfxLive, { pad, target, preview });
+                pad.classList.add('is-live');
+                pad.title = `Stop ${name}`;
+                const seconds = await soundLength(src);
+                if (sfxLive.pad === pad) sfxLive.timer = setTimeout(clearLivePad, seconds * 1000 + 300);
             });
             if (onDelete) {
                 const remove = el('span', 'sound-pad-delete', '×');
@@ -14350,7 +14868,7 @@
                     const result = await request(`/api/fun/instants/search?q=${encodeURIComponent(query)}&page=${page}`);
                     if (mine !== token) return;
                     if (page === 1) grid.replaceChildren();
-                    for (const item of result.results) grid.append(soundPad('🔊', item.name, () => play(item)));
+                    for (const item of result.results) grid.append(soundPad('🔊', item.name, () => play(item), null, `/api/fun/instants/audio/${item.file}`));
                     sfxState.instantsPage = page;
                     sfxState.instantsQuery = query;
                     status.textContent = !grid.childElementCount
@@ -14411,7 +14929,7 @@
                         await request(`/api/fun/sounds/${sound.id}`, { method: 'DELETE' });
                         sfxState.data.sounds = sfxState.data.sounds.filter(item => item.id !== sound.id);
                         renderSoundboard();
-                    }));
+                    }, `/sounds/${sound.id}`));
             }
             if (!data.sounds.length) mineGrid.append(el('p', 'plus-empty', 'No sounds yet. Upload one below.'));
             const form = el('form', 'soundboard-upload');
@@ -14476,6 +14994,340 @@
                 el('h3', 'plus-section-title', 'Upload'), form,
                 el('p', 'soundboard-hint', 'MP3, OGG, WAV, M4A or FLAC, up to 3 MB. People hear sounds once they’ve clicked somewhere on Orbit.'));
         }
+
+        // ---- Court ---------------------------------------------------------------------
+        // Someone a staff member acted on can appeal. Staff and Judges are called into a
+        // private courtroom; once they're in, everyone sees COURT IS IN SESSION.
+        const courtState = { cases: new Map(), myCase: null, queue: [], current: null, tab: 'cases', loaded: false };
+        function courtCharge(item) {
+            const minutes = Number(item.minutes);
+            const length = !Number.isInteger(minutes) || minutes < 1 ? ''
+                : minutes % 1440 === 0 ? `${minutes / 1440} day `
+                    : minutes % 60 === 0 ? `${minutes / 60} hour `
+                        : `${minutes} minute `;
+            return `${length}${item.actionWord || item.action} from ${item.actor}`;
+        }
+        function courtRemember(item) {
+            if (!item) return;
+            courtState.cases.set(item.id, { ...(courtState.cases.get(item.id) || {}), ...item });
+        }
+        function courtSeen(kind, id) {
+            try {
+                const key = 'orbit-court-seen';
+                const seen = JSON.parse(sessionStorage.getItem(key) || '[]');
+                if (seen.includes(`${kind}:${id}`)) return true;
+                seen.push(`${kind}:${id}`);
+                sessionStorage.setItem(key, JSON.stringify(seen.slice(-100)));
+            } catch {}
+            return false;
+        }
+
+        async function refreshCourt() {
+            if (!appState.user) return null;
+            try {
+                const result = await request('/api/court');
+                courtState.loaded = true;
+                courtState.myCase = result.myCase;
+                for (const item of [...(result.cases || []), result.myCase, result.offer].filter(Boolean)) courtRemember(item);
+                if (result.offer) queueCourtAlert('offer', result.offer);
+                for (const call of result.calls || []) queueCourtAlert('call', call);
+                renderCourtBanner();
+                if (document.getElementById('court-dialog').open) renderCourtDialog();
+                return result;
+            } catch {
+                return null;
+            }
+        }
+
+        function queueCourtAlert(kind, item) {
+            if (courtState.current?.item.id === item.id && courtState.current.kind === kind) return;
+            if (courtState.queue.some(entry => entry.kind === kind && entry.item.id === item.id)) return;
+            // A call pops up once per tab; the Court panel still lists it.
+            if (kind === 'call' && courtSeen('call', item.id)) return;
+            courtState.queue.push({ kind, item });
+            showNextCourtAlert();
+        }
+
+        function showNextCourtAlert() {
+            const dialog = document.getElementById('court-alert');
+            if (courtState.current || !courtState.queue.length) return;
+            // Let a warning pop-up finish first.
+            const reward = document.getElementById('reward-alert');
+            if (reward.open) {
+                reward.addEventListener('close', () => setTimeout(showNextCourtAlert, 150), { once: true });
+                return;
+            }
+            courtState.current = courtState.queue.shift();
+            const { kind, item } = courtState.current;
+            const title = document.getElementById('court-alert-title');
+            const body = document.getElementById('court-alert-body');
+            const meta = document.getElementById('court-alert-meta');
+            const yes = document.getElementById('court-alert-yes');
+            const no = document.getElementById('court-alert-no');
+            document.getElementById('court-alert-error').textContent = '';
+            document.getElementById('court-alert-kicker').textContent = kind === 'verdict' ? 'The court has ruled' : kind === 'call' ? 'Court summons' : 'Court';
+            yes.disabled = no.disabled = false;
+            no.hidden = kind === 'verdict';
+            meta.textContent = '';
+            if (kind === 'offer') {
+                title.textContent = 'Take it to court?';
+                body.textContent = `You got a ${courtCharge(item)}.${item.reason ? ` Reason: “${item.reason}”.` : ''} If you think it wasn't fair, you can argue your side. Staff and Judges will be called into a courtroom with you.`;
+                if (item.expiresAt) meta.textContent = `This offer runs out at ${new Date(item.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
+                yes.textContent = 'Go to court';
+                no.textContent = 'No thanks';
+            } else if (kind === 'call') {
+                title.textContent = `${item.defendant} wants a hearing`;
+                body.textContent = `${item.defendant} is appealing a ${courtCharge(item)}.${item.reason ? ` Reason given: “${item.reason}”.` : ''} Join the courtroom?`;
+                yes.textContent = 'Join court';
+                no.textContent = 'Not now';
+            } else {
+                const overturned = item.verdict === 'overturned';
+                title.textContent = overturned ? 'Overturned!' : 'Upheld';
+                body.textContent = overturned
+                    ? `${item.ruledBy} overturned your ${item.actionWord}. It's been removed.`
+                    : `${item.ruledBy} upheld your ${item.actionWord}. It stays.`;
+                yes.textContent = 'OK';
+            }
+            if (!dialog.open) dialog.showModal();
+            yes.focus();
+        }
+
+        function finishCourtAlert() {
+            courtState.current = null;
+            if (courtState.queue.length) showNextCourtAlert();
+            else {
+                const dialog = document.getElementById('court-alert');
+                if (dialog.open) dialog.close();
+            }
+        }
+
+        async function goToChannel(channelId) {
+            await refreshChannels();
+            if (!appState.channels.some(channel => channel.id === channelId)) return;
+            if (voiceUi.open) setVoiceStage(false);
+            appState.channel = channelId;
+            setChannelDrawer(false);
+            await loadChannel();
+        }
+
+        async function courtAnswer(answer) {
+            const entry = courtState.current;
+            if (!entry) return;
+            const { kind, item } = entry;
+            if (kind === 'verdict') return finishCourtAlert();
+            const yes = document.getElementById('court-alert-yes');
+            const no = document.getElementById('court-alert-no');
+            const step = kind === 'offer' ? (answer ? 'accept' : 'decline') : (answer ? 'join' : 'pass');
+            yes.disabled = no.disabled = true;
+            try {
+                const result = await request(`/api/court/${item.id}/${step}`, { method: 'POST', body: '{}' });
+                if (result.case) courtRemember(result.case);
+                if (kind === 'offer' && answer) courtState.myCase = result.case;
+                finishCourtAlert();
+                if (result.channel) {
+                    await goToChannel(result.channel);
+                    if (kind === 'offer') showToast('Court has been called. Hang tight while staff and Judges join.');
+                }
+            } catch (error) {
+                yes.disabled = no.disabled = false;
+                document.getElementById('court-alert-error').textContent = error.message;
+                if (error.status === 409 || error.status === 404) setTimeout(finishCourtAlert, 1500);
+            }
+        }
+        document.getElementById('court-alert-yes').addEventListener('click', () => courtAnswer(true));
+        document.getElementById('court-alert-no').addEventListener('click', () => courtAnswer(false));
+        document.getElementById('court-alert').addEventListener('cancel', event => {
+            event.preventDefault();
+            if (courtState.current?.kind === 'verdict') finishCourtAlert();
+            else courtAnswer(false);
+        });
+
+        // The big moment.
+        let courtAudio = null;
+        function courtThud() {
+            try {
+                courtAudio ||= new (window.AudioContext || window.webkitAudioContext)();
+                const at = courtAudio.currentTime + 0.6;
+                for (const [delay, gainValue] of [[0, 1], [0.32, 0.45]]) {
+                    const osc = courtAudio.createOscillator();
+                    const gain = courtAudio.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(150, at + delay);
+                    osc.frequency.exponentialRampToValueAtTime(45, at + delay + 0.18);
+                    gain.gain.setValueAtTime(0.0001, at + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.7 * gainValue, at + delay + 0.01);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, at + delay + 0.25);
+                    osc.connect(gain).connect(courtAudio.destination);
+                    osc.start(at + delay);
+                    osc.stop(at + delay + 0.3);
+                }
+            } catch {}
+        }
+        let courtSessionTimer = null;
+        function playCourtSession(item) {
+            if (courtSeen('session', item.id)) return;
+            const overlay = document.getElementById('court-session');
+            document.getElementById('court-session-text').textContent = `${item.defendant} vs. their ${courtCharge(item)}`;
+            overlay.classList.remove('leaving');
+            overlay.hidden = true;
+            void overlay.offsetWidth;
+            overlay.hidden = false;
+            courtThud();
+            clearTimeout(courtSessionTimer);
+            courtSessionTimer = setTimeout(hideCourtSession, 3600);
+        }
+        function hideCourtSession() {
+            const overlay = document.getElementById('court-session');
+            if (overlay.hidden) return;
+            clearTimeout(courtSessionTimer);
+            overlay.classList.add('leaving');
+            setTimeout(() => { overlay.hidden = true; overlay.classList.remove('leaving'); }, 380);
+        }
+        document.getElementById('court-session').addEventListener('click', hideCourtSession);
+
+        // The strip at the top of a courtroom: who's on trial, status, and the ruling buttons.
+        let courtBannerFetch = 0;
+        function renderCourtBanner() {
+            const banner = document.getElementById('court-banner');
+            const channel = !appState.activeDm && channelDetails[appState.channel];
+            if (!channel?.court) {
+                banner.hidden = true;
+                return;
+            }
+            const item = courtState.cases.get(channel.court.caseId);
+            if (!item || Boolean(channel.court.closed) !== (item.status === 'closed')) {
+                // Refresh once in a while if what we know is out of date.
+                if (Date.now() - courtBannerFetch > 2000) {
+                    courtBannerFetch = Date.now();
+                    refreshCourt();
+                }
+                if (!item) {
+                    banner.hidden = true;
+                    return;
+                }
+            }
+            const text = el('div', 'court-banner-text');
+            text.append(el('strong', '', `Case #${item.id}`), document.createTextNode(` · ${item.defendant} vs. their ${courtCharge(item)}`));
+            const stateTag = item.status === 'closed'
+                ? el('span', `court-banner-state ${item.verdict}`, `${item.verdict} by ${item.ruledBy}`)
+                : item.inSession
+                    ? el('span', 'court-banner-state live', 'In session')
+                    : el('span', 'court-banner-state', item.waitingOn ? `Waiting on ${item.waitingOn} more` : 'Waiting for people to join');
+            text.append(stateTag);
+            const actions = el('div', 'court-banner-actions');
+            const inRoom = channel.member !== false && isCourtRole();
+            if (item.status === 'open' && !item.inSession && inRoom && item.joined?.length) {
+                const start = el('button', '', 'Start now');
+                start.type = 'button';
+                start.addEventListener('click', async () => {
+                    start.disabled = true;
+                    try { courtRemember((await request(`/api/court/${item.id}/start`, { method: 'POST', body: '{}' })).case); } catch (error) { showToast(error.message); }
+                    start.disabled = false;
+                    renderCourtBanner();
+                });
+                actions.append(start);
+            }
+            if (item.status === 'open' && item.canRule) {
+                const note = document.createElement('input');
+                note.type = 'text';
+                note.maxLength = 240;
+                note.placeholder = 'Why? (optional)';
+                note.setAttribute('aria-label', 'Reason for your ruling');
+                const rule = verdict => async event => {
+                    const label = verdict === 'overturned' ? 'Overturn' : 'Uphold';
+                    if (!confirm(`${label} ${item.defendant}'s ${item.actionWord}? This closes the case.`)) return;
+                    event.target.disabled = true;
+                    try {
+                        courtRemember((await request(`/api/court/${item.id}/rule`, { method: 'POST', body: JSON.stringify({ verdict, note: note.value }) })).case);
+                        await refreshChannels();
+                    } catch (error) {
+                        showToast(error.message);
+                    }
+                    event.target.disabled = false;
+                    renderCourtBanner();
+                };
+                const uphold = el('button', 'uphold', 'Uphold');
+                uphold.type = 'button';
+                uphold.addEventListener('click', rule('upheld'));
+                const overturn = el('button', 'overturn', 'Overturn');
+                overturn.type = 'button';
+                overturn.addEventListener('click', rule('overturned'));
+                actions.append(note, uphold, overturn);
+            }
+            const icon = el('span');
+            icon.dataset.icon = 'scale';
+            icon.setAttribute('aria-hidden', 'true');
+            banner.replaceChildren(icon, text, actions);
+            banner.hidden = false;
+            applyMaintenance();
+        }
+
+        // Court & staff log panel.
+        function renderCourtDialog() {
+            const body = document.getElementById('court-dialog-body');
+            document.querySelectorAll('[data-court-tab]').forEach(button => button.setAttribute('aria-selected', String(button.dataset.courtTab === courtState.tab)));
+            if (courtState.tab === 'log') {
+                body.replaceChildren(el('p', 'court-empty', 'Loading…'));
+                request('/api/court/log').then(result => {
+                    if (courtState.tab !== 'log') return;
+                    if (!result.items.length) return body.replaceChildren(el('p', 'court-empty', 'No staff actions yet.'));
+                    const list = el('ul', 'court-list');
+                    for (const entry of result.items) {
+                        const li = document.createElement('li');
+                        const top = el('div', 'court-list-top');
+                        const verb = entry.action.replace(/^member\./, '').replace(/^court\./, 'court: ');
+                        top.append(el('strong', '', entry.actor), document.createTextNode(` ${verb} `), el('strong', '', entry.target || ''));
+                        li.append(top);
+                        if (entry.details) li.append(el('span', '', entry.details));
+                        li.append(el('small', '', new Date(entry.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })));
+                        list.append(li);
+                    }
+                    body.replaceChildren(list);
+                }).catch(error => body.replaceChildren(el('p', 'court-empty', error.message)));
+                return;
+            }
+            const cases = [...courtState.cases.values()].filter(item => item.status !== 'offered' && item.status !== 'expired')
+                .sort((a, b) => b.id - a.id).slice(0, 60);
+            if (!cases.length) return body.replaceChildren(el('p', 'court-empty', 'No court cases yet. When someone appeals a staff action, it shows up here.'));
+            const list = el('ul', 'court-list');
+            for (const item of cases) {
+                const li = document.createElement('li');
+                const top = el('div', 'court-list-top');
+                const status = item.status === 'closed' ? `${item.verdict} by ${item.ruledBy}`
+                    : item.status === 'declined' ? 'Declined' : item.inSession ? 'In session' : 'Waiting';
+                top.append(el('strong', '', `#${item.id} ${item.defendant}`),
+                    el('span', `court-banner-state${item.inSession && item.status === 'open' ? ' live' : ''}${item.verdict ? ` ${item.verdict}` : ''}`, status));
+                li.append(top, el('span', '', `${courtCharge(item)}${item.reason ? ` · ${item.reason}` : ''}`));
+                if (item.joined?.length) li.append(el('small', '', `In court: ${item.joined.join(', ')}`));
+                if (item.status === 'open') {
+                    const go = el('button', '', item.inCourt ? 'Open courtroom' : 'Join court');
+                    go.type = 'button';
+                    go.addEventListener('click', async () => {
+                        try {
+                            const result = item.inCourt ? { channel: item.channelId } : await request(`/api/court/${item.id}/join`, { method: 'POST', body: '{}' });
+                            if (result.case) courtRemember(result.case);
+                            document.getElementById('court-dialog').close();
+                            await goToChannel(result.channel);
+                        } catch (error) {
+                            showToast(error.message);
+                        }
+                    });
+                    li.append(go);
+                }
+                list.append(li);
+            }
+            body.replaceChildren(list);
+        }
+        document.querySelectorAll('[data-court-tab]').forEach(button => button.addEventListener('click', () => {
+            courtState.tab = button.dataset.courtTab;
+            renderCourtDialog();
+        }));
+        document.getElementById('court-open').addEventListener('click', async () => {
+            courtState.tab = 'cases';
+            renderCourtDialog();
+            document.getElementById('court-dialog').showModal();
+            await refreshCourt();
+        });
 
         // ---- Broadcast: a developer talks live to everyone --------------------------------
         // The host sends their mic straight to each listener (audio only, so it's light).
@@ -16555,6 +17407,7 @@
 
         function plusOnChannel() {
             const channel = appState.activeDm ? null : channelDetails[appState.channel];
+            renderCourtBanner();
             if (!isForumView()) plusState.forumFilter = null;
             renderForumComposer();
             document.getElementById('group-manage-open').hidden = !channel?.group;
@@ -17282,6 +18135,11 @@
                 if (voiceUi.open) renderVoiceStage();
             });
             on('broadcast', data => applyBroadcast(data));
+            on('courtOffer', item => { courtRemember(item); queueCourtAlert('offer', item); });
+            on('courtCall', item => { courtRemember(item); queueCourtAlert('call', item); renderCourtBanner(); });
+            on('courtUpdate', item => { courtRemember(item); renderCourtBanner(); });
+            on('courtSession', item => { courtRemember(item); renderCourtBanner(); playCourtSession(item); });
+            on('courtVerdict', item => { courtRemember(item); queueCourtAlert('verdict', item); refreshChannels().catch(() => {}); });
             on('broadcastSignal', data => handleBroadcastSignal(data));
             on('friends', data => {
                 if (data.type === 'request') showToast(`${data.from} sent you a friend request.`);
@@ -17314,6 +18172,7 @@
             on('devEffect', data => runDevEffect(data));
             on('troll', data => { if (['ban', 'promote', 'demote', 'crash'].includes(data?.kind)) showPrank(data); });
             on('sfx', data => playSfx(data));
+            on('sfxStop', () => stopAllSfx());
             // Lots of people coming and going at once only reloads the member list once.
             on('presence', () => {
                 appState.usersEtag = null;
@@ -17372,6 +18231,7 @@
             startLive();
             refreshFriends();
             refreshBroadcast();
+            refreshCourt();
             if (pushSupported() && Notification.permission === 'granted') {
                 // Keep this device's subscription on the account after sign-in.
                 currentPushSubscription().then(subscription => {
