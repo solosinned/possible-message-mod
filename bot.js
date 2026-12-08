@@ -1083,6 +1083,30 @@ function adminAccount(account) {
     };
 }
 
+// The list in Developer/Owner tools: only what the panel shows (the full profile
+// is fetched when someone opens Edit profile), so it stays small with many members.
+function adminListAccount(account) {
+    const now = Date.now();
+    return {
+        username: account.username,
+        nickname: account.nickname || '',
+        avatar: mediaUrl(account, 'avatar'),
+        role: account.role || 'member',
+        status: account.status === 'invisible' ? 'online' : account.status,
+        email: account.email,
+        createdAt: account.createdAt,
+        messageCount: account.messageCount,
+        activeSeconds: Math.floor(account.activeSeconds),
+        muteUntil: account.muteUntil,
+        mutedUntil: account.mutedUntil,
+        muted: account.muted || account.muteUntil > now,
+        banned: account.banned,
+        ghosted: accountIsGhosted(account, now),
+        warnings: account.warnings,
+        customRoles: plus.allMemberCustomRoles(account, currentExtras)
+    };
+}
+
 function staffAccount(account) {
     const now = Date.now();
     return {
@@ -4008,7 +4032,7 @@ async function createChatServer({
                         !account.banned
                         && roleRank(account.role) > roleRank(signedInAccount.role)
                     ))
-                    .map(isStaffRoute ? staffAccount : adminAccount)
+                    .map(isStaffRoute ? staffAccount : adminListAccount)
                     .sort(compareMembersByRole);
                 sendJson(response, 200, { accounts });
                 return;

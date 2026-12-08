@@ -521,6 +521,8 @@
         .sound-pad:active, .sound-pad.is-playing { transform: scale(.96); border-color: var(--accent-line); }
         .sound-pad-emoji { font-size: 26px; line-height: 1; }
         .sound-pad-name { max-width: 100%; overflow: hidden; font-size: var(--t-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+        .sound-pad.is-live { border-color: #ed4245; background: color-mix(in srgb, #ed4245 12%, var(--panel)); }
+        .sound-pad.is-live::after { position: absolute; left: 6px; top: 6px; padding: 1px 6px; border-radius: 999px; color: #fff; background: #ed4245; font-size: 10px; font-weight: 700; content: "■ Stop"; }
         .sound-pad-delete { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--fg-3); font-size: 14px; line-height: 22px; cursor: pointer; }
         .sound-pad-delete:hover { background: var(--danger, #e5484d); color: #fff; }
         .soundboard-upload { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--r-md); }
@@ -1778,22 +1780,107 @@
         .admin-message:empty { display: none; }
         .moderation-target { margin: -6px 0 0; color: var(--muted); font-size: var(--t-md); line-height: 1.5; }
         .moderation-target:empty, #moderation-duration-field[hidden] { display: none; }
+        /* Panel layout: sidebar navigation, then a member list beside the selected member. */
+        .admin-dialog { width: min(1180px, calc(100% - 32px)); max-width: 1180px; }
+        .admin-header-id { display: flex; min-width: 0; align-items: center; gap: 12px; }
+        .admin-header-badge { display: grid; place-items: center; }
+        .admin-header-badge:empty { display: none; }
+        .admin-body { display: flex; flex: 1; min-height: 0; }
+        .admin-side { display: flex; flex: 0 0 208px; flex-direction: column; gap: 14px; overflow-y: auto; padding: 12px 10px; border-right: 1px solid var(--line); background: var(--side); }
+        .admin-side:has(> .admin-tabs[hidden]):has(> .admin-powers[hidden]) { display: none; }
+        .admin-main { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+        .admin-tabs { display: flex; flex-direction: column; gap: 1px; overflow: visible; padding: 0; border: 0; }
+        .admin-tabs button { justify-content: flex-start; gap: 9px; min-height: 34px; padding: 0 10px; border-radius: var(--r-sm); font-size: var(--t-md); }
+        .admin-tabs button[data-icon]::before { width: 16px; height: 16px; opacity: .8; }
+        .admin-tabs button:hover { background: var(--hover); }
+        .admin-tabs button[aria-selected="true"] { color: var(--fg); background: var(--selected); font-weight: 600; }
+        .admin-tabs button[aria-selected="true"]::after { display: none; }
+        .admin-tabs .admin-tab-count { margin-left: auto; }
+        .admin-nav-label { margin: 12px 10px 4px; color: var(--fg-3); font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+        .admin-nav-label:first-child { margin-top: 2px; }
+        .admin-nav-label[hidden] { display: none; }
+        .admin-powers { display: grid; gap: 10px; padding: 4px; }
+        .admin-powers[hidden] { display: none; }
+        .admin-powers h3 { margin: 0; color: var(--fg-3); font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+        .admin-powers ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: var(--t-sm); }
+        .admin-powers li { display: flex; align-items: center; gap: 7px; color: var(--fg-2); }
+        .admin-powers li::before { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: var(--success); content: ""; }
+        .admin-powers li.no { color: var(--fg-3); text-decoration: line-through; }
+        .admin-powers li.no::before { background: var(--fg-3); }
+        .admin-powers-links { display: grid; gap: 4px; }
+        .admin-powers-links button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-sm); font-weight: 500; }
+        .admin-powers-links button:hover { background: var(--hover); }
+        .admin-powers-links button[data-icon]::before { width: 15px; height: 15px; }
+        .admin-powers h3 + ul + h3 { margin-top: 6px; }
+        .admin-members { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+        .admin-dialog[data-tab]:not([data-tab="members"]) .admin-members { display: none; }
+        .admin-toolbar { padding: 12px 16px 8px; border-bottom: 0; }
+        .admin-summary { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; border-bottom: 1px solid var(--line); }
+        .admin-stat { display: inline-flex; grid-auto-flow: unset; align-items: baseline; gap: 6px; padding: 5px 11px; border-radius: 999px; background: var(--sunken); }
+        .admin-stat strong { font-size: var(--t-md); }
+        .admin-stat-online strong::before { margin-bottom: 2px; }
+        .admin-split { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); }
+        .admin-list-wrap { display: flex; min-height: 0; flex-direction: column; border-right: 1px solid var(--line); }
+        .admin-list { padding: 6px; }
+        .admin-footer { padding: 8px 14px; }
+        .admin-message { text-align: left; }
+        .admin-row { display: grid; width: 100%; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 54px; padding: 7px 10px; border: 0; border-radius: var(--r-md); color: var(--fg); background: transparent; text-align: left; content-visibility: auto; contain-intrinsic-size: auto 54px; }
+        .admin-row + .admin-row { margin-top: 1px; }
+        .admin-row:hover { background: var(--hover); }
+        .admin-row[aria-current="true"] { background: var(--selected); box-shadow: inset 2px 0 0 var(--accent); }
+        .admin-row.is-banned .admin-row-copy { opacity: .55; }
+        .admin-row .avatar { position: relative; width: 36px; height: 36px; }
+        .admin-row-copy { display: grid; min-width: 0; gap: 2px; }
+        .admin-row-line { display: flex; min-width: 0; align-items: center; gap: 6px; }
+        .admin-row-name { overflow: hidden; font-size: var(--t-base); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+        .admin-row-sub { overflow: hidden; color: var(--fg-3); font-size: var(--t-sm); text-overflow: ellipsis; white-space: nowrap; }
+        .admin-row .profile-rank, .admin-row .member-role { flex: 0 0 auto; margin: 0; }
+        .admin-row-flags { display: flex; gap: 4px; }
+        .admin-row-flags .admin-pill { height: 20px; padding: 0 7px; font-size: 10.5px; }
+        .admin-more { display: block; width: calc(100% - 12px); margin: 6px; min-height: 34px; font-size: var(--t-sm); }
+        .admin-detail { min-width: 0; overflow-y: auto; padding: 18px 22px 24px; }
+        .admin-detail-empty { display: grid; height: 100%; place-content: center; justify-items: center; gap: 8px; color: var(--fg-3); text-align: center; font-size: var(--t-md); }
+        .admin-detail-empty::before { width: 32px; height: 32px; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; opacity: .6; content: ""; }
+        .admin-detail-back { display: none; }
+        .admin-hero { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+        .admin-hero .avatar { position: relative; width: 64px; height: 64px; font-size: 24px; }
+        .admin-hero .admin-presence { width: 16px; height: 16px; border-color: var(--raised); }
+        .admin-hero-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+        .admin-hero-sub { margin: 3px 0 0; color: var(--fg-3); font-size: var(--t-md); overflow-wrap: anywhere; }
+        .admin-hero-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+        .admin-hero-tags .admin-rank-select { width: auto; min-width: 140px; }
+        .admin-stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 16px 0; }
+        .admin-stats-row > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--side); }
+        .admin-stats-row dt { color: var(--fg-3); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+        .admin-stats-row dd { margin: 3px 0 0; color: var(--fg); font-size: var(--t-base); font-weight: 600; overflow-wrap: anywhere; }
+        .admin-detail .admin-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 0; animation: none; }
+        .admin-detail .admin-facts { display: none; }
+        .admin-action-group { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--side); }
+        .admin-action-group.tone-moderation { border-color: color-mix(in srgb, var(--warning) 30%, var(--line)); }
+        .admin-action-group.tone-danger { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); background: color-mix(in srgb, var(--danger) 5%, var(--side)); }
+        .admin-action-group h3 { display: flex; align-items: center; gap: 6px; }
+        .admin-action-group p.admin-group-hint { margin: -2px 0 8px; color: var(--fg-3); font-size: var(--t-sm); }
+        .admin-controls button { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); font-weight: 600; }
+        .admin-controls button.warn { border-color: color-mix(in srgb, var(--warning) 45%, var(--line-strong)); }
+        .admin-controls button.lift { border-color: color-mix(in srgb, var(--success) 45%, var(--line-strong)); }
+        .admin-warnings { padding-top: 0; border-top: 0; }
         @media (max-width: 860px) {
-            .admin-list-head { display: none; }
-            .admin-account-head { grid-template-columns: minmax(0, 1fr) auto 32px; grid-template-areas: "person rank toggle" "status status status"; row-gap: 6px; }
-            .admin-person { grid-area: person; }
-            .admin-rank { grid-area: rank; }
-            .admin-activity { display: none; }
-            .admin-status { grid-area: status; padding-left: 48px; }
-            .admin-expand { grid-area: toggle; }
-            .admin-details { grid-template-columns: minmax(0, 1fr); padding-left: 16px; }
-            .admin-summary { display: flex; gap: 6px; overflow-x: auto; padding: 12px 12px 2px; scrollbar-width: none; }
-            .admin-stat { flex: 0 0 auto; grid-auto-flow: column; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 999px; }
-            .admin-stat strong { font-size: var(--t-base); }
-            .admin-stat-online strong::before { margin-bottom: 2px; }
-            .admin-toolbar { padding: 10px 12px; }
-            .admin-list { padding: 4px 6px 8px; }
             .admin-dialog { width: calc(100% - 16px); height: calc(100dvh - 16px); max-height: none; }
+            .admin-body { flex-direction: column; }
+            .admin-side { flex: 0 0 auto; flex-direction: row; overflow-x: auto; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+            .admin-tabs { flex-direction: row; }
+            .admin-tabs button { flex: 0 0 auto; }
+            .admin-nav-label { display: none; }
+            .admin-powers { display: none; }
+            .admin-toolbar { padding: 10px 12px 6px; }
+            .admin-summary { flex-wrap: nowrap; overflow-x: auto; padding: 0 12px 10px; scrollbar-width: none; }
+            .admin-stat { flex: 0 0 auto; }
+            .admin-split { grid-template-columns: minmax(0, 1fr); }
+            .admin-list-wrap { border-right: 0; }
+            .admin-detail { display: none; padding: 14px 14px 20px; }
+            .admin-split.show-detail .admin-list-wrap { display: none; }
+            .admin-split.show-detail .admin-detail { display: block; }
+            .admin-detail-back { display: inline-flex; margin-bottom: 12px; min-height: 32px; font-size: var(--t-sm); }
         }
 
         .onboarding-dialog { width: min(600px, calc(100% - 32px)); max-width: 600px; max-height: 88vh; overflow-y: auto; border-radius: var(--r-lg); }
@@ -3066,36 +3153,48 @@
     <dialog class="admin-dialog" id="admin-dialog" aria-labelledby="admin-title">
         <div class="admin-shell">
             <header class="admin-header">
-                <div><h2 id="admin-title">Staff actions</h2><p id="admin-description">Take moderation actions on community members.</p></div>
+                <div class="admin-header-id">
+                    <span class="admin-header-badge" id="admin-header-badge" aria-hidden="true"></span>
+                    <div><h2 id="admin-title">Staff actions</h2><p id="admin-description">Take moderation actions on community members.</p></div>
+                </div>
                 <button id="admin-close" type="button" aria-label="Close staff actions">×</button>
             </header>
-            <nav class="admin-tabs" id="admin-tabs" role="tablist" aria-label="Tools" hidden>
-                <button type="button" role="tab" data-admin-tab="members" aria-selected="true">Members</button>
-                <button type="button" role="tab" data-admin-tab="analytics" aria-selected="false">Analytics</button>
-                <button type="button" role="tab" data-admin-tab="appeals" aria-selected="false">Appeals <span class="admin-tab-count" id="appeals-count" hidden></span></button>
-                <button type="button" role="tab" data-admin-tab="community" aria-selected="false">Community</button>
-                <button type="button" role="tab" data-admin-tab="safety" aria-selected="false">Safety</button>
-                <button type="button" role="tab" data-admin-tab="audit" aria-selected="false">Audit log</button>
-                <button type="button" role="tab" data-admin-tab="announcements" aria-selected="false" data-dev-only>Announcements</button>
-                <button type="button" role="tab" data-admin-tab="backup" aria-selected="false" data-dev-only>Backup</button>
-            </nav>
-            <div class="admin-panel-view" id="admin-view-analytics" role="tabpanel" hidden></div>
-            <div class="admin-panel-view" id="admin-view-appeals" role="tabpanel" hidden></div>
-            <div class="admin-panel-view" id="admin-view-community" role="tabpanel" hidden></div>
-            <div class="admin-panel-view" id="admin-view-safety" role="tabpanel" hidden></div>
-            <div class="admin-panel-view" id="admin-view-audit" role="tabpanel" hidden></div>
-            <div class="admin-panel-view" id="admin-view-announcements" role="tabpanel" hidden></div>
-            <div class="admin-panel-view" id="admin-view-backup" role="tabpanel" hidden></div>
-            <div class="admin-summary" id="admin-summary" role="group" aria-label="Filter accounts by status"></div>
-            <div class="admin-toolbar">
-                <div class="admin-search">
-                    <span data-icon="search" aria-hidden="true"></span>
-                    <label class="visually-hidden" for="admin-search">Search accounts</label>
-                    <input id="admin-search" type="search" placeholder="Search by username" autocomplete="off" spellcheck="false">
-                    <kbd aria-hidden="true">/</kbd>
-                </div>
-                <label class="visually-hidden" for="admin-rank-filter">Filter by rank</label>
-                <select id="admin-rank-filter">
+            <div class="admin-body">
+                <aside class="admin-side">
+                    <nav class="admin-tabs" id="admin-tabs" role="tablist" aria-label="Tools" aria-orientation="vertical" hidden>
+                        <div class="admin-nav-label">People</div>
+                        <button type="button" role="tab" data-admin-tab="members" data-icon="users" aria-selected="true">Members</button>
+                        <button type="button" role="tab" data-admin-tab="appeals" data-icon="flag" aria-selected="false">Appeals <span class="admin-tab-count" id="appeals-count" hidden></span></button>
+                        <div class="admin-nav-label">Insights</div>
+                        <button type="button" role="tab" data-admin-tab="analytics" data-icon="poll" aria-selected="false">Analytics</button>
+                        <button type="button" role="tab" data-admin-tab="audit" data-icon="clock" aria-selected="false">Audit log</button>
+                        <div class="admin-nav-label">Server</div>
+                        <button type="button" role="tab" data-admin-tab="community" data-icon="sliders" aria-selected="false">Community</button>
+                        <button type="button" role="tab" data-admin-tab="safety" data-icon="shield" aria-selected="false">Safety</button>
+                        <div class="admin-nav-label" data-dev-only>Developer</div>
+                        <button type="button" role="tab" data-admin-tab="announcements" data-icon="bell" aria-selected="false" data-dev-only>Announcements</button>
+                        <button type="button" role="tab" data-admin-tab="backup" data-icon="download" aria-selected="false" data-dev-only>Backup</button>
+                    </nav>
+                    <div class="admin-powers" id="admin-powers" hidden></div>
+                </aside>
+                <main class="admin-main">
+                    <div class="admin-panel-view" id="admin-view-analytics" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-appeals" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-community" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-safety" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-audit" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-announcements" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-backup" role="tabpanel" hidden></div>
+                    <div class="admin-members" id="admin-members">
+                        <div class="admin-toolbar">
+                            <div class="admin-search">
+                                <span data-icon="search" aria-hidden="true"></span>
+                                <label class="visually-hidden" for="admin-search">Search accounts</label>
+                                <input id="admin-search" type="search" placeholder="Search by username" autocomplete="off" spellcheck="false">
+                                <kbd aria-hidden="true">/</kbd>
+                            </div>
+                            <label class="visually-hidden" for="admin-rank-filter">Filter by rank</label>
+                            <select id="admin-rank-filter">
                     <option value="all">All ranks</option>
                     <option value="developer">Developer</option>
                     <option value="owner">Owner</option>
@@ -3109,17 +3208,23 @@
                     <option value="trialmod">Trial Mod</option>
                     <option value="member">Member</option>
                 </select>
-                <label class="visually-hidden" for="admin-sort">Sort accounts</label>
-                <select id="admin-sort"></select>
+                            <label class="visually-hidden" for="admin-sort">Sort accounts</label>
+                            <select id="admin-sort"></select>
+                        </div>
+                        <div class="admin-summary" id="admin-summary" role="group" aria-label="Filter accounts by status"></div>
+                        <div class="admin-split" id="admin-split">
+                            <div class="admin-list-wrap">
+                                <div class="admin-list" id="admin-list" aria-live="polite"></div>
+                                <footer class="admin-footer">
+                                    <span class="admin-count" id="admin-count"></span>
+                                    <div class="admin-message" id="admin-message" role="status"></div>
+                                </footer>
+                            </div>
+                            <section class="admin-detail" id="admin-detail" aria-label="Member details"></section>
+                        </div>
+                    </div>
+                </main>
             </div>
-            <div class="admin-list-head" aria-hidden="true">
-                <span>Account</span><span>Rank</span><span class="admin-col-activity">Activity</span><span>Status</span><span></span>
-            </div>
-            <div class="admin-list" id="admin-list" aria-live="polite"></div>
-            <footer class="admin-footer">
-                <span class="admin-count" id="admin-count"></span>
-                <div class="admin-message" id="admin-message" role="status"></div>
-            </footer>
         </div>
     </dialog>
     <dialog class="moderation-dialog" id="moderation-dialog" aria-labelledby="moderation-title">
@@ -8411,7 +8516,10 @@
             rank: 'all',
             status: 'all',
             sort: 'rank',
-            expanded: new Set(),
+            // The member shown in the details pane (lowercase username).
+            selected: null,
+            // How many list rows are drawn; more are added while scrolling.
+            shown: 0,
             // Possible alt accounts by username (developers only).
             alts: {}
         };
@@ -8520,18 +8628,23 @@
             element.append(text.slice(0, index), mark, text.slice(index + query.length));
         }
 
-        function renderAdminPanel() {
+        const ADMIN_PAGE = 40;
+        let adminVisibleCache = [];
+        let adminRowObserver = null;
+        function renderAdminPanel({ keepRows = false } = {}) {
             const list = document.getElementById('admin-list');
             const scrollTop = list.scrollTop;
             renderAdminSummary();
             const visible = adminVisibleAccounts();
+            adminVisibleCache = visible;
+            if (!keepRows) adminState.shown = 0;
             list.replaceChildren();
             if (visible.length === 0) {
                 const empty = document.createElement('div');
                 empty.className = 'admin-empty';
                 const title = document.createElement('strong');
                 const filtered = adminState.query || adminState.rank !== 'all' || adminState.status !== 'all';
-                title.textContent = adminState.accounts.length === 0 ? 'No accounts yet.'
+                title.textContent = adminState.accounts.length === 0 ? (list.getAttribute('aria-busy') ? 'Loading accounts…' : 'No accounts yet.')
                     : filtered ? 'No accounts match these filters.' : 'No accounts to show.';
                 empty.append(title);
                 if (filtered && adminState.accounts.length) {
@@ -8544,14 +8657,169 @@
                 }
                 list.append(empty);
             } else {
-                const online = adminOnlineNames();
-                for (const account of visible) list.append(renderAdminAccount(account, online));
+                // Keep the selected member in view; on wide screens pick the first one.
+                const wide = !window.matchMedia('(max-width: 860px)').matches;
+                if (wide && (!adminState.selected || !visible.some(account => account.username.toLowerCase() === adminState.selected))) {
+                    adminState.selected = visible[0].username.toLowerCase();
+                }
+                const selectedIndex = visible.findIndex(account => account.username.toLowerCase() === adminState.selected);
+                adminState.shown = Math.min(visible.length, Math.max(adminState.shown, ADMIN_PAGE, selectedIndex + 1));
+                appendAdminRows(0, adminState.shown);
             }
-            list.scrollTop = scrollTop;
+            if (keepRows) list.scrollTop = scrollTop;
             const total = adminState.accounts.length;
             document.getElementById('admin-count').textContent = visible.length === total
                 ? `${total.toLocaleString()} account${total === 1 ? '' : 's'}`
                 : `Showing ${visible.length.toLocaleString()} of ${total.toLocaleString()}`;
+            renderAdminDetailPane();
+        }
+
+        // Rows are drawn a page at a time so big communities open instantly.
+        function appendAdminRows(from, to) {
+            const list = document.getElementById('admin-list');
+            list.querySelector('.admin-more')?.remove();
+            const online = adminOnlineNames();
+            const fragment = document.createDocumentFragment();
+            for (const account of adminVisibleCache.slice(from, to)) fragment.append(renderAdminAccount(account, online));
+            list.append(fragment);
+            adminState.shown = to;
+            if (to < adminVisibleCache.length) {
+                const more = document.createElement('button');
+                more.type = 'button';
+                more.className = 'admin-more';
+                more.textContent = `Show more (${(adminVisibleCache.length - to).toLocaleString()} left)`;
+                more.addEventListener('click', () => appendAdminRows(adminState.shown, Math.min(adminVisibleCache.length, adminState.shown + ADMIN_PAGE)));
+                list.append(more);
+                adminRowObserver ||= new IntersectionObserver(entries => {
+                    if (entries.some(entry => entry.isIntersecting)) {
+                        appendAdminRows(adminState.shown, Math.min(adminVisibleCache.length, adminState.shown + ADMIN_PAGE));
+                    }
+                }, { root: list, rootMargin: '200px' });
+                adminRowObserver.disconnect();
+                adminRowObserver.observe(more);
+            }
+        }
+
+        function selectAdminAccount(key) {
+            adminState.selected = key;
+            document.querySelectorAll('#admin-list .admin-row').forEach(row => {
+                row.setAttribute('aria-current', String(row.dataset.user === key));
+            });
+            document.getElementById('admin-split').classList.add('show-detail');
+            renderAdminDetailPane();
+            document.getElementById('admin-detail').scrollTop = 0;
+        }
+
+        function renderAdminDetailPane() {
+            const pane = document.getElementById('admin-detail');
+            const account = adminState.accounts.find(item => item.username.toLowerCase() === adminState.selected);
+            if (!account) {
+                document.getElementById('admin-split').classList.remove('show-detail');
+                const empty = el('div', 'admin-detail-empty', 'Pick someone from the list to see their details and actions.');
+                empty.dataset.icon = 'users';
+                pane.replaceChildren(empty);
+                return;
+            }
+            const key = account.username.toLowerCase();
+            const isSelf = key === appState.user?.name.toLowerCase();
+            const restrictions = adminRestrictions(account);
+            const warnings = adminWarningCount(account);
+            const back = el('button', 'admin-detail-back', '← Back to list');
+            back.type = 'button';
+            back.addEventListener('click', () => document.getElementById('admin-split').classList.remove('show-detail'));
+            pane.replaceChildren(back, renderAdminHero(account, { isSelf, restrictions, warnings }),
+                renderAdminDetails(account, `admin-details-${encodeURIComponent(key).replace(/%/g, '_')}`, { isSelf, restrictions, warnings }));
+        }
+
+        function adminRankControl(account) {
+            const staffOnly = adminState.staffOnly;
+            const role = normalizedMemberRole(account);
+            const myRank = appState.profile?.role;
+            const assignable = memberRoleOrder.filter(value => value !== 'developer'
+                && (myRank === 'developer' || myRank === 'owner' || roleRank(value) > roleRank(myRank)));
+            const rankLocked = !canStaff('role') || account.role === 'developer'
+                || (account.role === 'owner' && myRank !== 'developer')
+                || (account.role === 'coowner' && !['developer', 'owner'].includes(myRank))
+                || (staffOnly && roleRank(account.role) <= roleRank(myRank));
+            if (rankLocked) {
+                const badge = document.createElement('span');
+                setRankIcon(badge, role, 'profile-rank', true);
+                return badge;
+            }
+            const rank = document.createElement('select');
+            rank.className = `admin-rank-select rank-${role}`;
+            rank.setAttribute('aria-label', `Rank for ${account.username}`);
+            for (const value of [...assignable].reverse()) {
+                rank.append(new Option(memberRoleLabels[value], value, false, account.role === value));
+            }
+            rank.addEventListener('change', async () => {
+                const previous = account.role;
+                if (rank.value === 'owner' && !confirm(`Make ${account.username} an owner? Owners can manage ranks and ban accounts.`)) {
+                    rank.value = previous;
+                    return;
+                }
+                rank.disabled = true;
+                try {
+                    await adminAction(account.username, 'role', { role: rank.value });
+                    showToast(`${account.username} is now ${memberRoleLabels[rank.value]}.`);
+                } catch (error) {
+                    rank.value = previous;
+                    document.getElementById('admin-message').textContent = error.message;
+                } finally {
+                    rank.disabled = false;
+                }
+            });
+            return rank;
+        }
+
+        function adminStatusPills(account, restrictions, warnings, compact = false) {
+            const pills = [];
+            for (const item of restrictions) {
+                const pill = el('span', `admin-pill pill-${item.kind}`, compact ? item.label : item.until ? `${item.label} · ${formatRemaining(item.until)}` : item.label);
+                if (item.until) pill.title = `Until ${new Date(item.until).toLocaleString()}`;
+                pills.push(pill);
+            }
+            if (warnings) pills.push(el('span', 'admin-pill pill-warned', compact ? `${warnings}⚠` : `${warnings} warning${warnings === 1 ? '' : 's'}`));
+            return pills;
+        }
+
+        function renderAdminHero(account, { isSelf, restrictions, warnings }) {
+            const staffOnly = adminState.staffOnly;
+            const key = account.username.toLowerCase();
+            const hero = el('header', 'admin-hero');
+            const avatar = el('div', 'avatar');
+            setAvatar(avatar, account.username, account.avatar);
+            const presence = el('span', `admin-presence${adminOnlineNames().has(key) ? ' online' : ''}`);
+            avatar.append(presence);
+            const copy = el('div');
+            const name = el('h3', 'admin-hero-name', account.username);
+            if (isSelf) name.append(el('span', 'admin-you', 'You'));
+            copy.append(name);
+            const sub = [account.nickname && account.nickname !== account.username ? account.nickname : '', !staffOnly ? account.email : ''].filter(Boolean).join(' · ');
+            if (sub) copy.append(el('p', 'admin-hero-sub', sub));
+            const tags = el('div', 'admin-hero-tags');
+            tags.append(adminRankControl(account), ...adminStatusPills(account, restrictions, warnings));
+            if (!restrictions.length && !warnings) tags.append(el('span', 'admin-ok', 'Good standing'));
+            copy.append(tags);
+            hero.append(avatar, copy);
+            const wrap = document.createDocumentFragment();
+            wrap.append(hero);
+            if (!staffOnly) {
+                const stats = el('dl', 'admin-stats-row');
+                const stat = (term, value) => {
+                    const box = document.createElement('div');
+                    box.append(el('dt', '', term), el('dd', '', value));
+                    stats.append(box);
+                };
+                stat('Joined', formatDate(account.createdAt) || 'Legacy account');
+                stat('Messages', (account.messageCount || 0).toLocaleString());
+                stat('Time active', formatActivity(account.activeSeconds || 0));
+                stat('Warnings', String(warnings));
+                wrap.append(stats);
+            } else {
+                hero.style.marginBottom = '16px';
+            }
+            return wrap;
         }
 
         function resetAdminFilters() {
@@ -8578,7 +8846,7 @@
                 ]);
                 adminState.accounts = result.accounts;
                 adminState.alts = altResult?.alts || {};
-                renderAdminPanel();
+                renderAdminPanel({ keepRows: true });
             } catch (error) {
                 message.textContent = error.message;
             } finally {
@@ -8628,179 +8896,59 @@
             return button;
         }
 
-        function adminActionGroup(title, buttons) {
+        function adminActionGroup(title, buttons, { tone = '', hint = '' } = {}) {
             const group = document.createElement('div');
-            group.className = 'admin-action-group';
+            group.className = `admin-action-group${tone ? ` tone-${tone}` : ''}`;
             const heading = document.createElement('h3');
             heading.textContent = title;
             const row = document.createElement('div');
             row.className = 'admin-controls';
             row.append(...buttons);
-            group.append(heading, row);
+            group.append(heading);
+            if (hint) group.append(el('p', 'admin-group-hint', hint));
+            group.append(row);
             return group;
         }
 
+        // One compact row in the list. The details live in the pane beside it.
         function renderAdminAccount(account, online) {
-            const staffOnly = adminState.staffOnly;
             const key = account.username.toLowerCase();
             const isSelf = key === appState.user?.name.toLowerCase();
-            const isOnline = online.has(key);
-            const expanded = adminState.expanded.has(key);
             const role = normalizedMemberRole(account);
             const restrictions = adminRestrictions(account);
             const warnings = adminWarningCount(account);
-            const detailsId = `admin-details-${encodeURIComponent(key).replace(/%/g, '_')}`;
-
-            const row = document.createElement('article');
-            row.className = `admin-account${expanded ? ' expanded' : ''}${account.banned ? ' is-banned' : ''}`;
-            const head = document.createElement('div');
-            head.className = 'admin-account-head';
-
-            const person = document.createElement('div');
-            person.className = 'admin-person';
-            const avatar = document.createElement('div');
-            avatar.className = 'avatar';
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = `admin-row${account.banned ? ' is-banned' : ''}`;
+            row.dataset.user = key;
+            row.setAttribute('aria-current', String(adminState.selected === key));
+            const avatar = el('div', 'avatar');
             setAvatar(avatar, account.username, account.avatar);
-            const presence = document.createElement('span');
-            presence.className = `admin-presence${isOnline ? ' online' : ''}`;
-            presence.title = isOnline ? 'Online' : 'Offline';
-            avatar.append(presence);
-            const copy = document.createElement('div');
-            copy.className = 'admin-person-copy';
-            const username = document.createElement('div');
-            username.className = 'admin-username';
-            const nameText = document.createElement('span');
-            highlightMatch(nameText, account.username, adminState.query.trim());
-            username.append(nameText);
-            if (isSelf) {
-                const you = document.createElement('span');
-                you.className = 'admin-you';
-                you.textContent = 'You';
-                username.append(you);
-            }
-            const accountAlts = staffOnly ? [] : adminAltsFor(account);
+            avatar.querySelector('img')?.setAttribute('loading', 'lazy');
+            avatar.append(el('span', `admin-presence${online.has(key) ? ' online' : ''}`));
+            const copy = el('span', 'admin-row-copy');
+            const line = el('span', 'admin-row-line');
+            const name = el('span', 'admin-row-name');
+            highlightMatch(name, account.username, adminState.query.trim());
+            line.append(name);
+            if (isSelf) line.append(el('span', 'admin-you', 'You'));
+            const accountAlts = adminState.staffOnly ? [] : adminAltsFor(account);
             if (accountAlts.length) {
-                const chip = document.createElement('span');
-                chip.className = `admin-alt-chip${accountAlts.some(alt => alt.device) ? ' strong' : ''}`;
+                const chip = el('span', `admin-alt-chip${accountAlts.some(alt => alt.device) ? ' strong' : ''}`, `${accountAlts.length} alt${accountAlts.length === 1 ? '' : 's'}`);
                 chip.dataset.icon = 'link';
-                chip.textContent = `${accountAlts.length} possible alt${accountAlts.length === 1 ? '' : 's'}`;
-                chip.title = accountAlts.map(alt => `${alt.username} (${alt.device ? 'same device' : 'same network'})`).join('\n');
-                username.append(chip);
+                line.append(chip);
             }
-            copy.append(username);
-            if (!staffOnly && account.email) {
-                const email = document.createElement('div');
-                email.className = 'admin-email';
-                highlightMatch(email, account.email, adminState.query.trim());
-                copy.append(email);
-            }
-            person.append(avatar, copy);
-
-            const rankCell = document.createElement('div');
-            rankCell.className = 'admin-rank';
-            const myRank = appState.profile?.role;
-            const assignable = memberRoleOrder.filter(value => value !== 'developer'
-                && (myRank === 'developer' || myRank === 'owner' || roleRank(value) > roleRank(myRank)));
-            const rankLocked = !canStaff('role') || account.role === 'developer'
-                || (account.role === 'owner' && myRank !== 'developer')
-                || (account.role === 'coowner' && !['developer', 'owner'].includes(myRank))
-                || (staffOnly && roleRank(account.role) <= roleRank(myRank));
-            if (rankLocked) {
-                const badge = document.createElement('span');
-                setRankIcon(badge, role, 'profile-rank', true);
-                rankCell.append(badge);
-            } else {
-                const rank = document.createElement('select');
-                rank.className = `admin-rank-select rank-${role}`;
-                rank.setAttribute('aria-label', `Rank for ${account.username}`);
-                for (const value of [...assignable].reverse()) {
-                    const option = document.createElement('option');
-                    option.value = value;
-                    option.textContent = memberRoleLabels[value];
-                    option.selected = account.role === value;
-                    rank.append(option);
-                }
-                rank.addEventListener('click', event => event.stopPropagation());
-                rank.addEventListener('change', async () => {
-                    const previous = account.role;
-                    if (rank.value === 'owner' && !confirm(`Make ${account.username} an owner? Owners can manage ranks and ban accounts.`)) {
-                        rank.value = previous;
-                        return;
-                    }
-                    rank.disabled = true;
-                    try {
-                        await adminAction(account.username, 'role', { role: rank.value });
-                        showToast(`${account.username} is now ${memberRoleLabels[rank.value]}.`);
-                    } catch (error) {
-                        rank.value = previous;
-                        document.getElementById('admin-message').textContent = error.message;
-                    } finally {
-                        rank.disabled = false;
-                    }
-                });
-                rankCell.append(rank);
-            }
-
-            const activity = document.createElement('div');
-            activity.className = 'admin-activity';
-            if (!staffOnly) {
-                const primary = document.createElement('span');
-                primary.textContent = `${(account.messageCount || 0).toLocaleString()} msgs · ${formatActivity(account.activeSeconds || 0)}`;
-                const secondary = document.createElement('span');
-                secondary.textContent = formatDate(account.createdAt) ? `Joined ${formatDate(account.createdAt)}` : 'Legacy account';
-                activity.append(primary, secondary);
-            }
-
-            const status = document.createElement('div');
-            status.className = 'admin-status';
-            for (const item of restrictions) {
-                const pill = document.createElement('span');
-                pill.className = `admin-pill pill-${item.kind}`;
-                pill.textContent = item.label;
-                if (item.until) pill.title = `Until ${new Date(item.until).toLocaleString()}`;
-                status.append(pill);
-            }
-            if (warnings) {
-                const pill = document.createElement('span');
-                pill.className = 'admin-pill pill-warned';
-                pill.textContent = `${warnings} warning${warnings === 1 ? '' : 's'}`;
-                status.append(pill);
-            }
-            if (!status.children.length) {
-                const ok = document.createElement('span');
-                ok.className = 'admin-ok';
-                ok.textContent = 'Good standing';
-                status.append(ok);
-            }
-
-            const toggle = document.createElement('button');
-            toggle.type = 'button';
-            toggle.className = 'admin-expand';
-            toggle.dataset.icon = 'chevron';
-            toggle.setAttribute('aria-expanded', String(expanded));
-            toggle.setAttribute('aria-controls', detailsId);
-            toggle.setAttribute('aria-label', `${expanded ? 'Hide' : 'Show'} details for ${account.username}`);
-            const setExpanded = open => {
-                if (open) adminState.expanded.add(key); else adminState.expanded.delete(key);
-                renderAdminPanel();
-                if (open) {
-                    const details = document.getElementById(detailsId);
-                    details?.closest('.admin-account')?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion.matches ? 'auto' : 'smooth' });
-                }
-            };
-            toggle.addEventListener('click', event => {
-                event.stopPropagation();
-                setExpanded(!expanded);
-            });
-            head.addEventListener('click', event => {
-                if (event.target.closest('button, select, a')) return;
-                setExpanded(!expanded);
-            });
-
-            head.append(person, rankCell, activity, status, toggle);
-            row.append(head);
-
-            if (expanded) row.append(renderAdminDetails(account, detailsId, { isSelf, restrictions, warnings }));
+            copy.append(line);
+            const sub = el('span', 'admin-row-sub');
+            if (!adminState.staffOnly && account.email) highlightMatch(sub, account.email, adminState.query.trim());
+            else sub.textContent = memberRoleLabels[role];
+            copy.append(sub);
+            const side = el('span', 'admin-row-flags');
+            const badge = document.createElement('span');
+            setRankIcon(badge, role, 'member-role');
+            side.append(...adminStatusPills(account, restrictions, warnings, true), badge);
+            row.append(avatar, copy, side);
+            row.addEventListener('click', () => selectAdminAccount(key));
             return row;
         }
 
@@ -8860,9 +9008,11 @@
                 }
             }
             if (!staffOnly) {
-                profileButtons.push(adminActionButton('Edit profile', () => {
+                profileButtons.push(adminActionButton('Edit profile', async () => {
+                    // The list only carries what it shows; load the full profile first.
+                    const { profile } = await request(`/api/profile/${encodeURIComponent(account.username)}`);
                     document.getElementById('admin-dialog').close();
-                    renderProfileEditor(account, true);
+                    renderProfileEditor({ ...profile, ...account }, true);
                     document.getElementById('profile-dialog').showModal();
                 }));
                 if (account.email) {
@@ -8872,7 +9022,7 @@
                     }));
                 }
             }
-            groups.append(adminActionGroup('Profile', profileButtons));
+            groups.append(adminActionGroup(staffOnly ? 'Quick links' : 'Profile', profileButtons));
             const accountAlts = adminState.staffOnly ? [] : adminAltsFor(account);
             if (accountAlts.length) {
                 const group = document.createElement('div');
@@ -8897,7 +9047,7 @@
                         event.stopPropagation();
                         adminState.query = alt.username;
                         adminState.status = 'all';
-                        adminState.expanded.add(alt.username.toLowerCase());
+                        adminState.selected = alt.username.toLowerCase();
                         const search = document.getElementById('admin-search');
                         if (search) search.value = alt.username;
                         renderAdminPanel();
@@ -8944,27 +9094,28 @@
             if (canModerate) {
                 const muted = restrictions.some(item => item.kind === 'muted');
                 const timedOut = restrictions.some(item => item.kind === 'timeout');
-                const moderation = [adminActionButton('Warn', () => openModeration(account, 'warn'))];
-                if (muted && canStaff('unmute')) moderation.push(adminActionButton('Unmute', () => adminAction(account.username, 'unmute')));
-                else if (!muted) moderation.push(adminActionButton('Mute', () => openModeration(account, 'mute')));
+                const moderation = [adminActionButton('⚠️ Warn', () => openModeration(account, 'warn'), 'warn')];
+                if (muted && canStaff('unmute')) moderation.push(adminActionButton('Unmute', () => adminAction(account.username, 'unmute'), 'lift'));
+                else if (!muted) moderation.push(adminActionButton('🔇 Mute', () => openModeration(account, 'mute'), 'warn'));
                 if (canStaff('timeout')) {
                     moderation.push(timedOut
-                        ? adminActionButton('Remove timeout', () => adminAction(account.username, 'untimeout'))
-                        : adminActionButton('Time out', () => openModeration(account, 'timeout')));
+                        ? adminActionButton('Remove timeout', () => adminAction(account.username, 'untimeout'), 'lift')
+                        : adminActionButton('⏱️ Time out', () => openModeration(account, 'timeout'), 'warn'));
                 }
                 if (canStaff('ghost')) {
                     moderation.push(account.ghosted
-                        ? adminActionButton('Un-ghost', () => adminAction(account.username, 'unghost'))
-                        : adminActionButton('Ghost', () => openModeration(account, 'ghost')));
+                        ? adminActionButton('Un-ghost', () => adminAction(account.username, 'unghost'), 'lift')
+                        : adminActionButton('👻 Ghost', () => openModeration(account, 'ghost'), 'warn'));
                 }
-                groups.append(adminActionGroup('Moderation', moderation));
+                // Moderation comes first: it's what the panel is opened for most.
+                groups.prepend(adminActionGroup('Moderation', moderation, { tone: 'moderation', hint: 'They can take warnings, mutes, timeouts and ghosts to court.' }));
                 if (canStaff('ban')) {
-                    groups.append(adminActionGroup('Account', [account.banned
-                        ? adminActionButton('Unban', () => adminAction(account.username, 'unban'))
+                    groups.append(adminActionGroup('Danger zone', [account.banned
+                        ? adminActionButton('Unban', () => adminAction(account.username, 'unban'), 'lift')
                         : adminActionButton('Ban account', async () => {
                             if (!confirm(`Ban ${account.username}? Their active sessions will be signed out.`)) return;
                             await adminAction(account.username, 'ban');
-                        }, 'danger')]));
+                        }, 'danger')], { tone: 'danger', hint: 'Banning signs them out everywhere.' }));
                 }
             }
             details.append(groups);
@@ -9020,16 +9171,27 @@
             document.getElementById('admin-search').placeholder = isStaff ? 'Search by username' : 'Search by username or email';
             const dialog = document.getElementById('admin-dialog');
             dialog.classList.toggle('staff-view', isStaff);
+            const badge = document.getElementById('admin-header-badge');
+            badge.replaceChildren();
+            if (staffRole) {
+                const rankBadge = document.createElement('span');
+                setRankIcon(rankBadge, staffRole, 'profile-rank', true);
+                badge.append(rankBadge);
+            }
+            renderAdminPowers(isStaff ? staffRole : null);
+            // Open with what we already have, then refresh in the background.
             dialog.showModal();
             configureAdminTabs();
-            renderAdminPanel();
+            renderAdminPanel({ keepRows: true });
             document.getElementById('admin-search').focus();
             await loadAdminAccounts();
         }
 
+        let adminSearchTimer = null;
         document.getElementById('admin-search').addEventListener('input', event => {
             adminState.query = event.target.value;
-            renderAdminPanel();
+            clearTimeout(adminSearchTimer);
+            adminSearchTimer = setTimeout(() => renderAdminPanel(), 120);
         });
         document.getElementById('admin-rank-filter').addEventListener('change', event => {
             adminState.rank = event.target.value;
@@ -12491,19 +12653,48 @@
             if (button) setAdminTab(button.dataset.adminTab);
         });
         document.getElementById('admin-tabs').addEventListener('keydown', event => {
-            if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+            if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+            event.preventDefault();
             const tabs = [...document.querySelectorAll('[data-admin-tab]')].filter(tab => !tab.hidden);
             const index = tabs.findIndex(tab => tab.dataset.adminTab === adminTab);
-            const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+            const next = tabs[(index + (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1) + tabs.length) % tabs.length];
             setAdminTab(next.dataset.adminTab);
             next.focus();
         });
+
+        // Staff see what their rank can do in the sidebar instead of tool tabs.
+        function renderAdminPowers(role) {
+            const box = document.getElementById('admin-powers');
+            box.hidden = !role;
+            if (!role) return box.replaceChildren();
+            const powers = [['warn', 'Warn'], ['mute', role === 'trialmod' ? 'Mute (up to 1 hour)' : 'Mute'], ['unmute', 'Unmute'],
+                ['timeout', 'Time out'], ['ghost', 'Ghost'], ['ban', 'Ban'], ['role', 'Change ranks']];
+            const list = el('ul');
+            for (const [action, label] of powers) list.append(el('li', canStaff(action, role) ? '' : 'no', label));
+            const links = el('div', 'admin-powers-links');
+            const guide = el('button', '', 'Staff guide');
+            guide.type = 'button';
+            guide.dataset.icon = 'compass';
+            guide.addEventListener('click', () => {
+                document.getElementById('admin-dialog').close();
+                document.getElementById('staff-guide-open').click();
+            });
+            const court = el('button', '', 'Court & staff log');
+            court.type = 'button';
+            court.dataset.icon = 'scale';
+            court.addEventListener('click', () => {
+                document.getElementById('admin-dialog').close();
+                document.getElementById('court-open').click();
+            });
+            links.append(guide, court);
+            box.replaceChildren(el('h3', '', 'What you can do'), list, el('h3', '', 'Shortcuts'), links);
+        }
 
         function configureAdminTabs() {
             const role = appState.profile?.role;
             const manager = OWNER_TOOL_ROLES.includes(role);
             document.getElementById('admin-tabs').hidden = !manager;
-            document.querySelectorAll('[data-admin-tab][data-dev-only]').forEach(tab => { tab.hidden = role !== 'developer'; });
+            document.querySelectorAll('#admin-tabs [data-dev-only]').forEach(tab => { tab.hidden = role !== 'developer'; });
             if (!manager || (adminTab !== 'members' && document.querySelector(`[data-admin-tab="${adminTab}"]`)?.hidden)) adminTab = 'members';
             setAdminTab(adminTab);
             if (manager) refreshAppealCount();
@@ -14280,6 +14471,8 @@
             const out = ctx.createGain();
             out.gain.value = 0.35;
             out.connect(ctx.destination);
+            sfxBuiltinOuts.add(out);
+            setTimeout(() => sfxBuiltinOuts.delete(out), 4000);
             const t = ctx.currentTime + 0.02;
             const tone = (type, from, to, start, length, volume = 1, filter = null) => {
                 const osc = ctx.createOscillator();
@@ -14370,8 +14563,22 @@
             if (chatSound) {
                 chatSoundPlaying?.pause();
                 chatSoundPlaying = audio;
+            } else {
+                sfxPlaying.add(audio);
+                audio.addEventListener('ended', () => sfxPlaying.delete(audio), { once: true });
             }
             audio.play().catch(() => {});
+        }
+        // Soundboard sounds playing on this device (so they can be stopped).
+        const sfxPlaying = new Set();
+        const sfxBuiltinOuts = new Set();
+        function stopAllSfx() {
+            for (const audio of sfxPlaying) audio.pause();
+            sfxPlaying.clear();
+            for (const out of sfxBuiltinOuts) {
+                try { out.disconnect(); } catch {}
+            }
+            sfxBuiltinOuts.clear();
         }
 
         {
@@ -14394,15 +14601,59 @@
             });
         }
 
-        function soundPad(emoji, name, onPlay, onDelete = null) {
+        // The pad that's playing right now. Pressing it again stops the sound for
+        // everyone who heard it.
+        const sfxLive = { pad: null, target: '', preview: false, timer: null };
+        function clearLivePad() {
+            clearTimeout(sfxLive.timer);
+            sfxLive.pad?.classList.remove('is-live');
+            if (sfxLive.pad) sfxLive.pad.title = sfxLive.pad.dataset.playTitle;
+            sfxLive.pad = null;
+        }
+        function soundLength(src) {
+            if (!src) return Promise.resolve(2.5);
+            return new Promise(resolve => {
+                const probe = new Audio();
+                probe.preload = 'metadata';
+                const done = value => { probe.src = ''; resolve(value); };
+                const timer = setTimeout(() => done(8), 2500);
+                probe.addEventListener('loadedmetadata', () => { clearTimeout(timer); done(Number.isFinite(probe.duration) && probe.duration > 0 ? Math.min(probe.duration, 120) : 8); }, { once: true });
+                probe.addEventListener('error', () => { clearTimeout(timer); done(8); }, { once: true });
+                probe.src = src;
+            });
+        }
+        async function stopLiveSound() {
+            const { target, preview } = sfxLive;
+            clearLivePad();
+            if (preview) return stopAllSfx();
+            await request('/api/fun/sounds-stop', { method: 'POST', body: JSON.stringify(target ? { username: target } : {}) });
+        }
+        function soundPad(emoji, name, onPlay, onDelete = null, src = null) {
             const pad = el('button', 'sound-pad');
             pad.type = 'button';
-            pad.title = `Play ${name}`;
+            pad.title = pad.dataset.playTitle = `Play ${name}`;
             pad.append(el('span', 'sound-pad-emoji', emoji), el('span', 'sound-pad-name', name));
             pad.addEventListener('click', async () => {
+                if (sfxLive.pad === pad) {
+                    try { await stopLiveSound(); } catch (error) { showToast(error.message); }
+                    return;
+                }
                 pad.classList.add('is-playing');
                 setTimeout(() => pad.classList.remove('is-playing'), 250);
-                try { await onPlay(); } catch (error) { showToast(error.message); }
+                const target = sfxState.target?.trim().replace(/^@/, '') || '';
+                const preview = sfxState.previewOnly;
+                try {
+                    await onPlay();
+                } catch (error) {
+                    showToast(error.message);
+                    return;
+                }
+                clearLivePad();
+                Object.assign(sfxLive, { pad, target, preview });
+                pad.classList.add('is-live');
+                pad.title = `Stop ${name}`;
+                const seconds = await soundLength(src);
+                if (sfxLive.pad === pad) sfxLive.timer = setTimeout(clearLivePad, seconds * 1000 + 300);
             });
             if (onDelete) {
                 const remove = el('span', 'sound-pad-delete', '×');
@@ -14483,7 +14734,7 @@
                     const result = await request(`/api/fun/instants/search?q=${encodeURIComponent(query)}&page=${page}`);
                     if (mine !== token) return;
                     if (page === 1) grid.replaceChildren();
-                    for (const item of result.results) grid.append(soundPad('🔊', item.name, () => play(item)));
+                    for (const item of result.results) grid.append(soundPad('🔊', item.name, () => play(item), null, `/api/fun/instants/audio/${item.file}`));
                     sfxState.instantsPage = page;
                     sfxState.instantsQuery = query;
                     status.textContent = !grid.childElementCount
@@ -14544,7 +14795,7 @@
                         await request(`/api/fun/sounds/${sound.id}`, { method: 'DELETE' });
                         sfxState.data.sounds = sfxState.data.sounds.filter(item => item.id !== sound.id);
                         renderSoundboard();
-                    }));
+                    }, `/sounds/${sound.id}`));
             }
             if (!data.sounds.length) mineGrid.append(el('p', 'plus-empty', 'No sounds yet. Upload one below.'));
             const form = el('form', 'soundboard-upload');
@@ -17787,6 +18038,7 @@
             on('devEffect', data => runDevEffect(data));
             on('troll', data => { if (['ban', 'promote', 'demote', 'crash'].includes(data?.kind)) showPrank(data); });
             on('sfx', data => playSfx(data));
+            on('sfxStop', () => stopAllSfx());
             // Lots of people coming and going at once only reloads the member list once.
             on('presence', () => {
                 appState.usersEtag = null;
