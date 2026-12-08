@@ -330,8 +330,8 @@ test('serves the chat app with security headers and no external chat integration
     assert.match(page, /id="onboarding-open"/);
     assert.match(page, /decoration-orbit/);
     assert.match(page, /function setAvatarDecoration/);
-    assert.match(page, /setAvatarDecoration\(avatar, authorProfile\?\.decoration\)/);
-    assert.match(page, /setAvatarDecoration\(avatar, user\.decoration\)/);
+    assert.match(page, /setAvatarDecoration\(avatar, authorProfile\?\.decoration, true\)/);
+    assert.match(page, /setAvatarDecoration\(avatar, user\.decoration, true\)/);
     assert.match(page, /function refreshMessageAvatars/);
     assert.match(page, /\.avatar img\.avatar-decoration-art/);
     assert.match(page, /memberRoleIcons/);
