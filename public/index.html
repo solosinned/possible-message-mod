@@ -1004,6 +1004,11 @@
         .composer-context:not([hidden]) ~ .composer, .image-preview-wrap:not([hidden]) ~ .composer { border-top-left-radius: 0; border-top-right-radius: 0; }
         .composer:focus-within { border-color: var(--fg-3); }
         .composer[hidden] { display: none; }
+        .composer-autosize .composer textarea { field-sizing: content; max-height: 150px; }
+        /* Typing in the box re-checks layout; these keep the message list and member list out of it. */
+        .message-scroll { contain: strict; }
+        .members { contain: strict; }
+        .composer { contain: layout paint; }
         .composer textarea { display: block; min-height: 32px; max-height: 160px; flex: 1; padding: 6px 4px; resize: none; border: 0; outline: 0; color: var(--fg); background: transparent; font-size: var(--t-base); line-height: 1.45; }
         .attach-image, .composer-action { display: grid; flex: 0 0 auto; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-sm); color: var(--muted); background: transparent; font-size: 0; }
         .attach-image::before, .composer-action::before { width: 18px; height: 18px; }
@@ -3701,7 +3706,8 @@
             }
         }
 
-        function setAvatarDecoration(element, decoration) {
+        // `still`: show a single frame and only animate while the row is hovered.
+        function setAvatarDecoration(element, decoration, still = false) {
             element.querySelector('.avatar-decoration-art')?.remove();
             element.classList.remove('decoration-orbit', 'decoration-halo', 'decoration-aurora');
             const customDecoration = /^discord-decoration-(\d+)$/.exec(decoration || '');
@@ -3710,7 +3716,12 @@
             } else if (customDecoration && Number(customDecoration[1]) <= 41) {
                 const art = document.createElement('img');
                 art.className = 'avatar-decoration-art';
-                art.src = `/profile-assets/decoration-${customDecoration[1]}.webp`;
+                const animated = `/profile-assets/decoration-${customDecoration[1]}.webp`;
+                if (still) {
+                    art.dataset.animated = animated;
+                    art.dataset.still = `/profile-assets/decoration-${customDecoration[1]}-still.webp`;
+                    art.src = art.dataset.still;
+                } else art.src = animated;
                 art.decoding = 'async';
                 art.alt = '';
                 art.setAttribute('aria-hidden', 'true');
@@ -3719,12 +3730,31 @@
             element.dataset.decoration = decoration || 'none';
         }
 
+        // Hovering a member, message or shop item plays its decoration; leaving stops it.
+        function setDecorationsAnimated(scope, animated) {
+            for (const art of scope.querySelectorAll('img.avatar-decoration-art[data-still]')) {
+                const next = animated ? art.dataset.animated : art.dataset.still;
+                if (art.getAttribute('src') !== next) art.src = next;
+            }
+        }
+        const DECORATION_HOVER = '.member, .message, .shop-item, .plus-shop-item, .shop-card';
+        document.addEventListener('pointerover', event => {
+            const row = event.target.closest?.(DECORATION_HOVER);
+            if (!row || row.contains(event.relatedTarget)) return;
+            setDecorationsAnimated(row, true);
+        });
+        document.addEventListener('pointerout', event => {
+            const row = event.target.closest?.(DECORATION_HOVER);
+            if (!row || row.contains(event.relatedTarget)) return;
+            setDecorationsAnimated(row, false);
+        });
+
         function refreshMessageAvatars() {
             for (const avatar of document.querySelectorAll('.message .avatar')) {
                 const author = avatar.closest('.message')?.querySelector('.message-author')?.dataset.username;
                 const profile = author ? appState.memberProfiles.get(author.toLowerCase()) : null;
                 if (author && profile) {
-                    setAvatarDecoration(avatar, profile.decoration);
+                    setAvatarDecoration(avatar, profile.decoration, true);
                     if (avatar.closest('.message')?._message?.source !== 'vortex') applyRing(avatar, author);
                 }
             }
@@ -4275,7 +4305,7 @@
             row._avatarEl = avatar;
             const authorProfile = appState.memberProfiles.get(message.author.toLowerCase());
             setAvatar(avatar, message.author, authorProfile?.avatar || null);
-            setAvatarDecoration(avatar, authorProfile?.decoration);
+            setAvatarDecoration(avatar, authorProfile?.decoration, true);
             const content = document.createElement('div');
             content.className = 'message-content';
             const tools = document.createElement('div');
@@ -6522,7 +6552,7 @@
                 const avatar = document.createElement('span');
                 avatar.className = 'avatar small';
                 setAvatar(avatar, username, user.avatar);
-                setAvatarDecoration(avatar, user.decoration);
+                setAvatarDecoration(avatar, user.decoration, true);
                 setMemberRing(avatar, user);
                 avatar.dataset.name = username;
                 avatar.dataset.picture = user.avatar || '';
@@ -6558,12 +6588,12 @@
                 const picture = user.avatar || '';
                 if (avatar.dataset.name !== username || avatar.dataset.picture !== picture) {
                     setAvatar(avatar, username, picture || null);
-                    setAvatarDecoration(avatar, user.decoration);
+                    setAvatarDecoration(avatar, user.decoration, true);
                     avatar.dataset.name = username;
                     avatar.dataset.picture = picture;
                 }
                 if (avatar.dataset.decoration !== (user.decoration || 'none')) {
-                    setAvatarDecoration(avatar, user.decoration);
+                    setAvatarDecoration(avatar, user.decoration, true);
                 }
                 setMemberRing(avatar, user);
                 const name = row.querySelector('.member-name');
@@ -10069,19 +10099,39 @@
         function draftKey() {
             return appState.activeDm ? `dm:${appState.activeDm.toLowerCase()}` : `ch:${appState.channel}`;
         }
+        // The draft is updated in memory on every key; writing to storage (which blocks the page)
+        // happens at most twice a second, and right away when you leave the page.
+        let draftWriteTimer = null;
+        function writeDrafts() {
+            clearTimeout(draftWriteTimer);
+            draftWriteTimer = null;
+            try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts)); } catch {}
+        }
         function saveDraft() {
             const value = messageInput.value;
             if (value.trim()) drafts[draftKey()] = value;
             else delete drafts[draftKey()];
-            try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts)); } catch {}
+            if (!draftWriteTimer) draftWriteTimer = setTimeout(writeDrafts, 500);
         }
+        window.addEventListener('pagehide', () => { if (draftWriteTimer) writeDrafts(); });
+        document.addEventListener('visibilitychange', () => { if (document.hidden && draftWriteTimer) writeDrafts(); });
         function restoreDraft() {
             messageInput.value = drafts[draftKey()] || '';
             resizeComposer();
             updateComposerCount();
             closeMentions();
         }
+        // Browsers that can size a text box to its content do it in CSS (no work per key).
+        // Others measure it, but only when the text could have changed height.
+        const composerSizesItself = typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content');
+        if (composerSizesItself) document.documentElement.classList.add('composer-autosize');
+        let composerSizeKey = '';
         function resizeComposer() {
+            if (composerSizesItself) return;
+            const value = messageInput.value;
+            const key = `${value.length >> 5}:${(value.match(/\n/g) || []).length}:${messageInput.clientWidth}`;
+            if (key === composerSizeKey && value) return;
+            composerSizeKey = key;
             messageInput.style.height = 'auto';
             messageInput.style.height = `${Math.min(messageInput.scrollHeight, 150)}px`;
         }
@@ -13378,7 +13428,7 @@
                     } else if (slot === 'decoration') {
                         const avatar = el('span', 'avatar shop-decoration-avatar');
                         setAvatar(avatar, name, appState.profile?.avatar || null);
-                        setAvatarDecoration(avatar, item.decoration);
+                        setAvatarDecoration(avatar, item.decoration, true);
                         preview.append(avatar);
                     } else {
                         preview.append(el('span', `shop-preview-name cos-${item.id}`, displayName(name)));

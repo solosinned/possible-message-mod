@@ -289,6 +289,12 @@ const PROFILE_ASSET_FILES = Object.fromEntries([
     ...Array.from({ length: PROFILE_DECORATION_FILES.length + PROFILE_EXTRA_DECORATION_FILES.length }, (_, index) => [
         `/profile-assets/decoration-${index + 1}.webp`,
         path.join(__dirname, 'assets', 'decorations', `decoration-${index + 1}.webp`)
+    ]),
+    // A still frame of each: the member list and chat show these and only animate on hover,
+    // so a busy screen isn't decoding dozens of animations at once.
+    ...Array.from({ length: PROFILE_DECORATION_FILES.length + PROFILE_EXTRA_DECORATION_FILES.length }, (_, index) => [
+        `/profile-assets/decoration-${index + 1}-still.webp`,
+        path.join(__dirname, 'assets', 'decorations', `decoration-${index + 1}-still.webp`)
     ])
 ]);
 const ONBOARDING_STEPS = new Set(['channels', 'profile', 'message']);
