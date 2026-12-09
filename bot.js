@@ -13,6 +13,8 @@ const alts = require('./orbit-alts.js');
 const court = require('./orbit-court.js');
 const clubs = require('./orbit-clubs.js');
 const holiday = require('./orbit-holiday.js');
+const arena = require('./orbit-arena.js');
+const heist = require('./orbit-heist.js');
 const rename = require('./orbit-rename.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
@@ -2525,6 +2527,7 @@ async function createChatServer({
             state.clubIndexVersion = null;
         }
     };
+    state.arenaDeps = { ...state.funDeps, mediaUrl };
     state.clubDeps = {
         ...state.funDeps,
         profileAchievements: account => plus.profileFields(account, state.extras).achievements,
@@ -3256,6 +3259,12 @@ async function createChatServer({
             return;
         }
 
+        if (pathname.startsWith('/api/arena')) {
+            if (await arena.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
+        if (pathname.startsWith('/api/heist')) {
+            if (await heist.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps })) return;
+        }
         if (pathname.startsWith('/api/holiday')) {
             if (await holiday.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps })) return;
         }

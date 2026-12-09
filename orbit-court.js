@@ -16,6 +16,10 @@ const MAX_COURTROOMS = 40;
 // not everyone who was called has answered.
 const JOIN_WINDOW_MS = 60000;
 const ACTION_WORDS = { warn: 'warning', mute: 'mute', timeout: 'timeout', ghost: 'ghost' };
+// Losing a case can be appealed once, within a day, to the Supreme Court: the owner,
+// co-owners, managers and admins.
+const APPEAL_MS = 24 * 60 * 60000;
+const SUPREME_ROLES = new Set(['developer', 'owner', 'coowner', 'manager', 'admin']);
 
 function courtStore(state) {
     const plus = state.extras.plus;
@@ -52,7 +56,21 @@ function canRule(deps, account, item) {
     if (userId === item.defendantId) return false;
     if (account.role === 'developer') return true;
     if (userId === String(item.actor).toLowerCase()) return false;
+    if (item.supreme) return SUPREME_ROLES.has(account.role) && userId !== String(item.firstJudge || '').toLowerCase();
     return account.role === 'judge' || deps.isStaff(account.role);
+}
+
+// Can sit on this case at all (be called, join, see it in the list).
+function canHear(deps, account, item) {
+    if (!account) return false;
+    if (item.supreme) return SUPREME_ROLES.has(account.role);
+    return account.role === 'judge' || deps.isStaff(account.role);
+}
+
+function canAppeal(item, viewer, now = Date.now()) {
+    return Boolean(viewer) && viewer.username.toLowerCase() === item.defendantId
+        && item.status === 'closed' && item.verdict === 'upheld' && !item.supreme && !item.appealedTo
+        && Date.parse(item.closedAt) + APPEAL_MS > now;
 }
 
 function caseView(deps, item, viewer = null) {
@@ -77,6 +95,13 @@ function caseView(deps, item, viewer = null) {
         ruledBy: item.ruledBy || null,
         closedAt: item.closedAt || null,
         canRule: viewer ? canRule(deps, viewer, item) : false,
+        supreme: Boolean(item.supreme),
+        appealOf: item.appealOf || null,
+        appealedTo: item.appealedTo || null,
+        firstJudge: item.firstJudge || null,
+        canAppeal: canAppeal(item, viewer),
+        appealUntil: item.status === 'closed' && item.verdict === 'upheld' && !item.supreme && item.closedAt
+            ? new Date(Date.parse(item.closedAt) + APPEAL_MS).toISOString() : null,
         inCourt: viewer ? Boolean(item.joined?.includes(viewer.username)) || viewer.username.toLowerCase() === item.defendantId : false
     };
 }
@@ -136,9 +161,9 @@ function offerCourt(state, deps, { actor, target, action, reason, minutes, warni
     return item;
 }
 
-function courtAudience(state, deps) {
+function courtAudience(state, deps, item = null) {
     return [...state.accounts.values()]
-        .filter(account => !account.banned && (account.role === 'judge' || deps.isStaff(account.role)))
+        .filter(account => !account.banned && (item?.supreme ? SUPREME_ROLES.has(account.role) : account.role === 'judge' || deps.isStaff(account.role)))
         .map(account => account.username.toLowerCase());
 }
 
@@ -173,7 +198,7 @@ async function openCourtroom(state, deps, item) {
         state.typing.set(id, new Map());
     }
     Object.assign(channel, {
-        name: `court-${item.id}`,
+        name: item.supreme ? `supreme-court-${item.id}` : `court-${item.id}`,
         topic: `${item.defendant} vs. their ${chargeText(item)}`,
         owner: null,
         members: [item.defendantId],
@@ -214,7 +239,7 @@ async function startSession(state, deps, item) {
     saveCourt(state);
     const channel = state.privateChannels.get(item.channelId);
     if (channel) {
-        await systemMessage(state, deps, channel.id, `🔨 COURT IS IN SESSION. ${item.defendant} vs. their ${chargeText(item)}. Present: ${item.joined.join(', ') || 'nobody yet'}.`);
+        await systemMessage(state, deps, channel.id, `🔨 ${item.supreme ? 'THE SUPREME COURT' : 'COURT'} IS IN SESSION. ${item.defendant} vs. their ${chargeText(item)}. Present: ${item.joined.join(', ') || 'nobody yet'}.`);
         sendCase(state, deps, channel.members, 'courtSession', item);
     }
     return true;
@@ -258,13 +283,16 @@ async function handleCourtRoute(ctx) {
         if (request.method === 'GET' && pathname === '/api/court') {
             const offer = [...court.cases].reverse().find(item => item.defendantId === userId && item.status === 'offered') || null;
             const mine = [...court.cases].reverse().find(item => item.defendantId === userId && item.status === 'open') || null;
+            const appealable = [...court.cases].reverse().find(item => canAppeal(item, account)) || null;
             const payload = {
                 offer: offer ? caseView(deps, offer, account) : null,
                 myCase: mine ? caseView(deps, mine, account) : null,
-                courtMember
+                appealable: appealable ? caseView(deps, appealable, account) : null,
+                courtMember,
+                supremeMember: SUPREME_ROLES.has(account.role)
             };
             if (courtMember) {
-                payload.calls = court.cases.filter(item => item.status === 'open' && item.defendantId !== userId && !item.joined.includes(account.username))
+                payload.calls = court.cases.filter(item => item.status === 'open' && item.defendantId !== userId && !item.joined.includes(account.username) && canHear(deps, account, item))
                     .map(item => caseView(deps, item, account));
                 payload.cases = [...court.cases].reverse().slice(0, 60).map(item => caseView(deps, item, account));
             }
@@ -279,11 +307,55 @@ async function handleCourtRoute(ctx) {
             deps.sendJson(response, 200, { items });
             return true;
         }
-        const match = /^\/api\/court\/(\d{1,9})\/(accept|decline|join|pass|start|rule)$/.exec(pathname);
+        const match = /^\/api\/court\/(\d{1,9})\/(accept|decline|join|pass|start|rule|appeal)$/.exec(pathname);
         if (!match || request.method !== 'POST') return false;
         const item = findCase(state, match[1]);
         if (!item) throw httpError(404, 'That case no longer exists.');
         const step = match[2];
+        if (step === 'appeal') {
+            if (item.defendantId !== userId) throw httpError(403, 'Only the person this happened to can appeal.');
+            if (!canAppeal(item, account)) {
+                throw httpError(409, item.supreme ? 'The Supreme Court’s ruling is final.'
+                    : item.appealedTo ? 'You already appealed this case.'
+                        : item.verdict !== 'upheld' ? 'Only a case you lost can be appealed.'
+                            : 'The time to appeal this case has run out.');
+            }
+            if (court.cases.some(entry => entry.defendantId === userId && entry.status === 'open')) throw httpError(409, 'You already have a case open.');
+            const appeal = {
+                id: court.nextId++,
+                defendant: item.defendant,
+                defendantId: item.defendantId,
+                action: item.action,
+                actor: item.actor,
+                reason: item.reason,
+                minutes: item.minutes,
+                warningAt: item.warningAt,
+                status: 'open',
+                createdAt: new Date().toISOString(),
+                channelId: null,
+                joined: [],
+                verdict: null,
+                supreme: true,
+                appealOf: item.id,
+                firstJudge: item.ruledBy
+            };
+            const channel = await openCourtroom(state, deps, appeal);
+            appeal.channelId = channel.id;
+            appeal.openedAt = appeal.createdAt;
+            item.appealedTo = appeal.id;
+            court.cases.push(appeal);
+            if (court.cases.length > MAX_CASES) court.cases.splice(0, court.cases.length - MAX_CASES);
+            const called = courtAudience(state, deps, appeal).filter(id => id !== userId && id !== String(item.ruledBy || '').toLowerCase());
+            appeal.called = called.filter(id => deps.isOnline(state, id));
+            appeal.answered = [];
+            saveCourt(state);
+            deps.recordAudit(state, { actor: account.username, action: 'court.appeal', target: account.username, details: `Case #${item.id} → Supreme Court #${appeal.id}: ${chargeText(item)}` });
+            await systemMessage(state, deps, channel.id,
+                `🏛️ The Supreme Court has been called. ${item.defendant} is appealing case #${item.id} (a ${chargeText(item)}), which ${item.ruledBy} upheld. The owner and senior staff are being asked to join. This ruling is final.`);
+            sendCase(state, deps, called, 'courtCall', appeal);
+            deps.sendJson(response, 200, { case: caseView(deps, appeal, account), channel: channel.id });
+            return true;
+        }
         if (step === 'accept' || step === 'decline') {
             if (item.defendantId !== userId) throw httpError(403, 'Only the person this happened to can answer.');
             if (item.status !== 'offered') throw httpError(409, item.status === 'expired' ? 'This court offer expired.' : 'You already answered this.');
@@ -311,7 +383,7 @@ async function handleCourtRoute(ctx) {
             return true;
         }
         if (step === 'join') {
-            if (!courtMember) throw httpError(403, 'Only staff and Judges can join court.');
+            if (!canHear(deps, account, item)) throw httpError(403, item.supreme ? 'Only the owner and senior staff sit on the Supreme Court.' : 'Only staff and Judges can join court.');
             if (item.status !== 'open') throw httpError(409, 'This case is closed.');
             if (item.defendantId === userId) throw httpError(400, 'You’re already in your own case.');
             const channel = state.privateChannels.get(item.channelId);
@@ -366,7 +438,9 @@ async function handleCourtRoute(ctx) {
         if (!canRule(deps, account, item)) {
             throw httpError(403, item.status !== 'open' ? 'This case is already closed.'
                 : userId === String(item.actor).toLowerCase() ? 'You took this action, so someone else has to rule on it.'
-                    : 'Only Judges and staff can rule.');
+                    : item.supreme && userId === String(item.firstJudge || '').toLowerCase() ? 'You ruled on the first case, so someone else has to hear the appeal.'
+                        : item.supreme ? 'Only the owner and senior staff can rule in the Supreme Court.'
+                            : 'Only Judges and staff can rule.');
         }
         const note = typeof body.note === 'string' ? body.note.trim().slice(0, 240) : '';
         const target = state.accounts.get(item.defendantId);
@@ -394,7 +468,7 @@ async function handleCourtRoute(ctx) {
         const outcome = verdict === 'overturned'
             ? `OVERTURNED. ${item.defendant}’s ${ACTION_WORDS[item.action]} has been removed.`
             : `UPHELD. ${item.defendant}’s ${ACTION_WORDS[item.action]} stays.`;
-        if (channel) await systemMessage(state, deps, channel.id, `⚖️ ${account.username} ruled: ${outcome}${note ? ` “${note}”` : ''} Court is adjourned.`);
+        if (channel) await systemMessage(state, deps, channel.id, `⚖️ ${account.username} ruled: ${outcome}${note ? ` “${note}”` : ''} ${item.supreme ? 'This ruling is final. The Supreme Court is adjourned.' : verdict === 'upheld' ? 'Court is adjourned. This can be appealed to the Supreme Court within 24 hours.' : 'Court is adjourned.'}`);
         deps.recordAudit(state, { actor: account.username, action: `court.${verdict}`, target: item.defendant, details: `Case #${item.id}: ${chargeText(item)}${note ? ` · ${note}` : ''}` });
         deps.liveSend(state, [item.defendantId], 'courtVerdict', caseView(deps, item, target));
         deps.sendJson(response, 200, { case: caseView(deps, item, account) });
@@ -412,6 +486,8 @@ function canSpeakInCourt(channel, userId) {
 
 module.exports = {
     COURT_ACTIONS,
+    APPEAL_MS,
+    SUPREME_ROLES,
     OFFER_MS,
     JOIN_WINDOW_MS,
     MAX_COURTROOMS,
