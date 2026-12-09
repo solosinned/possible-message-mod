@@ -18,6 +18,7 @@ const SANTA_MIN_GIFT = 25;
 const SANTA_MAX_GIFT = 5000;
 const SANTA_FALLBACK_GIFT = 100;
 const SNOWBALL_COOLDOWN_MS = 15000;
+const SNOWBALL_INBOX_MS = 2 * 60 * 1000;
 const SNOWBALL_HIT_CHANCE = 0.75;
 const ADVENT_DOORS = 25;
 const ADVENT_BADGE = 'badge-advent';
@@ -290,7 +291,13 @@ async function snowballRoute(ctx) {
     snowballs.thrown[id] = (snowballs.thrown[id] || 0) + 1;
     if (hit) snowballs.hits[id] = (snowballs.hits[id] || 0) + 1;
     save(state).catch(error => console.error(`Could not save snowballs: ${error.message}`));
-    d.liveSend(state, [userId(target)], 'snowball', { from: account.username, hit });
+    // Also kept briefly in an inbox, so a hit isn't lost when the live
+    // connection dropped or the page was reloading.
+    const throwItem = { id: crypto.randomBytes(6).toString('hex'), from: account.username, hit, at: now };
+    const inbox = state.snowballInbox ||= new Map();
+    const pending = (inbox.get(userId(target)) || []).filter(item => now - item.at < SNOWBALL_INBOX_MS);
+    inbox.set(userId(target), [...pending, throwItem].slice(-5));
+    d.liveSend(state, [userId(target)], 'snowball', throwItem);
     const channelId = typeof body.channel === 'string' ? body.channel : '';
     if (channelId && d.getChannel(state, channelId) && d.canAccessChannel(state, channelId, id)) {
         const text = hit
@@ -303,6 +310,18 @@ async function snowballRoute(ctx) {
 }
 
 // ---- Overview and wiring -------------------------------------------------------------------
+
+// Hits that came in recently; the browser plays any it hasn't shown yet.
+async function snowballInboxRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'GET') return false;
+    const inbox = state.snowballInbox || new Map();
+    const now = Date.now();
+    const items = (inbox.get(userId(account)) || []).filter(item => now - item.at < SNOWBALL_INBOX_MS);
+    inbox.delete(userId(account));
+    d.sendJson(ctx.response, 200, { throws: items });
+    return true;
+}
 
 async function overviewRoute(ctx) {
     const { state, account, request, deps: d } = ctx;
@@ -343,7 +362,8 @@ async function handle(ctx) {
         [/^\/api\/holiday$/, overviewRoute],
         [/^\/api\/holiday\/advent\/(\d{1,2})$/, adventRoute],
         [/^\/api\/holiday\/santa\/(join|leave|gift|match|reveal)$/, santaRoute],
-        [/^\/api\/holiday\/snowball$/, snowballRoute]
+        [/^\/api\/holiday\/snowball$/, snowballRoute],
+        [/^\/api\/holiday\/snowballs$/, snowballInboxRoute]
     ];
     for (const [pattern, route] of routes) {
         const match = pattern.exec(pathname);

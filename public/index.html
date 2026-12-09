@@ -1116,6 +1116,17 @@
         .message-video { display: block; width: min(480px, 100%); max-height: 360px; margin-top: 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: #000; }
         .message-file { display: flex; align-items: center; gap: 10px; width: min(380px, 100%); margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); color: var(--fg); background: var(--panel); text-decoration: none; }
         .message-file:hover { border-color: var(--fg-3); background: var(--hover); }
+        .message-file-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .message-file-wrap .message-file { width: min(320px, 100%); }
+        .message-file-view { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; margin-top: 6px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); color: var(--fg); background: var(--panel); font-size: var(--t-sm); font-weight: 500; }
+        .message-file-view:hover { border-color: var(--accent); background: var(--hover); }
+        .message-file-view::before { width: 15px; height: 15px; }
+        .code-viewer { width: min(860px, calc(100% - 32px)); max-width: 860px; }
+        .code-viewer-text { flex: 1; min-height: 120px; margin: 0 20px; padding: 14px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); color: var(--fg); background: var(--sunken); font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; tab-size: 4; user-select: text; }
+        .code-viewer-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px 18px; }
+        .code-viewer-actions > * { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border-radius: var(--r-sm); font-size: var(--t-sm); font-weight: 600; text-decoration: none; }
+        .code-viewer-download { border: 1px solid var(--line-strong); color: var(--fg); background: var(--raised); }
+        .code-viewer-actions [data-icon]::before { width: 15px; height: 15px; }
         .message-file::before { width: 22px; height: 22px; flex: none; color: var(--accent-text); }
         .message-file-copy { display: grid; min-width: 0; }
         .message-file-name { overflow: hidden; font-size: var(--t-md); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
@@ -2407,12 +2418,29 @@
         .snow-board li::before { content: counter(snow) "."; width: 24px; color: var(--fg-3); font-weight: 700; }
         .snow-board li span { flex: 1; }
         .snow-splat-layer { position: fixed; inset: 0; z-index: 210; pointer-events: none; }
-        .snow-splat { position: absolute; width: 220px; height: 220px; margin: -110px 0 0 -110px; border-radius: 50%; background: radial-gradient(circle at 45% 45%, #fff 0 28%, rgb(255 255 255 / .92) 34%, rgb(235 245 255 / .75) 48%, transparent 66%); filter: drop-shadow(0 4px 12px rgb(0 0 0 / .25)); animation: snow-splat 2.6s ease-out forwards; }
-        .snow-splat::before, .snow-splat::after { position: absolute; width: 46px; height: 46px; border-radius: 50%; background: #fff; content: ""; }
-        .snow-splat::before { top: 6px; left: 30px; }
-        .snow-splat::after { right: 18px; bottom: 26px; width: 32px; height: 32px; }
-        @keyframes snow-splat { 0% { opacity: 0; transform: scale(.2); } 8% { opacity: 1; transform: scale(1.08); } 14% { transform: scale(1); } 70% { opacity: 1; transform: translateY(8px); } 100% { opacity: 0; transform: translateY(40px) scale(.96); } }
-        @media (prefers-reduced-motion: reduce) { .snow-splat { animation: snow-fade 2.4s linear forwards; } @keyframes snow-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
+        .snowball-fly { position: absolute; left: var(--x); top: var(--y); width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 40%, #dfe9f5 70%, #b9cbe0); box-shadow: inset -6px -8px 12px rgb(120 150 190 / .45), 0 10px 24px rgb(0 0 0 / .35); animation: snowball-fly .52s cubic-bezier(.3, .1, .6, 1) forwards; }
+        .snowball-fly.is-miss { animation: snowball-miss .9s cubic-bezier(.3, .1, .6, 1) forwards; }
+        @keyframes snowball-fly { from { transform: translate(calc(var(--from-x) - var(--x)), 70vh) scale(.35); } to { transform: none; } }
+        @keyframes snowball-miss { from { transform: translate(calc(var(--from-x) - var(--x)), 70vh) scale(.35); opacity: 1; } 60% { transform: translate(0, -10vh) scale(.9); opacity: 1; } to { transform: translate(20vw, -60vh) scale(.6); opacity: 0; } }
+        .snow-splat { position: absolute; width: 260px; height: 240px; margin: -120px 0 0 -130px; animation: snow-splat 5.2s ease-in forwards; }
+        .snow-splat::before { position: absolute; inset: 14% 10%; border-radius: 46% 54% 42% 58% / 52% 44% 56% 48%; background: radial-gradient(circle at 45% 42%, #fff 0 45%, #eef4fb 70%, #d6e3f1); box-shadow: inset -10px -14px 22px rgb(140 165 200 / .35), 0 8px 26px rgb(0 0 0 / .3); transform: rotate(var(--turn)); content: ""; }
+        .snow-bit { position: absolute; left: 50%; top: 50%; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff 0 55%, #dce7f3); box-shadow: 0 3px 8px rgb(0 0 0 / .22); animation: snow-bit .32s cubic-bezier(.2, .8, .3, 1) forwards; }
+        .snow-drip { position: absolute; top: 72%; width: 14px; height: 18px; border-radius: 0 0 8px 8px; background: #eef4fb; transform: scaleY(0); transform-origin: top; animation: snow-drip 3s ease-in forwards; }
+        .snow-splat-label { position: absolute; left: 50%; top: 50%; color: #3a5a80; font-size: 22px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; transform: translate(-50%, -50%) rotate(-6deg); animation: snow-label .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+        @keyframes snow-splat { 0% { transform: scale(.4); } 6% { transform: scale(1.12, .9); } 12% { transform: scale(.96, 1.04); } 18% { transform: scale(1); opacity: 1; } 75% { transform: translateY(14px); opacity: 1; } 100% { transform: translateY(90px) scaleY(1.08); opacity: 0; } }
+        @keyframes snow-bit { from { transform: none; } to { transform: translate(var(--dx), var(--dy)); } }
+        @keyframes snow-drip { from { transform: scaleY(0); } to { transform: scaleY(5); } }
+        @keyframes snow-label { from { opacity: 0; transform: translate(-50%, -50%) rotate(-6deg) scale(.4); } to { opacity: 1; transform: translate(-50%, -50%) rotate(-6deg) scale(1); } }
+        body.snow-shake .app { animation: snow-shake .42s ease-out; }
+        @keyframes snow-shake { 0%, 100% { transform: none; } 15% { transform: translate(-8px, 4px); } 30% { transform: translate(7px, -5px); } 45% { transform: translate(-5px, 3px); } 60% { transform: translate(4px, -2px); } 80% { transform: translate(-2px, 1px); } }
+        @media (prefers-reduced-motion: reduce) {
+            .snow-splat { animation: snow-fade 4s linear forwards; }
+            .snowball-fly, .snow-bit, .snow-drip, .snow-splat-label { animation: none; }
+            .snowball-fly { display: none; }
+            .snow-bit { transform: translate(var(--dx), var(--dy)); }
+            body.snow-shake .app { animation: none; }
+            @keyframes snow-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+        }
         .holiday-mark span { font-size: 19px; }
         /* Shop round two */
         .cos-name-amber { color: #ffb02e !important; }
@@ -3637,6 +3665,19 @@
                 <button class="primary" id="announcement-submit" type="submit">Send to everyone</button>
             </div>
         </form>
+    </dialog>
+    <dialog class="feature-dialog code-viewer" id="code-viewer" aria-labelledby="code-viewer-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="code-viewer-title">File</h2><p id="code-viewer-meta"></p></div>
+                <button class="feature-dialog-close" data-close-dialog="code-viewer" type="button">Close</button>
+            </header>
+            <pre class="code-viewer-text" id="code-viewer-text" tabindex="0"></pre>
+            <div class="code-viewer-actions">
+                <a class="code-viewer-download" id="code-viewer-download" data-icon="download">Download</a>
+                <button class="primary" id="code-viewer-copy" type="button" data-icon="copy">Copy all</button>
+            </div>
+        </div>
     </dialog>
     <dialog class="announcement-alert" id="announcement-alert" aria-labelledby="announcement-alert-title">
         <div class="announcement-alert-content">
@@ -6736,8 +6777,52 @@
             const copy = el('span', 'message-file-copy');
             copy.append(el('span', 'message-file-name', attachment.name), el('span', 'message-file-size', `${formatBytes(attachment.size || 0)} · Download`));
             link.append(copy);
-            return link;
+            if (!CODE_FILE.test(attachment.name || '') || (attachment.size || 0) > 1024 * 1024) return link;
+            // Code and text files also get a viewer, so people can read and copy them in chat.
+            const wrap = el('div', 'message-file-wrap');
+            const view = el('button', 'message-file-view', 'View code');
+            view.type = 'button';
+            view.dataset.icon = 'copy';
+            view.addEventListener('click', () => openCodeViewer(attachment, url));
+            wrap.append(link, view);
+            return wrap;
         }
+
+        const CODE_FILE = /\.(html?|css|js|mjs|cjs|ts|jsx|tsx|json|txt|md|py|java|c|cpp|h|cs|lua|rb|php|go|rs|sh|bat|ps1|xml|svg|yml|yaml|ini|toml|csv|sql|log)$/i;
+        async function openCodeViewer(attachment, url) {
+            const dialog = document.getElementById('code-viewer');
+            const pre = document.getElementById('code-viewer-text');
+            document.getElementById('code-viewer-title').textContent = attachment.name;
+            document.getElementById('code-viewer-meta').textContent = formatBytes(attachment.size || 0);
+            document.getElementById('code-viewer-download').href = `${url}?download=1`;
+            document.getElementById('code-viewer-download').download = attachment.name;
+            pre.textContent = 'Loading…';
+            if (!dialog.open) dialog.showModal();
+            try {
+                const response = await fetch(`${url}?download=1`, { credentials: 'same-origin' });
+                if (!response.ok) throw new Error('That file isn’t available anymore.');
+                pre.textContent = await response.text();
+                pre.scrollTop = 0;
+            } catch (error) {
+                pre.textContent = error.message || 'Couldn’t open that file.';
+            }
+        }
+        document.getElementById('code-viewer-copy').addEventListener('click', async () => {
+            const text = document.getElementById('code-viewer-text').textContent;
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast('Copied the whole file.');
+            } catch {
+                const range = document.createRange();
+                range.selectNodeContents(document.getElementById('code-viewer-text'));
+                getSelection().removeAllRanges();
+                getSelection().addRange(range);
+                showToast('Selected. Press Ctrl+C to copy.');
+            }
+        });
+        document.getElementById('code-viewer').addEventListener('click', event => {
+            if (event.target === event.currentTarget) event.currentTarget.close();
+        });
 
         function clearSelectedImage() {
             appState.selectedImage = null;
@@ -12756,18 +12841,77 @@
             return result;
         }
 
+        // Snowball hits: a ball flies in, splats on the screen, then slides off.
+        // Each hit plays once; hits that land while the tab is hidden wait
+        // until you come back.
+        const seenSnowballs = new Set();
+        const waitingSnowballs = [];
         function showSnowSplat(data) {
-            const layer = document.getElementById('snow-splat-layer');
-            if (data.hit) {
-                const splat = el('div', 'snow-splat');
-                splat.style.left = `${15 + Math.random() * 70}%`;
-                splat.style.top = `${20 + Math.random() * 55}%`;
-                layer.append(splat);
-                setTimeout(() => splat.remove(), 2700);
-                playUiSound?.('mute');
+            if (data.id) {
+                if (seenSnowballs.has(data.id)) return;
+                seenSnowballs.add(data.id);
+            }
+            if (document.hidden) {
+                waitingSnowballs.push({ ...data, id: null });
+                return;
             }
             showToast(data.hit ? `❄️ ${data.from} hit you with a snowball!` : `💨 ${data.from} threw a snowball at you and missed!`);
+            const layer = document.getElementById('snow-splat-layer');
+            const x = 25 + Math.random() * 50;
+            const y = 25 + Math.random() * 40;
+            const ball = el('div', `snowball-fly${data.hit ? '' : ' is-miss'}`);
+            ball.style.setProperty('--x', `${x}vw`);
+            ball.style.setProperty('--y', `${y}vh`);
+            ball.style.setProperty('--from-x', `${Math.random() < .5 ? -10 : 110}vw`);
+            layer.append(ball);
+            if (!data.hit) {
+                setTimeout(() => ball.remove(), 900);
+                return;
+            }
+            setTimeout(() => {
+                ball.remove();
+                const splat = el('div', 'snow-splat');
+                splat.style.left = `${x}vw`;
+                splat.style.top = `${y}vh`;
+                splat.style.setProperty('--turn', `${Math.round(Math.random() * 360)}deg`);
+                for (let index = 0; index < 9; index++) {
+                    const bit = el('span', 'snow-bit');
+                    const angle = (index / 9) * Math.PI * 2 + Math.random() * .5;
+                    const distance = 120 + Math.random() * 90;
+                    bit.style.setProperty('--dx', `${Math.round(Math.cos(angle) * distance)}px`);
+                    bit.style.setProperty('--dy', `${Math.round(Math.sin(angle) * distance)}px`);
+                    bit.style.setProperty('--size', `${Math.round(14 + Math.random() * 22)}px`);
+                    splat.append(bit);
+                }
+                for (let index = 0; index < 3; index++) {
+                    const drip = el('span', 'snow-drip');
+                    drip.style.left = `${30 + index * 20 + Math.random() * 10}%`;
+                    drip.style.animationDelay = `${(1 + Math.random() * .8).toFixed(2)}s`;
+                    splat.append(drip);
+                }
+                splat.append(el('strong', 'snow-splat-label', `SPLAT! ${data.from}`));
+                layer.append(splat);
+                document.body.classList.remove('snow-shake');
+                void document.body.offsetWidth;
+                document.body.classList.add('snow-shake');
+                setTimeout(() => document.body.classList.remove('snow-shake'), 450);
+                playUiSound?.('mute');
+                setTimeout(() => splat.remove(), 5200);
+            }, 520);
         }
+        async function collectSnowballs() {
+            if (!appState.user || !inHolidaySeason(new Date())) return;
+            try {
+                const { throws } = await request('/api/holiday/snowballs');
+                for (const item of throws || []) showSnowSplat(item);
+            } catch {}
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) return;
+            waitingSnowballs.splice(0).forEach((item, index) => setTimeout(() => showSnowSplat(item), index * 900));
+            void collectSnowballs();
+        });
+        setInterval(() => { if (!document.hidden && !liveIsHealthy()) void collectSnowballs(); }, 15000);
 
         document.querySelectorAll('[data-holiday-tab]').forEach(tab => tab.addEventListener('click', () => {
             holidayState.tab = tab.dataset.holidayTab;
@@ -19272,6 +19416,7 @@
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
             on('snowball', data => showSnowSplat(data));
+            on('ready', () => { void collectSnowballs(); });
             on('clubs', () => {
                 if (document.getElementById('clubs-dialog').open) loadClubs();
                 else clubsState.data = null;

@@ -216,6 +216,12 @@ test('advent calendar, Secret Santa and snowballs', async t => {
     assert.equal(thrown.status, 200);
     assert.equal(typeof thrown.json.hit, 'boolean');
     assert.equal((await alice.post('/api/holiday/snowball', { username: 'Bobby' })).status, 429);
+    // A throw waits in Bobby's inbox (in case he missed the live event) and is handed out once.
+    const inbox = await bob.get('/api/holiday/snowballs');
+    assert.equal(inbox.json.throws.length, 1);
+    assert.equal(inbox.json.throws[0].from, 'Alice');
+    assert.equal(inbox.json.throws[0].hit, thrown.json.hit);
+    assert.equal((await bob.get('/api/holiday/snowballs')).json.throws.length, 0);
     assert.equal((await bob.post('/api/holiday/snowball', { username: 'Bobby' })).status, 400);
     jump(t, state, Date.UTC(2027, 2, 1));
     assert.equal((await bob.post('/api/holiday/snowball', { username: 'Alice' })).status, 409, 'out of season');
