@@ -80,7 +80,8 @@ function rankProtected(actor, target) {
 const MEDIA_UNLOCK_XP = 1500;
 const MAX_ANNOUNCEMENTS = 100;
 const MAX_ANNOUNCEMENT_TITLE_LENGTH = 100;
-const MAX_ANNOUNCEMENT_BODY_LENGTH = 1000;
+// No practical limit on announcement text; the request size cap still applies.
+const MAX_ANNOUNCEMENT_BODY_LENGTH = 1000000;
 const MAX_ANNOUNCEMENT_IMAGE_BYTES = 512 * 1024;
 const MAX_CHANNEL_NAME_LENGTH = 32;
 const MAX_CHANNEL_TOPIC_LENGTH = 120;

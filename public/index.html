@@ -1700,6 +1700,13 @@
         .announcement-alert-kicker { color: var(--accent-text); font-size: var(--t-sm); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
         .announcement-alert h2 { margin: 8px 0 10px; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
         .announcement-alert-body { color: var(--fg-2); font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+        /* Long announcements scroll inside; the title and button stay put. */
+        #announcement-alert { max-height: calc(100dvh - 32px); overflow: hidden; }
+        #announcement-alert .announcement-alert-content { display: flex; flex-direction: column; max-height: calc(100dvh - 32px); }
+        #announcement-alert .announcement-alert-body { flex: 0 1 auto; min-height: 60px; overflow-y: auto; margin-right: -8px; padding-right: 8px; overscroll-behavior: contain; }
+        #announcement-alert .announcement-alert-image, #announcement-alert .announcement-alert-meta, #announcement-alert-close { flex: none; }
+        #announcement-alert-close { align-self: flex-end; }
+        #announcement-alert .announcement-alert-body:focus, #announcement-alert .announcement-alert-body:focus-visible { outline: none; box-shadow: none; }
         .announcement-alert-image { display: block; max-width: 100%; max-height: min(45vh, 360px); margin-top: 16px; border-radius: var(--r-md); object-fit: contain; }
         .announcement-alert-image[hidden] { display: none; }
         .announcement-alert-meta { margin-top: 16px; color: var(--fg-3); font-size: var(--t-sm); }
@@ -3600,7 +3607,7 @@
                 <input id="announcement-title" maxlength="100" required>
             </label>
             <label for="announcement-body">Message
-                <textarea id="announcement-body" maxlength="1000" required></textarea>
+                <textarea id="announcement-body" required></textarea>
             </label>
             <label for="announcement-category">Category
                 <select class="announcement-category" id="announcement-category">
@@ -6914,6 +6921,7 @@
             appState.announcementAlertId = announcement.id;
             document.getElementById('announcement-alert-title').textContent = announcement.title;
             document.getElementById('announcement-alert-body').textContent = announcement.body;
+            document.getElementById('announcement-alert-body').scrollTop = 0;
             const image = document.getElementById('announcement-alert-image');
             image.hidden = !announcement.image;
             if (announcement.image) image.src = announcement.image;
