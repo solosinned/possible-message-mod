@@ -21,6 +21,10 @@ const MAX_BATTLES_KEPT = 30;
 const MIN_BOUNTY = 10;
 const MAX_BOUNTY = 1000000;
 const DEFAULT_BALL = 'blade';
+// Squads: up to four members can team up against someone using a dev ball.
+const SQUAD_SIZE = 4;
+const SQUAD_HP = 150;
+const SQUAD_POWER = 1.15;
 
 const BALLS = {
     blade: { name: 'Blade', icon: '🗡️', color: '#e5484d', contact: 4, blurb: 'A sword spins around it. Every hit makes it spin faster.' },
@@ -36,10 +40,14 @@ const BALLS = {
     archer: { name: 'Archer', icon: '🏹', color: '#12a594', contact: 4, blurb: 'Shoots arrows at the enemy.' },
     frost: { name: 'Frost', icon: '❄️', color: '#5eb1ef', contact: 9, blurb: 'Its hits freeze the enemy, and frozen enemies take extra damage.' },
     // Developer-only balls: lots of health and several abilities at once.
-    overlord: { name: 'Overlord', icon: '👑', color: '#f5b301', contact: 10, hp: 300, devOnly: true, abilities: ['blade', 'guardian', 'medic', 'leech'], blurb: 'Developer only. 300 health, a spinning sword, a bubble shield, healing and lifesteal.' },
-    doomsday: { name: 'Doomsday', icon: '☢️', color: '#9be22d', contact: 10, hp: 260, devOnly: true, abilities: ['bomber', 'archer', 'magnet', 'thorn'], blurb: 'Developer only. 260 health, bombs, arrows, a magnet pull and spikes.' },
-    phantom: { name: 'Phantom', icon: '👻', color: '#b8a6ff', contact: 9, hp: 240, devOnly: true, abilities: ['comet', 'frost', 'splitter', 'blade'], blurb: 'Developer only. 240 health, keeps speeding up, freezes, splits into minis and carries a sword.' },
-    colossus: { name: 'Colossus', icon: '🗿', color: '#a1887f', contact: 12, hp: 380, devOnly: true, abilities: ['titan', 'thorn', 'medic', 'guardian'], blurb: 'Developer only. 380 health, grows huge, spiked, heals and shields itself.' }
+    overlord: { name: 'Overlord', icon: '👑', color: '#f5b301', contact: 10, hp: 180, devOnly: true, abilities: ['blade', 'guardian', 'medic', 'leech'], blurb: 'Developer only. 180 health, a spinning sword, a bubble shield, healing and lifesteal.' },
+    doomsday: { name: 'Doomsday', icon: '☢️', color: '#9be22d', contact: 10, hp: 370, devOnly: true, abilities: ['bomber', 'archer', 'magnet', 'thorn'], blurb: 'Developer only. 370 health, bombs, arrows, a magnet pull and spikes.' },
+    phantom: { name: 'Phantom', icon: '👻', color: '#b8a6ff', contact: 9, hp: 280, devOnly: true, abilities: ['comet', 'frost', 'splitter', 'blade'], blurb: 'Developer only. 280 health, keeps speeding up, freezes, splits into minis and carries a sword.' },
+    colossus: { name: 'Colossus', icon: '🗿', color: '#a1887f', contact: 12, hp: 250, devOnly: true, abilities: ['titan', 'thorn', 'medic', 'guardian'], blurb: 'Developer only. 250 health, grows huge, spiked, heals and shields itself.' },
+    // Dev balls with abilities no other ball has.
+    tempest: { name: 'Tempest', icon: '⚡', color: '#f5c400', contact: 9, hp: 420, devOnly: true, abilities: ['chain', 'static', 'dash'], blurb: 'Developer only. 420 health. Chain lightning that jumps between enemies, a static field that shocks anyone close, and a lightning-fast dash.' },
+    inferno: { name: 'Inferno', icon: '🔥', color: '#ff4d1a', contact: 9, hp: 330, devOnly: true, abilities: ['trail', 'burn', 'nova'], blurb: 'Developer only. 330 health. Leaves a trail of fire, sets enemies burning on every hit, and blasts out a ring of fire that knocks them back.' },
+    eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' }
 };
 
 function abilitiesOf(type) {
@@ -94,58 +102,86 @@ function bladeEnds(ball) {
     return [ball.x + cos * ball.r, ball.y + sin * ball.r, ball.x + cos * (ball.r + 46), ball.y + sin * (ball.r + 46)];
 }
 
-// Runs a whole fight and returns its frames and the winner (0 or 1).
-function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
+// Runs a whole fight and returns its frames and the winning side (0 or 1).
+// Each side is a list of balls: { type, hp, power }. Most fights are one ball a side;
+// a squad fight puts up to four on the challengers' side.
+function simulateFight(sides, seed = crypto.randomInt(2 ** 31)) {
     const random = seededRandom(seed);
-    const make = (type, x) => {
-        const heading = random() * Math.PI * 2;
-        const has = abilitiesOf(type);
-        const speed = has.has('comet') ? 170 : 210;
-        const hp = BALLS[type].hp || 80;
-        return {
-            type, has, timers: {}, x, y: ARENA_SIZE / 2 + (random() - 0.5) * 100,
-            vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed,
-            speed, r: 30, hp, maxHp: hp,
-            angle: random() * Math.PI * 2, spin: 4.5 * (random() < 0.5 ? -1 : 1),
-            timer: 0, shieldUntil: 0, frozenUntil: 0, splitReady: 0, flash: false
-        };
-    };
-    const balls = [make(typeA, 90), make(typeB, ARENA_SIZE - 90)];
-    const objects = []; // arrows, bombs, explosions, minis and sparks
+    const balls = [];
+    sides.forEach((members, team) => {
+        members.forEach((member, slot) => {
+            const type = member.type;
+            const heading = random() * Math.PI * 2;
+            const has = abilitiesOf(type);
+            const speed = has.has('comet') ? 170 : 210;
+            const hp = member.hp || BALLS[type].hp || 80;
+            const y = members.length === 1 ? ARENA_SIZE / 2 + (random() - 0.5) * 100 : ((slot + 0.5) / members.length) * ARENA_SIZE;
+            balls.push({
+                index: balls.length, team, type, has, power: member.power || 1, timers: {},
+                x: team === 0 ? 90 : ARENA_SIZE - 90, y,
+                vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed,
+                speed, r: members.length > 2 ? 26 : 30, hp, maxHp: hp,
+                angle: random() * Math.PI * 2, spin: 4.5 * (random() < 0.5 ? -1 : 1),
+                shieldUntil: 0, frozenUntil: 0, splitReady: 0, bladeReady: 0, flash: false,
+                burnUntil: 0, burnBy: null, fireReady: 0, dashUntil: 0, rewound: false, rewindAt: -9,
+                shardReady: {}
+            });
+        });
+    });
+    const objects = []; // arrows, bombs, explosions, minis, sparks, lightning, fire, novas, puffs
     const frames = [];
+    const contactReady = new Map();
     let hits = [];
     let time = 0;
     let winner = null;
-    let contactReady = 0;
-    let bladeReady = [0, 0];
 
+    const alive = ball => ball.hp > 0;
+    const enemiesOf = ball => balls.filter(other => other.team !== ball.team && alive(other));
+    const nearestEnemy = (ball, x = ball.x, y = ball.y) => {
+        let best = null;
+        let bestDistance = Infinity;
+        for (const other of enemiesOf(ball)) {
+            const distance = Math.hypot(other.x - x, other.y - y);
+            if (distance < bestDistance) { best = other; bestDistance = distance; }
+        }
+        return best;
+    };
     const addHit = (ball, amount) => {
-        hits.push([Math.round(ball.x), Math.round(ball.y - ball.r - 6), Math.max(1, Math.round(amount)), balls.indexOf(ball)]);
+        hits.push([Math.round(ball.x), Math.round(ball.y - ball.r - 6), Math.max(1, Math.round(amount)), ball.index]);
     };
     const spark = (x, y) => objects.push({ kind: 5, x, y, life: 0.25 });
 
     const damage = (target, amount, source, kind) => {
-        if (target.hp <= 0 || amount <= 0) return 0;
+        if (!alive(target) || amount <= 0) return 0;
         if (source?.has.has('frost') && kind === 'body' && target.frozenUntil > time) amount *= 1.8;
         if (target.shieldUntil > time) {
             spark(target.x, target.y - target.r);
             return 0;
         }
-        amount *= 1.3;
+        amount *= 1.3 * (source ? source.power : 1);
         target.hp = Math.max(0, target.hp - amount);
         target.flash = true;
         addHit(target, amount);
-        if (source && source !== target) {
-            if (target.has.has('thorn') && kind !== 'reflect') damage(source, amount * 0.25, target, 'reflect');
-            if (source.has.has('leech') && kind !== 'reflect') source.hp = Math.min(source.maxHp, source.hp + amount * 0.4);
-            if (source.has.has('frost') && kind !== 'reflect') target.frozenUntil = time + 1.8;
+        // Eclipse cheats death once: dropping low rewinds it to 60% health.
+        if (target.has.has('rewind') && !target.rewound && target.hp < target.maxHp * 0.3) {
+            target.rewound = true;
+            target.rewindAt = time;
+            target.hp = target.maxHp * 0.6;
+            objects.push({ kind: 10, x: target.x, y: target.y, life: 0.6 });
+        }
+        if (source && source !== target && !['reflect', 'burn'].includes(kind)) {
+            if (target.has.has('thorn')) damage(source, amount * 0.25, target, 'reflect');
+            // Dev balls carry several abilities, so their lifesteal is weaker.
+            if (source.has.has('leech')) source.hp = Math.min(source.maxHp, source.hp + amount * (BALLS[source.type].devOnly ? 0.12 : 0.4));
+            if (source.has.has('frost')) target.frozenUntil = time + 1.8;
+            if (source.has.has('burn')) { target.burnUntil = time + 3; target.burnBy = source; }
             if (source.has.has('titan')) source.r = Math.min(50, source.r + 0.9);
         }
         if (target.has.has('titan')) target.r = Math.min(50, target.r + 0.9);
-        if (target.has.has('splitter') && time >= target.splitReady && objects.filter(o => o.kind === 4 && o.owner === balls.indexOf(target)).length < 4) {
+        if (target.has.has('splitter') && time >= target.splitReady && objects.filter(o => o.kind === 4 && o.owner === target.index).length < 4) {
             target.splitReady = time + 0.7;
             const heading = random() * Math.PI * 2;
-            objects.push({ kind: 4, owner: balls.indexOf(target), x: target.x, y: target.y, vx: Math.cos(heading) * 200, vy: Math.sin(heading) * 200, life: 6 });
+            objects.push({ kind: 4, owner: target.index, x: target.x, y: target.y, vx: Math.cos(heading) * 200, vy: Math.sin(heading) * 200, life: 6 });
         }
         return amount;
     };
@@ -156,14 +192,18 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
                 Math.round(ball.x), Math.round(ball.y), Math.round(ball.hp * 10) / 10, Math.round(ball.r * 10) / 10,
                 Math.round(ball.angle * 100),
                 (ball.shieldUntil > time ? 1 : 0) | (ball.frozenUntil > time ? 2 : 0) | (ball.flash ? 4 : 0)
+                    | (ball.burnUntil > time ? 8 : 0) | (time - ball.rewindAt < 0.6 ? 16 : 0) | (ball.dashUntil > time ? 32 : 0)
             ]),
-            o: objects.map(object => [
-                object.kind, Math.round(object.x), Math.round(object.y),
-                object.kind === 1 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
-                    : object.kind === 2 ? Math.round(object.fuse * 100)
-                        : object.kind === 4 ? object.owner
-                            : Math.round((object.life || 0) * 100)
-            ]),
+            o: objects.map(object => object.kind === 6
+                ? [6, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
+                : [
+                    object.kind, Math.round(object.x), Math.round(object.y),
+                    object.kind === 1 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
+                        : object.kind === 2 ? Math.round(object.fuse * 100)
+                            : object.kind === 4 ? object.owner
+                                : object.kind === 8 ? Math.round(object.radius)
+                                    : Math.round((object.life || 0) * 100)
+                ]),
             h: hits
         });
         hits = [];
@@ -173,14 +213,17 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
     record();
     for (let step = 1; time < MAX_SECONDS; step++) {
         time += STEP;
-        for (const [index, ball] of balls.entries()) {
-            const enemy = balls[1 - index];
-            for (const key of ['guardian', 'bomber', 'archer']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
+        for (const ball of balls) {
+            if (!alive(ball)) continue;
+            const enemy = nearestEnemy(ball);
+            if (!enemy) break;
+            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
+            else if (has.has('shards')) ball.angle += 3.2 * STEP;
             if (has.has('comet')) ball.speed = Math.min(420, 170 + time * 12);
-            if (has.has('medic')) ball.hp = Math.min(ball.maxHp, ball.hp + 1.2 * (ball.maxHp / 80) * STEP);
+            if (has.has('medic')) ball.hp = Math.min(ball.maxHp, ball.hp + 1.2 * (BALLS[ball.type].devOnly ? 1 : ball.maxHp / 80) * STEP);
             if (has.has('magnet')) {
                 const dx = ball.x - enemy.x;
                 const dy = ball.y - enemy.y;
@@ -194,19 +237,75 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
             }
             if (has.has('bomber') && ball.timers.bomber >= 1.8) {
                 ball.timers.bomber = 0;
-                objects.push({ kind: 2, owner: index, x: ball.x, y: ball.y, fuse: 1 });
+                objects.push({ kind: 2, owner: ball.index, x: ball.x, y: ball.y, fuse: 1 });
             }
             if (has.has('archer') && ball.timers.archer >= 1.3) {
                 ball.timers.archer = 0;
                 const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x) + (random() - 0.5) * 0.25;
                 if (!has.has('blade')) ball.angle = aim;
-                objects.push({ kind: 1, owner: index, x: ball.x + Math.cos(aim) * ball.r, y: ball.y + Math.sin(aim) * ball.r, vx: Math.cos(aim) * 430, vy: Math.sin(aim) * 430 });
+                objects.push({ kind: 1, owner: ball.index, x: ball.x + Math.cos(aim) * ball.r, y: ball.y + Math.sin(aim) * ball.r, vx: Math.cos(aim) * 430, vy: Math.sin(aim) * 430 });
+            }
+            // Tempest: chain lightning, a static field and a dash.
+            if (has.has('chain') && ball.timers.chain >= 1.8) {
+                ball.timers.chain = 0;
+                objects.push({ kind: 6, x: ball.x, y: ball.y, x2: enemy.x, y2: enemy.y, life: 0.25 });
+                damage(enemy, 8, ball, 'zap');
+                const next = enemiesOf(ball).filter(other => other !== enemy && Math.hypot(other.x - enemy.x, other.y - enemy.y) < 170)[0];
+                if (next) {
+                    objects.push({ kind: 6, x: enemy.x, y: enemy.y, x2: next.x, y2: next.y, life: 0.25 });
+                    damage(next, 6, ball, 'zap');
+                }
+            }
+            if (has.has('static') && ball.timers.static >= 1) {
+                ball.timers.static = 0;
+                for (const other of enemiesOf(ball)) {
+                    if (Math.hypot(other.x - ball.x, other.y - ball.y) < 95 + other.r) damage(other, 2.4, ball, 'static');
+                }
+            }
+            if (has.has('dash') && ball.timers.dash >= 3.2) {
+                ball.timers.dash = 0;
+                ball.dashUntil = time + 0.45;
+                const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
+                ball.vx = Math.cos(aim);
+                ball.vy = Math.sin(aim);
+            }
+            // Inferno: a fire trail, burning hits and a fire nova.
+            if (has.has('trail') && ball.timers.trail >= 0.22) {
+                ball.timers.trail = 0;
+                objects.push({ kind: 7, owner: ball.index, x: ball.x, y: ball.y, life: 2.4 });
+            }
+            if (has.has('nova') && ball.timers.nova >= 4) {
+                ball.timers.nova = 0;
+                objects.push({ kind: 8, owner: ball.index, x: ball.x, y: ball.y, radius: ball.r, life: 1, struck: new Set() });
+            }
+            // Eclipse: blinks behind its target.
+            if (has.has('blink') && ball.timers.blink >= 2.8) {
+                ball.timers.blink = 0;
+                objects.push({ kind: 10, x: ball.x, y: ball.y, life: 0.4 });
+                const away = Math.hypot(enemy.vx, enemy.vy) || 1;
+                const gap = enemy.r + ball.r + 6;
+                ball.x = Math.max(ball.r, Math.min(ARENA_SIZE - ball.r, enemy.x - (enemy.vx / away) * gap));
+                ball.y = Math.max(ball.r, Math.min(ARENA_SIZE - ball.r, enemy.y - (enemy.vy / away) * gap));
+                ball.vx = enemy.x - ball.x;
+                ball.vy = enemy.y - ball.y;
+                objects.push({ kind: 10, x: ball.x, y: ball.y, life: 0.4 });
+            }
+        }
+
+        // Burning balls take damage over time.
+        for (const ball of balls) {
+            if (!alive(ball) || ball.burnUntil <= time) continue;
+            ball.timers.burnTick = (ball.timers.burnTick || 0) + STEP;
+            if (ball.timers.burnTick >= 0.5) {
+                ball.timers.burnTick = 0;
+                damage(ball, 1.6, ball.burnBy, 'burn');
             }
         }
 
         // Move, keeping each ball at its own speed, and bounce off the walls.
         for (const ball of balls) {
-            const speed = ball.speed * (ball.frozenUntil > time ? 0.45 : 1);
+            if (!alive(ball)) continue;
+            const speed = ball.speed * (ball.frozenUntil > time ? 0.45 : 1) * (ball.dashUntil > time ? 2.3 : 1);
             const current = Math.hypot(ball.vx, ball.vy) || 1;
             ball.vx = (ball.vx / current) * speed;
             ball.vy = (ball.vy / current) * speed;
@@ -218,82 +317,111 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
             if (ball.y > ARENA_SIZE - ball.r) { ball.y = ARENA_SIZE - ball.r; ball.vy = -Math.abs(ball.vy); }
         }
 
-        // The balls bump into each other.
-        const [a, b] = balls;
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const distance = Math.hypot(dx, dy) || 0.01;
-        if (distance < a.r + b.r) {
-            const nx = dx / distance;
-            const ny = dy / distance;
-            const overlap = a.r + b.r - distance;
-            const massA = a.r * a.r;
-            const massB = b.r * b.r;
-            a.x -= nx * overlap * (massB / (massA + massB));
-            a.y -= ny * overlap * (massB / (massA + massB));
-            b.x += nx * overlap * (massA / (massA + massB));
-            b.y += ny * overlap * (massA / (massA + massB));
-            const relative = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-            if (relative > 0) {
-                const impulse = (2 * relative) / (massA + massB);
-                a.vx -= impulse * massB * nx;
-                a.vy -= impulse * massB * ny;
-                b.vx += impulse * massA * nx;
-                b.vy += impulse * massA * ny;
-            }
-            if (time >= contactReady) {
-                contactReady = time + 0.3;
-                const hitPower = ball => {
-                    let power = BALLS[ball.type].contact + (ball.has.has('titan') ? (ball.r - 30) * 0.6 : 0);
-                    if (ball.has.has('comet')) power = Math.max(power, ball.speed / 27);
-                    return power;
-                };
-                const powerA = hitPower(a);
-                const powerB = hitPower(b);
-                damage(b, powerA, a, 'body');
-                damage(a, powerB, b, 'body');
-                spark(a.x + nx * a.r, a.y + ny * a.r);
+        // The balls bump into each other. Teammates bounce off; enemies also hurt each other.
+        const hitPower = ball => {
+            let power = BALLS[ball.type].contact + (ball.has.has('titan') ? (ball.r - 30) * 0.6 : 0);
+            if (ball.has.has('comet')) power = Math.max(power, ball.speed / 27);
+            if (ball.dashUntil > time) power *= 1.6;
+            return power;
+        };
+        for (let i = 0; i < balls.length; i++) {
+            for (let j = i + 1; j < balls.length; j++) {
+                const a = balls[i];
+                const b = balls[j];
+                if (!alive(a) || !alive(b)) continue;
+                const dx = b.x - a.x;
+                const dy = b.y - a.y;
+                const distance = Math.hypot(dx, dy) || 0.01;
+                if (distance >= a.r + b.r) continue;
+                const nx = dx / distance;
+                const ny = dy / distance;
+                const overlap = a.r + b.r - distance;
+                const massA = a.r * a.r;
+                const massB = b.r * b.r;
+                a.x -= nx * overlap * (massB / (massA + massB));
+                a.y -= ny * overlap * (massB / (massA + massB));
+                b.x += nx * overlap * (massA / (massA + massB));
+                b.y += ny * overlap * (massA / (massA + massB));
+                const relative = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+                if (relative > 0) {
+                    const impulse = (2 * relative) / (massA + massB);
+                    a.vx -= impulse * massB * nx;
+                    a.vy -= impulse * massB * ny;
+                    b.vx += impulse * massA * nx;
+                    b.vy += impulse * massA * ny;
+                }
+                const key = i * 64 + j;
+                if (a.team !== b.team && time >= (contactReady.get(key) || 0)) {
+                    contactReady.set(key, time + 0.3);
+                    const powerA = hitPower(a);
+                    const powerB = hitPower(b);
+                    damage(b, powerA, a, 'body');
+                    damage(a, powerB, b, 'body');
+                    spark(a.x + nx * a.r, a.y + ny * a.r);
+                }
             }
         }
 
         // Blades.
-        for (const [index, ball] of balls.entries()) {
-            if (!ball.has.has('blade') || time < bladeReady[index]) continue;
-            const enemy = balls[1 - index];
+        for (const ball of balls) {
+            if (!alive(ball) || !ball.has.has('blade') || time < ball.bladeReady) continue;
             const [x1, y1, x2, y2] = bladeEnds(ball);
-            if (enemy.has.has('blade')) {
-                const [ex1, ey1, ex2, ey2] = bladeEnds(enemy);
-                const close = Math.min(
-                    segmentDistance(x2, y2, ex1, ey1, ex2, ey2),
-                    segmentDistance(ex2, ey2, x1, y1, x2, y2)
-                );
-                if (close < 5) {
-                    ball.spin *= -1;
-                    enemy.spin *= -1;
-                    bladeReady = [time + 0.3, time + 0.3];
+            for (const enemy of enemiesOf(ball)) {
+                if (time < ball.bladeReady) break;
+                if (enemy.has.has('blade')) {
+                    const [ex1, ey1, ex2, ey2] = bladeEnds(enemy);
+                    const close = Math.min(
+                        segmentDistance(x2, y2, ex1, ey1, ex2, ey2),
+                        segmentDistance(ex2, ey2, x1, y1, x2, y2)
+                    );
+                    if (close < 5) {
+                        ball.spin *= -1;
+                        enemy.spin *= -1;
+                        ball.bladeReady = time + 0.3;
+                        enemy.bladeReady = time + 0.3;
+                        spark(x2, y2);
+                        continue;
+                    }
+                }
+                if (segmentDistance(enemy.x, enemy.y, x1, y1, x2, y2) < enemy.r) {
+                    ball.bladeReady = time + 0.3;
+                    damage(enemy, 11, ball, 'blade');
+                    ball.spin = Math.sign(ball.spin) * Math.min(12, Math.abs(ball.spin) + 0.7);
                     spark(x2, y2);
-                    continue;
                 }
             }
-            if (segmentDistance(enemy.x, enemy.y, x1, y1, x2, y2) < enemy.r) {
-                bladeReady[index] = time + 0.3;
-                damage(enemy, 11, ball, 'blade');
-                ball.spin = Math.sign(ball.spin) * Math.min(12, Math.abs(ball.spin) + 0.7);
-                spark(x2, y2);
-            }
             for (const object of objects) {
-                if (object.kind === 4 && object.owner !== index && segmentDistance(object.x, object.y, x1, y1, x2, y2) < 9) object.life = 0;
+                if (object.kind === 4 && balls[object.owner].team !== ball.team && segmentDistance(object.x, object.y, x1, y1, x2, y2) < 9) object.life = 0;
             }
         }
 
-        // Arrows, bombs, minis and effects.
+        // Eclipse's orbiting shards.
+        for (const ball of balls) {
+            if (!alive(ball) || !ball.has.has('shards')) continue;
+            for (let shard = 0; shard < 3; shard++) {
+                const angle = ball.angle + (shard / 3) * Math.PI * 2;
+                const sx = ball.x + Math.cos(angle) * (ball.r + 16);
+                const sy = ball.y + Math.sin(angle) * (ball.r + 16);
+                for (const enemy of enemiesOf(ball)) {
+                    if (time < (ball.shardReady[enemy.index] || 0)) continue;
+                    if (Math.hypot(enemy.x - sx, enemy.y - sy) < enemy.r + 7) {
+                        ball.shardReady[enemy.index] = time + 0.35;
+                        damage(enemy, 4.5, ball, 'shard');
+                        spark(sx, sy);
+                    }
+                }
+            }
+        }
+
+        // Arrows, bombs, minis, fire, novas and effects.
         for (const object of objects) {
+            const owner = object.owner === undefined ? null : balls[object.owner];
             if (object.kind === 1) {
                 object.x += object.vx * STEP;
                 object.y += object.vy * STEP;
-                const enemy = balls[1 - object.owner];
-                if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r) {
-                    damage(enemy, 6, balls[object.owner], 'arrow');
+                const struck = enemiesOf(owner).find(enemy => Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r);
+                if (struck) {
+                    damage(struck, 6, owner, 'arrow');
                     object.life = 0;
                 } else if (object.x < 0 || object.y < 0 || object.x > ARENA_SIZE || object.y > ARENA_SIZE) {
                     object.life = 0;
@@ -304,13 +432,16 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
                 object.fuse -= STEP;
                 object.life = 1;
                 if (object.fuse <= 0) {
-                    const enemy = balls[1 - object.owner];
-                    if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < 70 + enemy.r) damage(enemy, 16, balls[object.owner], 'bomb');
+                    for (const enemy of enemiesOf(owner)) {
+                        if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < 70 + enemy.r) damage(enemy, 16, owner, 'bomb');
+                    }
                     object.life = 0;
                     objects.push({ kind: 3, x: object.x, y: object.y, life: 0.4 });
                 }
             } else if (object.kind === 4) {
-                const enemy = balls[1 - object.owner];
+                const enemy = nearestEnemy(owner, object.x, object.y);
+                object.life -= STEP;
+                if (!enemy) continue;
                 const ax = enemy.x - object.x;
                 const ay = enemy.y - object.y;
                 const reach = Math.hypot(ax, ay) || 1;
@@ -321,11 +452,32 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
                 object.vy = (object.vy / speed) * 210;
                 object.x = Math.max(8, Math.min(ARENA_SIZE - 8, object.x + object.vx * STEP));
                 object.y = Math.max(8, Math.min(ARENA_SIZE - 8, object.y + object.vy * STEP));
-                object.life -= STEP;
                 if (reach < enemy.r + 8 && object.life > 0) {
-                    damage(enemy, 5, balls[object.owner], 'mini');
+                    damage(enemy, 5, owner, 'mini');
                     object.life = 0;
                 }
+            } else if (object.kind === 7) {
+                object.life -= STEP;
+                for (const enemy of enemiesOf(owner)) {
+                    if (time >= enemy.fireReady && Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r + 12) {
+                        enemy.fireReady = time + 0.4;
+                        damage(enemy, 2.5, owner, 'fire');
+                    }
+                }
+            } else if (object.kind === 8) {
+                object.life -= STEP;
+                object.radius = Math.min(140, object.radius + 280 * STEP);
+                for (const enemy of enemiesOf(owner)) {
+                    if (object.struck.has(enemy.index)) continue;
+                    const distance = Math.hypot(enemy.x - object.x, enemy.y - object.y) || 1;
+                    if (Math.abs(distance - object.radius) < enemy.r) {
+                        object.struck.add(enemy.index);
+                        damage(enemy, 10, owner, 'nova');
+                        enemy.vx = (enemy.x - object.x) / distance;
+                        enemy.vy = (enemy.y - object.y) / distance;
+                    }
+                }
+                if (object.radius >= 140) object.life = 0;
             } else {
                 object.life -= STEP;
             }
@@ -334,10 +486,12 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
             if (objects[index].life <= 0 && objects[index].kind !== 2) objects.splice(index, 1);
             else if (objects[index].kind === 2 && objects[index].fuse <= 0) objects.splice(index, 1);
         }
+        // Old fire burns out first when there is a lot of it.
+        while (objects.filter(object => object.kind === 7).length > 24) objects.splice(objects.findIndex(object => object.kind === 7), 1);
 
-        const down = balls.map(ball => ball.hp <= 0);
-        if (down[0] || down[1]) {
-            winner = down[0] && down[1] ? (random() < 0.5 ? 0 : 1) : down[0] ? 1 : 0;
+        const standing = [0, 1].map(team => balls.some(ball => ball.team === team && alive(ball)));
+        if (!standing[0] || !standing[1]) {
+            winner = !standing[0] && !standing[1] ? (random() < 0.5 ? 0 : 1) : standing[0] ? 0 : 1;
             record();
             break;
         }
@@ -346,8 +500,11 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
     let timeout = false;
     if (winner === null) {
         timeout = true;
-        const [ratioA, ratioB] = balls.map(ball => ball.hp / ball.maxHp);
-        winner = ratioA === ratioB ? (random() < 0.5 ? 0 : 1) : ratioA > ratioB ? 0 : 1;
+        const ratios = [0, 1].map(team => {
+            const side = balls.filter(ball => ball.team === team);
+            return side.reduce((sum, ball) => sum + ball.hp, 0) / side.reduce((sum, ball) => sum + ball.maxHp, 0);
+        });
+        winner = ratios[0] === ratios[1] ? (random() < 0.5 ? 0 : 1) : ratios[0] > ratios[1] ? 0 : 1;
     }
     return {
         seed,
@@ -356,9 +513,14 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
         fps: 1 / (STEP * RECORD_EVERY),
         size: ARENA_SIZE,
         frames,
+        team: balls.map(ball => ball.team),
         hp: balls.map(ball => Math.round(ball.hp)),
         maxHp: balls.map(ball => ball.maxHp)
     };
+}
+
+function simulateBattle(typeA, typeB, seed) {
+    return simulateFight([[{ type: typeA }], [{ type: typeB }]], seed);
 }
 
 // ---- Storage ------------------------------------------------------------------------
@@ -411,6 +573,7 @@ function battleSummary(battle) {
     return {
         id: battle.id,
         players: battle.players,
+        squad: battle.squad || null,
         winner: battle.winner,
         bounty: battle.bounty,
         practice: Boolean(battle.practice),
@@ -426,18 +589,27 @@ function record(store, id) {
 
 // ---- Battles ------------------------------------------------------------------------
 
-async function startBattle(ctx, challenger, target, channelId) {
+async function startBattle(ctx, challenger, target, channelId, squad = null) {
     const { state, deps: d } = ctx;
     const memory = arenaMemory(state);
     const now = Date.now();
     const store = bountyStore(state);
     const bounty = openBounty(state, userId(target));
+    const team = squad?.length ? squad : [challenger];
     const players = [fighter(challenger, d), fighter(target, d)];
-    const fight = simulateBattle(players[0].ball, players[1].ball);
+    const squadFighters = squad?.length ? team.map(member => fighter(member, d)) : null;
+    const fight = squadFighters
+        ? simulateFight([
+            squadFighters.map(member => ({ type: member.ball, hp: SQUAD_HP, power: SQUAD_POWER })),
+            [{ type: players[1].ball }]
+        ])
+        : simulateBattle(players[0].ball, players[1].ball);
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const battle = {
         id: crypto.randomBytes(6).toString('hex'),
         players,
+        squad: squadFighters,
+        fighters: squadFighters ? [...squadFighters, players[1]] : players,
         winner: fight.winner,
         fight,
         at: now,
@@ -447,54 +619,66 @@ async function startBattle(ctx, challenger, target, channelId) {
     };
     memory.battles.set(battle.id, battle);
     while (memory.battles.size > MAX_BATTLES_KEPT) memory.battles.delete(memory.battles.keys().next().value);
-    memory.busy.set(userId(challenger), battle.endsAt);
-    memory.busy.set(userId(target), battle.endsAt);
+    for (const member of [...team, target]) memory.busy.set(userId(member), battle.endsAt);
     memory.cooldowns.set(userId(challenger), now);
 
     // The result is settled now, but only announced once the fight has played out.
-    const winnerAccount = fight.winner === 0 ? challenger : target;
-    const loserAccount = fight.winner === 0 ? target : challenger;
-    record(store, userId(winnerAccount)).wins += 1;
-    record(store, userId(loserAccount)).losses += 1;
+    const teamWon = fight.winner === 0;
+    for (const member of team) record(store, userId(member))[teamWon ? 'wins' : 'losses'] += 1;
+    record(store, userId(target))[teamWon ? 'losses' : 'wins'] += 1;
     let claimed = false;
-    let accountChanged = false;
+    const paid = [];
     if (bounty) {
-        if (fight.winner === 0) {
+        if (teamWon) {
             claimed = true;
             bounty.status = 'claimed';
-            bounty.claimedBy = challenger.username;
+            bounty.claimedBy = team.map(member => member.username).join(', ');
             bounty.claimedAt = new Date(now).toISOString();
-            features.addXp(challenger, bounty.amount);
-            const stats = record(store, userId(challenger));
-            stats.bounties += 1;
-            stats.earned += bounty.amount;
-            accountChanged = true;
+            // A squad splits the bounty; the leader keeps anything left over.
+            const share = Math.floor(bounty.amount / team.length);
+            team.forEach((member, index) => {
+                const amount = share + (index === 0 ? bounty.amount - share * team.length : 0);
+                features.addXp(member, amount);
+                const stats = record(store, userId(member));
+                stats.bounties += 1;
+                stats.earned += amount;
+                paid.push(userId(member));
+            });
         } else {
             bounty.escapes = (bounty.escapes || 0) + 1;
         }
     }
     battle.claimed = claimed;
     await d.saveExtras(state);
-    if (accountChanged) {
-        await d.saveAccountsNow([userId(challenger)]);
+    if (paid.length) {
+        await d.saveAccountsNow(paid);
         state.usersCache = null;
     }
-    d.recordAudit?.(state, { actor: challenger.username, action: 'arena.battle', target: target.username, details: `${players[0].ball} vs ${players[1].ball}; ${winnerAccount.username} won${claimed ? `; claimed ${bounty.amount} XP bounty` : ''}` });
+    const teamNames = team.map(member => member.username);
+    const listNames = names => names.length < 2 ? `**${names[0]}**` : `${names.slice(0, -1).map(name => `**${name}**`).join(', ')} and **${names.at(-1)}**`;
+    d.recordAudit?.(state, { actor: challenger.username, action: 'arena.battle', target: target.username, details: `${squadFighters ? `squad of ${team.length} vs ${players[1].ball}` : `${players[0].ball} vs ${players[1].ball}`}; ${teamWon ? teamNames.join(', ') : target.username} won${claimed ? `; claimed ${bounty.amount} XP bounty` : ''}` });
 
     const summary = battleSummary(battle);
-    d.liveSend(state, [userId(challenger), userId(target)], 'arenaBattle', summary);
+    d.liveSend(state, [...team, target].map(userId), 'arenaBattle', summary);
     if (channelId) {
         const ballName = player => BALLS[player.ball].name;
-        const intro = bounty
-            ? `🎯 **${challenger.username}** (${ballName(players[0])}) is going after the **${bounty.amount.toLocaleString()} XP** bounty on **${target.username}** (${ballName(players[1])})!`
-            : `⚔️ **${challenger.username}** (${ballName(players[0])}) vs **${target.username}** (${ballName(players[1])})! Watch the fight below.`;
+        const intro = squadFighters
+            ? `🛡️ ${listNames(teamNames)} team up against **${target.username}** (${ballName(players[1])})${bounty ? ` for the **${bounty.amount.toLocaleString()} XP** bounty` : ''}! Watch the fight below.`
+            : bounty
+                ? `🎯 **${challenger.username}** (${ballName(players[0])}) is going after the **${bounty.amount.toLocaleString()} XP** bounty on **${target.username}** (${ballName(players[1])})!`
+                : `⚔️ **${challenger.username}** (${ballName(players[0])}) vs **${target.username}** (${ballName(players[1])})! Watch the fight below.`;
         await d.postChannelMessage(state, channelId, 'System', intro, 'system', { battleId: battle.id }).catch(() => {});
         const timer = setTimeout(() => {
-            const text = claimed
-                ? `🏆 **${challenger.username}** beat **${target.username}** and claimed the **${bounty.amount.toLocaleString()} XP** bounty!`
-                : bounty
-                    ? `🏃 **${target.username}** survived **${challenger.username}**. The ${bounty.amount.toLocaleString()} XP bounty is still up for grabs.`
-                    : `🏆 **${winnerAccount.username}** won the fight against **${loserAccount.username}**${fight.timeout ? ' on health when time ran out' : ''}!`;
+            const overtime = fight.timeout ? ' on health when time ran out' : '';
+            const text = squadFighters
+                ? teamWon
+                    ? `🏆 The squad took down **${target.username}**${claimed ? ` and split the **${bounty.amount.toLocaleString()} XP** bounty` : ''}${overtime}!`
+                    : `👑 **${target.username}** held off the whole squad${overtime}!`
+                : claimed
+                    ? `🏆 **${challenger.username}** beat **${target.username}** and claimed the **${bounty.amount.toLocaleString()} XP** bounty!`
+                    : bounty
+                        ? `🏃 **${target.username}** survived **${challenger.username}**. The ${bounty.amount.toLocaleString()} XP bounty is still up for grabs.`
+                        : `🏆 **${teamWon ? challenger.username : target.username}** won the fight against **${teamWon ? target.username : challenger.username}**${overtime}!`;
             d.postChannelMessage(state, channelId, 'System', text, 'system').catch(() => {});
         }, duration + 500);
         timer.unref?.();
@@ -554,8 +738,10 @@ async function challengeRoute(ctx) {
     checkFighter(state, target, `${target.username} is`);
     const channelId = typeof body.channel === 'string' && d.getChannel(state, body.channel) && d.canAccessChannel(state, body.channel, userId(account))
         ? body.channel : '';
+    const usingDevBall = BALLS[ballOf(target)].devOnly;
+    if (body.squad && !usingDevBall) throw httpError(400, `Squads can only take on someone using a developer ball, and ${target.username} isn’t.`);
     // Wanted members can't run from a challenge.
-    if (openBounty(state, userId(target))) {
+    if (!body.squad && openBounty(state, userId(target))) {
         const battle = await startBattle(ctx, account, target, channelId);
         d.sendJson(ctx.response, 200, { battle: battleSummary(battle) });
         return true;
@@ -569,15 +755,86 @@ async function challengeRoute(ctx) {
         from: userId(account),
         to: userId(target),
         channel: channelId,
-        expires: Date.now() + CHALLENGE_MS
+        expires: Date.now() + CHALLENGE_MS,
+        squad: body.squad ? [userId(account)] : null
     };
     memory.challenges.set(challenge.id, challenge);
-    d.liveSend(state, [userId(target)], 'arenaChallenge', {
+    d.liveSend(state, [userId(target)], 'arenaChallenge', challengeView(state, challenge, d));
+    if (challenge.squad) {
+        // Wanted members can't run: the squad goes in when it's full or time runs out.
+        if (openBounty(state, userId(target))) {
+            const timer = setTimeout(() => {
+                if (memory.challenges.get(challenge.id) !== challenge) return;
+                launchSquad(ctx, challenge).catch(error => console.error(`Squad fight failed: ${error.message}`));
+            }, CHALLENGE_MS);
+            timer.unref?.();
+        }
+        if (channelId) {
+            await d.postChannelMessage(state, channelId, 'System',
+                `🛡️ **${account.username}** is putting a squad together to take on **${target.username}** and their ${BALLS[ballOf(target)].name} dev ball! Up to ${SQUAD_SIZE} can join, each with ${SQUAD_HP} health and extra damage.`,
+                'system', { squadId: challenge.id }).catch(() => {});
+        }
+        d.liveSend(state, null, 'arenaSquad', squadView(state, challenge));
+    }
+    d.sendJson(ctx.response, 200, { pending: true, target: target.username, expiresIn: CHALLENGE_MS, squad: Boolean(challenge.squad), squadId: challenge.squad ? challenge.id : null, squadHint: !challenge.squad && usingDevBall });
+    return true;
+}
+
+function challengeView(state, challenge, d) {
+    const from = state.accounts.get(challenge.from);
+    return {
         id: challenge.id,
-        from: fighter(account, d),
-        expires: challenge.expires
-    });
-    d.sendJson(ctx.response, 200, { pending: true, target: target.username, expiresIn: CHALLENGE_MS });
+        from: fighter(from, d),
+        expires: challenge.expires,
+        squad: challenge.squad ? challenge.squad.map(id => state.accounts.get(id)?.username).filter(Boolean) : null,
+        wanted: Boolean(openBounty(state, challenge.to))
+    };
+}
+
+function squadView(state, challenge, closed = false) {
+    return {
+        id: challenge.id,
+        leader: state.accounts.get(challenge.from)?.username,
+        target: state.accounts.get(challenge.to)?.username,
+        members: (challenge.squad || []).map(id => state.accounts.get(id)?.username).filter(Boolean),
+        max: SQUAD_SIZE,
+        expires: challenge.expires,
+        closed
+    };
+}
+
+// Starts a squad fight with whoever is still free.
+async function launchSquad(ctx, challenge) {
+    const { state, deps: d } = ctx;
+    const memory = arenaMemory(state);
+    memory.challenges.delete(challenge.id);
+    d.liveSend(state, null, 'arenaSquad', squadView(state, challenge, true));
+    const target = state.accounts.get(challenge.to);
+    const leader = state.accounts.get(challenge.from);
+    if (!target || !leader) return null;
+    const free = account => account && !account.banned && (memory.busy.get(userId(account)) || 0) <= Date.now();
+    const squad = challenge.squad.map(id => state.accounts.get(id)).filter(free);
+    if (!squad.length || !free(target)) return null;
+    return startBattle(ctx, squad[0], target, challenge.channel, squad);
+}
+
+async function joinSquadRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    const memory = arenaMemory(state);
+    const challenge = memory.challenges.get(match[1]);
+    if (!challenge?.squad || challenge.expires < Date.now()) throw httpError(404, 'That squad already left.');
+    if (challenge.to === userId(account)) throw httpError(400, 'You can’t join the squad that’s after you.');
+    if (challenge.squad.includes(userId(account))) throw httpError(409, 'You’re already in this squad.');
+    if (challenge.squad.length >= SQUAD_SIZE) throw httpError(409, 'The squad is full.');
+    if (d.accountIsMuted(account)) throw httpError(403, 'You can’t fight while muted.');
+    checkFighter(state, account, 'You’re');
+    challenge.squad.push(userId(account));
+    d.liveSend(state, null, 'arenaSquad', squadView(state, challenge));
+    d.liveSend(state, [challenge.to], 'arenaChallenge', challengeView(state, challenge, d));
+    let battle = null;
+    if (challenge.squad.length >= SQUAD_SIZE && openBounty(state, challenge.to)) battle = await launchSquad(ctx, challenge);
+    d.sendJson(ctx.response, 200, { squad: squadView(state, challenge, Boolean(battle)), battle: battle ? battleSummary(battle) : null });
     return true;
 }
 
@@ -588,9 +845,23 @@ async function answerRoute(ctx, match) {
     const challenge = memory.challenges.get(match[1]);
     if (challenge && challenge.expires < Date.now()) memory.challenges.delete(match[1]);
     if (!challenge || challenge.to !== userId(account) || challenge.expires < Date.now()) throw httpError(404, 'That challenge has run out.');
+    if (challenge.squad && match[2] === 'decline' && openBounty(state, challenge.to)) throw httpError(403, 'You’re wanted, so you can’t turn down a squad.');
     memory.challenges.delete(challenge.id);
     const challenger = state.accounts.get(challenge.from);
     if (!challenger) throw httpError(404, 'That member is gone.');
+    if (challenge.squad) {
+        if (match[2] === 'decline') {
+            d.liveSend(state, challenge.squad, 'arenaDeclined', { username: account.username });
+            d.liveSend(state, null, 'arenaSquad', squadView(state, challenge, true));
+            d.sendJson(ctx.response, 200, { declined: true });
+            return true;
+        }
+        checkFighter(state, account, 'You’re');
+        const battle = await launchSquad(ctx, challenge);
+        if (!battle) throw httpError(409, 'The squad is busy in other fights.');
+        d.sendJson(ctx.response, 200, { battle: battleSummary(battle) });
+        return true;
+    }
     if (match[2] === 'decline') {
         d.liveSend(state, [challenge.from], 'arenaDeclined', { username: account.username });
         d.sendJson(ctx.response, 200, { declined: true });
@@ -720,6 +991,7 @@ async function handle(ctx) {
         [/^\/api\/arena\/challenge$/, challengeRoute],
         [/^\/api\/arena\/challenges\/([a-f0-9]{12})\/(accept|decline)$/, answerRoute],
         [/^\/api\/arena\/battles\/([a-f0-9]{12})$/, battleRoute],
+        [/^\/api\/arena\/squads\/([a-f0-9]{12})\/join$/, joinSquadRoute],
         [/^\/api\/arena\/bounties$/, placeBountyRoute],
         [/^\/api\/arena\/bounties\/(\d{1,9})$/, cancelBountyRoute]
     ];
@@ -746,6 +1018,7 @@ module.exports = {
     BOT_NAME,
     roster,
     simulateBattle,
+    simulateFight,
     openBounty,
     handle
 };
