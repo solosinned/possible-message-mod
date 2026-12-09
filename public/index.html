@@ -10723,6 +10723,30 @@
             return cached || (listed ? { username: listed.username || listed.name, role: listed.role || 'member' } : null);
         }
         function renderMemberMenu(username) {
+            if (username === 'Orbit') {
+                // The Orbit bot only fights practice rounds.
+                const head = el('div', 'member-menu-head');
+                const avatar = el('span', 'avatar member-menu-avatar');
+                setAvatar(avatar, 'Orbit', null);
+                const who = el('div');
+                who.append(el('strong', '', 'Orbit'), el('small', '', 'Bot'));
+                head.append(avatar, who);
+                const item = (label, run, icon) => {
+                    const button = el('button', '', label);
+                    button.type = 'button';
+                    button.dataset.icon = icon;
+                    button.setAttribute('role', 'menuitem');
+                    button.addEventListener('click', async () => {
+                        closeMemberMenu();
+                        try { await run(); } catch (error) { showToast(error.message || 'That didn’t work.'); }
+                    });
+                    return button;
+                };
+                memberMenu.replaceChildren(head,
+                    item('Practice fight', () => challengeMember('Orbit', null), 'shield'),
+                    item('Practice fight (pick Orbit’s ball)…', () => openArena('balls'), 'play'));
+                return true;
+            }
             const account = memberMenuTarget(username);
             if (!account) return false;
             const myRole = appState.profile?.role;
@@ -10815,7 +10839,6 @@
             document.getElementById(id).addEventListener('contextmenu', event => {
                 const member = event.target.closest('[data-profile]');
                 if (!member || !appState.user) return;
-                if (member.dataset.profile === 'Orbit') return;
                 event.preventDefault();
                 openMemberMenu(member.dataset.profile, event.clientX, event.clientY);
             });
@@ -11170,14 +11193,14 @@
                 clearChatLocally();
                 return;
             }
-            const gameCommand = /^\/(challenge|fight)\s+@?(\S+)\s*$/i.exec(content) || /^\/(heist)(?:\s+(join|go|plan))?\s*$/i.exec(content);
+            const gameCommand = /^\/(challenge|fight)\s+@?(\S+)(?:\s+(\S+))?\s*$/i.exec(content) || /^\/(heist)(?:\s+(join|go|plan))?\s*$/i.exec(content);
             if (gameCommand && !appState.selectedImage && !appState.selectedAttachment) {
                 try {
                     if (gameCommand[1].toLowerCase() === 'heist') {
                         const step = gameCommand[2]?.toLowerCase() || (heistState.lobby && !heistState.lobby.running ? 'join' : 'plan');
                         await heistAction(step);
                     } else {
-                        await challengeMember(gameCommand[2]);
+                        await challengeMember(gameCommand[2], undefined, gameCommand[3]?.toLowerCase());
                     }
                     messageInput.value = '';
                     messageInput.style.height = 'auto';
@@ -15321,8 +15344,18 @@
                     }
                     go.disabled = false;
                 });
+                const practice = el('div', 'arena-challenge-form');
+                const botPick = document.createElement('select');
+                botPick.setAttribute('aria-label', 'Orbit’s ball');
+                botPick.append(new Option('Orbit picks a random ball', ''), ...data.balls.map(ball => new Option(`Orbit uses ${ball.icon} ${ball.name}`, ball.id)));
+                const practiceGo = plusButton('Practice vs Orbit', async () => {
+                    await challengeMember('Orbit', null, botPick.value).catch(error => showToast(error.message));
+                }, 'primary', 'play');
+                practice.append(botPick, practiceGo);
                 panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), form,
-                    el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'));
+                    el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'),
+                    el('h3', 'arena-section-title', 'Practice'), practice,
+                    el('p', 'arena-note', 'Fight the Orbit bot to try out balls. Nothing is at stake and only you see it. In chat: /challenge @Orbit, or /challenge @Orbit thorn to pick its ball.'));
             } else if (arenaState.tab === 'wanted') {
                 if (data.canPlaceBounties) {
                     const place = plusButton('Put a bounty on someone', () => openBountyDialog(''), 'primary', 'flag');
@@ -15354,7 +15387,7 @@
                         const [a, b] = battle.players;
                         const live = battle.endsAt > Date.now();
                         li.append(ballOrb(a.ball));
-                        const text = el('span', '', `${a.username} vs ${b.username}`);
+                        const text = el('span', '', `${a.username} vs ${b.username}${battle.practice ? ' (practice)' : ''}`);
                         text.append(el('br'), el('small', '', live ? `${ballInfo(a.ball).name} vs ${ballInfo(b.ball).name}`
                             : `${battle.players[battle.winner].username} won${battle.bounty ? ` · ${battle.bounty.amount.toLocaleString()} XP bounty` : ''}`));
                         li.append(text);
@@ -15431,10 +15464,10 @@
         }
         document.getElementById('arena-open').addEventListener('click', () => openArena());
 
-        async function challengeMember(username, channel = currentChatChannel()) {
+        async function challengeMember(username, channel = currentChatChannel(), botBall = '') {
             const name = String(username || '').trim().replace(/^@/, '');
             if (!name) throw new Error('Who do you want to fight? Try /challenge @name');
-            const result = await request('/api/arena/challenge', { method: 'POST', body: JSON.stringify({ username: name, channel }) });
+            const result = await request('/api/arena/challenge', { method: 'POST', body: JSON.stringify({ username: name, channel, botBall }) });
             if (result.battle) {
                 document.getElementById('arena-dialog').close();
                 await openBattle(result.battle.id);
@@ -15691,7 +15724,7 @@
             const [a, b] = battle.players;
             document.getElementById('battle-title').textContent = battle.bounty
                 ? `🎯 ${battle.bounty.amount.toLocaleString()} XP bounty on ${battle.bounty.target}`
-                : `${a.username} vs ${b.username}`;
+                : battle.practice ? 'Practice fight · nothing at stake' : `${a.username} vs ${b.username}`;
             document.getElementById('battle-banner').hidden = true;
             const countdown = document.getElementById('battle-countdown');
             const steps = ['3', '2', '1', 'FIGHT!'];

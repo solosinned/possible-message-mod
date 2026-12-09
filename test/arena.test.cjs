@@ -280,3 +280,29 @@ test('court: lost cases can be appealed once to the Supreme Court', async t => {
     assert.equal(final.supreme, true);
     assert.equal(final.canAppeal, false, 'the Supreme Court is final');
 });
+
+test('arena: practice fights against the Orbit bot', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    aged(state, 'Alice');
+    const xp = state.accounts.get('alice').xp || 0;
+    const first = await alice.post('/api/arena/challenge', { username: '@Orbit', botBall: 'frost', channel: 'general' });
+    assert.equal(first.status, 200);
+    assert.equal(first.json.practice, true);
+    assert.equal(first.json.battle.players[1].username, 'Orbit');
+    assert.equal(first.json.battle.players[1].ball, 'frost');
+    // Practice again straight away, with a random ball this time.
+    const second = await alice.post('/api/arena/challenge', { username: 'orbit' });
+    assert.equal(second.status, 200);
+    assert.ok(arena.BALLS[second.json.battle.players[1].ball]);
+    assert.equal((await alice.get(`/api/arena/battles/${second.json.battle.id}`)).json.battle.fight.frames.length > 10, true);
+    // Nothing at stake, nothing posted, and only you see it in your list.
+    assert.equal(state.accounts.get('alice').xp || 0, xp);
+    assert.deepEqual(state.extras.plus.bounties?.records || {}, {});
+    assert.ok(!state.messages.get('general').some(message => message.battleId));
+    assert.equal((await alice.get('/api/arena')).json.battles.length, 2);
+    assert.equal((await bob.get('/api/arena')).json.battles.length, 0);
+    // Real fights still work right after.
+    assert.equal((await alice.post('/api/arena/challenge', { username: 'Bobby' })).json.pending, true);
+});

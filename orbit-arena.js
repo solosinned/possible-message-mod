@@ -392,6 +392,7 @@ function battleSummary(battle) {
         players: battle.players,
         winner: battle.winner,
         bounty: battle.bounty,
+        practice: Boolean(battle.practice),
         at: battle.at,
         endsAt: battle.endsAt
     };
@@ -480,6 +481,32 @@ async function startBattle(ctx, challenger, target, channelId) {
     return battle;
 }
 
+// Practice fights against the Orbit bot: instant, private, and nothing is at stake.
+const BOT_NAME = 'Orbit';
+function practiceBattle(ctx, account, botBall) {
+    const { state, deps: d } = ctx;
+    const memory = arenaMemory(state);
+    const ids = Object.keys(BALLS);
+    const ball = BALLS[botBall] ? botBall : ids[crypto.randomInt(ids.length)];
+    const players = [fighter(account, d), { username: BOT_NAME, ball, avatar: null, bot: true }];
+    const fight = simulateBattle(players[0].ball, ball);
+    const now = Date.now();
+    const battle = {
+        id: crypto.randomBytes(6).toString('hex'),
+        players,
+        winner: fight.winner,
+        fight,
+        at: now,
+        endsAt: now + Math.ceil((fight.frames.length / fight.fps) * 1000) + 2500,
+        bounty: null,
+        practice: true,
+        owner: userId(account)
+    };
+    memory.battles.set(battle.id, battle);
+    while (memory.battles.size > MAX_BATTLES_KEPT) memory.battles.delete(memory.battles.keys().next().value);
+    return battle;
+}
+
 function checkFighter(state, account, label) {
     const memory = arenaMemory(state);
     if ((memory.busy.get(userId(account)) || 0) > Date.now()) throw httpError(409, `${label} already in a fight.`);
@@ -490,7 +517,13 @@ async function challengeRoute(ctx) {
     if (request.method !== 'POST') return false;
     if (d.accountIsMuted(account)) throw httpError(403, 'You can’t start fights while muted.');
     const body = await d.readJson(request);
-    const target = state.accounts.get(String(body.username || '').trim().replace(/^@/, '').toLowerCase());
+    const wanted = String(body.username || '').trim().replace(/^@/, '').toLowerCase();
+    if (wanted === BOT_NAME.toLowerCase() && !state.accounts.has(wanted)) {
+        const battle = practiceBattle(ctx, account, body.botBall);
+        d.sendJson(ctx.response, 200, { battle: battleSummary(battle), practice: true });
+        return true;
+    }
+    const target = state.accounts.get(wanted);
     if (!target || target.banned) throw httpError(404, 'No member has that username.');
     if (userId(target) === userId(account)) throw httpError(400, 'You can’t fight yourself.');
     const memory = arenaMemory(state);
@@ -592,7 +625,7 @@ async function overviewRoute(ctx) {
         record: store.records[userId(account)] || { wins: 0, losses: 0, bounties: 0, earned: 0 },
         wanted: store.items.filter(item => item.status === 'open').map(item => bountyView(state, item, d)).sort((a, b) => b.amount - a.amount),
         claimed: store.items.filter(item => item.status === 'claimed').slice(-10).reverse().map(item => bountyView(state, item, d)),
-        battles: [...memory.battles.values()].reverse().slice(0, 10).map(battleSummary),
+        battles: [...memory.battles.values()].filter(battle => !battle.practice || battle.owner === userId(account)).reverse().slice(0, 10).map(battleSummary),
         leaders,
         canPlaceBounties: account.role === 'developer'
     });
@@ -688,6 +721,7 @@ module.exports = {
     ARENA_SIZE,
     BALLS,
     DEFAULT_BALL,
+    BOT_NAME,
     roster,
     simulateBattle,
     openBounty,
