@@ -3007,6 +3007,8 @@
         .heist-run-card { display: grid; gap: 12px; width: min(440px, calc(100vw - 32px)); padding: 22px; border: 1px solid rgba(255,197,61,.35); border-radius: 18px; background: linear-gradient(180deg, #1b1710, #0f0d09); color: #f6efe1; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
         .heist-run-kicker { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #e2a336; }
         .heist-run-card h2 { margin: 0; font-size: 24px; }
+        .battle-squad-orbs { display: flex; }
+        .battle-squad-orbs > * { width: 28px; height: 28px; font-size: 15px; margin-right: -8px; box-shadow: 0 0 0 2px var(--panel, #151821); }
         .heist-run-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
         .heist-run-steps li { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.06); animation: heist-step .35s ease-out; }
         .heist-run-steps li.fail { background: rgba(229,72,77,.22); }
@@ -5393,6 +5395,7 @@
             if (message.attachment && !message.deleted) content.append(renderAttachment(message.attachment, message.author));
             if (message.giveawayId && message.channelId && !message.deleted) content.append(renderGiveawayJoin(message.giveawayId));
             if (message.battleId && message.channelId && !message.deleted) content.append(renderBattleWatch(message.battleId));
+            if (message.squadId && message.channelId && !message.deleted) content.append(renderSquadJoin(message.squadId));
             if (message.heistId && message.channelId && !message.deleted) content.append(renderHeistJoin(message.heistId));
             if (message.channelId && !message.deleted) {
                 const reactions = document.createElement('div');
@@ -11254,7 +11257,8 @@
                         const step = gameCommand[2]?.toLowerCase() || (heistState.lobby && !heistState.lobby.running ? 'join' : 'plan');
                         await heistAction(step);
                     } else {
-                        await challengeMember(gameCommand[2], undefined, gameCommand[3]?.toLowerCase());
+                        const extra = gameCommand[3]?.toLowerCase();
+                        await challengeMember(gameCommand[2], undefined, extra === 'squad' ? '' : extra, extra === 'squad');
                     }
                     messageInput.value = '';
                     messageInput.style.height = 'auto';
@@ -15399,6 +15403,7 @@
                 practice.append(botPick, practiceGo);
                 panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), form,
                     el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'),
+                    el('p', 'arena-note', 'Up against someone with a dev ball? Type /challenge @name squad and up to 3 others can join you from chat. It’s 4 vs 1, and everyone in the squad gets 150 health and extra damage.'),
                     el('h3', 'arena-section-title', 'Practice'), practice,
                     el('p', 'arena-note', 'Fight the Orbit bot to try out balls. Nothing is at stake and only you see it. In chat: /challenge @Orbit, or /challenge @Orbit thorn to pick its ball.'));
             } else if (arenaState.tab === 'wanted') {
@@ -15509,17 +15514,62 @@
         }
         document.getElementById('arena-open').addEventListener('click', () => openArena());
 
-        async function challengeMember(username, channel = currentChatChannel(), botBall = '') {
+        async function challengeMember(username, channel = currentChatChannel(), botBall = '', squad = false) {
             const name = String(username || '').trim().replace(/^@/, '');
             if (!name) throw new Error('Who do you want to fight? Try /challenge @name');
-            const result = await request('/api/arena/challenge', { method: 'POST', body: JSON.stringify({ username: name, channel, botBall }) });
+            const result = await request('/api/arena/challenge', { method: 'POST', body: JSON.stringify({ username: name, channel, botBall, squad }) });
             if (result.battle) {
                 document.getElementById('arena-dialog').close();
                 await openBattle(result.battle.id);
+            } else if (result.squad) {
+                showToast(`🛡️ Squad started against ${result.target}. Up to 3 more can join from chat in the next 60 seconds.`);
+            } else if (result.squadHint) {
+                showToast(`⚔️ Challenge sent. ${result.target} is using a dev ball. Want backup? Type /challenge @${result.target} squad to fight 4 vs 1.`);
             } else {
                 showToast(`⚔️ Challenge sent to ${result.target}. They have 60 seconds to accept.`);
             }
             return result;
+        }
+
+        // "Join the squad" under a squad's message in chat.
+        const squadState = new Map();
+        function renderSquadJoin(squadId) {
+            const button = el('button', 'chat-game-button', '🛡️ Join the squad');
+            button.type = 'button';
+            button.dataset.squadId = squadId;
+            button.addEventListener('click', async () => {
+                button.disabled = true;
+                try {
+                    const result = await request(`/api/arena/squads/${squadId}/join`, { method: 'POST', body: '{}' });
+                    squadState.set(squadId, result.squad);
+                    if (result.battle) await openBattle(result.battle.id);
+                    else showToast('🛡️ You’re in the squad. The fight starts when they accept.');
+                } catch (error) {
+                    showToast(error.message);
+                    if (/left/.test(error.message)) squadState.set(squadId, { ...(squadState.get(squadId) || {}), closed: true });
+                }
+                syncSquadButtons();
+            });
+            syncSquadButton(button);
+            return button;
+        }
+        function syncSquadButton(button) {
+            const squad = squadState.get(button.dataset.squadId);
+            const me = appState.user?.name?.toLowerCase();
+            const open = squad && !squad.closed && squad.expires > Date.now();
+            const members = squad?.members || [];
+            const joined = members.some(name => name.toLowerCase() === me);
+            const isTarget = squad?.target?.toLowerCase() === me;
+            button.disabled = !open || joined || isTarget || members.length >= (squad?.max || 4);
+            button.textContent = !squad ? '🛡️ Join the squad'
+                : !open ? `🛡️ This squad already left`
+                    : joined ? `🛡️ You’re in · ${members.length}/${squad.max}`
+                        : isTarget ? `🛡️ Squad coming for you · ${members.length}/${squad.max}`
+                            : members.length >= squad.max ? `🛡️ Squad full · ${members.length}/${squad.max}`
+                                : `🛡️ Join the squad vs ${squad.target} · ${members.length}/${squad.max}`;
+        }
+        function syncSquadButtons() {
+            document.querySelectorAll('.chat-game-button[data-squad-id]').forEach(syncSquadButton);
         }
 
         // Bounty form (developers).
@@ -15645,7 +15695,14 @@
         let challengeCurrent = null;
         let challengeTick = null;
         function queueChallenge(challenge) {
-            if (challengeQueue.some(item => item.id === challenge.id) || challengeCurrent?.id === challenge.id) return;
+            // A squad challenge is sent again as people join it.
+            if (challengeCurrent?.id === challenge.id) {
+                Object.assign(challengeCurrent, challenge);
+                challengeCurrent.refresh?.();
+                return;
+            }
+            const queued = challengeQueue.find(item => item.id === challenge.id);
+            if (queued) return void Object.assign(queued, challenge);
             challengeQueue.push(challenge);
             showNextChallenge();
         }
@@ -15662,14 +15719,22 @@
             const mine = arenaState.data?.ball;
             const vs = document.getElementById('arena-challenge-vs');
             vs.replaceChildren(ballOrb(from.ball), el('b', '', 'VS'), ...(mine ? [ballOrb(mine)] : []));
-            document.getElementById('arena-challenge-title').textContent = `${from.username} wants to fight!`;
             document.getElementById('arena-challenge-error').textContent = '';
             const body = document.getElementById('arena-challenge-body');
             const update = () => {
+                if (!challengeCurrent) return;
                 const left = Math.max(0, Math.ceil((challengeCurrent.expires - Date.now()) / 1000));
-                body.textContent = `They’re bringing ${ballInfo(from.ball).name}.${mine ? ` You’ll fight with ${ballInfo(mine).name}.` : ''} ${left}s to answer.`;
+                const squad = challengeCurrent.squad;
+                document.getElementById('arena-challenge-title').textContent = squad
+                    ? `A squad of ${squad.length} wants to fight you!`
+                    : `${from.username} wants to fight!`;
+                body.textContent = squad
+                    ? `${squad.join(', ')} ${squad.length === 1 ? 'is' : 'are'} teaming up against your dev ball (up to 4, each with 150 health and extra damage). ${challengeCurrent.wanted ? `You’re wanted, so the fight starts when the squad is full or in ${left}s.` : `More can join until you accept. ${left}s to answer.`}`
+                    : `They’re bringing ${ballInfo(from.ball).name}.${mine ? ` You’ll fight with ${ballInfo(mine).name}.` : ''} ${left}s to answer.`;
+                document.getElementById('arena-challenge-no').hidden = Boolean(squad && challengeCurrent.wanted);
                 if (!left) finishChallenge();
             };
+            challengeCurrent.refresh = update;
             update();
             clearInterval(challengeTick);
             challengeTick = setInterval(update, 1000);
@@ -15715,7 +15780,10 @@
 
         // ---- Watching a fight -----------------------------------------------------------
 
-        const battleView = { id: null, battle: null, raf: 0, startedAt: 0, last: -1, floats: [], trails: [[], []], ended: false };
+        const battleView = { id: null, battle: null, raf: 0, startedAt: 0, last: -1, floats: [], trails: [], ended: false };
+        // The balls in a fight, in the order the fight records them (a squad first, then who they fought).
+        const battleFighters = battle => battle.squad?.length ? [...battle.squad, battle.players[1]] : battle.players;
+        const battleTeam = (battle, index) => battle.fight?.team?.[index] ?? index;
         async function openBattle(id) {
             const dialog = document.getElementById('battle-viewer');
             // The fight can arrive twice (the reply and the live event).
@@ -15738,23 +15806,37 @@
             if (!dialog.open) dialog.showModal();
             playBattle();
         }
-        function battleSide(index, hp) {
+        // index is the side (0 or 1); frame is the recorded frame to read health from.
+        function battleSide(index, frame) {
             const battle = battleView.battle;
             const player = battle.players[index];
             const info = ballInfo(player.ball);
+            const squad = index === 0 && battle.squad?.length ? battle.squad : null;
             const side = document.getElementById(`battle-side-${index}`);
             if (!side.firstChild) {
-                const name = el('div', 'battle-side-name', player.username);
-                name.append(el('small', '', `${info.icon} ${info.name}`));
+                const name = el('div', 'battle-side-name', squad ? `Squad of ${squad.length}` : player.username);
+                name.append(el('small', '', squad ? squad.map(member => member.username).join(', ') : `${info.icon} ${info.name}`));
                 const bar = el('div', 'battle-hp');
                 bar.append(el('span'));
-                side.replaceChildren(ballOrb(player.ball), name, bar);
+                const orb = squad ? el('div', 'battle-squad-orbs') : ballOrb(player.ball);
+                if (squad) orb.append(...squad.map(member => ballOrb(member.ball)));
+                side.replaceChildren(orb, name, bar);
             }
             const fill = side.querySelector('.battle-hp span');
-            const max = battleView.battle.fight.maxHp?.[index] || ballInfo(player.ball).hp || 80;
-            const ratio = Math.max(0, Math.min(1, hp / max));
-            fill.style.width = `${ratio * 100}%`;
-            fill.classList.toggle('low', ratio < 0.3);
+            let hp = 0;
+            let max = 0;
+            battleFighters(battle).forEach((fighter, ball) => {
+                if (battleTeam(battle, ball) !== index) return;
+                hp += frame ? frame.b[ball][2] : (battle.fight.maxHp?.[ball] || 80);
+                max += battle.fight.maxHp?.[ball] || ballInfo(fighter.ball).hp || 80;
+            });
+            const ratio = Math.max(0, Math.min(1, hp / (max || 1)));
+            // Only touch the page when the bar actually moves.
+            const width = `${Math.round(ratio * 1000) / 10}%`;
+            if (fill.style.width !== width) {
+                fill.style.width = width;
+                fill.classList.toggle('low', ratio < 0.3);
+            }
         }
         function playBattle() {
             const battle = battleView.battle;
@@ -15762,15 +15844,21 @@
             battleView.raf = 0;
             battleView.last = -1;
             battleView.floats = [];
-            battleView.trails = [[], []];
+            battleView.trails = battleFighters(battle).map(() => []);
             battleView.ended = false;
+            // The frame where each ball goes down, so it can pop out of the arena.
+            battleView.downAt = battleFighters(battle).map((_, ball) => {
+                const index = battle.fight.frames.findIndex(frame => frame.b[ball][2] <= 0);
+                return index < 0 ? Infinity : index;
+            });
             for (const index of [0, 1]) document.getElementById(`battle-side-${index}`).replaceChildren();
-            battleSide(0, battle.fight.maxHp?.[0] || 80);
-            battleSide(1, battle.fight.maxHp?.[1] || 80);
+            battleSide(0, null);
+            battleSide(1, null);
             const [a, b] = battle.players;
             document.getElementById('battle-title').textContent = battle.bounty
                 ? `🎯 ${battle.bounty.amount.toLocaleString()} XP bounty on ${battle.bounty.target}`
-                : battle.practice ? 'Practice fight · nothing at stake' : `${a.username} vs ${b.username}`;
+                : battle.practice ? 'Practice fight · nothing at stake'
+                    : battle.squad?.length ? `Squad of ${battle.squad.length} vs ${b.username}` : `${a.username} vs ${b.username}`;
             document.getElementById('battle-banner').hidden = true;
             const countdown = document.getElementById('battle-countdown');
             const steps = ['3', '2', '1', 'FIGHT!'];
@@ -15812,17 +15900,22 @@
         }
         function showBattleResult() {
             const battle = battleView.battle;
+            const squad = battle.squad?.length ? battle.squad : null;
             const winner = battle.players[battle.winner];
             const loser = battle.players[1 - battle.winner];
+            const winnerName = squad && battle.winner === 0 ? 'The squad' : winner.username;
+            const loserName = squad && battle.winner === 1 ? 'The whole squad' : loser.username;
             const banner = document.getElementById('battle-banner');
             const detail = battle.bounty
                 ? battle.winner === 0
-                    ? `${winner.username} claimed the ${battle.bounty.amount.toLocaleString()} XP bounty!`
-                    : `${winner.username} escaped. The bounty is still up.`
-                : battle.fight.timeout ? `Time ran out. ${winner.username} had more health left.` : `${loser.username} was knocked out.`;
-            banner.replaceChildren(el('strong', '', `${winner.username} wins!`), el('span', '', detail));
+                    ? `${winnerName} claimed the ${battle.bounty.amount.toLocaleString()} XP bounty!`
+                    : `${winnerName} escaped. The bounty is still up.`
+                : battle.fight.timeout ? `Time ran out. ${winnerName} had more health left.` : `${loserName} was knocked out.`;
+            banner.replaceChildren(el('strong', '', `${winnerName} wins!`), el('span', '', detail));
             banner.hidden = false;
-            if (winner.username.toLowerCase() === appState.user?.name?.toLowerCase()) runDevEffect({ effect: 'confetti' });
+            const me = appState.user?.name?.toLowerCase();
+            const winners = battleFighters(battle).filter((_, ball) => battleTeam(battle, ball) === battle.winner);
+            if (winners.some(fighter => fighter.username.toLowerCase() === me)) runDevEffect({ effect: 'confetti' });
             if (arenaState.data) loadArena();
         }
         document.getElementById('battle-replay').addEventListener('click', () => { if (battleView.battle) playBattle(); });
@@ -15833,12 +15926,79 @@
             battleView.id = null;
         });
 
+        // Drawing is cached where it can be: the arena floor and each ball's body are drawn once
+        // and stamped every frame, and the canvas size is only measured when it changes.
+        const battleCache = { pixels: 0, floor: null, sprites: new Map(), width: 0 };
+        const battleCanvasObserver = new ResizeObserver(entries => {
+            battleCache.width = entries[0].contentRect.width;
+        });
+        battleCanvasObserver.observe(document.getElementById('battle-canvas'));
+        function battleFloor(size, pixels) {
+            if (battleCache.floor && battleCache.pixels === pixels) return battleCache.floor;
+            const canvas = document.createElement('canvas');
+            canvas.width = pixels;
+            canvas.height = pixels;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(pixels / size, pixels / size);
+            const floor = ctx.createRadialGradient(size / 2, size / 2, 20, size / 2, size / 2, size * 0.75);
+            floor.addColorStop(0, '#1c2030');
+            floor.addColorStop(1, '#0b0d14');
+            ctx.fillStyle = floor;
+            ctx.fillRect(0, 0, size, size);
+            ctx.strokeStyle = 'rgba(255,255,255,.05)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let line = 30; line < size; line += 30) {
+                ctx.moveTo(line, 0); ctx.lineTo(line, size);
+                ctx.moveTo(0, line); ctx.lineTo(size, line);
+            }
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,207,92,.45)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(1.5, 1.5, size - 3, size - 3);
+            battleCache.floor = canvas;
+            battleCache.pixels = pixels;
+            battleCache.sprites.clear();
+            return canvas;
+        }
+        // A ball's body, outline and icon at radius 50, drawn once per ball and side.
+        function battleSprite(type, team, scale) {
+            const key = `${type}:${team}`;
+            let sprite = battleCache.sprites.get(key);
+            if (sprite) return sprite;
+            const info = ballInfo(type);
+            const r = 50;
+            const box = Math.ceil((r + 3) * 2 * scale);
+            sprite = document.createElement('canvas');
+            sprite.width = box;
+            sprite.height = box;
+            const ctx = sprite.getContext('2d');
+            ctx.scale(scale, scale);
+            const c = box / scale / 2;
+            const body = ctx.createRadialGradient(c - r * 0.35, c - r * 0.4, r * 0.1, c, c, r);
+            body.addColorStop(0, 'rgba(255,255,255,.65)');
+            body.addColorStop(0.25, info.color);
+            body.addColorStop(1, shadeColor(info.color, -0.45));
+            ctx.fillStyle = body;
+            ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = team === 0 ? 'rgba(120,180,255,.9)' : 'rgba(255,120,120,.9)';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            ctx.font = `${Math.round(r * 0.95)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(info.icon, c, c + 1);
+            battleCache.sprites.set(key, sprite);
+            return sprite;
+        }
         function drawBattle(position, afterEnd = 0) {
             const battle = battleView.battle;
             const canvas = document.getElementById('battle-canvas');
             const size = battle.fight.size;
-            const ratio = window.devicePixelRatio || 1;
-            const pixels = Math.round(Math.max(1, canvas.clientWidth || size) * ratio);
+            // Sharp enough on any screen; going past 2x costs a lot for nothing you can see.
+            const ratio = Math.min(2, window.devicePixelRatio || 1);
+            if (!battleCache.width) battleCache.width = canvas.clientWidth || size;
+            const pixels = Math.round(Math.max(1, battleCache.width) * ratio);
             if (canvas.width !== pixels) {
                 canvas.width = pixels;
                 canvas.height = pixels;
@@ -15852,43 +16012,81 @@
             const to = frames[Math.min(index + 1, frames.length - 1)];
             // New hits since the last drawn frame become floating numbers.
             for (let i = battleView.last + 1; i <= index; i++) {
-                for (const [x, y, amount, who] of frames[i].h || []) battleView.floats.push({ x, y, amount, who, age: 0 });
+                // Small ticks (burning, fire, static) would bury the screen in numbers, so only bigger hits show.
+                for (const [x, y, amount, who] of frames[i].h || []) if (amount >= 4) battleView.floats.push({ x, y, amount, who, age: 0 });
+            }
+            if (battleView.floats.length > 24) battleView.floats.splice(0, battleView.floats.length - 24);
+            {
             }
             if (index !== battleView.last) {
                 battleView.last = index;
-                battleSide(0, from.b[0][2]);
-                battleSide(1, from.b[1][2]);
+                battleSide(0, from);
+                battleSide(1, from);
             }
 
             // Arena floor.
-            const floor = ctx.createRadialGradient(size / 2, size / 2, 20, size / 2, size / 2, size * 0.75);
-            floor.addColorStop(0, '#1c2030');
-            floor.addColorStop(1, '#0b0d14');
-            ctx.fillStyle = floor;
-            ctx.fillRect(0, 0, size, size);
-            ctx.strokeStyle = 'rgba(255,255,255,.05)';
-            ctx.lineWidth = 1;
-            for (let line = 30; line < size; line += 30) {
-                ctx.beginPath(); ctx.moveTo(line, 0); ctx.lineTo(line, size); ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(0, line); ctx.lineTo(size, line); ctx.stroke();
-            }
-            ctx.strokeStyle = 'rgba(255,207,92,.45)';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(1.5, 1.5, size - 3, size - 3);
+            ctx.drawImage(battleFloor(size, pixels), 0, 0, size, size);
 
             const lerp = (a, b) => a + (b - a) * mix;
+            const fighters = battleFighters(battle);
             const balls = from.b.map((ball, i) => {
                 const next = to.b[i];
                 return {
                     x: lerp(ball[0], next[0]), y: lerp(ball[1], next[1]), hp: ball[2], r: lerp(ball[3], next[3]),
                     angle: Math.abs(next[4] - ball[4]) > 300 ? next[4] / 100 : lerp(ball[4], next[4]) / 100,
-                    flags: ball[5], type: battle.players[i].ball,
-                    has: new Set(ballInfo(battle.players[i].ball).abilities || [battle.players[i].ball])
+                    flags: ball[5], type: fighters[i].ball, team: battleTeam(battle, i),
+                    has: new Set(ballInfo(fighters[i].ball).abilities || [fighters[i].ball])
                 };
             });
+            const nearestFoe = ball => balls.filter(other => other.team !== ball.team && other.hp > 0)
+                .sort((p, q) => Math.hypot(p.x - ball.x, p.y - ball.y) - Math.hypot(q.x - ball.x, q.y - ball.y))[0];
 
-            // Objects: 1 arrow, 2 bomb, 3 explosion, 4 mini ball, 5 spark.
-            for (const [kind, x, y, extra] of from.o) {
+            // Objects: 1 arrow, 2 bomb, 3 explosion, 4 mini ball, 5 spark,
+            // 6 lightning, 7 fire, 8 fire nova, 10 teleport puff.
+            for (const [kind, x, y, extra, extra2] of from.o) {
+                if (kind === 6) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    for (let bolt = 1; bolt < 6; bolt++) {
+                        const t = bolt / 6;
+                        ctx.lineTo(x + (extra - x) * t + (Math.random() - 0.5) * 16, y + (extra2 - y) * t + (Math.random() - 0.5) * 16);
+                    }
+                    ctx.lineTo(extra, extra2);
+                    // A wide soft stroke under a thin bright one reads as a glow without a blur.
+                    ctx.strokeStyle = 'rgba(255,215,60,.35)';
+                    ctx.lineWidth = 8;
+                    ctx.stroke();
+                    ctx.strokeStyle = 'rgba(255,248,190,.95)';
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                    continue;
+                }
+                if (kind === 7) {
+                    const life = Math.max(0, extra / 100) / 2.4;
+                    const flame = ctx.createRadialGradient(x, y, 0, x, y, 14);
+                    flame.addColorStop(0, `rgba(255,220,120,${0.8 * life})`);
+                    flame.addColorStop(0.6, `rgba(255,90,20,${0.55 * life})`);
+                    flame.addColorStop(1, 'rgba(255,60,0,0)');
+                    ctx.fillStyle = flame;
+                    ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
+                if (kind === 8) {
+                    ctx.strokeStyle = `rgba(255,120,40,${Math.max(0.15, 1 - extra / 140)})`;
+                    ctx.lineWidth = 6;
+                    ctx.beginPath(); ctx.arc(x, y, extra, 0, Math.PI * 2); ctx.stroke();
+                    ctx.strokeStyle = `rgba(255,230,150,${Math.max(0.1, 0.8 - extra / 140)})`;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    continue;
+                }
+                if (kind === 10) {
+                    const life = Math.max(0, extra / 100);
+                    ctx.strokeStyle = `rgba(170,130,255,${life * 1.6})`;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(x, y, 34 - life * 30, 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
                 if (kind === 1) {
                     const angle = extra / 100;
                     ctx.save();
@@ -15924,7 +16122,7 @@
                     ctx.fillStyle = blast;
                     ctx.beginPath(); ctx.arc(x, y, 30 + grow * 60, 0, Math.PI * 2); ctx.fill();
                 } else if (kind === 4) {
-                    ctx.fillStyle = ballInfo(battle.players[extra].ball).color;
+                    ctx.fillStyle = ballInfo(fighters[extra].ball).color;
                     ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
                     ctx.strokeStyle = 'rgba(255,255,255,.7)';
                     ctx.lineWidth = 1.5;
@@ -15942,10 +16140,12 @@
             }
 
             balls.forEach((ball, i) => {
-                const enemy = balls[1 - i];
-                const info = ballInfo(ball.type);
-                const lost = afterEnd > 0 && i !== battle.winner;
-                const shrink = lost ? Math.max(0, 1 - afterEnd / 0.7) : 1;
+                const enemy = nearestFoe(ball) || balls.find(other => other.team !== ball.team);
+                // A ball pops out once it's knocked out; on a timeout the losing side pops at the end.
+                const downFrame = battleView.downAt?.[i] ?? Infinity;
+                const since = position >= downFrame ? (position - downFrame) / battle.fight.fps + afterEnd
+                    : afterEnd > 0 && ball.team !== battle.winner ? afterEnd : 0;
+                const shrink = since > 0 || position >= downFrame ? Math.max(0, 1 - since / 0.7) : 1;
                 if (shrink <= 0) return;
                 const r = ball.r * shrink;
                 // Comet trail.
@@ -15977,16 +16177,31 @@
                         ctx.fill();
                     }
                 }
-                // Body.
-                const body = ctx.createRadialGradient(ball.x - r * 0.35, ball.y - r * 0.4, r * 0.1, ball.x, ball.y, r);
-                body.addColorStop(0, 'rgba(255,255,255,.65)');
-                body.addColorStop(0.25, info.color);
-                body.addColorStop(1, shadeColor(info.color, -0.45));
-                ctx.fillStyle = body;
-                ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2); ctx.fill();
-                ctx.strokeStyle = i === 0 ? 'rgba(120,180,255,.9)' : 'rgba(255,120,120,.9)';
-                ctx.lineWidth = 2.5;
-                ctx.stroke();
+                if (ball.has.has('static')) {
+                    ctx.strokeStyle = `rgba(255,225,80,${0.18 + Math.random() * 0.12})`;
+                    ctx.lineWidth = 1.5;
+                    ctx.setLineDash([2, 7]);
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, 95, 0, Math.PI * 2); ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+                if (ball.flags & 32) {
+                    ctx.fillStyle = 'rgba(255,230,90,.35)';
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 10, 0, Math.PI * 2); ctx.fill();
+                }
+                if (ball.flags & 8) {
+                    const flicker = 0.5 + Math.random() * 0.3;
+                    ctx.fillStyle = `rgba(255,110,30,${flicker * 0.45})`;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y - 3, r + 7, 0, Math.PI * 2); ctx.fill();
+                }
+                if (ball.flags & 16) {
+                    ctx.strokeStyle = 'rgba(200,170,255,.95)';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 14, 0, Math.PI * 2); ctx.stroke();
+                }
+                // Body, outline and icon, stamped from the cached sprite.
+                const sprite = battleSprite(ball.type, ball.team, pixels / size);
+                const drawn = r * (53 / 50);
+                ctx.drawImage(sprite, ball.x - drawn, ball.y - drawn, drawn * 2, drawn * 2);
                 if (ball.flags & 4) {
                     ctx.fillStyle = 'rgba(255,255,255,.45)';
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2); ctx.fill();
@@ -15998,10 +16213,6 @@
                     ctx.lineWidth = 1.5;
                     ctx.stroke();
                 }
-                ctx.font = `${Math.round(r * 0.95)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(info.icon, ball.x, ball.y + 1);
                 // Weapons and gear.
                 if (ball.has.has('blade')) {
                     const cos = Math.cos(ball.angle);
@@ -16042,6 +16253,22 @@
                     ctx.lineWidth = 3;
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 6, ball.angle - 0.7, ball.angle + 0.7); ctx.stroke();
                 }
+                if (ball.has.has('shards')) {
+                    for (let shard = 0; shard < 3; shard++) {
+                        const angle = ball.angle + (shard / 3) * Math.PI * 2;
+                        const sx = ball.x + Math.cos(angle) * (r + 16);
+                        const sy = ball.y + Math.sin(angle) * (r + 16);
+                        ctx.fillStyle = 'rgba(138,92,255,.35)';
+                        ctx.beginPath(); ctx.arc(sx, sy, 9, 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = '#c7b3ff';
+                        ctx.beginPath();
+                        ctx.moveTo(sx + Math.cos(angle) * 8, sy + Math.sin(angle) * 8);
+                        ctx.lineTo(sx + Math.cos(angle + 2.3) * 6, sy + Math.sin(angle + 2.3) * 6);
+                        ctx.lineTo(sx + Math.cos(angle - 2.3) * 6, sy + Math.sin(angle - 2.3) * 6);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                }
                 if (ball.has.has('medic')) {
                     const pulse = (performance.now() / 900) % 1;
                     ctx.strokeStyle = `rgba(110,230,140,${0.5 * (1 - pulse)})`;
@@ -16060,7 +16287,7 @@
                 const alpha = 1 - float.age / 40;
                 ctx.lineWidth = 3;
                 ctx.strokeStyle = `rgba(0,0,0,${alpha * 0.7})`;
-                ctx.fillStyle = float.who === 0 ? `rgba(150,200,255,${alpha})` : `rgba(255,170,150,${alpha})`;
+                ctx.fillStyle = battleTeam(battle, float.who) === 0 ? `rgba(150,200,255,${alpha})` : `rgba(255,170,150,${alpha})`;
                 ctx.strokeText(`-${float.amount}`, float.x, float.y - float.age * 0.7);
                 ctx.fillText(`-${float.amount}`, float.x, float.y - float.age * 0.7);
             }
@@ -20724,6 +20951,10 @@
             on('wantedCleared', () => { if (document.getElementById('arena-dialog').open) loadArena(); });
             on('arenaChallenge', challenge => queueChallenge(challenge));
             on('arenaDeclined', data => showToast(`${data.username} turned down your challenge.`));
+            on('arenaSquad', squad => {
+                squadState.set(squad.id, squad);
+                syncSquadButtons();
+            });
             on('arenaBattle', battle => openBattle(battle.id).catch(() => {}));
             on('heistLobby', data => {
                 heistState.lobby = data.lobby;

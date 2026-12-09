@@ -328,3 +328,57 @@ test('arena: dev-only balls are hidden from everyone else', async t => {
     const full = (await devon.get(`/api/arena/battles/${fight.json.battle.id}`)).json.battle;
     assert.equal(full.fight.maxHp[0], arena.BALLS.overlord.hp);
 });
+
+test('arena: squads of up to four can take on a dev ball', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const names = ['Devon', 'Alice', 'Bobby', 'Cara', 'Dina', 'Eddy'];
+    const people = {};
+    for (const name of names) {
+        people[name] = await join(baseUrl, name);
+        aged(state, name);
+    }
+    state.accounts.get('devon').role = 'developer';
+    // A squad needs a dev ball to fight.
+    assert.equal((await people.Alice.post('/api/arena/challenge', { username: 'Devon', squad: true })).status, 400);
+    assert.equal((await people.Devon.post('/api/arena/ball', { ball: 'tempest' })).json.ball, 'tempest');
+    const normal = await people.Eddy.post('/api/arena/challenge', { username: 'Devon' });
+    assert.equal(normal.json.squadHint, true);
+    const started = await people.Alice.post('/api/arena/challenge', { username: 'Devon', squad: true, channel: 'general' });
+    assert.equal(started.status, 200);
+    assert.equal(started.json.squad, true);
+    const id = started.json.squadId;
+    assert.ok(state.messages.get('general').some(message => message.squadId === id));
+    assert.equal((await people.Devon.post(`/api/arena/squads/${id}/join`)).status, 400);
+    assert.equal((await people.Alice.post(`/api/arena/squads/${id}/join`)).status, 409);
+    for (const name of ['Bobby', 'Cara', 'Dina']) assert.equal((await people[name].post(`/api/arena/squads/${id}/join`)).json.squad.members.length > 1, true);
+    assert.equal((await people.Eddy.post(`/api/arena/squads/${id}/join`)).status, 409, 'the squad is full');
+    const fight = await people.Devon.post(`/api/arena/challenges/${id}/accept`);
+    assert.equal(fight.status, 200);
+    assert.equal(fight.json.battle.squad.length, 4);
+    const full = (await people.Bobby.get(`/api/arena/battles/${fight.json.battle.id}`)).json.battle;
+    assert.deepEqual(full.fight.team, [0, 0, 0, 0, 1]);
+    assert.deepEqual(full.fight.maxHp.slice(0, 4), [150, 150, 150, 150]);
+    assert.equal(full.fight.maxHp[4], arena.BALLS.tempest.hp);
+    const records = state.extras.plus.bounties.records;
+    const winners = full.winner === 0 ? ['alice', 'bobby', 'cara', 'dina'] : ['devon'];
+    for (const id of winners) assert.equal(records[id].wins, 1);
+});
+
+test('arena: the new dev balls have abilities of their own', () => {
+    const used = new Map();
+    for (const [id, ball] of Object.entries(arena.BALLS)) {
+        if (['tempest', 'inferno', 'eclipse'].includes(id)) continue;
+        for (const ability of ball.abilities || [id]) used.set(ability, id);
+    }
+    const seen = new Set();
+    for (const id of ['tempest', 'inferno', 'eclipse']) {
+        const ball = arena.BALLS[id];
+        assert.ok(ball.devOnly && ball.abilities.length >= 3);
+        for (const ability of ball.abilities) {
+            assert.ok(!used.has(ability) && !seen.has(ability), `${id} shares ${ability}`);
+            seen.add(ability);
+        }
+        const fight = arena.simulateBattle(id, 'blade', 5);
+        assert.equal(fight.winner, 0);
+    }
+});
