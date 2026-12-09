@@ -128,6 +128,7 @@
             --i-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
             --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
             --i-hash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h16'/%3E%3Cpath d='M4 15h16'/%3E%3Cpath d='M10 3 8 21'/%3E%3Cpath d='M16 3l-2 18'/%3E%3C/svg%3E");
+            --i-at: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8'/%3E%3C/svg%3E");
             --i-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E");
             --i-trophy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9H4.5a2.5 2.5 0 0 1 0-5H6'/%3E%3Cpath d='M18 9h1.5a2.5 2.5 0 0 0 0-5H18'/%3E%3Cpath d='M4 22h16'/%3E%3Cpath d='M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22'/%3E%3Cpath d='M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22'/%3E%3Cpath d='M18 2H6v7a6 6 0 0 0 12 0V2Z'/%3E%3C/svg%3E");
             --i-mic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z'/%3E%3Cpath d='M19 10v2a7 7 0 0 1-14 0v-2'/%3E%3Cpath d='M12 19v3'/%3E%3C/svg%3E");
@@ -291,6 +292,7 @@
         [data-icon="hash"] { --icon: var(--i-hash); }
         [data-icon="chevron"] { --icon: var(--i-chevron); }
         [data-icon="copy"] { --icon: var(--i-copy); }
+        [data-icon="at"] { --icon: var(--i-at); }
         [data-icon="trophy"] { --icon: var(--i-trophy); }
         [data-icon="mic"] { --icon: var(--i-mic); }
         [data-icon="clock"] { --icon: var(--i-clock); }
@@ -2489,9 +2491,9 @@
         .cos-badge-reindeer::after { content: "🦌"; }
         .cos-badge-advent::after { content: "🌟"; }
 
-        .shop-holiday { margin: 4px 0 8px; padding: 12px; border: 1px solid rgb(217 67 79 / .35); border-radius: var(--r-md, 10px); background: linear-gradient(160deg, rgb(217 67 79 / .1), rgb(63 174 106 / .08)); }
+        .shop-holiday { margin: 4px 0 8px; padding: 16px; border: 1px solid rgb(217 67 79 / .35); border-radius: var(--r-md, 10px); background: linear-gradient(160deg, rgb(217 67 79 / .1), rgb(63 174 106 / .08)); }
         .shop-holiday .plus-section-title { margin-top: 0; }
-        .shop-holiday-note { margin: -2px 0 10px; color: var(--fg-2); font-size: var(--t-sm); }
+        .shop-holiday-note { margin: 4px 0 14px; color: var(--fg-2); font-size: var(--t-sm); }
         .shop-limited { margin-left: 6px; padding: 1px 6px; border-radius: 999px; color: #fff; background: #d9434f; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; }
         @media (prefers-reduced-motion: reduce) {
             [class*="cos-effect-"], .avatar[class*="cos-ring-"], .avatar[class*="cos-ring-"]::after { animation: none !important; }
@@ -2754,6 +2756,100 @@
             .watch-panel { padding: 8px 10px; }
             .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
         }
+        /* ---------- UI polish layer ---------- */
+        :root { --ease-out: cubic-bezier(.2, .8, .2, 1); --ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+
+        /* Dialogs: soft entrance, blurred backdrop */
+        dialog[open]:not(.jumpscare):not(.prank-screen) { animation: ui-pop .2s var(--ease-out); }
+        dialog::backdrop { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+        dialog[open]::backdrop { animation: ui-fade .2s ease; }
+        @keyframes ui-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+        @keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+        .feature-dialog, .profile-dialog, #profile-dialog { border: 1px solid var(--line); }
+        .feature-dialog-header { position: sticky; top: 0; z-index: 2; background: var(--raised); }
+        .feature-dialog-close { transition: background-color .15s ease, color .15s ease, transform .15s ease; }
+        .feature-dialog-close:hover { transform: rotate(90deg); }
+
+        /* Buttons: consistent press and focus feedback */
+        button { transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .12s ease, box-shadow .15s ease, opacity .15s ease; }
+        button:not(:disabled):active { transform: translateY(1px) scale(.985); }
+        button:focus-visible, select:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: none; box-shadow: var(--ring); }
+        button.primary:not(:disabled):hover, .primary:not(:disabled):hover { filter: brightness(1.08); }
+        button:disabled { cursor: not-allowed; }
+
+        /* Inputs */
+        input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]), textarea, select { transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+        :is(.feature-dialog, dialog, .members, .plus-card, .admin-panel) :is(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]), textarea):not(.quick-switcher-search input):focus { border-color: var(--accent-line, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); outline: none; }
+        #message-input:focus { box-shadow: none; outline: none; }
+        form:has(> * #message-input:focus), form:has(#message-input:focus) { border-color: var(--accent-line, var(--line-strong)); }
+
+        /* Thin, quiet scrollbars */
+        * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 18%, transparent) transparent; }
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 99px; background: color-mix(in srgb, var(--fg) 18%, transparent); background-clip: padding-box; }
+        ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--fg) 30%, transparent); }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        /* Sidebar: foldable groups, accent marker on the open channel */
+        .group-title, .dm-section-title { margin-top: 14px; }
+        .channel-groups > .group-title:first-of-type { margin-top: 4px; }
+        .group-title.is-foldable, .dm-section-title.is-foldable { cursor: pointer; user-select: none; border-radius: var(--r-xs); }
+        .group-title.is-foldable:hover, .dm-section-title.is-foldable:hover { color: var(--fg-2); }
+        .group-title.is-foldable > span:first-child, .dm-section-title.is-foldable > span:first-child { display: inline-flex; align-items: center; gap: 4px; }
+        .group-title.is-foldable > span:first-child::before, .dm-section-title.is-foldable > span:first-child::before {
+            width: 10px; height: 10px; flex: none; background: currentColor; content: "";
+            -webkit-mask: var(--i-chevron) center / contain no-repeat; mask: var(--i-chevron) center / contain no-repeat;
+            transition: transform .18s var(--ease-out);
+        }
+        .group-title.is-folded > span:first-child::before, .dm-section-title.is-folded > span:first-child::before { transform: rotate(-90deg); }
+        .side-folded { display: none !important; }
+        .you-section, .dm-section { margin-top: 0; }
+        .staff-section { margin-bottom: 0; }
+        .channel-link { transition: background-color .14s ease, color .14s ease; }
+        .channel-link.active::before { position: absolute; left: -8px; top: 50%; width: 4px; height: 20px; border-radius: 0 4px 4px 0; background: var(--accent); transform: translateY(-50%); content: ""; animation: ui-bar .22s var(--ease-out); }
+        @keyframes ui-bar { from { height: 0; } }
+        .channel-management button { transition: background-color .14s ease, color .14s ease; }
+
+        /* Member list rows */
+        #member-list [data-profile], #offline-list [data-profile] { transition: background-color .14s ease; border-radius: var(--r-sm); }
+
+        /* Right-click menu */
+        .member-menu { min-width: 220px; padding: 6px; border-radius: 12px; animation: ui-menu .14s var(--ease-out); transform-origin: top left; backdrop-filter: saturate(1.2); }
+        @keyframes ui-menu { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+        .member-menu-head { display: flex; align-items: center; gap: 10px; padding: 6px 8px 10px; }
+        .member-menu-head > div { display: grid; min-width: 0; gap: 1px; }
+        .member-menu-avatar { width: 32px; height: 32px; flex: none; font-size: 13px; }
+        .member-menu button { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 6px 10px; }
+        .member-menu button[data-icon]::before { width: 16px; height: 16px; flex: none; opacity: .8; }
+        .member-menu button:hover, .member-menu button:focus-visible { background: var(--hover); box-shadow: none; outline: none; }
+        .member-menu button.danger:hover, .member-menu button.danger:focus-visible { color: #fff; background: var(--danger); }
+        .member-menu button.danger:hover::before, .member-menu button.danger:focus-visible::before { opacity: 1; }
+        .member-menu button.lift:hover, .member-menu button.lift:focus-visible { color: #fff; background: var(--success); }
+        .member-menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+
+        /* Cards in dialogs lift slightly on hover */
+        .shop-item, .club-card, .holiday-card { transition: border-color .16s ease, transform .16s var(--ease-out), box-shadow .16s ease; }
+        .shop-item:hover { border-color: var(--line-strong); transform: translateY(-2px); box-shadow: 0 8px 22px rgb(0 0 0 / .22); }
+        .shop-item h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; line-height: 1.3; }
+        .shop-item button { font-weight: 600; }
+        .shop-item button:not(:disabled):hover { border-color: var(--accent); color: var(--fg); background: color-mix(in srgb, var(--accent) 18%, var(--raised)); }
+
+        /* Profile card spacing */
+        .profile-guestbook { margin-bottom: 16px; }
+        .profile-actions, .profile-footer { flex-wrap: wrap; }
+
+        .mystery-box-card button[data-icon], .plus-actions button[data-icon] { display: inline-flex; align-items: center; gap: 6px; }
+        .shop-item button:disabled { opacity: .55; }
+
+        /* Toast */
+        #toast:not([hidden]), .toast:not([hidden]) { animation: ui-toast .24s var(--ease-out); }
+        @keyframes ui-toast { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+        @media (prefers-reduced-motion: reduce) {
+            dialog[open], dialog[open]::backdrop, .member-menu, #toast, .toast, .channel-link.active::before { animation: none !important; }
+            .shop-item:hover { transform: none; }
+            button:not(:disabled):active { transform: none; }
+        }
     </style>
 </head>
 <body>
@@ -2789,6 +2885,7 @@
                         <button id="staff-community-open" type="button" data-icon="sliders" hidden>Community</button>
                     </div>
                 </section>
+                <div class="group-title"><span>Explore</span></div>
                 <div class="channel-management">
                     <button id="channel-create-open" type="button" data-icon="plus">Create private channel</button>
                     <button id="channel-join-open" type="button" data-icon="link">Join with invite</button>
@@ -10312,9 +10409,11 @@
                 && (role !== 'coowner' || ['developer', 'owner'].includes(myRole))
                 && (!staffOnly || roleRank(role) > roleRank(myRole));
             const items = [];
-            const add = (label, run, className = '') => {
+            const staff = isStaffRole(myRole);
+            const add = (label, run, className = '', icon = '') => {
                 const button = el('button', className, label);
                 button.type = 'button';
+                if (icon) button.dataset.icon = icon;
                 button.setAttribute('role', 'menuitem');
                 button.addEventListener('click', async () => {
                     closeMemberMenu();
@@ -10323,30 +10422,49 @@
                 items.push(button);
             };
             const head = el('div', 'member-menu-head');
-            head.append(el('strong', '', account.username), el('small', '', memberRoleLabels[role] || 'Member'));
-            add('View profile', () => openProfile(account.username));
-            if (!isSelf) add('Message', () => loadDirectMessage(account.username));
-            if (canModerate) {
-                items.push(el('div', 'member-menu-label', 'Moderation'));
+            const avatar = el('span', 'avatar member-menu-avatar');
+            const listed = appState.memberProfiles?.get(account.username.toLowerCase());
+            setAvatar(avatar, account.username, listed?.avatar || null);
+            const who = el('div');
+            who.append(el('strong', '', account.username), el('small', '', memberRoleLabels[role] || 'Member'));
+            head.append(avatar, who);
+            add('View profile', () => openProfile(account.username), '', 'users');
+            if (!isSelf) add('Message', () => loadDirectMessage(account.username), '', 'chat');
+            add('Copy username', async () => {
+                await navigator.clipboard.writeText(account.username);
+                showToast(`Copied @${account.username}.`);
+            }, '', 'copy');
+            if (!isSelf) add('Mention', () => {
+                const input = document.getElementById('message-input');
+                if (!input) return;
+                input.value = `${input.value}${input.value && !input.value.endsWith(' ') ? ' ' : ''}@${account.username} `;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.focus();
+            }, '', 'at');
+            if (staff && canModerate) {
                 const names = { warn: 'Warn', mute: 'Mute', timeout: 'Time out', ghost: 'Ghost' };
-                for (const action of ['warn', 'mute', 'timeout', 'ghost']) {
-                    if (canStaff(action)) add(`${names[action]}…`, () => openModeration(account, action));
-                }
+                const icons = { warn: 'alert', mute: 'mic-off', timeout: 'clock', ghost: 'x' };
+                const allowed = ['warn', 'mute', 'timeout', 'ghost'].filter(action => canStaff(action));
+                if (allowed.length) items.push(el('div', 'member-menu-label', 'Moderation'));
+                for (const action of allowed) add(`${names[action]}…`, () => openModeration(account, action), action === 'warn' ? '' : 'danger', icons[action]);
                 const kinds = new Set(adminRestrictions(account).map(item => item.kind));
                 const lift = async (action, done) => { await adminAction(account.username, action); showToast(`${done} ${account.username}.`); };
-                if (kinds.has('muted') && canStaff('unmute')) add('Unmute', () => lift('unmute', 'Unmuted'), 'lift');
-                if (kinds.has('timeout') && canStaff('untimeout')) add('Remove timeout', () => lift('untimeout', 'Removed the timeout for'), 'lift');
-                if (kinds.has('ghosted') && canStaff('unghost')) add('Un-ghost', () => lift('unghost', 'Un-ghosted'), 'lift');
+                if (kinds.has('muted') && canStaff('unmute')) add('Unmute', () => lift('unmute', 'Unmuted'), 'lift', 'mic');
+                if (kinds.has('timeout') && canStaff('untimeout')) add('Remove timeout', () => lift('untimeout', 'Removed the timeout for'), 'lift', 'clock');
+                if (kinds.has('ghosted') && canStaff('unghost')) add('Un-ghost', () => lift('unghost', 'Un-ghosted'), 'lift', 'users');
             }
             if (myRole === 'developer' && !isSelf) {
                 items.push(el('div', 'member-menu-label', 'XP'));
-                add('Gift XP…', () => openGiftDialog(account.username));
-                add('Remove XP…', () => openRemoveXpDialog(account), 'danger');
+                add('Gift XP…', () => openGiftDialog(account.username), '', 'gift');
+                add('Remove XP…', () => openRemoveXpDialog(account), 'danger', 'trash');
             }
-            add(staffOnly ? 'Open in Staff actions' : 'Open in panel', async () => {
-                await openAdminPanel();
-                selectAdminAccount(account.username.toLowerCase());
-            });
+            if (staff) {
+                items.push(el('div', 'member-menu-sep'));
+                add(staffOnly ? 'Open in Staff actions' : 'Open in panel', async () => {
+                    await openAdminPanel();
+                    selectAdminAccount(account.username.toLowerCase());
+                }, '', 'shield');
+            }
             memberMenu.replaceChildren(head, ...items);
             return true;
         }
@@ -10359,16 +10477,17 @@
             memberMenu.dataset.username = username;
             memberMenu.querySelector('button')?.focus({ preventScroll: true });
             // The rank and restrictions come from the staff list; load it once so undo actions show up.
-            if (!adminState.accounts.length) {
+            memberMenu.querySelector('button')?.focus({ preventScroll: true });
+            if (isStaffRole(appState.profile?.role) && !adminState.accounts.length) {
                 loadAdminAccounts().then(() => {
                     if (!memberMenu.hidden && memberMenu.dataset.username === username) renderMemberMenu(username);
                 }).catch(() => {});
             }
         }
-        for (const id of ['member-list', 'offline-list']) {
+        for (const id of ['member-list', 'offline-list', 'message-list']) {
             document.getElementById(id).addEventListener('contextmenu', event => {
                 const member = event.target.closest('[data-profile]');
-                if (!member || !appState.user || !isStaffRole(appState.profile?.role)) return;
+                if (!member || !appState.user) return;
                 if (member.dataset.profile === 'Orbit') return;
                 event.preventDefault();
                 openMemberMenu(member.dataset.profile, event.clientX, event.clientY);
@@ -10378,13 +10497,63 @@
             if (!memberMenu.hidden && !memberMenu.contains(event.target)) closeMemberMenu();
         }, true);
         document.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && !memberMenu.hidden) closeMemberMenu();
+            if (memberMenu.hidden) return;
+            if (event.key === 'Escape') { closeMemberMenu(); return; }
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const buttons = [...memberMenu.querySelectorAll('button')];
+                const index = buttons.indexOf(document.activeElement);
+                const next = event.key === 'ArrowDown' ? (index + 1) % buttons.length : (index - 1 + buttons.length) % buttons.length;
+                buttons[next]?.focus();
+            }
         });
         window.addEventListener('blur', () => { if (!memberMenu.hidden) closeMemberMenu(); });
         document.querySelector('.members')?.addEventListener('scroll', () => { if (!memberMenu.hidden) closeMemberMenu(); }, true);
         document.getElementById('profile-open').addEventListener('click', () => {
             if (appState.user) openProfile(appState.user.name);
         });
+
+        // Sidebar groups fold away; which ones are folded is remembered per device.
+        (function sidebarGroups() {
+            const root = document.querySelector('.channel-groups');
+            if (!root) return;
+            let folded = {};
+            try { folded = JSON.parse(localStorage.getItem('orbit.sidebarFolded') || '{}') || {}; } catch { folded = {}; }
+            const bodyFor = header => {
+                const parent = header.parentElement;
+                const stopAt = node => node.matches?.('.group-title, .dm-section-title, section, .sidebar-theme');
+                const nodes = [];
+                for (let node = header.nextElementSibling; node && !stopAt(node); node = node.nextElementSibling) nodes.push(node);
+                return parent === root || nodes.length ? nodes : [];
+            };
+            for (const header of root.querySelectorAll('.group-title, .dm-section-title')) {
+                const label = header.querySelector('span');
+                if (!label) continue;
+                const key = label.textContent.trim().toLowerCase().replace(/[^a-z]+/g, '-');
+                const nodes = bodyFor(header);
+                if (!nodes.length) continue;
+                header.classList.add('is-foldable');
+                header.tabIndex = 0;
+                header.setAttribute('role', 'button');
+                const apply = () => {
+                    const isFolded = Boolean(folded[key]);
+                    header.classList.toggle('is-folded', isFolded);
+                    header.setAttribute('aria-expanded', String(!isFolded));
+                    for (const node of nodes) node.classList.toggle('side-folded', isFolded);
+                };
+                const toggle = event => {
+                    if (event.target.closest('button') && event.target.closest('button') !== header) return;
+                    folded[key] = !folded[key];
+                    try { localStorage.setItem('orbit.sidebarFolded', JSON.stringify(folded)); } catch {}
+                    apply();
+                };
+                header.addEventListener('click', toggle);
+                header.addEventListener('keydown', event => {
+                    if (event.target === header && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); toggle(event); }
+                });
+                apply();
+            }
+        })();
         document.getElementById('profile-dialog').addEventListener('close', stopProfileMusic);
         document.getElementById('profile-dialog').addEventListener('click', event => {
             if (event.target === event.currentTarget) event.currentTarget.close();
