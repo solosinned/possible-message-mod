@@ -2646,6 +2646,11 @@
         .plus-error:empty { display: none; }
         .plus-field { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); font-size: var(--t-md); outline: 0; }
         .plus-field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+        .plus-card .plus-field { display: grid; gap: 5px; padding: 0; border: 0; background: none; font-size: var(--t-sm); color: var(--muted); }
+        .plus-field input { padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--input-bg); color: var(--text); font: inherit; font-size: var(--t-md); }
+        .plus-field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+        .username-request { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+        .username-request p { margin: 2px 0 0; }
         .plus-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
         .plus-card h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--t-base); font-weight: 600; }
 
@@ -2800,7 +2805,7 @@
                         <button id="shop-open" type="button" data-icon="bag">XP shop</button>
                         <button id="invite-friends-open" type="button" data-icon="user-plus">Invite friends</button>
                         <button id="roles-open" type="button" data-icon="tag">Interest roles</button>
-                        <button id="security-open" type="button" data-icon="key">Security &amp; devices</button>
+                        <button id="security-open" type="button" data-icon="key">Account &amp; security</button>
                         <button id="my-reports-open" type="button" data-icon="flag">My reports</button>
                         <button class="music-open-mobile" id="music-open-mobile" type="button" data-icon="music">Music</button>
                         <button class="music-open-mobile" id="voice-open-mobile" type="button" data-icon="headphones">Voice channels</button>
@@ -3967,7 +3972,7 @@
     <dialog class="feature-dialog" id="security-dialog" aria-labelledby="security-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
-                <div><h2 id="security-title">Security &amp; devices</h2><p>Two-factor sign-in, where you’re signed in, and notifications.</p></div>
+                <div><h2 id="security-title">Account &amp; security</h2><p>Your username, two-factor sign-in, where you’re signed in, and notifications.</p></div>
                 <button class="feature-dialog-close" data-close-dialog="security-dialog" type="button">Close</button>
             </header>
             <div class="plus-body" id="security-body"></div>
@@ -18368,6 +18373,113 @@
             input.focus();
         }
 
+        // Username changes: members ask once, the owner approves, then they can
+        // rename whenever they like.
+        async function renderUsernameCards(body) {
+            const owner = OWNER_TOOL_ROLES.includes(appState.profile?.role);
+            const [info, pending] = await Promise.all([
+                request('/api/me/username').catch(() => null),
+                owner ? request('/api/admin/username-requests').catch(() => ({ requests: [] })) : null
+            ]);
+            if (!info) return;
+            const card = el('section', 'plus-card username-card');
+            const heading = el('h3', '', 'Username ');
+            const pills = { approved: ['Can change', ' is-on'], pending: ['Waiting for approval', ''], denied: ['Declined', ''], none: ['', ''] };
+            if (pills[info.status]?.[0]) heading.append(el('span', `status-pill${pills[info.status][1]}`, pills[info.status][0]));
+            card.append(heading, el('p', 'plus-note', `You’re @${appState.user.username}.${info.previousNames.length ? ` Before: ${info.previousNames.map(name => `@${name}`).join(', ')}.` : ''}`));
+            const error = el('p', 'plus-error');
+            if (info.status === 'approved') {
+                const field = el('div', 'plus-field');
+                const input = el('input');
+                input.value = appState.user.username;
+                input.maxLength = 24;
+                input.autocomplete = 'off';
+                input.spellcheck = false;
+                field.append(el('span', '', 'New username'), input);
+                const save = plusButton('Change username', async () => {
+                    error.textContent = '';
+                    const next = input.value.trim();
+                    if (!next || next === appState.user.username) return;
+                    try {
+                        await request('/api/me/username', { method: 'POST', body: JSON.stringify({ username: next }) });
+                        showToast(`You’re now @${next}.`);
+                        setTimeout(() => location.reload(), 700);
+                    } catch (failure) {
+                        error.textContent = failure.message;
+                    }
+                }, 'primary');
+                input.addEventListener('keydown', event => { if (event.key === 'Enter') save.click(); });
+                input.setAttribute('aria-label', 'New username');
+                const actions = el('div', 'plus-actions');
+                actions.append(save);
+                card.append(field, el('p', 'plus-note', '3–24 letters, numbers, dots, dashes or underscores. Your messages, DMs, XP and everything else move with you.'), actions);
+            } else if (info.status === 'pending') {
+                const actions = el('div', 'plus-actions');
+                card.append(el('p', 'plus-note', 'Your request is with the owner. You’ll get a notice when they answer.'), actions);
+                actions.append(plusButton('Cancel request', async () => {
+                        await request('/api/me/username/request', { method: 'DELETE' });
+                        loadSecurity();
+                    }));
+            } else {
+                const field = el('div', 'plus-field');
+                const note = el('input');
+                note.maxLength = 200;
+                note.placeholder = 'Optional: why, or what name you want';
+                field.append(el('span', '', 'Note for the owner'), note);
+                note.setAttribute('aria-label', 'Note for the owner');
+                const actions = el('div', 'plus-actions');
+                card.append(el('p', 'plus-note', info.status === 'denied'
+                    ? 'Your last request was declined. You can ask again a day later.'
+                    : 'Changing your username needs the owner’s OK. Once they approve, you can change it whenever you like.'),
+                    field, actions);
+                actions.append(plusButton('Ask to change username', async () => {
+                        error.textContent = '';
+                        try {
+                            await request('/api/me/username/request', { method: 'POST', body: JSON.stringify({ note: note.value }) });
+                            showToast('Request sent to the owner.');
+                            loadSecurity();
+                        } catch (failure) {
+                            error.textContent = failure.message;
+                        }
+                    }, 'primary'));
+            }
+            card.append(error);
+            body.append(card);
+            if (pending) body.append(renderUsernameRequests(pending.requests));
+        }
+
+        function renderUsernameRequests(requests) {
+            const card = el('section', 'plus-card username-requests');
+            const heading = el('h3', '', 'Username requests ');
+            heading.append(el('span', `status-pill${requests.length ? ' is-on' : ''}`, String(requests.length)));
+            card.append(heading);
+            if (!requests.length) {
+                card.append(el('p', 'plus-note', 'No one is waiting. Requests show up here and as a notice when someone asks.'));
+                return card;
+            }
+            const decide = async (username, payload) => {
+                try {
+                    const result = await request(`/api/admin/username-requests/${encodeURIComponent(username)}`, { method: 'POST', body: JSON.stringify(payload) });
+                    showToast(payload.approve ? `@${username} can change their username now.` : `Declined @${username}’s request.`);
+                    card.replaceWith(renderUsernameRequests(result.requests));
+                } catch (failure) {
+                    showToast(failure.message);
+                }
+            };
+            for (const item of requests) {
+                const row = el('div', 'username-request');
+                const text = el('div');
+                text.append(el('strong', '', `@${item.username}`));
+                if (item.note) text.append(el('p', 'plus-note', `“${item.note}”`));
+                const actions = el('div', 'plus-actions');
+                actions.append(plusButton('Allow', () => decide(item.username, { approve: true }), 'primary'),
+                    plusButton('Decline', () => decide(item.username, { approve: false }), 'danger'));
+                row.append(text, actions);
+                card.append(row);
+            }
+            return card;
+        }
+
         async function loadSecurity() {
             const body = document.getElementById('security-body');
             plusLoading(body);
@@ -18375,6 +18487,7 @@
                 const [security, { sessions }] = await Promise.all([request('/api/security'), request('/api/security/sessions')]);
                 plusState.totpEnabled = security.totpEnabled;
                 body.replaceChildren();
+                await renderUsernameCards(body);
 
                 const twoFactor = el('section', 'plus-card');
                 const heading = el('h3', '', 'Two-factor sign-in ');
@@ -18987,6 +19100,22 @@
                 else clubsState.data = null;
             });
             on('clubRequest', data => showToast(`${data.from} asked to join ${data.club}.`));
+            on('usernameRequest', data => {
+                if (!data.decided && !data.cancelled) showToast(`@${data.username} wants to change their username. Open Account & security to answer.`);
+                if (document.getElementById('security-dialog').open) loadSecurity();
+            });
+            on('usernameDecision', data => {
+                showToast(data.status === 'approved' ? 'You can change your username now. Open Account & security.'
+                    : data.status === 'denied' ? 'Your username change request was declined.' : 'Username changes were turned off for you.');
+                if (document.getElementById('security-dialog').open) loadSecurity();
+            });
+            on('renamed', data => {
+                if (!appState.user || data.to.toLowerCase() === appState.user.username.toLowerCase()) return;
+                void refreshUsers();
+                void refreshDirectMessages();
+                if (appState.activeDm && appState.activeDm.toLowerCase() === data.from.toLowerCase()) void loadDirectMessage(data.to);
+                else if (!appState.activeDm) void loadChannel();
+            });
             on('clubJoined', data => { showToast(`You’re in ${data.club}! 🎉`); clubsState.data = null; });
             on('santa', data => { if (data.recipient) showToast(`🎅 Secret Santa: you’re gifting ${data.recipient}! Open Holiday events to wrap your gift.`); });
             on('invisibleAccess', data => {

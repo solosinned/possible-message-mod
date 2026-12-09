@@ -13,6 +13,7 @@ const alts = require('./orbit-alts.js');
 const court = require('./orbit-court.js');
 const clubs = require('./orbit-clubs.js');
 const holiday = require('./orbit-holiday.js');
+const rename = require('./orbit-rename.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -2496,6 +2497,33 @@ async function createChatServer({
             .filter(item => Date.now() - item.lastSeenAt < 45000)
             .map(item => item.userId))
     });
+    state.renameDeps = {
+        sendJson,
+        readJson,
+        cleanUsername,
+        validUsername,
+        isOwnerTool: account => OWNER_TOOL_ROLES.has(account.role),
+        reservedUsername: name => DEVELOPER_USERNAMES.has(name),
+        saveAccountsNow: keys => withAuthLock(state, () => saveAccounts(state, userStorePath, keys)),
+        liveSend: (ids, event, data) => plus.liveSend(state, ids, event, data),
+        recordAudit: (actor, action, target, details = '') => plus.recordAudit(state, { actor, action, target, details }),
+        notifyOwners(event, data) {
+            const owners = [...state.accounts.values()]
+                .filter(item => OWNER_TOOL_ROLES.has(item.role))
+                .map(item => item.username.toLowerCase());
+            plus.liveSend(state, owners, event, data);
+        },
+        // Every place a username lives is saved: all accounts (the old row is
+        // removed), touched messages and DMs, extras, alts and sessions.
+        async persistRename(changes) {
+            await withAuthLock(state, () => saveAccounts(state, userStorePath));
+            await saveMessages(state, changes);
+            await saveExtras(state);
+            scheduleSessionSave(state);
+            state.usersCache = null;
+            state.clubIndexVersion = null;
+        }
+    };
     state.clubDeps = {
         ...state.funDeps,
         profileAchievements: account => plus.profileFields(account, state.extras).achievements,
@@ -3229,6 +3257,9 @@ async function createChatServer({
 
         if (pathname.startsWith('/api/holiday')) {
             if (await holiday.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps })) return;
+        }
+        if (pathname.startsWith('/api/me/username') || pathname.startsWith('/api/admin/username-requests')) {
+            if (await rename.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.renameDeps })) return;
         }
         if (pathname.startsWith('/api/clubs') || pathname.startsWith('/api/me/showcase')) {
             if (await clubs.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.clubDeps })) return;

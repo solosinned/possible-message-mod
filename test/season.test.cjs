@@ -221,3 +221,70 @@ test('advent calendar, Secret Santa and snowballs', async t => {
     assert.equal((await bob.post('/api/holiday/snowball', { username: 'Alice' })).status, 409, 'out of season');
     t.mock.timers.reset();
 });
+
+test('username changes need owner approval, then carry over messages, DMs and sign-in', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const owner = await join(baseUrl, 'Olive');
+    const ruby = await join(baseUrl, 'Ruby');
+    const sam = await join(baseUrl, 'Sam');
+    state.accounts.get('olive').role = 'owner';
+
+    assert.equal((await ruby.post('/api/me/username', { username: 'RubyRed' })).status, 403);
+    assert.equal((await ruby.get('/api/me/username')).json.status, 'none');
+    assert.equal((await ruby.post('/api/admin/username-requests/ruby', { approve: true })).status, 403);
+
+    const asked = await ruby.post('/api/me/username/request', { note: 'new vibe' });
+    assert.equal(asked.json.status, 'pending');
+    assert.equal((await ruby.post('/api/me/username/request', {})).status, 409);
+    const list = await owner.get('/api/admin/username-requests');
+    assert.deepEqual(list.json.requests.map(item => [item.username, item.note]), [['Ruby', 'new vibe']]);
+
+    // Declined requests can't be re-sent the same day.
+    await sam.post('/api/me/username/request', {});
+    assert.equal((await owner.post('/api/admin/username-requests/sam', { approve: false })).json.status, 'denied');
+    assert.equal((await sam.post('/api/me/username/request', {})).status, 429);
+
+    assert.equal((await owner.post('/api/admin/username-requests/ruby', { approve: true })).json.status, 'approved');
+
+    assert.equal((await say(ruby, 'general', 'hello from ruby')).status, 201);
+    assert.equal((await sam.post('/api/dms', { recipient: 'Ruby', content: 'hey ruby' })).status, 201);
+    await sam.post('/api/follow/Ruby').catch(() => {});
+
+    assert.equal((await ruby.post('/api/me/username', { username: 'Sam' })).status, 409);
+    assert.equal((await ruby.post('/api/me/username', { username: 'solosinned' })).status, 409);
+    assert.equal((await ruby.post('/api/me/username', { username: 'no spaces' })).status, 400);
+    const renamed = await ruby.post('/api/me/username', { username: 'RubyRed' });
+    assert.equal(renamed.status, 200);
+    assert.equal(renamed.json.previous, 'Ruby');
+
+    // Same session keeps working under the new name.
+    const me = await ruby.get('/api/session');
+    assert.equal(me.json.user.username, 'RubyRed');
+    assert.ok(!state.accounts.has('ruby'));
+    assert.ok(state.accounts.has('rubyred'));
+
+    const general = await ruby.get('/api/messages?channel=general');
+    const mine = (general.json.messages || general.json).filter(message => message.content === 'hello from ruby');
+    assert.equal(mine[0].author, 'RubyRed');
+    const dms = await sam.get('/api/dms/RubyRed');
+    assert.equal(dms.status, 200);
+    assert.ok(JSON.stringify(dms.json).includes('hey ruby'));
+    assert.ok([...state.directMessages.keys()].includes('rubyred:sam'));
+
+    // Signing in uses the new name; the old one is free again.
+    const login = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: 'RubyRed', password: PASSWORD })
+    });
+    assert.equal(login.status, 200);
+    assert.ok(state.accounts.get('rubyred').usernameChange.previousNames.includes('Ruby'));
+
+    // Approved members can rename again later (after a short cooldown).
+    assert.equal((await ruby.post('/api/me/username', { username: 'RubyTwo' })).status, 429);
+    state.accounts.get('rubyred').usernameChange.lastRenamedAt = new Date(Date.now() - 120000).toISOString();
+    assert.equal((await ruby.post('/api/me/username', { username: 'RubyTwo' })).status, 200);
+
+    // Owners can take the permission back.
+    await owner.post('/api/admin/username-requests/rubytwo', { revoke: true });
+    assert.equal((await ruby.get('/api/me/username')).json.status, 'none');
+});
