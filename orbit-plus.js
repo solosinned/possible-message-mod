@@ -349,7 +349,10 @@ function normalizeExtras(extras, raw = null) {
         court: plainObject(plus.court) ? plus.court : {},
         // Clubs (orbit-clubs.js) and holiday events (orbit-holiday.js).
         clubs: plainObject(plus.clubs) ? plus.clubs : {},
-        holiday: plainObject(plus.holiday) ? plus.holiday : {}
+        holiday: plainObject(plus.holiday) ? plus.holiday : {},
+        // Bounties (orbit-arena.js) and the heist Vault (orbit-heist.js).
+        bounties: plainObject(plus.bounties) ? plus.bounties : {},
+        heist: plainObject(plus.heist) ? plus.heist : {}
     };
     if (!Array.isArray(extras.plus.automod.blockedWords)) extras.plus.automod.blockedWords = [];
     const audit = plainObject(source?.audit) ? source.audit : {};

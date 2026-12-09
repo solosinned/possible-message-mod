@@ -1,0 +1,308 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { createChatState, createChatServer } = require('../bot.js');
+const fun = require('../orbit-fun.js');
+
+const PASSWORD = 'safe-password-123';
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function startServer(t, setup = () => {}, options = {}) {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-plus-'));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+    const state = createChatState();
+    setup(state);
+    const server = await createChatServer({
+        host: '127.0.0.1', port: 0, userStorePath: path.join(directory, 'users.json'), state, supabaseClients: null, ...options
+    });
+    t.after(() => new Promise(resolve => server.close(() => resolve())));
+    return { baseUrl: `http://127.0.0.1:${server.address().port}`, state };
+}
+
+function client(baseUrl, cookie = null) {
+    const call = async (method, url, body, headers = {}) => {
+        const response = await fetch(`${baseUrl}${url}`, {
+            method,
+            headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...headers },
+            body: body === undefined ? undefined : JSON.stringify(body)
+        });
+        const text = await response.text();
+        let json = null;
+        try { json = text ? JSON.parse(text) : null; } catch { json = text; }
+        return { status: response.status, json, headers: response.headers };
+    };
+    return {
+        cookie,
+        get: url => call('GET', url),
+        post: (url, body = {}) => call('POST', url, body),
+        put: (url, body = {}) => call('PUT', url, body),
+        del: url => call('DELETE', url),
+        request: (method, url, body) => call(method, url, body)
+    };
+}
+
+async function join(baseUrl, username, extra = {}) {
+    const response = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email: `${username.toLowerCase()}@example.com`, password: PASSWORD, ...extra })
+    });
+    assert.equal(response.status, 201, `register ${username}`);
+    return client(baseUrl, response.headers.get('set-cookie').split(';')[0]);
+}
+
+async function say(api, channel, content, extra = {}) {
+    await sleep(320);
+    return api.post('/api/messages', { channel, content, ...extra });
+}
+
+// Accounts made in tests are brand new, which trips the new-account link rule.
+function age(state, username, hours = 48) {
+    state.accounts.get(username).createdAt = new Date(Date.now() - hours * 3600000).toISOString();
+}
+
+
+function aged(state, name, days = 5) {
+    state.accounts.get(name.toLowerCase()).createdAt = new Date(Date.now() - days * 86400000).toISOString();
+}
+
+
+function tap(state, names) {
+    const got = Object.fromEntries(names.map(name => [name, []]));
+    for (const name of names) {
+        state.live.clients.set(name, new Set([{ end() {}, write: payload => {
+            const [, event, data] = payload.match(/^event: (\S+)\ndata: (.*)\n/);
+            got[name].push({ event, data: JSON.parse(data) });
+        } }]));
+    }
+    return got;
+}
+const last = (list, event) => list.filter(item => item.event === event).at(-1)?.data;
+
+const arena = require('../orbit-arena.js');
+
+test('arena: fights are replayable, end, and every ball can fight', () => {
+    const ids = Object.keys(arena.BALLS);
+    assert.ok(ids.length >= 10, 'a good roster');
+    for (const a of ids) {
+        for (const b of ids) {
+            const fight = arena.simulateBattle(a, b, 12345);
+            assert.ok(fight.winner === 0 || fight.winner === 1);
+            assert.ok(fight.frames.length > 10 && fight.frames.length <= 45 * fight.fps + 2, `${a} vs ${b} length`);
+            const end = fight.frames.at(-1).b;
+            if (!fight.timeout) assert.ok(end[1 - fight.winner][2] <= 0, 'the loser is out of health');
+        }
+    }
+    assert.deepEqual(arena.simulateBattle('blade', 'bomber', 99), arena.simulateBattle('blade', 'bomber', 99), 'same seed, same fight');
+});
+
+test('arena: bounties, wanted posters and challenges', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    const cara = await join(baseUrl, 'Cara');
+    state.accounts.get('devon').role = 'developer';
+    for (const name of ['Devon', 'Alice', 'Bobby', 'Cara']) aged(state, name);
+    const got = tap(state, ['devon', 'alice', 'bobby', 'cara']);
+
+    // Picking a ball.
+    assert.equal((await alice.post('/api/arena/ball', { ball: 'nope' })).status, 400);
+    assert.equal((await alice.post('/api/arena/ball', { ball: 'thorn' })).json.ball, 'thorn');
+    const overview = (await alice.get('/api/arena')).json;
+    assert.equal(overview.ball, 'thorn');
+    assert.equal(overview.canPlaceBounties, false);
+    assert.ok(overview.balls.length >= 10);
+
+    // Only developers put bounties up.
+    assert.equal((await alice.post('/api/arena/bounties', { username: 'Bobby', amount: 500 })).status, 403);
+    assert.equal((await dev.post('/api/arena/bounties', { username: 'Bobby', amount: 5 })).status, 400);
+    const placed = await dev.post('/api/arena/bounties', { username: 'Bobby', amount: 500, reason: 'stealing cookies' });
+    assert.equal(placed.status, 200);
+    for (const name of ['devon', 'alice', 'bobby', 'cara']) {
+        const poster = last(got[name], 'wanted');
+        assert.equal(poster.username, 'Bobby', `${name} sees the poster`);
+        assert.equal(poster.amount, 500);
+        assert.equal(poster.reason, 'stealing cookies');
+    }
+    // A second bounty adds to the first.
+    assert.equal((await dev.post('/api/arena/bounties', { username: 'bobby', amount: 250 })).json.bounty.amount, 750);
+    assert.equal((await alice.get('/api/arena')).json.wanted.length, 1);
+
+    // Challenging a wanted member starts the fight right away.
+    const xpBefore = state.accounts.get('alice').xp || 0;
+    const fight = await alice.post('/api/arena/challenge', { username: '@Bobby', channel: 'general' });
+    assert.equal(fight.status, 200);
+    const battle = fight.json.battle;
+    assert.equal(battle.players[0].username, 'Alice');
+    assert.equal(battle.players[1].username, 'Bobby');
+    assert.equal(battle.bounty.amount, 750);
+    assert.equal(last(got.bobby, 'arenaBattle').id, battle.id, 'the wanted member is pulled in');
+    const full = (await cara.get(`/api/arena/battles/${battle.id}`)).json.battle;
+    assert.ok(full.fight.frames.length > 10, 'anyone can watch');
+    const bounty = state.extras.plus.bounties.items.find(item => item.target === 'bobby');
+    if (battle.winner === 0) {
+        assert.equal(bounty.status, 'claimed');
+        assert.equal(state.accounts.get('alice').xp, xpBefore + 750);
+    } else {
+        assert.equal(bounty.status, 'open');
+        assert.equal(bounty.escapes, 1);
+        assert.equal(state.accounts.get('alice').xp || 0, xpBefore);
+    }
+    const intro = state.messages.get('general').find(message => message.battleId === battle.id);
+    assert.ok(intro && /bounty/.test(intro.content), 'the fight is posted in chat');
+
+    // Both fighters are busy until it plays out, and challengers get a cooldown.
+    assert.equal((await cara.post('/api/arena/challenge', { username: 'Alice' })).status, 409);
+    state.arena.busy.clear();
+    assert.equal((await alice.post('/api/arena/challenge', { username: 'Cara' })).status, 429);
+    state.arena.cooldowns.clear();
+    assert.equal((await alice.post('/api/arena/challenge', { username: 'Alice' })).status, 400, 'no fighting yourself');
+
+    // Everyone else gets to say yes or no.
+    const asked = await cara.post('/api/arena/challenge', { username: 'Alice' });
+    assert.equal(asked.json.pending, true, JSON.stringify(asked.json));
+    const challenge = last(got.alice, 'arenaChallenge');
+    assert.equal(challenge.from.username, 'Cara');
+    assert.equal((await bob.post(`/api/arena/challenges/${challenge.id}/accept`)).status, 404, 'only the person challenged answers');
+    assert.equal((await alice.post(`/api/arena/challenges/${challenge.id}/decline`)).json.declined, true);
+    assert.equal(last(got.cara, 'arenaDeclined').username, 'Alice');
+    state.arena.cooldowns.clear();
+    await cara.post('/api/arena/challenge', { username: 'Alice' });
+    const again = last(got.alice, 'arenaChallenge');
+    const accepted = await alice.post(`/api/arena/challenges/${again.id}/accept`);
+    assert.equal(accepted.status, 200);
+    assert.equal(accepted.json.battle.bounty, null);
+    assert.equal(accepted.json.battle.players[1].ball, 'thorn');
+
+    // Taking a bounty down.
+    if (bounty.status === 'open') {
+        assert.equal((await alice.del(`/api/arena/bounties/${bounty.id}`)).status, 403);
+        assert.equal((await dev.del(`/api/arena/bounties/${bounty.id}`)).status, 200);
+        assert.equal(last(got.cara, 'wantedCleared').username, 'Bobby');
+        assert.equal((await alice.get('/api/arena')).json.wanted.length, 0);
+    }
+});
+
+test('heist: plan, join, run and settle', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    const cara = await join(baseUrl, 'Cara');
+    for (const name of ['Alice', 'Bobby', 'Cara']) aged(state, name);
+    const got = tap(state, ['alice', 'bobby', 'cara']);
+    for (const id of ['alice', 'bobby']) state.accounts.get(id).xp = 1000;
+
+    assert.equal((await cara.post('/api/heist/plan', { channel: 'general' })).status, 400, 'can’t pay the fee');
+    const plan = await alice.post('/api/heist/plan', { channel: 'general' });
+    assert.equal(plan.status, 200);
+    assert.equal(plan.json.lobby.crew.length, 1);
+    assert.equal(state.accounts.get('alice').spentXp, 100);
+    assert.equal(last(got.bobby, 'heistLobby').lobby.host, 'Alice');
+    assert.ok(state.messages.get('general').some(message => message.heistId === plan.json.lobby.id));
+    assert.equal((await alice.post('/api/heist/plan', { channel: 'general' })).status, 409);
+    assert.equal((await alice.post('/api/heist/go')).status, 409, 'needs a crew');
+    assert.equal((await bob.post('/api/heist/go')).status, 403);
+    assert.equal((await bob.post('/api/heist/join')).json.lobby.crew[1].role, 'Hacker');
+    const vault = state.extras.plus.heist.vault;
+    assert.equal((await alice.post('/api/heist/go')).status, 200);
+    const run = last(got.alice, 'heistRun');
+    assert.equal(run.pot, vault);
+    assert.deepEqual(run.crew.map(member => member.username), ['Alice', 'Bobby']);
+    assert.equal(last(got.cara, 'heistRun'), undefined, 'only the crew sees the inside view');
+    if (run.success) {
+        assert.equal(run.share, Math.floor(vault / 2));
+        assert.equal(state.accounts.get('bobby').xp, 1000 + run.share);
+        assert.equal(state.extras.plus.heist.vault, 500);
+    } else {
+        assert.ok(state.accounts.get('bobby').jailedUntil > Date.now());
+        assert.equal(state.extras.plus.heist.vault, vault + 200);
+        assert.equal((await bob.get('/api/heist')).json.jailedUntil > 0, true);
+    }
+    // The Vault locks down after a heist.
+    assert.equal((await cara.get('/api/heist')).json.cooldownUntil > Date.now(), true);
+    state.extras.plus.heist.cooldownUntil = 0;
+    state.accounts.get('cara').xp = 500;
+    if (!run.success) assert.equal((await bob.post('/api/heist/plan')).status, 403, 'jailed');
+    // A heist nobody joins is called off and refunded.
+    assert.equal((await cara.post('/api/heist/plan')).status, 200);
+    const heist = require('../orbit-heist.js');
+    await heist.runHeist(state);
+    assert.equal(state.accounts.get('cara').spentXp, 0);
+    assert.equal(state.heistLobby, null);
+});
+
+test('court: lost cases can be appealed once to the Supreme Court', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const mod = await join(baseUrl, 'Moss');
+    const judy = await join(baseUrl, 'Judy');
+    const owner = await join(baseUrl, 'Olive');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('moss').role = 'moderator';
+    state.accounts.get('judy').role = 'judge';
+    state.accounts.get('olive').role = 'owner';
+    for (const name of ['Moss', 'Judy', 'Olive', 'Alice']) aged(state, name);
+    const got = tap(state, ['moss', 'judy', 'olive', 'alice']);
+
+    assert.equal((await mod.post('/api/staff/members/alice', { action: 'mute', minutes: 60, reason: 'spamming', channel: 'general' })).status, 200);
+    const offer = last(got.alice, 'courtOffer');
+    await alice.post(`/api/court/${offer.id}/accept`);
+    await judy.post(`/api/court/${offer.id}/join`);
+    assert.equal((await alice.post(`/api/court/${offer.id}/appeal`)).status, 409, 'can’t appeal an open case');
+    assert.equal((await judy.post(`/api/court/${offer.id}/rule`, { verdict: 'upheld' })).status, 200);
+    const verdict = last(got.alice, 'courtVerdict');
+    assert.equal(verdict.canAppeal, true);
+    assert.ok(verdict.appealUntil);
+    assert.equal((await alice.get('/api/court')).json.appealable.id, offer.id);
+    assert.equal((await mod.post(`/api/court/${offer.id}/appeal`)).status, 403);
+
+    const appeal = await alice.post(`/api/court/${offer.id}/appeal`);
+    assert.equal(appeal.status, 200);
+    const supreme = appeal.json.case;
+    assert.equal(supreme.supreme, true);
+    assert.equal(supreme.appealOf, offer.id);
+    assert.equal(supreme.firstJudge, 'Judy');
+    assert.equal(state.privateChannels.get(appeal.json.channel).name, `supreme-court-${supreme.id}`);
+    assert.equal(last(got.olive, 'courtCall').id, supreme.id, 'the owner is called');
+    assert.notEqual(last(got.judy, 'courtCall')?.id, supreme.id, 'the first judge isn’t');
+    assert.equal((await alice.post(`/api/court/${offer.id}/appeal`)).status, 409, 'only one appeal');
+    assert.equal((await judy.post(`/api/court/${supreme.id}/join`)).status, 403, 'Judges don’t sit on the Supreme Court');
+    assert.equal((await mod.post(`/api/court/${supreme.id}/rule`, { verdict: 'overturned' })).status, 403);
+    assert.equal((await owner.post(`/api/court/${supreme.id}/join`)).status, 200);
+    assert.ok(state.accounts.get('alice').muteUntil, 'still muted until the ruling');
+    const ruled = await owner.post(`/api/court/${supreme.id}/rule`, { verdict: 'overturned' });
+    assert.equal(ruled.status, 200);
+    assert.equal(state.accounts.get('alice').muteUntil, null, 'the mute is lifted');
+    const final = last(got.alice, 'courtVerdict');
+    assert.equal(final.supreme, true);
+    assert.equal(final.canAppeal, false, 'the Supreme Court is final');
+});
+
+test('arena: practice fights against the Orbit bot', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    aged(state, 'Alice');
+    const xp = state.accounts.get('alice').xp || 0;
+    const first = await alice.post('/api/arena/challenge', { username: '@Orbit', botBall: 'frost', channel: 'general' });
+    assert.equal(first.status, 200);
+    assert.equal(first.json.practice, true);
+    assert.equal(first.json.battle.players[1].username, 'Orbit');
+    assert.equal(first.json.battle.players[1].ball, 'frost');
+    // Practice again straight away, with a random ball this time.
+    const second = await alice.post('/api/arena/challenge', { username: 'orbit' });
+    assert.equal(second.status, 200);
+    assert.ok(arena.BALLS[second.json.battle.players[1].ball]);
+    assert.equal((await alice.get(`/api/arena/battles/${second.json.battle.id}`)).json.battle.fight.frames.length > 10, true);
+    // Nothing at stake, nothing posted, and only you see it in your list.
+    assert.equal(state.accounts.get('alice').xp || 0, xp);
+    assert.deepEqual(state.extras.plus.bounties?.records || {}, {});
+    assert.ok(!state.messages.get('general').some(message => message.battleId));
+    assert.equal((await alice.get('/api/arena')).json.battles.length, 2);
+    assert.equal((await bob.get('/api/arena')).json.battles.length, 0);
+    // Real fights still work right after.
+    assert.equal((await alice.post('/api/arena/challenge', { username: 'Bobby' })).json.pending, true);
+});

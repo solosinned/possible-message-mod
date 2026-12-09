@@ -2885,7 +2885,137 @@
             .shop-item:hover { transform: none; }
             button:not(:disabled):active { transform: none; }
         }
-    </style>
+    
+        /* ---- Arena, bounties and heists ---- */
+        .wanted-overlay:not([open]), .heist-run:not([open]), .battle-countdown[hidden], .battle-banner[hidden], .heist-run-result[hidden] { display: none !important; }
+        .arena-record { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+        .arena-record span { padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: 13px; }
+        .arena-record strong { font-variant-numeric: tabular-nums; }
+        .ball-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+        .ball-card { display: grid; gap: 6px; justify-items: center; padding: 14px 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--fg); font: inherit; text-align: center; cursor: pointer; transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease; }
+        .ball-card:hover { transform: translateY(-2px); border-color: var(--accent-line); }
+        .ball-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+        .ball-card strong { font-size: 15px; }
+        .ball-card small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+        .ball-orb { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), transparent 45%), var(--ball, #888); box-shadow: inset 0 -6px 12px rgba(0,0,0,.28), 0 4px 10px rgba(0,0,0,.25); font-size: 24px; }
+        .ball-card .ball-picked { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+        .arena-challenge-form { display: flex; gap: 8px; margin: 16px 0 6px; }
+        .arena-challenge-form input { flex: 1; min-width: 0; }
+        .arena-note { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+        .wanted-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 12px 0; }
+        .wanted-card { position: relative; display: grid; gap: 4px; justify-items: center; padding: 14px 12px 12px; border-radius: 6px; background: linear-gradient(160deg, #f3e2bd, #e2c48f); color: #3b2610; text-align: center; box-shadow: 0 6px 16px rgba(0,0,0,.28); transform: rotate(var(--tilt, -1deg)); }
+        .wanted-card:nth-child(2n) { --tilt: 1.2deg; }
+        .wanted-card .wanted-card-head { font-family: Georgia, 'Times New Roman', serif; font-size: 22px; font-weight: 900; letter-spacing: .1em; }
+        .wanted-card .wanted-card-photo { display: grid; place-items: center; width: 74px; height: 74px; overflow: hidden; border: 3px solid #5a3c1a; border-radius: 4px; background: #c9a56b; font-size: 30px; font-weight: 800; color: #5a3c1a; }
+        .wanted-card .wanted-card-photo img { width: 100%; height: 100%; object-fit: cover; filter: sepia(.65) contrast(1.05); }
+        .wanted-card strong { font-size: 16px; overflow-wrap: anywhere; }
+        .wanted-card .wanted-card-amount { font-family: Georgia, serif; font-size: 18px; font-weight: 900; color: #7a1d12; }
+        .wanted-card small { color: #6b4a22; font-size: 12px; }
+        .wanted-card .wanted-card-buttons { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 4px; }
+        .wanted-card button { padding: 6px 10px; border: 1px solid #5a3c1a; border-radius: 999px; background: #5a3c1a; color: #f3e2bd; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .wanted-card button.wanted-card-cancel { background: transparent; color: #5a3c1a; }
+        .arena-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+        .arena-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+        .arena-list li > span { flex: 1; min-width: 180px; }
+        .arena-list small { color: var(--muted); }
+        .arena-live { padding: 2px 8px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; animation: arena-live 1.2s ease-in-out infinite; }
+        @keyframes arena-live { 50% { opacity: .55; } }
+        .arena-section-title { margin: 18px 0 4px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+        .arena-challenge-vs { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 0 4px; }
+        .arena-challenge-vs .ball-orb { width: 46px; height: 46px; font-size: 20px; }
+        .arena-challenge-vs b { font-size: 13px; font-weight: 900; letter-spacing: .1em; color: var(--muted); }
+        .chat-game-button { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 8px 14px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; transition: transform .12s ease, background .12s ease; }
+        .chat-game-button:hover:not(:disabled) { transform: translateY(-1px); background: var(--accent-line); }
+        .chat-game-button:disabled { opacity: .6; cursor: default; transform: none; }
+
+        .battle-viewer { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow: hidden; border: 1px solid rgba(255,255,255,.12); border-radius: 20px; background: #0d0f16; color: #f3f4f8; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+        .battle-viewer::backdrop { background: rgba(4,5,10,.78); backdrop-filter: blur(4px); }
+        .battle-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+        .battle-vs { font-size: 15px; font-weight: 900; letter-spacing: .12em; color: #ffcf5c; text-shadow: 0 0 12px rgba(255,190,60,.5); }
+        .battle-side { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "orb name" "bar bar"; align-items: center; gap: 6px 10px; min-width: 0; }
+        .battle-side.right { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name orb" "bar bar"; text-align: right; }
+        .battle-side .ball-orb { grid-area: orb; width: 40px; height: 40px; font-size: 18px; }
+        .battle-side .battle-side-name { grid-area: name; }
+        .battle-side .battle-hp { grid-area: bar; }
+        .battle-side-name { min-width: 0; overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+        .battle-side-name small { display: block; color: rgba(243,244,248,.6); font-size: 12px; font-weight: 600; }
+        .battle-hp { position: relative; height: 10px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.1); }
+        .battle-hp span { position: absolute; inset: 0 auto 0 0; width: 100%; border-radius: inherit; background: linear-gradient(90deg, #30a46c, #8ee08c); transition: width .12s linear; }
+        .battle-side.right .battle-hp span { inset: 0 0 0 auto; }
+        .battle-hp span.low { background: linear-gradient(90deg, #e5484d, #ff8b70); }
+        .battle-stage { position: relative; margin: 0 16px; overflow: hidden; border-radius: 14px; aspect-ratio: 1; }
+        .battle-stage canvas { display: block; width: 100%; height: 100%; }
+        .battle-countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 74px; font-weight: 900; color: #fff; text-shadow: 0 6px 30px rgba(0,0,0,.6); pointer-events: none; }
+        .battle-countdown.pop { animation: battle-pop .5s cubic-bezier(.2,1.6,.4,1); }
+        @keyframes battle-pop { from { transform: scale(2.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .battle-banner { position: absolute; inset: auto 0 0; display: grid; gap: 4px; padding: 30px 16px 18px; background: linear-gradient(transparent, rgba(0,0,0,.85)); text-align: center; animation: battle-banner .5s ease-out; }
+        .battle-banner strong { font-size: 30px; font-weight: 900; letter-spacing: .04em; color: #ffcf5c; text-shadow: 0 0 20px rgba(255,190,60,.55); }
+        .battle-banner span { color: rgba(255,255,255,.85); font-size: 14px; }
+        @keyframes battle-banner { from { transform: translateY(30px); opacity: 0; } }
+        .battle-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px 16px; }
+        .battle-title { color: rgba(243,244,248,.65); font-size: 13px; }
+        .battle-buttons { display: flex; gap: 8px; }
+        .battle-buttons button { padding: 8px 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(255,255,255,.08); color: #f3f4f8; font: inherit; font-weight: 600; cursor: pointer; }
+        .battle-buttons button:hover { background: rgba(255,255,255,.16); }
+
+        .wanted-overlay { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; color: inherit; display: grid; place-items: center; padding: 16px; background: radial-gradient(circle at 50% 40%, rgba(60,30,10,.35), rgba(5,3,1,.82)); cursor: pointer; animation: wanted-fade .35s ease-out; }
+        .wanted-overlay.leaving { animation: wanted-fade .4s ease-in reverse forwards; }
+        @keyframes wanted-fade { from { opacity: 0; } }
+        .wanted-overlay::backdrop, .heist-run::backdrop { background: transparent; }
+        .wanted-poster { position: relative; display: grid; justify-items: center; gap: 4px; width: min(340px, calc(100vw - 40px)); padding: 26px 22px 22px; border-radius: 4px; background:
+            radial-gradient(circle at 15% 12%, rgba(120,70,20,.22), transparent 30%),
+            radial-gradient(circle at 85% 90%, rgba(120,70,20,.28), transparent 35%),
+            radial-gradient(circle at 80% 20%, rgba(255,255,255,.25), transparent 40%),
+            linear-gradient(170deg, #f5e6c4, #e6c991 60%, #d8b273);
+            color: #3b2610; text-align: center; box-shadow: 0 30px 70px rgba(0,0,0,.6), inset 0 0 40px rgba(110,60,10,.35);
+            transform-origin: 50% 6px; animation: wanted-drop 1s cubic-bezier(.2,1.3,.4,1) both, wanted-swing 3.2s ease-in-out 1s infinite; }
+        .wanted-overlay.leaving .wanted-poster { animation: wanted-leave .4s ease-in forwards; }
+        @keyframes wanted-drop { from { transform: translateY(-110vh) rotate(-14deg); } 70% { transform: translateY(0) rotate(5deg); } to { transform: rotate(-2deg); } }
+        @keyframes wanted-swing { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+        @keyframes wanted-leave { to { transform: translateY(30px) rotate(6deg) scale(.9); opacity: 0; } }
+        .wanted-nail { position: absolute; top: 6px; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #d9d9d9, #555 70%); box-shadow: 0 2px 3px rgba(0,0,0,.5); }
+        .wanted-head { margin-top: 6px; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(44px, 13vw, 60px); font-weight: 900; line-height: 1; letter-spacing: .08em; color: #3b2610; text-shadow: 1px 1px 0 rgba(255,255,255,.35); }
+        .wanted-sub { font-family: Georgia, serif; font-size: 14px; font-style: italic; letter-spacing: .2em; text-transform: uppercase; color: #6b4a22; }
+        .wanted-photo { display: grid; place-items: center; width: 150px; height: 150px; margin: 10px 0 6px; overflow: hidden; border: 5px solid #4a3015; background: #c9a56b; box-shadow: inset 0 0 18px rgba(60,30,5,.5); font-size: 64px; font-weight: 900; color: #4a3015; }
+        .wanted-photo img { width: 100%; height: 100%; object-fit: cover; filter: sepia(.7) contrast(1.1) brightness(.95); }
+        .wanted-name { max-width: 100%; overflow-wrap: anywhere; font-family: Georgia, serif; font-size: 28px; font-weight: 900; }
+        .wanted-reason { max-width: 100%; color: #5a3c1a; font-size: 14px; font-style: italic; overflow-wrap: anywhere; }
+        .wanted-reason:empty { display: none; }
+        .wanted-reward-label { margin-top: 8px; font-family: Georgia, serif; font-size: 14px; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; }
+        .wanted-reward { font-family: Georgia, serif; font-size: clamp(30px, 9vw, 40px); font-weight: 900; color: #8a1c10; animation: wanted-stamp .5s cubic-bezier(.2,1.6,.4,1) .9s both; }
+        @keyframes wanted-stamp { from { transform: scale(2.4) rotate(-10deg); opacity: 0; } }
+        .wanted-how { margin-top: 8px; padding-top: 8px; border-top: 2px dashed rgba(74,48,21,.4); color: #4a3015; font-size: 13px; font-weight: 600; }
+
+        .heist-vault { display: grid; justify-items: center; gap: 4px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: radial-gradient(circle at 50% 0%, rgba(255,197,61,.18), transparent 70%), var(--panel); text-align: center; }
+        .heist-vault-icon { font-size: 40px; }
+        .heist-vault strong { font-size: 32px; font-weight: 900; font-variant-numeric: tabular-nums; color: #e2a336; }
+        .heist-vault small { color: var(--muted); }
+        .heist-crew { display: grid; gap: 6px; margin: 14px 0; padding: 0; list-style: none; }
+        .heist-crew li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+        .heist-crew li small { color: var(--muted); }
+        .heist-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+        .heist-actions button { padding: 9px 16px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: inherit; font-weight: 700; cursor: pointer; }
+        .heist-actions button:disabled { opacity: .55; cursor: default; }
+        .heist-run { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; color: inherit; display: grid; place-items: center; padding: 16px; background: rgba(4,5,10,.82); animation: wanted-fade .3s ease-out; }
+        .heist-run-card { display: grid; gap: 12px; width: min(440px, calc(100vw - 32px)); padding: 22px; border: 1px solid rgba(255,197,61,.35); border-radius: 18px; background: linear-gradient(180deg, #1b1710, #0f0d09); color: #f6efe1; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+        .heist-run-kicker { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #e2a336; }
+        .heist-run-card h2 { margin: 0; font-size: 24px; }
+        .heist-run-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+        .heist-run-steps li { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.06); animation: heist-step .35s ease-out; }
+        .heist-run-steps li.fail { background: rgba(229,72,77,.22); }
+        .heist-run-steps li.waiting { color: rgba(246,239,225,.6); }
+        .heist-run-steps li.waiting::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: heist-dots 1s steps(4) infinite; }
+        @keyframes heist-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+        @keyframes heist-step { from { transform: translateX(-12px); opacity: 0; } }
+        .heist-run-result { padding: 14px; border-radius: 12px; font-size: 18px; font-weight: 800; text-align: center; animation: battle-pop .5s cubic-bezier(.2,1.6,.4,1); }
+        .heist-run-result.win { background: rgba(48,164,108,.25); color: #9ff0bf; }
+        .heist-run-result.lose { background: rgba(229,72,77,.25); color: #ffb3ab; }
+        .heist-run-card > button { justify-self: end; padding: 8px 16px; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; background: rgba(255,255,255,.08); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+        body.heist-shake .app { animation: snow-shake .45s ease-in-out; }
+        @media (prefers-reduced-motion: reduce) {
+            .wanted-poster, .wanted-reward, .wanted-overlay, .battle-countdown.pop, .battle-banner, .heist-run-steps li, .heist-run-result, .arena-live { animation: none !important; }
+        }
+</style>
 </head>
 <body>
     <main class="app">
@@ -2928,6 +3058,8 @@
                     <button id="leaderboard-open" type="button" data-icon="trophy">Leaderboard</button>
                     <button id="events-open" type="button" data-icon="zap">Events</button>
                     <button id="clubs-open" type="button" data-icon="users">Clubs</button>
+                    <button id="arena-open" type="button" data-icon="shield">Arena &amp; bounties</button>
+                    <button id="heist-open" type="button" data-icon="lock">The Vault</button>
                     <button id="holiday-open" type="button" data-icon="gift" hidden>Holiday events</button>
                 </div>
                 <section class="you-section" aria-labelledby="you-heading">
@@ -3411,6 +3543,103 @@
                 <button class="danger" id="remove-xp-submit" type="submit">Remove XP</button>
             </div>
         </form>
+    </dialog>
+    <dialog class="announcement-dialog" id="bounty-dialog" aria-labelledby="bounty-title">
+        <form class="announcement-form" id="bounty-form">
+            <h2 id="bounty-title">Put a bounty on someone</h2>
+            <p>Everyone gets a wanted poster. Whoever beats them in a <strong>/challenge</strong> fight wins the XP. A second bounty on the same person adds to the reward.</p>
+            <label for="bounty-username">Member
+                <input id="bounty-username" type="text" maxlength="40" autocomplete="off" required>
+            </label>
+            <label for="bounty-amount">Reward (XP)
+                <input id="bounty-amount" type="number" min="10" max="1000000" step="1" value="500" required>
+            </label>
+            <div class="gift-presets" id="bounty-presets"></div>
+            <label for="bounty-reason">Wanted for (optional)
+                <input id="bounty-reason" type="text" maxlength="120" placeholder="Eating the last slice of pizza">
+            </label>
+            <div class="announcement-error" id="bounty-error" role="alert"></div>
+            <div class="announcement-buttons">
+                <button type="button" data-close-dialog="bounty-dialog">Cancel</button>
+                <button class="primary" id="bounty-submit" type="submit">Post bounty</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog class="announcement-dialog" id="arena-challenge" aria-labelledby="arena-challenge-title">
+        <div class="announcement-form">
+            <h2 id="arena-challenge-title">You’ve been challenged!</h2>
+            <div class="arena-challenge-vs" id="arena-challenge-vs"></div>
+            <p id="arena-challenge-body"></p>
+            <div class="announcement-error" id="arena-challenge-error" role="alert"></div>
+            <div class="announcement-buttons">
+                <button type="button" id="arena-challenge-no">Decline</button>
+                <button class="primary" id="arena-challenge-yes" type="button">Fight!</button>
+            </div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog arena-dialog" id="arena-dialog" aria-labelledby="arena-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="arena-dialog-title">Arena</h2><p>Pick your ball, challenge people and hunt bounties.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="arena-dialog" type="button">Close</button>
+            </header>
+            <div class="segmented" role="tablist" aria-label="Arena">
+                <button type="button" role="tab" data-arena-tab="balls" aria-selected="true">Your ball</button>
+                <button type="button" role="tab" data-arena-tab="wanted" aria-selected="false">Wanted</button>
+                <button type="button" role="tab" data-arena-tab="fights" aria-selected="false">Fights</button>
+            </div>
+            <div class="feature-dialog-body" id="arena-body"></div>
+        </div>
+    </dialog>
+    <dialog class="battle-viewer" id="battle-viewer" aria-labelledby="battle-title">
+        <div class="battle-top">
+            <div class="battle-side" id="battle-side-0"></div>
+            <span class="battle-vs" aria-hidden="true">VS</span>
+            <div class="battle-side right" id="battle-side-1"></div>
+        </div>
+        <div class="battle-stage">
+            <canvas id="battle-canvas" width="360" height="360" aria-label="Ball fight"></canvas>
+            <div class="battle-countdown" id="battle-countdown" aria-hidden="true" hidden></div>
+            <div class="battle-banner" id="battle-banner" role="status" hidden></div>
+        </div>
+        <div class="battle-bottom">
+            <span class="battle-title" id="battle-title"></span>
+            <div class="battle-buttons">
+                <button type="button" id="battle-replay">Watch again</button>
+                <button type="button" id="battle-close">Close</button>
+            </div>
+        </div>
+    </dialog>
+    <dialog class="wanted-overlay" id="wanted-overlay" aria-label="Wanted poster">
+        <div class="wanted-poster" role="alertdialog" aria-labelledby="wanted-name" aria-describedby="wanted-how">
+            <span class="wanted-nail" aria-hidden="true"></span>
+            <div class="wanted-head">WANTED</div>
+            <div class="wanted-sub">in the arena</div>
+            <div class="wanted-photo"><img id="wanted-photo" alt="" hidden><span id="wanted-initial"></span></div>
+            <div class="wanted-name" id="wanted-name"></div>
+            <div class="wanted-reason" id="wanted-reason"></div>
+            <div class="wanted-reward-label">Reward</div>
+            <div class="wanted-reward" id="wanted-reward"></div>
+            <div class="wanted-how" id="wanted-how"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog heist-dialog" id="heist-dialog" aria-labelledby="heist-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="heist-dialog-title">The Vault</h2><p>Team up with 2 to 5 people and try to rob it.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="heist-dialog" type="button">Close</button>
+            </header>
+            <div class="feature-dialog-body" id="heist-body"></div>
+        </div>
+    </dialog>
+    <dialog class="heist-run" id="heist-run" aria-labelledby="heist-run-title">
+        <div class="heist-run-card" role="alertdialog" aria-labelledby="heist-run-title">
+            <div class="heist-run-kicker">Heist in progress</div>
+            <h2 id="heist-run-title">Hitting the Vault…</h2>
+            <ol class="heist-run-steps" id="heist-run-steps"></ol>
+            <div class="heist-run-result" id="heist-run-result" hidden></div>
+            <button type="button" id="heist-run-close">Close</button>
+        </div>
     </dialog>
     <dialog class="announcement-dialog" id="dev-reset-dialog" aria-labelledby="dev-reset-title">
         <form class="announcement-form" id="dev-reset-form">
@@ -5144,6 +5373,8 @@
             }
             if (message.attachment && !message.deleted) content.append(renderAttachment(message.attachment, message.author));
             if (message.giveawayId && message.channelId && !message.deleted) content.append(renderGiveawayJoin(message.giveawayId));
+            if (message.battleId && message.channelId && !message.deleted) content.append(renderBattleWatch(message.battleId));
+            if (message.heistId && message.channelId && !message.deleted) content.append(renderHeistJoin(message.heistId));
             if (message.channelId && !message.deleted) {
                 const reactions = document.createElement('div');
                 reactions.className = 'message-reactions';
@@ -9536,6 +9767,7 @@
             if (!staffOnly && !isSelf && myRole === 'developer') {
                 profileButtons.push(adminActionButton('Gift XP', () => openGiftDialog(account.username)));
                 profileButtons.push(adminActionButton('Remove XP', () => openRemoveXpDialog(account)));
+                profileButtons.push(adminActionButton('Put a bounty', () => openBountyDialog(account.username)));
                 if (account.role !== 'developer') {
                     profileButtons.push(adminActionButton('Reset password', () => openPasswordReset(account.username)));
                 }
@@ -10491,6 +10723,30 @@
             return cached || (listed ? { username: listed.username || listed.name, role: listed.role || 'member' } : null);
         }
         function renderMemberMenu(username) {
+            if (username === 'Orbit') {
+                // The Orbit bot only fights practice rounds.
+                const head = el('div', 'member-menu-head');
+                const avatar = el('span', 'avatar member-menu-avatar');
+                setAvatar(avatar, 'Orbit', null);
+                const who = el('div');
+                who.append(el('strong', '', 'Orbit'), el('small', '', 'Bot'));
+                head.append(avatar, who);
+                const item = (label, run, icon) => {
+                    const button = el('button', '', label);
+                    button.type = 'button';
+                    button.dataset.icon = icon;
+                    button.setAttribute('role', 'menuitem');
+                    button.addEventListener('click', async () => {
+                        closeMemberMenu();
+                        try { await run(); } catch (error) { showToast(error.message || 'That didn’t work.'); }
+                    });
+                    return button;
+                };
+                memberMenu.replaceChildren(head,
+                    item('Practice fight', () => challengeMember('Orbit', null), 'shield'),
+                    item('Practice fight (pick Orbit’s ball)…', () => openArena('balls'), 'play'));
+                return true;
+            }
             const account = memberMenuTarget(username);
             if (!account) return false;
             const myRole = appState.profile?.role;
@@ -10534,6 +10790,8 @@
                 input.dispatchEvent(new Event('input', { bubbles: true }));
                 input.focus();
             }, '', 'at');
+            if (!isSelf) add('Challenge to a fight', () => challengeMember(account.username).catch(error => showToast(error.message)), '', 'shield');
+            if (myRole === 'developer') add('Put a bounty…', () => openBountyDialog(account.username), '', 'flag');
             if (staff && canModerate) {
                 const names = { warn: 'Warn', mute: 'Mute', timeout: 'Time out', ghost: 'Ghost' };
                 const icons = { warn: 'alert', mute: 'mic-off', timeout: 'clock', ghost: 'x' };
@@ -10581,7 +10839,6 @@
             document.getElementById(id).addEventListener('contextmenu', event => {
                 const member = event.target.closest('[data-profile]');
                 if (!member || !appState.user) return;
-                if (member.dataset.profile === 'Orbit') return;
                 event.preventDefault();
                 openMemberMenu(member.dataset.profile, event.clientX, event.clientY);
             });
@@ -10934,6 +11191,23 @@
                 messageInput.style.height = 'auto';
                 saveDraft();
                 clearChatLocally();
+                return;
+            }
+            const gameCommand = /^\/(challenge|fight)\s+@?(\S+)(?:\s+(\S+))?\s*$/i.exec(content) || /^\/(heist)(?:\s+(join|go|plan))?\s*$/i.exec(content);
+            if (gameCommand && !appState.selectedImage && !appState.selectedAttachment) {
+                try {
+                    if (gameCommand[1].toLowerCase() === 'heist') {
+                        const step = gameCommand[2]?.toLowerCase() || (heistState.lobby && !heistState.lobby.running ? 'join' : 'plan');
+                        await heistAction(step);
+                    } else {
+                        await challengeMember(gameCommand[2], undefined, gameCommand[3]?.toLowerCase());
+                    }
+                    messageInput.value = '';
+                    messageInput.style.height = 'auto';
+                    saveDraft();
+                } catch (error) {
+                    if (gameCommand[1].toLowerCase() !== 'heist') showToast(error.message);
+                }
                 return;
             }
             const snowball = /^\/snowball\s+@?(\S+)\s*$/i.exec(content);
@@ -13218,6 +13492,8 @@
             ['me', 'Describe an action', '/me waves'],
             ['shrug', 'Append ¯\\_(ツ)_/¯', '/shrug'],
             ['clear', 'Clear the chat on your screen (only you)', '/clear'],
+            ['challenge', 'Challenge someone to a ball fight', '/challenge @name'],
+            ['heist', 'Plan or join a heist on the Vault', '/heist'],
             ...(inHolidaySeason() ? [['snowball', 'Throw a snowball at someone', '/snowball @name']] : [])
         ];
         const devSlashCommands = [
@@ -14977,6 +15253,941 @@
             return loader?.();
         }
 
+
+        // ---- Arena: ball fights and bounties ---------------------------------------------
+
+        const arenaState = { tab: 'balls', data: null, balls: null };
+        const FALLBACK_BALL = { id: 'blade', name: 'Ball', icon: '⚪', color: '#8b8d98', blurb: '' };
+        function ballInfo(id) {
+            return (arenaState.balls || []).find(ball => ball.id === id) || { ...FALLBACK_BALL, id };
+        }
+        function ballOrb(id) {
+            const info = ballInfo(id);
+            const orb = el('span', 'ball-orb', info.icon);
+            orb.style.setProperty('--ball', info.color);
+            orb.setAttribute('aria-hidden', 'true');
+            return orb;
+        }
+        function currentChatChannel() {
+            return !appState.activeDm ? appState.channel : null;
+        }
+        function plainChatText(text) {
+            return String(text || '').replace(/\*\*(.+?)\*\*/g, '$1');
+        }
+
+        async function loadArena() {
+            const body = document.getElementById('arena-body');
+            if (!arenaState.data) body.replaceChildren(el('p', 'court-empty', 'Loading…'));
+            try {
+                arenaState.data = await request('/api/arena');
+                arenaState.balls = arenaState.data.balls;
+            } catch (error) {
+                body.replaceChildren(el('p', 'court-empty', error.message));
+                return;
+            }
+            renderArena();
+        }
+
+        function renderArena() {
+            const data = arenaState.data;
+            const body = document.getElementById('arena-body');
+            document.querySelectorAll('[data-arena-tab]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.arenaTab === arenaState.tab)));
+            if (!data) return;
+            const panel = document.createElement('div');
+            if (arenaState.tab === 'balls') {
+                const record = el('div', 'arena-record');
+                const stat = (label, value) => {
+                    const chip = el('span');
+                    chip.append(el('strong', '', String(value)), document.createTextNode(` ${label}`));
+                    return chip;
+                };
+                record.append(stat('wins', data.record.wins), stat('losses', data.record.losses), stat('bounties claimed', data.record.bounties));
+                if (data.record.earned) record.append(stat('XP from bounties', data.record.earned.toLocaleString()));
+                const grid = el('div', 'ball-grid');
+                for (const ball of data.balls) {
+                    const card = el('button', 'ball-card');
+                    card.type = 'button';
+                    card.setAttribute('aria-pressed', String(ball.id === data.ball));
+                    card.append(ballOrb(ball.id), el('strong', '', ball.name), el('small', '', ball.blurb));
+                    if (ball.id === data.ball) card.append(el('span', 'ball-picked', 'Your ball'));
+                    card.addEventListener('click', async () => {
+                        if (ball.id === data.ball) return;
+                        try {
+                            const result = await request('/api/arena/ball', { method: 'POST', body: JSON.stringify({ ball: ball.id }) });
+                            data.ball = result.ball;
+                            renderArena();
+                            showToast(`${ball.icon} ${ball.name} is your ball now.`);
+                        } catch (error) {
+                            showToast(error.message);
+                        }
+                    });
+                    grid.append(card);
+                }
+                const form = el('form', 'arena-challenge-form');
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.placeholder = 'Username to challenge';
+                input.maxLength = 40;
+                input.autocomplete = 'off';
+                input.setAttribute('aria-label', 'Username to challenge');
+                const go = el('button', 'primary', 'Challenge');
+                go.type = 'submit';
+                form.append(input, go);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    go.disabled = true;
+                    try {
+                        await challengeMember(input.value);
+                        input.value = '';
+                    } catch (error) {
+                        showToast(error.message);
+                    }
+                    go.disabled = false;
+                });
+                const practice = el('div', 'arena-challenge-form');
+                const botPick = document.createElement('select');
+                botPick.setAttribute('aria-label', 'Orbit’s ball');
+                botPick.append(new Option('Orbit picks a random ball', ''), ...data.balls.map(ball => new Option(`Orbit uses ${ball.icon} ${ball.name}`, ball.id)));
+                const practiceGo = plusButton('Practice vs Orbit', async () => {
+                    await challengeMember('Orbit', null, botPick.value).catch(error => showToast(error.message));
+                }, 'primary', 'play');
+                practice.append(botPick, practiceGo);
+                panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), form,
+                    el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'),
+                    el('h3', 'arena-section-title', 'Practice'), practice,
+                    el('p', 'arena-note', 'Fight the Orbit bot to try out balls. Nothing is at stake and only you see it. In chat: /challenge @Orbit, or /challenge @Orbit thorn to pick its ball.'));
+            } else if (arenaState.tab === 'wanted') {
+                if (data.canPlaceBounties) {
+                    const place = plusButton('Put a bounty on someone', () => openBountyDialog(''), 'primary', 'flag');
+                    panel.append(place);
+                }
+                if (!data.wanted.length) {
+                    panel.append(el('p', 'court-empty', 'Nobody is wanted right now.'));
+                } else {
+                    const list = el('div', 'wanted-list');
+                    for (const bounty of data.wanted) list.append(wantedCard(bounty, data.canPlaceBounties));
+                    panel.append(list);
+                }
+                if (data.claimed.length) {
+                    panel.append(el('h3', 'arena-section-title', 'Recently claimed'));
+                    const list = el('ul', 'arena-list');
+                    for (const bounty of data.claimed) {
+                        const li = document.createElement('li');
+                        li.append(el('span', '', `${bounty.claimedBy} claimed ${bounty.amount.toLocaleString()} XP on ${bounty.username}`));
+                        list.append(li);
+                    }
+                    panel.append(list);
+                }
+            } else {
+                if (!data.battles.length) panel.append(el('p', 'court-empty', 'No fights yet. Start one with /challenge @name.'));
+                else {
+                    const list = el('ul', 'arena-list');
+                    for (const battle of data.battles) {
+                        const li = document.createElement('li');
+                        const [a, b] = battle.players;
+                        const live = battle.endsAt > Date.now();
+                        li.append(ballOrb(a.ball));
+                        const text = el('span', '', `${a.username} vs ${b.username}${battle.practice ? ' (practice)' : ''}`);
+                        text.append(el('br'), el('small', '', live ? `${ballInfo(a.ball).name} vs ${ballInfo(b.ball).name}`
+                            : `${battle.players[battle.winner].username} won${battle.bounty ? ` · ${battle.bounty.amount.toLocaleString()} XP bounty` : ''}`));
+                        li.append(text);
+                        if (live) li.append(el('span', 'arena-live', 'Live'));
+                        li.append(plusButton(live ? 'Watch' : 'Replay', () => openBattle(battle.id).catch(error => showToast(error.message)), '', 'play'));
+                        list.append(li);
+                    }
+                    panel.append(list);
+                }
+                if (data.leaders.length) {
+                    panel.append(el('h3', 'arena-section-title', 'Top fighters'));
+                    const list = el('ul', 'arena-list');
+                    data.leaders.forEach((leader, index) => {
+                        const li = document.createElement('li');
+                        li.append(el('strong', '', `#${index + 1}`), el('span', '', leader.username),
+                            el('small', '', `${leader.wins}W · ${leader.losses}L${leader.bounties ? ` · ${leader.bounties} bount${leader.bounties === 1 ? 'y' : 'ies'}` : ''}`));
+                        list.append(li);
+                    });
+                    panel.append(list);
+                }
+            }
+            body.replaceChildren(panel);
+        }
+
+        function wantedCard(bounty, canCancel) {
+            const card = el('div', 'wanted-card');
+            const photo = el('div', 'wanted-card-photo');
+            if (bounty.avatar) {
+                const img = document.createElement('img');
+                img.src = bounty.avatar;
+                img.alt = '';
+                photo.append(img);
+            } else {
+                photo.textContent = bounty.username.slice(0, 1).toUpperCase();
+            }
+            card.append(el('div', 'wanted-card-head', 'WANTED'), photo, el('strong', '', bounty.username),
+                el('div', 'wanted-card-amount', `${bounty.amount.toLocaleString()} XP`));
+            if (bounty.reason) card.append(el('small', '', bounty.reason));
+            if (bounty.escapes) card.append(el('small', '', `Escaped ${bounty.escapes} time${bounty.escapes === 1 ? '' : 's'}`));
+            const buttons = el('div', 'wanted-card-buttons');
+            if (bounty.username.toLowerCase() !== appState.user?.name?.toLowerCase()) {
+                const fight = el('button', '', 'Challenge');
+                fight.type = 'button';
+                fight.addEventListener('click', () => challengeMember(bounty.username).catch(error => showToast(error.message)));
+                buttons.append(fight);
+            }
+            if (canCancel) {
+                const cancel = el('button', 'wanted-card-cancel', 'Take down');
+                cancel.type = 'button';
+                cancel.addEventListener('click', async () => {
+                    if (!confirm(`Take down the ${bounty.amount.toLocaleString()} XP bounty on ${bounty.username}?`)) return;
+                    try {
+                        await request(`/api/arena/bounties/${bounty.id}`, { method: 'DELETE' });
+                        showToast(`The bounty on ${bounty.username} was taken down.`);
+                        loadArena();
+                    } catch (error) {
+                        showToast(error.message);
+                    }
+                });
+                buttons.append(cancel);
+            }
+            if (buttons.childElementCount) card.append(buttons);
+            return card;
+        }
+
+        document.querySelectorAll('[data-arena-tab]').forEach(tab => tab.addEventListener('click', () => {
+            arenaState.tab = tab.dataset.arenaTab;
+            renderArena();
+            loadArena();
+        }));
+        function openArena(tab) {
+            if (tab) arenaState.tab = tab;
+            openPlusDialog('arena-dialog', loadArena);
+        }
+        document.getElementById('arena-open').addEventListener('click', () => openArena());
+
+        async function challengeMember(username, channel = currentChatChannel(), botBall = '') {
+            const name = String(username || '').trim().replace(/^@/, '');
+            if (!name) throw new Error('Who do you want to fight? Try /challenge @name');
+            const result = await request('/api/arena/challenge', { method: 'POST', body: JSON.stringify({ username: name, channel, botBall }) });
+            if (result.battle) {
+                document.getElementById('arena-dialog').close();
+                await openBattle(result.battle.id);
+            } else {
+                showToast(`⚔️ Challenge sent to ${result.target}. They have 60 seconds to accept.`);
+            }
+            return result;
+        }
+
+        // Bounty form (developers).
+        function openBountyDialog(username) {
+            const dialog = document.getElementById('bounty-dialog');
+            document.getElementById('bounty-username').value = username || '';
+            document.getElementById('bounty-amount').value = '500';
+            document.getElementById('bounty-reason').value = '';
+            document.getElementById('bounty-error').textContent = '';
+            document.getElementById('bounty-title').textContent = username ? `Put a bounty on ${username}` : 'Put a bounty on someone';
+            const presets = document.getElementById('bounty-presets');
+            presets.replaceChildren(...[100, 500, 1000, 5000, 10000].map(amount => {
+                const button = el('button', '', `${amount.toLocaleString()} XP`);
+                button.type = 'button';
+                button.addEventListener('click', () => { document.getElementById('bounty-amount').value = String(amount); });
+                return button;
+            }));
+            if (!dialog.open) dialog.showModal();
+            document.getElementById(username ? 'bounty-amount' : 'bounty-username').focus();
+        }
+        document.getElementById('bounty-form').addEventListener('submit', async event => {
+            event.preventDefault();
+            const submit = document.getElementById('bounty-submit');
+            const error = document.getElementById('bounty-error');
+            submit.disabled = true;
+            error.textContent = '';
+            try {
+                const result = await request('/api/arena/bounties', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        username: document.getElementById('bounty-username').value,
+                        amount: Number(document.getElementById('bounty-amount').value),
+                        reason: document.getElementById('bounty-reason').value
+                    })
+                });
+                document.getElementById('bounty-dialog').close();
+                showToast(`Bounty posted. ${result.bounty.username} is now worth ${result.bounty.amount.toLocaleString()} XP.`);
+                if (document.getElementById('arena-dialog').open) loadArena();
+            } catch (problem) {
+                error.textContent = problem.message;
+            }
+            submit.disabled = false;
+        });
+
+        // The wanted poster that drops onto everyone's screen.
+        const wantedQueue = [];
+        let wantedShowing = false;
+        let wantedTimer = null;
+        function showWanted(bounty) {
+            if (!bounty?.username) return;
+            wantedQueue.push(bounty);
+            if (!wantedShowing) nextWanted();
+        }
+        function nextWanted() {
+            const bounty = wantedQueue.shift();
+            const overlay = document.getElementById('wanted-overlay');
+            if (!bounty) {
+                if (overlay.open) overlay.close();
+                wantedShowing = false;
+                return;
+            }
+            wantedShowing = true;
+            const photo = document.getElementById('wanted-photo');
+            photo.hidden = !bounty.avatar;
+            if (bounty.avatar) photo.src = bounty.avatar;
+            else photo.removeAttribute('src');
+            document.getElementById('wanted-initial').textContent = bounty.avatar ? '' : bounty.username.slice(0, 1).toUpperCase();
+            document.getElementById('wanted-name').textContent = bounty.username;
+            document.getElementById('wanted-reason').textContent = bounty.reason ? `For ${bounty.reason.replace(/^for\s+/i, '')}` : '';
+            document.getElementById('wanted-reward').textContent = `${bounty.amount.toLocaleString()} XP`;
+            const me = bounty.username.toLowerCase() === appState.user?.name?.toLowerCase();
+            document.getElementById('wanted-how').textContent = me
+                ? 'That’s you! Anyone can challenge you to a fight, and you can’t say no. Win to keep your head.'
+                : `Beat them in a fight to claim it. Type /challenge @${bounty.username} in chat.`;
+            overlay.classList.remove('leaving');
+            if (!overlay.open) overlay.showModal();
+            wantedDrum();
+            clearTimeout(wantedTimer);
+            wantedTimer = setTimeout(hideWanted, 8000);
+        }
+        function hideWanted() {
+            const overlay = document.getElementById('wanted-overlay');
+            if (!overlay.open || overlay.classList.contains('leaving')) return;
+            clearTimeout(wantedTimer);
+            overlay.classList.add('leaving');
+            setTimeout(() => {
+                overlay.classList.remove('leaving');
+                if (wantedQueue.length) nextWanted();
+                else {
+                    overlay.close();
+                    wantedShowing = false;
+                }
+            }, 420);
+        }
+        document.getElementById('wanted-overlay').addEventListener('click', hideWanted);
+        document.getElementById('wanted-overlay').addEventListener('cancel', event => {
+            event.preventDefault();
+            hideWanted();
+        });
+        let arenaAudio = null;
+        function wantedDrum() {
+            try {
+                arenaAudio ||= new (window.AudioContext || window.webkitAudioContext)();
+                const start = arenaAudio.currentTime + 0.05;
+                [0, 0.18, 0.36, 0.9].forEach((delay, index) => {
+                    const osc = arenaAudio.createOscillator();
+                    const gain = arenaAudio.createGain();
+                    osc.type = index === 3 ? 'sawtooth' : 'triangle';
+                    osc.frequency.setValueAtTime(index === 3 ? 220 : 110, start + delay);
+                    osc.frequency.exponentialRampToValueAtTime(index === 3 ? 110 : 50, start + delay + 0.2);
+                    gain.gain.setValueAtTime(0.0001, start + delay);
+                    gain.gain.exponentialRampToValueAtTime(index === 3 ? 0.18 : 0.4, start + delay + 0.01);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, start + delay + (index === 3 ? 0.5 : 0.22));
+                    osc.connect(gain).connect(arenaAudio.destination);
+                    osc.start(start + delay);
+                    osc.stop(start + delay + 0.6);
+                });
+            } catch {}
+        }
+
+        // Someone challenged you.
+        const challengeQueue = [];
+        let challengeCurrent = null;
+        let challengeTick = null;
+        function queueChallenge(challenge) {
+            if (challengeQueue.some(item => item.id === challenge.id) || challengeCurrent?.id === challenge.id) return;
+            challengeQueue.push(challenge);
+            showNextChallenge();
+        }
+        function showNextChallenge() {
+            const dialog = document.getElementById('arena-challenge');
+            if (challengeCurrent) return;
+            while (challengeQueue.length && challengeQueue[0].expires < Date.now()) challengeQueue.shift();
+            if (!challengeQueue.length) {
+                if (dialog.open) dialog.close();
+                return;
+            }
+            challengeCurrent = challengeQueue.shift();
+            const { from } = challengeCurrent;
+            const mine = arenaState.data?.ball;
+            const vs = document.getElementById('arena-challenge-vs');
+            vs.replaceChildren(ballOrb(from.ball), el('b', '', 'VS'), ...(mine ? [ballOrb(mine)] : []));
+            document.getElementById('arena-challenge-title').textContent = `${from.username} wants to fight!`;
+            document.getElementById('arena-challenge-error').textContent = '';
+            const body = document.getElementById('arena-challenge-body');
+            const update = () => {
+                const left = Math.max(0, Math.ceil((challengeCurrent.expires - Date.now()) / 1000));
+                body.textContent = `They’re bringing ${ballInfo(from.ball).name}.${mine ? ` You’ll fight with ${ballInfo(mine).name}.` : ''} ${left}s to answer.`;
+                if (!left) finishChallenge();
+            };
+            update();
+            clearInterval(challengeTick);
+            challengeTick = setInterval(update, 1000);
+            document.getElementById('arena-challenge-yes').disabled = false;
+            document.getElementById('arena-challenge-no').disabled = false;
+            if (!dialog.open) dialog.showModal();
+            if (!arenaState.balls) request('/api/arena').then(data => {
+                arenaState.data = data;
+                arenaState.balls = data.balls;
+                if (challengeCurrent) {
+                    vs.replaceChildren(ballOrb(from.ball), el('b', '', 'VS'), ballOrb(data.ball));
+                    update();
+                }
+            }).catch(() => {});
+        }
+        function finishChallenge() {
+            clearInterval(challengeTick);
+            challengeCurrent = null;
+            const dialog = document.getElementById('arena-challenge');
+            if (dialog.open) dialog.close();
+            setTimeout(showNextChallenge, 100);
+        }
+        async function answerChallenge(accept) {
+            const challenge = challengeCurrent;
+            if (!challenge) return;
+            document.getElementById('arena-challenge-yes').disabled = true;
+            document.getElementById('arena-challenge-no').disabled = true;
+            try {
+                const result = await request(`/api/arena/challenges/${challenge.id}/${accept ? 'accept' : 'decline'}`, { method: 'POST', body: '{}' });
+                finishChallenge();
+                if (result.battle) await openBattle(result.battle.id);
+            } catch (error) {
+                document.getElementById('arena-challenge-error').textContent = error.message;
+                setTimeout(finishChallenge, 1500);
+            }
+        }
+        document.getElementById('arena-challenge-yes').addEventListener('click', () => answerChallenge(true));
+        document.getElementById('arena-challenge-no').addEventListener('click', () => answerChallenge(false));
+        document.getElementById('arena-challenge').addEventListener('cancel', event => {
+            event.preventDefault();
+            answerChallenge(false);
+        });
+
+        // ---- Watching a fight -----------------------------------------------------------
+
+        const battleView = { id: null, battle: null, raf: 0, startedAt: 0, last: -1, floats: [], trails: [[], []], ended: false };
+        async function openBattle(id) {
+            const dialog = document.getElementById('battle-viewer');
+            // The fight can arrive twice (the reply and the live event).
+            if (battleView.id === id && (dialog.open || battleView.loading)) return;
+            battleView.id = id;
+            battleView.loading = true;
+            let battle;
+            try {
+                ({ battle } = await request(`/api/arena/battles/${id}`));
+            } catch (error) {
+                battleView.id = null;
+                throw error;
+            } finally {
+                battleView.loading = false;
+            }
+            if (battleView.id !== id) return;
+            arenaState.balls ||= battle.balls;
+            battleView.id = id;
+            battleView.battle = battle;
+            if (!dialog.open) dialog.showModal();
+            playBattle();
+        }
+        function battleSide(index, hp) {
+            const battle = battleView.battle;
+            const player = battle.players[index];
+            const info = ballInfo(player.ball);
+            const side = document.getElementById(`battle-side-${index}`);
+            if (!side.firstChild) {
+                const name = el('div', 'battle-side-name', player.username);
+                name.append(el('small', '', `${info.icon} ${info.name}`));
+                const bar = el('div', 'battle-hp');
+                bar.append(el('span'));
+                side.replaceChildren(ballOrb(player.ball), name, bar);
+            }
+            const fill = side.querySelector('.battle-hp span');
+            const ratio = Math.max(0, Math.min(1, hp / 80));
+            fill.style.width = `${ratio * 100}%`;
+            fill.classList.toggle('low', ratio < 0.3);
+        }
+        function playBattle() {
+            const battle = battleView.battle;
+            cancelAnimationFrame(battleView.raf);
+            battleView.raf = 0;
+            battleView.last = -1;
+            battleView.floats = [];
+            battleView.trails = [[], []];
+            battleView.ended = false;
+            for (const index of [0, 1]) document.getElementById(`battle-side-${index}`).replaceChildren();
+            battleSide(0, 80);
+            battleSide(1, 80);
+            const [a, b] = battle.players;
+            document.getElementById('battle-title').textContent = battle.bounty
+                ? `🎯 ${battle.bounty.amount.toLocaleString()} XP bounty on ${battle.bounty.target}`
+                : battle.practice ? 'Practice fight · nothing at stake' : `${a.username} vs ${b.username}`;
+            document.getElementById('battle-banner').hidden = true;
+            const countdown = document.getElementById('battle-countdown');
+            const steps = ['3', '2', '1', 'FIGHT!'];
+            drawBattle(0);
+            let step = 0;
+            const showStep = () => {
+                countdown.hidden = false;
+                countdown.textContent = steps[step];
+                countdown.classList.remove('pop');
+                void countdown.offsetWidth;
+                countdown.classList.add('pop');
+            };
+            showStep();
+            clearInterval(battleView.countdownTimer);
+            battleView.countdownTimer = setInterval(() => {
+                step += 1;
+                if (step < steps.length) return showStep();
+                clearInterval(battleView.countdownTimer);
+                countdown.hidden = true;
+                battleView.startedAt = performance.now();
+                battleView.raf = requestAnimationFrame(battleLoop);
+            }, 550);
+        }
+        function battleLoop(now) {
+            const battle = battleView.battle;
+            if (!battle || !document.getElementById('battle-viewer').open) return;
+            const frames = battle.fight.frames;
+            // The frame's timestamp can be a hair before the fight started.
+            const position = Math.max(0, ((now - battleView.startedAt) / 1000) * battle.fight.fps);
+            const done = position >= frames.length - 1;
+            drawBattle(Math.min(position, frames.length - 1), done ? (now - battleView.startedAt) / 1000 - (frames.length - 1) / battle.fight.fps : 0);
+            if (done && !battleView.ended) {
+                battleView.ended = true;
+                showBattleResult();
+            }
+            if (!done || (now - battleView.startedAt) / 1000 < (frames.length - 1) / battle.fight.fps + 1.5) {
+                battleView.raf = requestAnimationFrame(battleLoop);
+            }
+        }
+        function showBattleResult() {
+            const battle = battleView.battle;
+            const winner = battle.players[battle.winner];
+            const loser = battle.players[1 - battle.winner];
+            const banner = document.getElementById('battle-banner');
+            const detail = battle.bounty
+                ? battle.winner === 0
+                    ? `${winner.username} claimed the ${battle.bounty.amount.toLocaleString()} XP bounty!`
+                    : `${winner.username} escaped. The bounty is still up.`
+                : battle.fight.timeout ? `Time ran out. ${winner.username} had more health left.` : `${loser.username} was knocked out.`;
+            banner.replaceChildren(el('strong', '', `${winner.username} wins!`), el('span', '', detail));
+            banner.hidden = false;
+            if (winner.username.toLowerCase() === appState.user?.name?.toLowerCase()) runDevEffect({ effect: 'confetti' });
+            if (arenaState.data) loadArena();
+        }
+        document.getElementById('battle-replay').addEventListener('click', () => { if (battleView.battle) playBattle(); });
+        document.getElementById('battle-close').addEventListener('click', () => document.getElementById('battle-viewer').close());
+        document.getElementById('battle-viewer').addEventListener('close', () => {
+            cancelAnimationFrame(battleView.raf);
+            clearInterval(battleView.countdownTimer);
+            battleView.id = null;
+        });
+
+        function drawBattle(position, afterEnd = 0) {
+            const battle = battleView.battle;
+            const canvas = document.getElementById('battle-canvas');
+            const size = battle.fight.size;
+            const ratio = window.devicePixelRatio || 1;
+            const pixels = Math.round(Math.max(1, canvas.clientWidth || size) * ratio);
+            if (canvas.width !== pixels) {
+                canvas.width = pixels;
+                canvas.height = pixels;
+            }
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(pixels / size, 0, 0, pixels / size, 0, 0);
+            const frames = battle.fight.frames;
+            const index = Math.floor(position);
+            const mix = position - index;
+            const from = frames[index];
+            const to = frames[Math.min(index + 1, frames.length - 1)];
+            // New hits since the last drawn frame become floating numbers.
+            for (let i = battleView.last + 1; i <= index; i++) {
+                for (const [x, y, amount, who] of frames[i].h || []) battleView.floats.push({ x, y, amount, who, age: 0 });
+            }
+            if (index !== battleView.last) {
+                battleView.last = index;
+                battleSide(0, from.b[0][2]);
+                battleSide(1, from.b[1][2]);
+            }
+
+            // Arena floor.
+            const floor = ctx.createRadialGradient(size / 2, size / 2, 20, size / 2, size / 2, size * 0.75);
+            floor.addColorStop(0, '#1c2030');
+            floor.addColorStop(1, '#0b0d14');
+            ctx.fillStyle = floor;
+            ctx.fillRect(0, 0, size, size);
+            ctx.strokeStyle = 'rgba(255,255,255,.05)';
+            ctx.lineWidth = 1;
+            for (let line = 30; line < size; line += 30) {
+                ctx.beginPath(); ctx.moveTo(line, 0); ctx.lineTo(line, size); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, line); ctx.lineTo(size, line); ctx.stroke();
+            }
+            ctx.strokeStyle = 'rgba(255,207,92,.45)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(1.5, 1.5, size - 3, size - 3);
+
+            const lerp = (a, b) => a + (b - a) * mix;
+            const balls = from.b.map((ball, i) => {
+                const next = to.b[i];
+                return {
+                    x: lerp(ball[0], next[0]), y: lerp(ball[1], next[1]), hp: ball[2], r: lerp(ball[3], next[3]),
+                    angle: Math.abs(next[4] - ball[4]) > 300 ? next[4] / 100 : lerp(ball[4], next[4]) / 100,
+                    flags: ball[5], type: battle.players[i].ball
+                };
+            });
+
+            // Objects: 1 arrow, 2 bomb, 3 explosion, 4 mini ball, 5 spark.
+            for (const [kind, x, y, extra] of from.o) {
+                if (kind === 1) {
+                    const angle = extra / 100;
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.rotate(angle);
+                    ctx.strokeStyle = '#e8e0c8';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(6, 0); ctx.stroke();
+                    ctx.fillStyle = '#d9d9e0';
+                    ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(3, -4); ctx.lineTo(3, 4); ctx.closePath(); ctx.fill();
+                    ctx.restore();
+                } else if (kind === 2) {
+                    const fuse = extra / 100;
+                    ctx.fillStyle = '#26262e';
+                    ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,255,255,.3)';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    const blink = fuse < 0.35 ? (Math.floor(performance.now() / 80) % 2 ? '#ff5a3c' : '#ffd35c') : '#ff9a3c';
+                    ctx.fillStyle = blink;
+                    ctx.beginPath(); ctx.arc(x + 5, y - 8, 3, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,90,60,.3)';
+                    ctx.setLineDash([4, 4]);
+                    ctx.beginPath(); ctx.arc(x, y, 70, 0, Math.PI * 2); ctx.stroke();
+                    ctx.setLineDash([]);
+                } else if (kind === 3) {
+                    const life = extra / 100;
+                    const grow = 1 - life / 0.4;
+                    const blast = ctx.createRadialGradient(x, y, 0, x, y, 30 + grow * 60);
+                    blast.addColorStop(0, `rgba(255,240,180,${0.9 * (1 - grow)})`);
+                    blast.addColorStop(0.5, `rgba(255,130,40,${0.7 * (1 - grow)})`);
+                    blast.addColorStop(1, 'rgba(255,60,20,0)');
+                    ctx.fillStyle = blast;
+                    ctx.beginPath(); ctx.arc(x, y, 30 + grow * 60, 0, Math.PI * 2); ctx.fill();
+                } else if (kind === 4) {
+                    ctx.fillStyle = ballInfo(battle.players[extra].ball).color;
+                    ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,255,255,.7)';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                } else if (kind === 5) {
+                    const life = Math.max(0, extra / 100) / 0.25;
+                    ctx.fillStyle = `rgba(255,240,200,${life})`;
+                    for (let ray = 0; ray < 4; ray++) {
+                        const angle = (ray / 4) * Math.PI * 2 + 0.4;
+                        ctx.beginPath();
+                        ctx.ellipse(x + Math.cos(angle) * 6 * (1.5 - life), y + Math.sin(angle) * 6 * (1.5 - life), 3, 1.2, angle, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+
+            balls.forEach((ball, i) => {
+                const enemy = balls[1 - i];
+                const info = ballInfo(ball.type);
+                const lost = afterEnd > 0 && i !== battle.winner;
+                const shrink = lost ? Math.max(0, 1 - afterEnd / 0.7) : 1;
+                if (shrink <= 0) return;
+                const r = ball.r * shrink;
+                // Comet trail.
+                const trail = battleView.trails[i];
+                if (ball.type === 'comet') {
+                    trail.push([ball.x, ball.y]);
+                    if (trail.length > 10) trail.shift();
+                    trail.forEach(([x, y], step) => {
+                        ctx.fillStyle = `rgba(255,140,50,${(step / trail.length) * 0.35})`;
+                        ctx.beginPath(); ctx.arc(x, y, r * (step / trail.length), 0, Math.PI * 2); ctx.fill();
+                    });
+                }
+                if (ball.type === 'magnet') {
+                    ctx.strokeStyle = 'rgba(214,64,159,.18)';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([3, 6]);
+                    ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(enemy.x, enemy.y); ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+                if (ball.type === 'thorn') {
+                    ctx.fillStyle = '#1f6f48';
+                    for (let spike = 0; spike < 12; spike++) {
+                        const angle = (spike / 12) * Math.PI * 2 + ball.angle * 0.2;
+                        ctx.beginPath();
+                        ctx.moveTo(ball.x + Math.cos(angle - 0.18) * r, ball.y + Math.sin(angle - 0.18) * r);
+                        ctx.lineTo(ball.x + Math.cos(angle) * (r + 9), ball.y + Math.sin(angle) * (r + 9));
+                        ctx.lineTo(ball.x + Math.cos(angle + 0.18) * r, ball.y + Math.sin(angle + 0.18) * r);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                }
+                // Body.
+                const body = ctx.createRadialGradient(ball.x - r * 0.35, ball.y - r * 0.4, r * 0.1, ball.x, ball.y, r);
+                body.addColorStop(0, 'rgba(255,255,255,.65)');
+                body.addColorStop(0.25, info.color);
+                body.addColorStop(1, shadeColor(info.color, -0.45));
+                ctx.fillStyle = body;
+                ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = i === 0 ? 'rgba(120,180,255,.9)' : 'rgba(255,120,120,.9)';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                if (ball.flags & 4) {
+                    ctx.fillStyle = 'rgba(255,255,255,.45)';
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2); ctx.fill();
+                }
+                if (ball.flags & 2) {
+                    ctx.fillStyle = 'rgba(150,210,255,.4)';
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = 'rgba(210,240,255,.9)';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                }
+                ctx.font = `${Math.round(r * 0.95)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(info.icon, ball.x, ball.y + 1);
+                // Weapons and gear.
+                if (ball.type === 'blade') {
+                    const cos = Math.cos(ball.angle);
+                    const sin = Math.sin(ball.angle);
+                    ctx.save();
+                    ctx.translate(ball.x, ball.y);
+                    ctx.rotate(ball.angle);
+                    ctx.fillStyle = '#6b4a22';
+                    ctx.fillRect(r - 2, -3, 9, 6);
+                    ctx.fillStyle = '#c9a240';
+                    ctx.fillRect(r + 6, -7, 3, 14);
+                    const steel = ctx.createLinearGradient(0, -4, 0, 4);
+                    steel.addColorStop(0, '#f4f6fb');
+                    steel.addColorStop(1, '#9aa0b2');
+                    ctx.fillStyle = steel;
+                    ctx.beginPath();
+                    ctx.moveTo(r + 9, -4); ctx.lineTo(r + 40, -3); ctx.lineTo(r + 46 * shrink, 0); ctx.lineTo(r + 40, 3); ctx.lineTo(r + 9, 4);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                    void cos; void sin;
+                }
+                if (ball.type === 'guardian' || ball.flags & 1) {
+                    const shield = ball.flags & 1;
+                    if (shield) {
+                        ctx.fillStyle = 'rgba(255,214,102,.16)';
+                        ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 12, 0, Math.PI * 2); ctx.fill();
+                    }
+                    ctx.strokeStyle = shield ? 'rgba(255,224,130,.95)' : 'rgba(255,214,102,.45)';
+                    ctx.lineWidth = shield ? 4 : 2.5;
+                    for (let arc = 0; arc < 3; arc++) {
+                        const start = ball.angle + (arc / 3) * Math.PI * 2;
+                        ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 8, start, start + (shield ? 2 : 1.1)); ctx.stroke();
+                    }
+                }
+                if (ball.type === 'archer') {
+                    ctx.strokeStyle = '#c69a5b';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 6, ball.angle - 0.7, ball.angle + 0.7); ctx.stroke();
+                }
+                if (ball.type === 'medic') {
+                    const pulse = (performance.now() / 900) % 1;
+                    ctx.strokeStyle = `rgba(110,230,140,${0.5 * (1 - pulse)})`;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + pulse * 14, 0, Math.PI * 2); ctx.stroke();
+                }
+            });
+
+            // Damage numbers.
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '800 15px system-ui, sans-serif';
+            battleView.floats = battleView.floats.filter(float => float.age < 40);
+            for (const float of battleView.floats) {
+                float.age += 1;
+                const alpha = 1 - float.age / 40;
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = `rgba(0,0,0,${alpha * 0.7})`;
+                ctx.fillStyle = float.who === 0 ? `rgba(150,200,255,${alpha})` : `rgba(255,170,150,${alpha})`;
+                ctx.strokeText(`-${float.amount}`, float.x, float.y - float.age * 0.7);
+                ctx.fillText(`-${float.amount}`, float.x, float.y - float.age * 0.7);
+            }
+        }
+        function shadeColor(hex, amount) {
+            const value = parseInt(hex.slice(1), 16);
+            const channel = shift => Math.max(0, Math.min(255, Math.round(((value >> shift) & 255) * (1 + amount))));
+            return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
+        }
+
+        // "Watch the fight" under a fight's message in chat.
+        function renderBattleWatch(battleId) {
+            const button = el('button', 'chat-game-button', '▶ Watch the fight');
+            button.type = 'button';
+            button.addEventListener('click', () => openBattle(battleId).catch(error => showToast(error.message)));
+            return button;
+        }
+
+        // ---- Heists ---------------------------------------------------------------------------
+
+        const heistState = { data: null, lobby: null };
+        async function loadHeist() {
+            const body = document.getElementById('heist-body');
+            try {
+                heistState.data = await request('/api/heist');
+                heistState.lobby = heistState.data.lobby;
+            } catch (error) {
+                body.replaceChildren(el('p', 'court-empty', error.message));
+                return;
+            }
+            renderHeist();
+            syncHeistButtons();
+        }
+        let heistTick = null;
+        function renderHeist() {
+            const data = heistState.data;
+            if (!data) return;
+            const body = document.getElementById('heist-body');
+            const lobby = heistState.lobby;
+            const me = appState.user?.name?.toLowerCase();
+            const vault = el('div', 'heist-vault');
+            vault.append(el('span', 'heist-vault-icon', '🏦'), el('small', '', 'Inside the Vault'), el('strong', '', `${data.vault.toLocaleString()} XP`),
+                el('small', '', `It fills up a little every hour. Joining costs ${data.fee} XP. A crew of ${data.minCrew} to ${data.maxCrew} splits it if they get away.`));
+            const panel = document.createElement('div');
+            panel.append(vault);
+            const actions = el('div', 'heist-actions');
+            const note = el('p', 'arena-note');
+            if (data.jailedUntil > Date.now()) {
+                note.textContent = `🚔 You’re in jail until ${new Date(data.jailedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
+            } else if (lobby && !lobby.running) {
+                const inCrew = lobby.crew.some(member => member.username.toLowerCase() === me);
+                const crew = el('ul', 'heist-crew');
+                for (const member of lobby.crew) {
+                    const li = document.createElement('li');
+                    li.append(el('strong', '', member.username), el('small', '', member.role));
+                    crew.append(li);
+                }
+                panel.append(el('h3', 'arena-section-title', `${lobby.host}’s crew · ${lobby.chance}% chance`), crew);
+                if (!inCrew && lobby.crew.length < data.maxCrew) {
+                    actions.append(plusButton(`Join the crew (${data.fee} XP)`, () => heistAction('join'), 'primary', 'users'));
+                }
+                if (lobby.host.toLowerCase() === me && lobby.crew.length >= data.minCrew) {
+                    actions.append(plusButton('Go now', () => heistAction('go'), '', 'zap'));
+                }
+                const left = () => Math.max(0, Math.ceil((lobby.closesAt - Date.now()) / 1000));
+                note.textContent = `The crew leaves in ${left()}s.`;
+                clearInterval(heistTick);
+                heistTick = setInterval(() => {
+                    if (!document.getElementById('heist-dialog').open || heistState.lobby !== lobby) return clearInterval(heistTick);
+                    note.textContent = `The crew leaves in ${left()}s.`;
+                }, 1000);
+            } else if (data.cooldownUntil > Date.now()) {
+                note.textContent = `The Vault is on lockdown until ${new Date(data.cooldownUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
+            } else {
+                actions.append(plusButton(`Plan a heist (${data.fee} XP)`, () => heistAction('plan'), 'primary', 'lock'));
+                note.textContent = 'Planning one posts it in the channel you’re in. Others get 60 seconds to join. You can also type /heist in chat.';
+            }
+            panel.append(actions, note);
+            if (data.history.length) {
+                panel.append(el('h3', 'arena-section-title', 'Past heists'));
+                const list = el('ul', 'arena-list');
+                for (const item of data.history) {
+                    const li = document.createElement('li');
+                    li.append(el('span', '', `${item.success ? '💰' : '🚔'} ${item.crew.join(', ')}`),
+                        el('small', '', item.success ? `Took ${item.pot.toLocaleString()} XP` : 'Busted'));
+                    list.append(li);
+                }
+                panel.append(list);
+            }
+            body.replaceChildren(panel);
+        }
+        async function heistAction(step, channel = currentChatChannel()) {
+            try {
+                heistState.data = await request(`/api/heist/${step}`, { method: 'POST', body: JSON.stringify({ channel }) });
+                heistState.lobby = heistState.data.lobby;
+                if (step === 'plan') showToast('Heist planned! Others have 60 seconds to join.');
+                if (step === 'join') showToast('You’re in the crew.');
+                renderHeist();
+                syncHeistButtons();
+            } catch (error) {
+                showToast(error.message);
+                throw error;
+            }
+        }
+        function openHeist() {
+            openPlusDialog('heist-dialog', loadHeist);
+        }
+        document.getElementById('heist-open').addEventListener('click', openHeist);
+
+        // "Join the heist" under the heist's message in chat.
+        function renderHeistJoin(heistId) {
+            const button = el('button', 'chat-game-button', '💰 Join the heist');
+            button.type = 'button';
+            button.dataset.heistId = heistId;
+            button.addEventListener('click', async () => {
+                button.disabled = true;
+                try { await heistAction('join'); } catch {}
+                syncHeistButtons();
+            });
+            syncHeistButton(button);
+            return button;
+        }
+        function syncHeistButton(button) {
+            const lobby = heistState.lobby;
+            const open = lobby && lobby.id === button.dataset.heistId && !lobby.running;
+            const inCrew = open && lobby.crew.some(member => member.username.toLowerCase() === appState.user?.name?.toLowerCase());
+            button.disabled = !open || inCrew || lobby.crew.length >= 5;
+            button.textContent = !open ? '💰 This heist already left'
+                : inCrew ? `💰 You’re in · ${lobby.crew.length} in the crew`
+                    : `💰 Join the heist · ${lobby.crew.length} in the crew`;
+        }
+        function syncHeistButtons() {
+            document.querySelectorAll('.chat-game-button[data-heist-id]').forEach(syncHeistButton);
+        }
+
+        // The crew's view of the heist as it plays out.
+        let heistRunTimers = [];
+        function playHeistRun(run) {
+            heistRunTimers.forEach(clearTimeout);
+            heistRunTimers = [];
+            const overlay = document.getElementById('heist-run');
+            const steps = document.getElementById('heist-run-steps');
+            const result = document.getElementById('heist-run-result');
+            document.getElementById('heist-run-title').textContent = `Hitting the Vault: ${run.pot.toLocaleString()} XP`;
+            steps.replaceChildren();
+            result.hidden = true;
+            if (!overlay.open) overlay.showModal();
+            const waiting = el('li', 'waiting', 'On the way');
+            steps.append(waiting);
+            run.stages.forEach((stage, index) => {
+                heistRunTimers.push(setTimeout(() => {
+                    steps.querySelector('.waiting')?.remove();
+                    steps.append(el('li', stage.ok ? '' : 'fail', plainChatText(stage.text)));
+                    if (!stage.ok) {
+                        document.body.classList.add('heist-shake');
+                        setTimeout(() => document.body.classList.remove('heist-shake'), 500);
+                    } else if (index < run.stages.length - 1) {
+                        steps.append(el('li', 'waiting', 'Next'));
+                    }
+                }, (index + 1) * run.stageMs));
+            });
+            heistRunTimers.push(setTimeout(() => {
+                result.hidden = false;
+                result.className = `heist-run-result ${run.success ? 'win' : 'lose'}`;
+                result.textContent = run.success
+                    ? `You got away with it! +${run.share.toLocaleString()} XP each.`
+                    : 'Busted! You’re in jail for an hour, and your entry fee went into the Vault.';
+                if (run.success) runDevEffect({ effect: 'confetti' });
+            }, (run.stages.length + 1) * run.stageMs));
+        }
+        document.getElementById('heist-run-close').addEventListener('click', () => {
+            document.getElementById('heist-run').close();
+        });
+
         // ---- Daily reward ----------------------------------------------------------------
 
         function updateDailyBadge() {
@@ -16212,6 +17423,16 @@
                         : `${minutes} minute `;
             return `${length}${item.actionWord || item.action} from ${item.actor}`;
         }
+        function courtLabel(item) {
+            return item.supreme ? `Supreme Court #${item.id}${item.appealOf ? ` (appeal of #${item.appealOf})` : ''}` : `Case #${item.id}`;
+        }
+        async function courtAppeal(item) {
+            const result = await request(`/api/court/${item.id}/appeal`, { method: 'POST', body: '{}' });
+            if (result.case) courtRemember(result.case);
+            courtRemember({ ...item, canAppeal: false, appealedTo: result.case?.id });
+            if (result.channel) await goToChannel(result.channel);
+            showToast('The Supreme Court has been called. The owner and senior staff are being asked to join.');
+        }
         function courtRemember(item) {
             if (!item) return;
             courtState.cases.set(item.id, { ...(courtState.cases.get(item.id) || {}), ...item });
@@ -16233,7 +17454,7 @@
                 const result = await request('/api/court');
                 courtState.loaded = true;
                 courtState.myCase = result.myCase;
-                for (const item of [...(result.cases || []), result.myCase, result.offer].filter(Boolean)) courtRemember(item);
+                for (const item of [...(result.cases || []), result.myCase, result.offer, result.appealable].filter(Boolean)) courtRemember(item);
                 if (result.offer) queueCourtAlert('offer', result.offer);
                 for (const call of result.calls || []) queueCourtAlert('call', call);
                 renderCourtBanner();
@@ -16280,6 +17501,11 @@
                 if (item.expiresAt) meta.textContent = `This offer runs out at ${new Date(item.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
                 yes.textContent = 'Go to court';
                 no.textContent = 'No thanks';
+            } else if (kind === 'call' && item.supreme) {
+                title.textContent = `Supreme Court: ${item.defendant}'s appeal`;
+                body.textContent = `${item.defendant} is appealing case #${item.appealOf}, a ${courtCharge(item)} that ${item.firstJudge || 'a judge'} upheld. The Supreme Court's ruling is final. Join the courtroom?`;
+                yes.textContent = 'Join the Supreme Court';
+                no.textContent = 'Not now';
             } else if (kind === 'call') {
                 title.textContent = `${item.defendant} wants a hearing`;
                 body.textContent = `${item.defendant} is appealing a ${courtCharge(item)}.${item.reason ? ` Reason given: “${item.reason}”.` : ''} Join the courtroom?`;
@@ -16290,8 +17516,14 @@
                 title.textContent = overturned ? 'Overturned!' : 'Upheld';
                 body.textContent = overturned
                     ? `${item.ruledBy} overturned your ${item.actionWord}. It's been removed.`
-                    : `${item.ruledBy} upheld your ${item.actionWord}. It stays.`;
+                    : `${item.ruledBy} upheld your ${item.actionWord}. It stays.${item.supreme ? ' The Supreme Court’s ruling is final.' : ''}`;
                 yes.textContent = 'OK';
+                if (item.canAppeal) {
+                    body.textContent += ' Think they got it wrong? You can appeal once to the Supreme Court within 24 hours.';
+                    yes.textContent = 'Appeal to the Supreme Court';
+                    no.textContent = 'Accept the ruling';
+                    no.hidden = false;
+                }
             }
             if (!dialog.open) dialog.showModal();
             yes.focus();
@@ -16319,9 +17551,19 @@
             const entry = courtState.current;
             if (!entry) return;
             const { kind, item } = entry;
-            if (kind === 'verdict') return finishCourtAlert();
             const yes = document.getElementById('court-alert-yes');
             const no = document.getElementById('court-alert-no');
+            if (kind === 'verdict') {
+                if (!answer || !item.canAppeal) return finishCourtAlert();
+                yes.disabled = no.disabled = true;
+                try {
+                    finishCourtAlert();
+                    await courtAppeal(item);
+                } catch (error) {
+                    showToast(error.message);
+                }
+                return;
+            }
             const step = kind === 'offer' ? (answer ? 'accept' : 'decline') : (answer ? 'join' : 'pass');
             yes.disabled = no.disabled = true;
             try {
@@ -16373,6 +17615,7 @@
             if (courtSeen('session', item.id)) return;
             const overlay = document.getElementById('court-session');
             document.getElementById('court-session-text').textContent = `${item.defendant} vs. their ${courtCharge(item)}`;
+            document.getElementById('court-session-title').textContent = item.supreme ? 'THE SUPREME COURT IS IN SESSION' : 'COURT IS IN SESSION';
             overlay.classList.remove('leaving');
             overlay.hidden = true;
             void overlay.offsetWidth;
@@ -16412,7 +17655,7 @@
                 }
             }
             const text = el('div', 'court-banner-text');
-            text.append(el('strong', '', `Case #${item.id}`), document.createTextNode(` · ${item.defendant} vs. their ${courtCharge(item)}`));
+            text.append(el('strong', '', courtLabel(item)), document.createTextNode(` · ${item.defendant} vs. their ${courtCharge(item)}`));
             const stateTag = item.status === 'closed'
                 ? el('span', `court-banner-state ${item.verdict}`, `${item.verdict} by ${item.ruledBy}`)
                 : item.inSession
@@ -16431,6 +17674,17 @@
                     renderCourtBanner();
                 });
                 actions.append(start);
+            }
+            if (item.status === 'closed' && item.canAppeal) {
+                const appeal = el('button', '', 'Appeal to the Supreme Court');
+                appeal.type = 'button';
+                appeal.addEventListener('click', async () => {
+                    if (!confirm('Appeal to the Supreme Court? You only get one appeal, and its ruling is final.')) return;
+                    appeal.disabled = true;
+                    try { await courtAppeal(item); } catch (error) { showToast(error.message); }
+                    appeal.disabled = false;
+                });
+                actions.append(appeal);
             }
             if (item.status === 'open' && item.canRule) {
                 const note = document.createElement('input');
@@ -16500,7 +17754,7 @@
                 const top = el('div', 'court-list-top');
                 const status = item.status === 'closed' ? `${item.verdict} by ${item.ruledBy}`
                     : item.status === 'declined' ? 'Declined' : item.inSession ? 'In session' : 'Waiting';
-                top.append(el('strong', '', `#${item.id} ${item.defendant}`),
+                top.append(el('strong', '', `${item.supreme ? 'Supreme Court ' : ''}#${item.id} ${item.defendant}`),
                     el('span', `court-banner-state${item.inSession && item.status === 'open' ? ' live' : ''}${item.verdict ? ` ${item.verdict}` : ''}`, status));
                 li.append(top, el('span', '', `${courtCharge(item)}${item.reason ? ` · ${item.reason}` : ''}`));
                 if (item.joined?.length) li.append(el('small', '', `In court: ${item.joined.join(', ')}`));
@@ -19416,7 +20670,24 @@
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
             on('snowball', data => showSnowSplat(data));
-            on('ready', () => { void collectSnowballs(); });
+            on('wanted', bounty => {
+                showWanted(bounty);
+                if (document.getElementById('arena-dialog').open) loadArena();
+            });
+            on('wantedCleared', () => { if (document.getElementById('arena-dialog').open) loadArena(); });
+            on('arenaChallenge', challenge => queueChallenge(challenge));
+            on('arenaDeclined', data => showToast(`${data.username} turned down your challenge.`));
+            on('arenaBattle', battle => openBattle(battle.id).catch(() => {}));
+            on('heistLobby', data => {
+                heistState.lobby = data.lobby;
+                syncHeistButtons();
+                if (document.getElementById('heist-dialog').open) loadHeist();
+            });
+            on('heistRun', run => playHeistRun(run));
+            on('ready', () => {
+                void collectSnowballs();
+                request('/api/heist').then(data => { heistState.lobby = data.lobby; syncHeistButtons(); }).catch(() => {});
+            });
             on('clubs', () => {
                 if (document.getElementById('clubs-dialog').open) loadClubs();
                 else clubsState.data = null;
