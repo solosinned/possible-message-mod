@@ -1116,6 +1116,17 @@
         .message-video { display: block; width: min(480px, 100%); max-height: 360px; margin-top: 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: #000; }
         .message-file { display: flex; align-items: center; gap: 10px; width: min(380px, 100%); margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); color: var(--fg); background: var(--panel); text-decoration: none; }
         .message-file:hover { border-color: var(--fg-3); background: var(--hover); }
+        .message-file-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .message-file-wrap .message-file { width: min(320px, 100%); }
+        .message-file-view { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; margin-top: 6px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); color: var(--fg); background: var(--panel); font-size: var(--t-sm); font-weight: 500; }
+        .message-file-view:hover { border-color: var(--accent); background: var(--hover); }
+        .message-file-view::before { width: 15px; height: 15px; }
+        .code-viewer { width: min(860px, calc(100% - 32px)); max-width: 860px; }
+        .code-viewer-text { flex: 1; min-height: 120px; margin: 0 20px; padding: 14px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); color: var(--fg); background: var(--sunken); font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; tab-size: 4; user-select: text; }
+        .code-viewer-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px 18px; }
+        .code-viewer-actions > * { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border-radius: var(--r-sm); font-size: var(--t-sm); font-weight: 600; text-decoration: none; }
+        .code-viewer-download { border: 1px solid var(--line-strong); color: var(--fg); background: var(--raised); }
+        .code-viewer-actions [data-icon]::before { width: 15px; height: 15px; }
         .message-file::before { width: 22px; height: 22px; flex: none; color: var(--accent-text); }
         .message-file-copy { display: grid; min-width: 0; }
         .message-file-name { overflow: hidden; font-size: var(--t-md); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
@@ -3654,6 +3665,19 @@
                 <button class="primary" id="announcement-submit" type="submit">Send to everyone</button>
             </div>
         </form>
+    </dialog>
+    <dialog class="feature-dialog code-viewer" id="code-viewer" aria-labelledby="code-viewer-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="code-viewer-title">File</h2><p id="code-viewer-meta"></p></div>
+                <button class="feature-dialog-close" data-close-dialog="code-viewer" type="button">Close</button>
+            </header>
+            <pre class="code-viewer-text" id="code-viewer-text" tabindex="0"></pre>
+            <div class="code-viewer-actions">
+                <a class="code-viewer-download" id="code-viewer-download" data-icon="download">Download</a>
+                <button class="primary" id="code-viewer-copy" type="button" data-icon="copy">Copy all</button>
+            </div>
+        </div>
     </dialog>
     <dialog class="announcement-alert" id="announcement-alert" aria-labelledby="announcement-alert-title">
         <div class="announcement-alert-content">
@@ -6753,8 +6777,52 @@
             const copy = el('span', 'message-file-copy');
             copy.append(el('span', 'message-file-name', attachment.name), el('span', 'message-file-size', `${formatBytes(attachment.size || 0)} · Download`));
             link.append(copy);
-            return link;
+            if (!CODE_FILE.test(attachment.name || '') || (attachment.size || 0) > 1024 * 1024) return link;
+            // Code and text files also get a viewer, so people can read and copy them in chat.
+            const wrap = el('div', 'message-file-wrap');
+            const view = el('button', 'message-file-view', 'View code');
+            view.type = 'button';
+            view.dataset.icon = 'copy';
+            view.addEventListener('click', () => openCodeViewer(attachment, url));
+            wrap.append(link, view);
+            return wrap;
         }
+
+        const CODE_FILE = /\.(html?|css|js|mjs|cjs|ts|jsx|tsx|json|txt|md|py|java|c|cpp|h|cs|lua|rb|php|go|rs|sh|bat|ps1|xml|svg|yml|yaml|ini|toml|csv|sql|log)$/i;
+        async function openCodeViewer(attachment, url) {
+            const dialog = document.getElementById('code-viewer');
+            const pre = document.getElementById('code-viewer-text');
+            document.getElementById('code-viewer-title').textContent = attachment.name;
+            document.getElementById('code-viewer-meta').textContent = formatBytes(attachment.size || 0);
+            document.getElementById('code-viewer-download').href = `${url}?download=1`;
+            document.getElementById('code-viewer-download').download = attachment.name;
+            pre.textContent = 'Loading…';
+            if (!dialog.open) dialog.showModal();
+            try {
+                const response = await fetch(`${url}?download=1`, { credentials: 'same-origin' });
+                if (!response.ok) throw new Error('That file isn’t available anymore.');
+                pre.textContent = await response.text();
+                pre.scrollTop = 0;
+            } catch (error) {
+                pre.textContent = error.message || 'Couldn’t open that file.';
+            }
+        }
+        document.getElementById('code-viewer-copy').addEventListener('click', async () => {
+            const text = document.getElementById('code-viewer-text').textContent;
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast('Copied the whole file.');
+            } catch {
+                const range = document.createRange();
+                range.selectNodeContents(document.getElementById('code-viewer-text'));
+                getSelection().removeAllRanges();
+                getSelection().addRange(range);
+                showToast('Selected. Press Ctrl+C to copy.');
+            }
+        });
+        document.getElementById('code-viewer').addEventListener('click', event => {
+            if (event.target === event.currentTarget) event.currentTarget.close();
+        });
 
         function clearSelectedImage() {
             appState.selectedImage = null;
