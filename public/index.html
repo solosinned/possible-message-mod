@@ -765,7 +765,11 @@
             position: absolute; top: -9px; right: -9px; width: 26px; height: 22px; transform: rotate(16deg); pointer-events: none; content: "";
             background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 28'%3E%3Cpath d='M4 21C6 10 13 3 21 3c5 0 8 4 7 11l-4-3c-2 3-2 6-2 10z' fill='%23d9434f'/%3E%3Cpath d='M21 3c5 0 8 4 7 11l-4-3c-1-4-2-6-3-8z' fill='%23a92f3a'/%3E%3Crect x='2' y='19' width='23' height='7' rx='3.5' fill='%23f4f4f6'/%3E%3Ccircle cx='27.5' cy='15.5' r='3.5' fill='%23f4f4f6'/%3E%3C/svg%3E") center / contain no-repeat;
         }
-        .holiday-snow { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; pointer-events: none; }
+        .holiday-snow { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; contain: strict; }
+        .holiday-snow .snow-sway { position: absolute; inset: -40px; animation: snow-sway 6s ease-in-out infinite alternate; will-change: transform; }
+        .holiday-snow .snow-fall { position: absolute; left: 0; right: 0; top: calc(-1 * var(--tile)); bottom: 0; background-repeat: repeat; animation: snow-fall 20s linear infinite; will-change: transform; }
+        @keyframes snow-fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, var(--tile), 0); } }
+        @keyframes snow-sway { from { transform: translate3d(-14px, 0, 0); } to { transform: translate3d(14px, 0, 0); } }
         @media (prefers-reduced-motion: reduce) { html.holiday .workspace-name::before, html.holiday .workspace-name::after { animation: none; } }
 
         .group-title, .dm-section-title, .member-section-title, .members h2 { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 0 8px 6px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
@@ -792,6 +796,8 @@
         .channel-management button:hover { color: var(--fg); background: var(--hover); }
         .dm-section { margin-top: 20px; }
         .dm-list, .offline-list { display: flex; flex-direction: column; gap: 1px; }
+        .member-show-more { margin: 6px 8px; padding: 7px 10px; border: 1px dashed var(--line); border-radius: var(--r-sm, 8px); background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+        .member-show-more:hover { color: var(--fg); border-color: var(--accent-line); }
         .dm-link { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); color: var(--muted); background: transparent; text-align: left; font-size: var(--t-base); }
         .dm-link:hover { color: var(--fg); background: var(--hover); }
         .dm-link.active { color: var(--fg); background: var(--selected); }
@@ -2898,6 +2904,7 @@
         .ball-card strong { font-size: 15px; }
         .ball-card small { color: var(--muted); font-size: 12px; line-height: 1.35; }
         .ball-orb { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), transparent 45%), var(--ball, #888); box-shadow: inset 0 -6px 12px rgba(0,0,0,.28), 0 4px 10px rgba(0,0,0,.25); font-size: 24px; }
+        .ball-card.dev-ball { border-color: rgba(245,179,1,.55); background: radial-gradient(circle at 50% 0%, rgba(245,179,1,.16), transparent 70%), var(--panel); }
         .ball-card .ball-picked { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
         .arena-challenge-form { display: flex; gap: 8px; margin: 16px 0 6px; }
         .arena-challenge-form input { flex: 1; min-width: 0; }
@@ -5156,11 +5163,22 @@
             showToast('Chat cleared on your screen. Nobody else is affected.');
         }
 
+        // Jumps to the newest message once per frame, however many arrived in it.
+        let bottomScrollFrame = 0;
+        function scrollMessagesToBottom() {
+            if (bottomScrollFrame) return;
+            bottomScrollFrame = requestAnimationFrame(() => {
+                bottomScrollFrame = 0;
+                messageScroll.scrollTop = messageScroll.scrollHeight;
+            });
+        }
+
         function appendMessage(message, {
             notify = false,
             targetList = messageList,
             trackCursor = targetList === messageList,
-            animate = true
+            animate = true,
+            wasAtBottom = null
         } = {}) {
             const isNewest = message.id > appState.lastMessageId;
             if (trackCursor) {
@@ -5173,8 +5191,9 @@
                 return;
             }
             const existing = targetList.querySelector(`[data-message-id="${message.id}"]`);
+            // A batch measures this once up front instead of once per message.
             const atBottom = targetList === messageList
-                && messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100;
+                && (wasAtBottom ?? messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100);
             const row = document.createElement('article');
             // Only messages that arrive live slide in; whole pages just appear.
             row.className = `message${animate ? ' message-enter' : ''}${message.kind === 'system' ? ' system' : ''}${message.replyTo ? ' has-reply' : ''}`;
@@ -5431,7 +5450,7 @@
                     targetList.insertBefore(row, nextMessage || null);
                 }
             } else targetList.append(row);
-            if (atBottom) messageScroll.scrollTop = messageScroll.scrollHeight;
+            if (atBottom) scrollMessagesToBottom();
             if (targetList === messageList) {
                 scheduleRegroup();
                 if (!existing && isNewest && !atBottom && !appState.channelLoading) {
@@ -7146,8 +7165,15 @@
         }
 
         async function pollMessages() {
-            if (!appState.user || appState.polling || appState.channelLoading) return;
+            if (!appState.user || appState.channelLoading) return;
+            // A message that arrives while we're still fetching the last one isn't dropped:
+            // we fetch once more right after, so bursts become one or two requests.
+            if (appState.polling) {
+                appState.pollAgain = true;
+                return;
+            }
             appState.polling = true;
+            appState.pollAgain = false;
             const channelId = appState.channel;
             const directMessageUser = appState.activeDm;
             try {
@@ -7169,7 +7195,8 @@
                         renderSeenMarker(appState.dmSeenId);
                     }
                 } else if (!directMessageUser && appState.channel === channelId) {
-                    result.messages.forEach(message => appendMessage(message, { notify: true }));
+                    const wasAtBottom = messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100;
+                    result.messages.forEach(message => appendMessage(message, { notify: true, wasAtBottom }));
                     appState.lastMessageRevision = Math.max(appState.lastMessageRevision, result.revision || 0);
                     await refreshTyping(channelId);
                     if (result.messages.length) await markChannelRead(channelId);
@@ -7178,6 +7205,10 @@
                 if (/Please sign in/.test(error.message)) setUser(null);
             } finally {
                 appState.polling = false;
+                if (appState.pollAgain) {
+                    appState.pollAgain = false;
+                    setTimeout(pollMessages, 60);
+                }
             }
         }
 
@@ -7449,6 +7480,11 @@
             }
         }
 
+        // Big servers have hundreds of offline members. Drawing them all made the whole
+        // page slow (every row is ~13 elements), so only the first few are drawn until
+        // someone asks for more. Searching still finds everyone.
+        const OFFLINE_PAGE = 60;
+        let offlineShown = OFFLINE_PAGE;
         function renderMemberLists() {
             const search = memberSearch.value.trim().toLowerCase();
             const rankFilter = memberRankFilter.value;
@@ -7480,9 +7516,10 @@
             };
 
             const onlineUsers = sortedMembers(appState.members.online);
-            const offlineUsers = sortedMembers(appState.members.offline);
+            const allOffline = sortedMembers(appState.members.offline);
+            const offlineUsers = search ? allOffline : allOffline.slice(0, offlineShown);
             document.getElementById('member-heading').textContent = `Online — ${onlineUsers.length}`;
-            document.getElementById('offline-heading').textContent = `Offline — ${offlineUsers.length}`;
+            document.getElementById('offline-heading').textContent = `Offline — ${allOffline.length}`;
 
             const renderMember = (user, offline, index) => {
                 const username = String(user.username || user.name || 'Unknown');
@@ -7611,7 +7648,24 @@
             };
 
             updateList(document.getElementById('member-list'), onlineUsers, false, true);
-            updateList(document.getElementById('offline-list'), offlineUsers, true);
+            const offlineList = document.getElementById('offline-list');
+            updateList(offlineList, offlineUsers, true);
+            const hidden = allOffline.length - offlineUsers.length;
+            let more = offlineList.querySelector('.member-show-more');
+            if (hidden > 0) {
+                if (!more) {
+                    more = el('button', 'member-show-more');
+                    more.type = 'button';
+                    more.addEventListener('click', () => {
+                        offlineShown += 100;
+                        renderMemberLists();
+                    });
+                }
+                more.textContent = `Show ${Math.min(100, hidden)} more (${hidden.toLocaleString()} hidden)`;
+                offlineList.append(more);
+            } else {
+                more?.remove();
+            }
             updateMemberVoiceTags();
             if (friendsState.friends.length) renderFriendList();
         }
@@ -13318,64 +13372,51 @@
             const month = date.getMonth();
             return month === 11 || (month === 0 && date.getDate() <= 6);
         }
-        // Lightweight snowfall: one canvas, ~30fps, stops when hidden or turned off.
+        // Snowfall that costs almost nothing: a few flake tiles are drawn once, then the
+        // browser slides them down with CSS transforms on the graphics card. No JavaScript
+        // runs per frame (the old canvas version redrew the whole screen 30 times a second).
         const holidaySnow = (() => {
             const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-            let canvas = null, ctx = null, flakes = [], frame = 0, last = 0, wanted = false, width = 0, height = 0;
-            function resize() {
-                if (!canvas) return;
-                const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-                width = window.innerWidth;
-                height = window.innerHeight;
-                canvas.width = Math.round(width * ratio);
-                canvas.height = Math.round(height * ratio);
-                ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-            }
-            function makeFlake(top) {
-                const r = 1 + Math.random() * 2.2;
-                return { x: Math.random() * width, y: top ? -10 : Math.random() * height, r, speed: 18 + r * 14, drift: Math.random() * Math.PI * 2, sway: 8 + Math.random() * 16, alpha: .35 + Math.random() * .45 };
-            }
-            function tick(now) {
-                frame = requestAnimationFrame(tick);
-                if (now - last < 33) return;
-                const dt = Math.min((now - last) / 1000, .1);
-                last = now;
-                ctx.clearRect(0, 0, width, height);
+            let layer = null, wanted = false;
+            function tile(size, count, minR, maxR) {
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
                 ctx.fillStyle = '#ffffff';
-                for (const flake of flakes) {
-                    flake.y += flake.speed * dt;
-                    flake.drift += dt * .8;
-                    if (flake.y > height + 6) Object.assign(flake, makeFlake(true));
-                    ctx.globalAlpha = flake.alpha;
+                for (let index = 0; index < count; index++) {
+                    ctx.globalAlpha = .35 + Math.random() * .45;
                     ctx.beginPath();
-                    ctx.arc(flake.x + Math.sin(flake.drift) * flake.sway, flake.y, flake.r, 0, Math.PI * 2);
+                    ctx.arc(Math.random() * size, Math.random() * size, minR + Math.random() * (maxR - minR), 0, Math.PI * 2);
                     ctx.fill();
                 }
-                ctx.globalAlpha = 1;
+                return canvas.toDataURL('image/png');
             }
-            function running() { return Boolean(frame); }
+            function build() {
+                layer = document.createElement('div');
+                layer.className = 'holiday-snow';
+                layer.setAttribute('aria-hidden', 'true');
+                // Far, middle and near flakes fall at different speeds.
+                [[420, 26, 1, 1.6, 34], [520, 16, 1.6, 2.4, 22], [640, 10, 2.4, 3.2, 15]].forEach(([size, count, minR, maxR, seconds], index) => {
+                    const sway = el('div', 'snow-sway');
+                    sway.style.animationDuration = `${5 + index * 1.5}s`;
+                    const fall = el('div', 'snow-fall');
+                    fall.style.backgroundImage = `url(${tile(size, count, minR, maxR)})`;
+                    fall.style.backgroundSize = `${size}px ${size}px`;
+                    fall.style.setProperty('--tile', `${size}px`);
+                    fall.style.animationDuration = `${seconds}s`;
+                    sway.append(fall);
+                    layer.append(sway);
+                });
+            }
             function start() {
-                if (running() || document.hidden || reduced?.matches) return;
-                if (!canvas) {
-                    canvas = document.createElement('canvas');
-                    canvas.className = 'holiday-snow';
-                    canvas.setAttribute('aria-hidden', 'true');
-                    ctx = canvas.getContext('2d');
-                    window.addEventListener('resize', resize, { passive: true });
-                }
-                document.body.append(canvas);
-                resize();
-                const count = Math.round(Math.min(70, Math.max(25, width * height / 22000)));
-                flakes = Array.from({ length: count }, () => makeFlake(false));
-                last = performance.now();
-                frame = requestAnimationFrame(tick);
+                if (reduced?.matches) return stop();
+                if (!layer) build();
+                if (!layer.isConnected) document.body.append(layer);
             }
             function stop() {
-                if (frame) cancelAnimationFrame(frame);
-                frame = 0;
-                canvas?.remove();
+                layer?.remove();
             }
-            document.addEventListener('visibilitychange', () => (wanted && !document.hidden ? start() : stop()));
             reduced?.addEventListener?.('change', () => (wanted && !reduced.matches ? start() : stop()));
             return { set(on) { wanted = on; on ? start() : stop(); } };
         })();
@@ -15259,7 +15300,10 @@
         const arenaState = { tab: 'balls', data: null, balls: null };
         const FALLBACK_BALL = { id: 'blade', name: 'Ball', icon: '⚪', color: '#8b8d98', blurb: '' };
         function ballInfo(id) {
-            return (arenaState.balls || []).find(ball => ball.id === id) || { ...FALLBACK_BALL, id };
+            // A fight carries the full roster, including developer-only balls.
+            return (arenaState.balls || []).find(ball => ball.id === id)
+                || (battleView.battle?.balls || []).find(ball => ball.id === id)
+                || { ...FALLBACK_BALL, id };
         }
         function ballOrb(id) {
             const info = ballInfo(id);
@@ -15309,6 +15353,7 @@
                     card.type = 'button';
                     card.setAttribute('aria-pressed', String(ball.id === data.ball));
                     card.append(ballOrb(ball.id), el('strong', '', ball.name), el('small', '', ball.blurb));
+                    if (ball.devOnly) card.classList.add('dev-ball');
                     if (ball.id === data.ball) card.append(el('span', 'ball-picked', 'Your ball'));
                     card.addEventListener('click', async () => {
                         if (ball.id === data.ball) return;
@@ -15706,7 +15751,8 @@
                 side.replaceChildren(ballOrb(player.ball), name, bar);
             }
             const fill = side.querySelector('.battle-hp span');
-            const ratio = Math.max(0, Math.min(1, hp / 80));
+            const max = battleView.battle.fight.maxHp?.[index] || ballInfo(player.ball).hp || 80;
+            const ratio = Math.max(0, Math.min(1, hp / max));
             fill.style.width = `${ratio * 100}%`;
             fill.classList.toggle('low', ratio < 0.3);
         }
@@ -15719,8 +15765,8 @@
             battleView.trails = [[], []];
             battleView.ended = false;
             for (const index of [0, 1]) document.getElementById(`battle-side-${index}`).replaceChildren();
-            battleSide(0, 80);
-            battleSide(1, 80);
+            battleSide(0, battle.fight.maxHp?.[0] || 80);
+            battleSide(1, battle.fight.maxHp?.[1] || 80);
             const [a, b] = battle.players;
             document.getElementById('battle-title').textContent = battle.bounty
                 ? `🎯 ${battle.bounty.amount.toLocaleString()} XP bounty on ${battle.bounty.target}`
@@ -15836,7 +15882,8 @@
                 return {
                     x: lerp(ball[0], next[0]), y: lerp(ball[1], next[1]), hp: ball[2], r: lerp(ball[3], next[3]),
                     angle: Math.abs(next[4] - ball[4]) > 300 ? next[4] / 100 : lerp(ball[4], next[4]) / 100,
-                    flags: ball[5], type: battle.players[i].ball
+                    flags: ball[5], type: battle.players[i].ball,
+                    has: new Set(ballInfo(battle.players[i].ball).abilities || [battle.players[i].ball])
                 };
             });
 
@@ -15903,7 +15950,7 @@
                 const r = ball.r * shrink;
                 // Comet trail.
                 const trail = battleView.trails[i];
-                if (ball.type === 'comet') {
+                if (ball.has.has('comet')) {
                     trail.push([ball.x, ball.y]);
                     if (trail.length > 10) trail.shift();
                     trail.forEach(([x, y], step) => {
@@ -15911,14 +15958,14 @@
                         ctx.beginPath(); ctx.arc(x, y, r * (step / trail.length), 0, Math.PI * 2); ctx.fill();
                     });
                 }
-                if (ball.type === 'magnet') {
+                if (ball.has.has('magnet')) {
                     ctx.strokeStyle = 'rgba(214,64,159,.18)';
                     ctx.lineWidth = 2;
                     ctx.setLineDash([3, 6]);
                     ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(enemy.x, enemy.y); ctx.stroke();
                     ctx.setLineDash([]);
                 }
-                if (ball.type === 'thorn') {
+                if (ball.has.has('thorn')) {
                     ctx.fillStyle = '#1f6f48';
                     for (let spike = 0; spike < 12; spike++) {
                         const angle = (spike / 12) * Math.PI * 2 + ball.angle * 0.2;
@@ -15956,7 +16003,7 @@
                 ctx.textBaseline = 'middle';
                 ctx.fillText(info.icon, ball.x, ball.y + 1);
                 // Weapons and gear.
-                if (ball.type === 'blade') {
+                if (ball.has.has('blade')) {
                     const cos = Math.cos(ball.angle);
                     const sin = Math.sin(ball.angle);
                     ctx.save();
@@ -15977,7 +16024,7 @@
                     ctx.restore();
                     void cos; void sin;
                 }
-                if (ball.type === 'guardian' || ball.flags & 1) {
+                if (ball.has.has('guardian') || ball.flags & 1) {
                     const shield = ball.flags & 1;
                     if (shield) {
                         ctx.fillStyle = 'rgba(255,214,102,.16)';
@@ -15990,12 +16037,12 @@
                         ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 8, start, start + (shield ? 2 : 1.1)); ctx.stroke();
                     }
                 }
-                if (ball.type === 'archer') {
+                if (ball.has.has('archer')) {
                     ctx.strokeStyle = '#c69a5b';
                     ctx.lineWidth = 3;
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 6, ball.angle - 0.7, ball.angle + 0.7); ctx.stroke();
                 }
-                if (ball.type === 'medic') {
+                if (ball.has.has('medic')) {
                     const pulse = (performance.now() / 900) % 1;
                     ctx.strokeStyle = `rgba(110,230,140,${0.5 * (1 - pulse)})`;
                     ctx.lineWidth = 2;

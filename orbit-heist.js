@@ -184,17 +184,7 @@ async function runHeist(state) {
     d.liveSend(state, crew.map(member => member.id), 'heistRun', run);
     d.liveSend(state, null, 'heistLobby', { lobby: null });
     state.heistLobby = null;
-    const names = crew.map(member => `**${member.account.username}**`).join(', ');
-    post(state, lobby.channel, `💰 The heist is on! ${names} head for the Vault (${pot.toLocaleString()} XP inside).`);
-    stages.forEach((stage, index) => {
-        const timer = setTimeout(() => post(state, lobby.channel, stage.text), (index + 1) * STAGE_MS);
-        timer.unref?.();
-    });
-    const ending = setTimeout(() => post(state, lobby.channel, success
-        ? `🎉 The heist worked! ${names} split **${pot.toLocaleString()} XP** (${share.toLocaleString()} each).`
-        : `🚔 Busted! ${names} are in jail for an hour, and their entry fees went into the Vault.`
-    ), (stages.length + 1) * STAGE_MS);
-    ending.unref?.();
+    // The run plays out only in the crew's heist window, not in chat.
 }
 
 async function planRoute(ctx) {
