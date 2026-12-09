@@ -34,8 +34,21 @@ const BALLS = {
     leech: { name: 'Leech', icon: '🦇', color: '#8e4ec6', contact: 8, blurb: 'Heals for some of every hit it lands.' },
     guardian: { name: 'Guardian', icon: '🛡️', color: '#e2a336', contact: 9, blurb: 'A bubble shield blocks everything for a moment every few seconds.' },
     archer: { name: 'Archer', icon: '🏹', color: '#12a594', contact: 4, blurb: 'Shoots arrows at the enemy.' },
-    frost: { name: 'Frost', icon: '❄️', color: '#5eb1ef', contact: 9, blurb: 'Its hits freeze the enemy, and frozen enemies take extra damage.' }
+    frost: { name: 'Frost', icon: '❄️', color: '#5eb1ef', contact: 9, blurb: 'Its hits freeze the enemy, and frozen enemies take extra damage.' },
+    // Developer-only balls: lots of health and several abilities at once.
+    overlord: { name: 'Overlord', icon: '👑', color: '#f5b301', contact: 10, hp: 300, devOnly: true, abilities: ['blade', 'guardian', 'medic', 'leech'], blurb: 'Developer only. 300 health, a spinning sword, a bubble shield, healing and lifesteal.' },
+    doomsday: { name: 'Doomsday', icon: '☢️', color: '#9be22d', contact: 10, hp: 260, devOnly: true, abilities: ['bomber', 'archer', 'magnet', 'thorn'], blurb: 'Developer only. 260 health, bombs, arrows, a magnet pull and spikes.' },
+    phantom: { name: 'Phantom', icon: '👻', color: '#b8a6ff', contact: 9, hp: 240, devOnly: true, abilities: ['comet', 'frost', 'splitter', 'blade'], blurb: 'Developer only. 240 health, keeps speeding up, freezes, splits into minis and carries a sword.' },
+    colossus: { name: 'Colossus', icon: '🗿', color: '#a1887f', contact: 12, hp: 380, devOnly: true, abilities: ['titan', 'thorn', 'medic', 'guardian'], blurb: 'Developer only. 380 health, grows huge, spiked, heals and shields itself.' }
 };
+
+function abilitiesOf(type) {
+    return new Set(BALLS[type]?.abilities || [type]);
+}
+
+function canUseBall(account, id) {
+    return Boolean(BALLS[id]) && (!BALLS[id].devOnly || account?.role === 'developer');
+}
 
 function httpError(status, message) {
     return Object.assign(new Error(message), { statusCode: status });
@@ -49,8 +62,10 @@ function userId(account) {
     return account.username.toLowerCase();
 }
 
-function roster() {
-    return Object.entries(BALLS).map(([id, ball]) => ({ id, ...ball }));
+function roster(account = null, all = false) {
+    return Object.entries(BALLS)
+        .filter(([id, ball]) => all || !ball.devOnly || canUseBall(account, id))
+        .map(([id, ball]) => ({ id, ...ball, abilities: [...abilitiesOf(id)], hp: ball.hp || 80 }));
 }
 
 // A small seeded random number generator, so a fight can be replayed from its seed.
@@ -84,11 +99,13 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
     const random = seededRandom(seed);
     const make = (type, x) => {
         const heading = random() * Math.PI * 2;
-        const speed = type === 'comet' ? 170 : 210;
+        const has = abilitiesOf(type);
+        const speed = has.has('comet') ? 170 : 210;
+        const hp = BALLS[type].hp || 80;
         return {
-            type, x, y: ARENA_SIZE / 2 + (random() - 0.5) * 100,
+            type, has, timers: {}, x, y: ARENA_SIZE / 2 + (random() - 0.5) * 100,
             vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed,
-            speed, r: 30, hp: 80, maxHp: 80,
+            speed, r: 30, hp, maxHp: hp,
             angle: random() * Math.PI * 2, spin: 4.5 * (random() < 0.5 ? -1 : 1),
             timer: 0, shieldUntil: 0, frozenUntil: 0, splitReady: 0, flash: false
         };
@@ -109,7 +126,7 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
 
     const damage = (target, amount, source, kind) => {
         if (target.hp <= 0 || amount <= 0) return 0;
-        if (source?.type === 'frost' && kind === 'body' && target.frozenUntil > time) amount *= 1.8;
+        if (source?.has.has('frost') && kind === 'body' && target.frozenUntil > time) amount *= 1.8;
         if (target.shieldUntil > time) {
             spark(target.x, target.y - target.r);
             return 0;
@@ -119,13 +136,13 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
         target.flash = true;
         addHit(target, amount);
         if (source && source !== target) {
-            if (target.type === 'thorn' && kind !== 'reflect') damage(source, amount * 0.25, target, 'reflect');
-            if (source.type === 'leech' && kind !== 'reflect') source.hp = Math.min(source.maxHp, source.hp + amount * 0.4);
-            if (source.type === 'frost' && kind !== 'reflect') target.frozenUntil = time + 1.8;
-            if (source.type === 'titan') source.r = Math.min(50, source.r + 0.9);
+            if (target.has.has('thorn') && kind !== 'reflect') damage(source, amount * 0.25, target, 'reflect');
+            if (source.has.has('leech') && kind !== 'reflect') source.hp = Math.min(source.maxHp, source.hp + amount * 0.4);
+            if (source.has.has('frost') && kind !== 'reflect') target.frozenUntil = time + 1.8;
+            if (source.has.has('titan')) source.r = Math.min(50, source.r + 0.9);
         }
-        if (target.type === 'titan') target.r = Math.min(50, target.r + 0.9);
-        if (target.type === 'splitter' && time >= target.splitReady && objects.filter(o => o.kind === 4 && o.owner === balls.indexOf(target)).length < 4) {
+        if (target.has.has('titan')) target.r = Math.min(50, target.r + 0.9);
+        if (target.has.has('splitter') && time >= target.splitReady && objects.filter(o => o.kind === 4 && o.owner === balls.indexOf(target)).length < 4) {
             target.splitReady = time + 0.7;
             const heading = random() * Math.PI * 2;
             objects.push({ kind: 4, owner: balls.indexOf(target), x: target.x, y: target.y, vx: Math.cos(heading) * 200, vy: Math.sin(heading) * 200, life: 6 });
@@ -158,30 +175,31 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
         time += STEP;
         for (const [index, ball] of balls.entries()) {
             const enemy = balls[1 - index];
-            ball.timer += STEP;
-            if (ball.type === 'blade') ball.angle += ball.spin * STEP;
-            if (ball.type === 'guardian') ball.angle += 2 * STEP;
-            if (ball.type === 'comet') ball.speed = Math.min(420, 170 + time * 12);
-            if (ball.type === 'medic') ball.hp = Math.min(ball.maxHp, ball.hp + 1.2 * STEP);
-            if (ball.type === 'magnet') {
+            for (const key of ['guardian', 'bomber', 'archer']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
+            const has = ball.has;
+            if (has.has('blade')) ball.angle += ball.spin * STEP;
+            else if (has.has('guardian')) ball.angle += 2 * STEP;
+            if (has.has('comet')) ball.speed = Math.min(420, 170 + time * 12);
+            if (has.has('medic')) ball.hp = Math.min(ball.maxHp, ball.hp + 1.2 * (ball.maxHp / 80) * STEP);
+            if (has.has('magnet')) {
                 const dx = ball.x - enemy.x;
                 const dy = ball.y - enemy.y;
                 const distance = Math.hypot(dx, dy) || 1;
                 enemy.vx += (dx / distance) * 320 * STEP;
                 enemy.vy += (dy / distance) * 320 * STEP;
             }
-            if (ball.type === 'guardian' && ball.timer >= 5.5) {
-                ball.timer = 0;
+            if (has.has('guardian') && ball.timers.guardian >= 5.5) {
+                ball.timers.guardian = 0;
                 ball.shieldUntil = time + 1.2;
             }
-            if (ball.type === 'bomber' && ball.timer >= 1.8) {
-                ball.timer = 0;
+            if (has.has('bomber') && ball.timers.bomber >= 1.8) {
+                ball.timers.bomber = 0;
                 objects.push({ kind: 2, owner: index, x: ball.x, y: ball.y, fuse: 1 });
             }
-            if (ball.type === 'archer' && ball.timer >= 1.3) {
-                ball.timer = 0;
+            if (has.has('archer') && ball.timers.archer >= 1.3) {
+                ball.timers.archer = 0;
                 const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x) + (random() - 0.5) * 0.25;
-                ball.angle = aim;
+                if (!has.has('blade')) ball.angle = aim;
                 objects.push({ kind: 1, owner: index, x: ball.x + Math.cos(aim) * ball.r, y: ball.y + Math.sin(aim) * ball.r, vx: Math.cos(aim) * 430, vy: Math.sin(aim) * 430 });
             }
         }
@@ -225,9 +243,11 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
             }
             if (time >= contactReady) {
                 contactReady = time + 0.3;
-                const hitPower = ball => ball.type === 'titan' ? BALLS.titan.contact + (ball.r - 30) * 0.6
-                    : ball.type === 'comet' ? ball.speed / 27
-                        : BALLS[ball.type].contact;
+                const hitPower = ball => {
+                    let power = BALLS[ball.type].contact + (ball.has.has('titan') ? (ball.r - 30) * 0.6 : 0);
+                    if (ball.has.has('comet')) power = Math.max(power, ball.speed / 27);
+                    return power;
+                };
                 const powerA = hitPower(a);
                 const powerB = hitPower(b);
                 damage(b, powerA, a, 'body');
@@ -238,10 +258,10 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
 
         // Blades.
         for (const [index, ball] of balls.entries()) {
-            if (ball.type !== 'blade' || time < bladeReady[index]) continue;
+            if (!ball.has.has('blade') || time < bladeReady[index]) continue;
             const enemy = balls[1 - index];
             const [x1, y1, x2, y2] = bladeEnds(ball);
-            if (enemy.type === 'blade') {
+            if (enemy.has.has('blade')) {
                 const [ex1, ey1, ex2, ey2] = bladeEnds(enemy);
                 const close = Math.min(
                     segmentDistance(x2, y2, ex1, ey1, ex2, ey2),
@@ -336,7 +356,8 @@ function simulateBattle(typeA, typeB, seed = crypto.randomInt(2 ** 31)) {
         fps: 1 / (STEP * RECORD_EVERY),
         size: ARENA_SIZE,
         frames,
-        hp: balls.map(ball => Math.round(ball.hp))
+        hp: balls.map(ball => Math.round(ball.hp)),
+        maxHp: balls.map(ball => ball.maxHp)
     };
 }
 
@@ -379,7 +400,7 @@ function bountyView(state, item, deps) {
 }
 
 function ballOf(account) {
-    return BALLS[account.arenaBall] ? account.arenaBall : DEFAULT_BALL;
+    return canUseBall(account, account.arenaBall) ? account.arenaBall : DEFAULT_BALL;
 }
 
 function fighter(account, deps) {
@@ -486,8 +507,8 @@ const BOT_NAME = 'Orbit';
 function practiceBattle(ctx, account, botBall) {
     const { state, deps: d } = ctx;
     const memory = arenaMemory(state);
-    const ids = Object.keys(BALLS);
-    const ball = BALLS[botBall] ? botBall : ids[crypto.randomInt(ids.length)];
+    const ids = Object.keys(BALLS).filter(id => !BALLS[id].devOnly);
+    const ball = canUseBall(account, botBall) ? botBall : ids[crypto.randomInt(ids.length)];
     const players = [fighter(account, d), { username: BOT_NAME, ball, avatar: null, bot: true }];
     const fight = simulateBattle(players[0].ball, ball);
     const now = Date.now();
@@ -587,7 +608,7 @@ async function battleRoute(ctx, match) {
     if (request.method !== 'GET') return false;
     const battle = arenaMemory(state).battles.get(match[1]);
     if (!battle) throw httpError(404, 'That fight is too old to watch.');
-    d.sendJson(ctx.response, 200, { battle: { ...battleSummary(battle), fight: battle.fight, balls: roster() } });
+    d.sendJson(ctx.response, 200, { battle: { ...battleSummary(battle), fight: battle.fight, balls: roster(null, true) } });
     return true;
 }
 
@@ -596,6 +617,7 @@ async function ballRoute(ctx) {
     if (request.method !== 'POST') return false;
     const body = await d.readJson(request);
     if (!BALLS[body.ball]) throw httpError(400, 'Pick one of the balls.');
+    if (!canUseBall(account, body.ball)) throw httpError(403, 'That ball is for developers only.');
     const before = account.arenaBall;
     account.arenaBall = body.ball;
     try {
@@ -620,7 +642,7 @@ async function overviewRoute(ctx) {
         .sort((a, b) => b.wins - a.wins || a.losses - b.losses)
         .slice(0, 10);
     d.sendJson(ctx.response, 200, {
-        balls: roster(),
+        balls: roster(account),
         ball: ballOf(account),
         record: store.records[userId(account)] || { wins: 0, losses: 0, bounties: 0, earned: 0 },
         wanted: store.items.filter(item => item.status === 'open').map(item => bountyView(state, item, d)).sort((a, b) => b.amount - a.amount),

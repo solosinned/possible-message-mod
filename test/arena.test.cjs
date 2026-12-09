@@ -306,3 +306,25 @@ test('arena: practice fights against the Orbit bot', async t => {
     // Real fights still work right after.
     assert.equal((await alice.post('/api/arena/challenge', { username: 'Bobby' })).json.pending, true);
 });
+
+test('arena: dev-only balls are hidden from everyone else', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const devon = await join(baseUrl, 'Devon');
+    aged(state, 'Alice');
+    aged(state, 'Devon');
+    state.accounts.get('devon').role = 'developer';
+    const devBalls = Object.keys(arena.BALLS).filter(id => arena.BALLS[id].devOnly);
+    assert.ok(devBalls.length >= 3);
+    const aliceRoster = (await alice.get('/api/arena')).json.balls.map(ball => ball.id);
+    assert.ok(devBalls.every(id => !aliceRoster.includes(id)));
+    assert.equal((await alice.post('/api/arena/ball', { ball: 'overlord' })).status, 403);
+    assert.equal((await alice.post('/api/arena/challenge', { username: 'Orbit', botBall: 'overlord' })).json?.battle?.players?.[1]?.ball === 'overlord', false);
+    const devRoster = (await devon.get('/api/arena')).json.balls.map(ball => ball.id);
+    assert.ok(devBalls.every(id => devRoster.includes(id)));
+    assert.equal((await devon.post('/api/arena/ball', { ball: 'overlord' })).json.ball, 'overlord');
+    const fight = await devon.post('/api/arena/challenge', { username: 'Orbit', botBall: 'titan' });
+    assert.equal(fight.json.battle.players[0].ball, 'overlord');
+    const full = (await devon.get(`/api/arena/battles/${fight.json.battle.id}`)).json.battle;
+    assert.equal(full.fight.maxHp[0], arena.BALLS.overlord.hp);
+});
