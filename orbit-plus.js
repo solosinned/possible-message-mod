@@ -137,6 +137,75 @@ const SHOP_ITEMS = [
     { id: 'ring-galaxy', slot: 'ring', name: 'Galaxy ring', description: 'A swirling cosmic ring.', cost: 3500 },
     { id: 'ring-fire', slot: 'ring', name: 'Fire ring', description: 'A ring of flickering flames.', cost: 4000 },
 
+    // More name colors
+    { id: 'name-amber', slot: 'nameColor', name: 'Amber name', description: 'A glowing amber username.', cost: 400 },
+    { id: 'name-teal', slot: 'nameColor', name: 'Teal name', description: 'A deep sea teal.', cost: 400 },
+    { id: 'name-bubblegum', slot: 'nameColor', name: 'Bubblegum name', description: 'A loud bubblegum pink.', cost: 400 },
+    { id: 'name-plum', slot: 'nameColor', name: 'Plum name', description: 'A rich plum purple.', cost: 500 },
+    { id: 'name-ice', slot: 'nameColor', name: 'Ice name', description: 'A pale, frozen blue.', cost: 500 },
+    { id: 'name-peachy', slot: 'nameColor', name: 'Peach fizz', description: 'Peach into strawberry pink.', cost: 1200 },
+    { id: 'name-dusk', slot: 'nameColor', name: 'Dusk gradient', description: 'Warm orange into twilight blue.', cost: 1400 },
+    { id: 'name-tropical', slot: 'nameColor', name: 'Tropical', description: 'Mint, mango and watermelon.', cost: 1600 },
+    { id: 'name-vaporwave', slot: 'nameColor', name: 'Vaporwave', description: 'Hot pink, cyan and violet.', cost: 1600 },
+    { id: 'name-holo', slot: 'nameColor', name: 'Holographic', description: 'A shiny holographic foil.', cost: 2200 },
+
+    // More name animations
+    { id: 'effect-zoom', slot: 'nameEffect', name: 'Zoom', description: 'Your name pops toward the screen.', cost: 2000 },
+    { id: 'effect-shadow', slot: 'nameEffect', name: 'Drift shadow', description: 'A shadow that circles your name.', cost: 1800 },
+    { id: 'effect-chroma', slot: 'nameEffect', name: 'Chroma cycle', description: 'Your color slowly cycles every hue.', cost: 2800 },
+    { id: 'effect-spin', slot: 'nameEffect', name: 'Flip', description: 'A quick flip every few seconds.', cost: 3000 },
+    { id: 'effect-electric', slot: 'nameEffect', name: 'Electric', description: 'Crackling blue lightning glow.', cost: 3500 },
+    { id: 'effect-holo', slot: 'nameEffect', name: 'Hologram', description: 'A moving holographic sheen.', cost: 4000 },
+
+    // More name fonts
+    { id: 'font-upper', slot: 'nameFont', name: 'All caps', description: 'YOUR NAME, BUT LOUDER.', cost: 600 },
+    { id: 'font-thin', slot: 'nameFont', name: 'Thin', description: 'A light, airy name.', cost: 600 },
+    { id: 'font-condensed', slot: 'nameFont', name: 'Condensed', description: 'Tall and tight letters.', cost: 800 },
+    { id: 'font-outline', slot: 'nameFont', name: 'Outline', description: 'Hollow letters with a crisp edge.', cost: 1500 },
+
+    // More avatar rings
+    { id: 'ring-heart', slot: 'ring', name: 'Heart ring', description: 'A pink ring with a heartbeat.', cost: 1500 },
+    { id: 'ring-obsidian', slot: 'ring', name: 'Obsidian ring', description: 'A dark ring with a violet glow.', cost: 1800 },
+    { id: 'ring-sunset', slot: 'ring', name: 'Sunset ring', description: 'A slowly turning sunset.', cost: 2500 },
+    { id: 'ring-ocean', slot: 'ring', name: 'Ocean ring', description: 'A slowly turning tide.', cost: 2500 },
+    { id: 'ring-electric', slot: 'ring', name: 'Electric ring', description: 'A fast-spinning spark.', cost: 3500 },
+
+    // Name badges: a little emoji after your name
+    { id: 'badge-star', slot: 'nameBadge', name: 'Star badge', description: 'A ⭐ after your name.', cost: 500 },
+    { id: 'badge-music', slot: 'nameBadge', name: 'Music badge', description: 'A 🎵 after your name.', cost: 500 },
+    { id: 'badge-heart', slot: 'nameBadge', name: 'Heart badge', description: 'A 💖 after your name.', cost: 600 },
+    { id: 'badge-game', slot: 'nameBadge', name: 'Gamer badge', description: 'A 🎮 after your name.', cost: 600 },
+    { id: 'badge-lightning', slot: 'nameBadge', name: 'Lightning badge', description: 'A ⚡ after your name.', cost: 700 },
+    { id: 'badge-ghost', slot: 'nameBadge', name: 'Ghost badge', description: 'A 👻 after your name.', cost: 700 },
+    { id: 'badge-fire', slot: 'nameBadge', name: 'Fire badge', description: 'A 🔥 after your name.', cost: 800 },
+    { id: 'badge-skull', slot: 'nameBadge', name: 'Skull badge', description: 'A 💀 after your name.', cost: 800 },
+    { id: 'badge-alien', slot: 'nameBadge', name: 'Alien badge', description: 'A 👽 after your name.', cost: 900 },
+    { id: 'badge-gem', slot: 'nameBadge', name: 'Gem badge', description: 'A 💎 after your name.', cost: 2000 },
+    { id: 'badge-crown', slot: 'nameBadge', name: 'Crown badge', description: 'A 👑 after your name.', cost: 2500 },
+    { id: 'badge-dragon', slot: 'nameBadge', name: 'Dragon badge', description: 'A 🐉 after your name.', cost: 3000 },
+
+    // Holiday items: only sold from December 1 to January 6. Keep them forever once bought.
+    { id: 'name-gingerbread', slot: 'nameColor', season: 'holiday', name: 'Gingerbread name', description: 'Warm, freshly baked brown.', cost: 500 },
+    { id: 'name-candycane', slot: 'nameColor', season: 'holiday', name: 'Candy cane name', description: 'Red and white stripes.', cost: 900 },
+    { id: 'name-mistletoe', slot: 'nameColor', season: 'holiday', name: 'Mistletoe name', description: 'Holly green into berry red.', cost: 900 },
+    { id: 'name-frosty', slot: 'nameColor', season: 'holiday', name: 'Frosty name', description: 'Snow white into ice blue.', cost: 900 },
+    { id: 'effect-frostbite', slot: 'nameEffect', season: 'holiday', name: 'Frostbite', description: 'An icy shimmer and chill glow.', cost: 2500 },
+    { id: 'effect-twinkle', slot: 'nameEffect', season: 'holiday', name: 'Fairy lights', description: 'Your name glows red, green and gold like tree lights.', cost: 3000 },
+    { id: 'effect-snowfall', slot: 'nameEffect', season: 'holiday', name: 'Snowfall', description: 'Little snowflakes drift past your name.', cost: 3000 },
+    { id: 'effect-candystripe', slot: 'nameEffect', season: 'holiday', name: 'Peppermint', description: 'Moving red and white candy stripes.', cost: 3500 },
+    { id: 'ring-holly', slot: 'ring', season: 'holiday', name: 'Holly ring', description: 'A green ring with red berries.', cost: 1200 },
+    { id: 'ring-snow', slot: 'ring', season: 'holiday', name: 'Snow ring', description: 'A soft, frosty white glow.', cost: 1500 },
+    { id: 'ring-candycane', slot: 'ring', season: 'holiday', name: 'Candy cane ring', description: 'A spinning red and white stripe.', cost: 2000 },
+    { id: 'ring-lights', slot: 'ring', season: 'holiday', name: 'Tree lights ring', description: 'Blinking Christmas lights.', cost: 2500 },
+    { id: 'badge-snowflake', slot: 'nameBadge', season: 'holiday', name: 'Snowflake badge', description: 'A ❄️ after your name.', cost: 400 },
+    { id: 'badge-tree', slot: 'nameBadge', season: 'holiday', name: 'Tree badge', description: 'A 🎄 after your name.', cost: 500 },
+    { id: 'badge-snowman', slot: 'nameBadge', season: 'holiday', name: 'Snowman badge', description: 'A ⛄ after your name.', cost: 500 },
+    { id: 'badge-gift', slot: 'nameBadge', season: 'holiday', name: 'Present badge', description: 'A 🎁 after your name.', cost: 600 },
+    { id: 'badge-santa', slot: 'nameBadge', season: 'holiday', name: 'Santa badge', description: 'A 🎅 after your name.', cost: 800 },
+    { id: 'badge-reindeer', slot: 'nameBadge', season: 'holiday', name: 'Reindeer badge', description: 'A 🦌 after your name.', cost: 800 },
+    // Earned, never sold: open every door of the advent calendar.
+    { id: 'badge-advent', slot: 'nameBadge', exclusive: true, name: 'Advent star', description: 'A 🌟 for opening all 25 advent doors.', cost: 0 },
+
     // Avatar decorations (animated art around your picture). The rest stay free in the profile editor.
     ...[
         [8, 'Spider web', 'A creepy web with a red spider.', 2000],
@@ -277,7 +346,10 @@ function normalizeExtras(extras, raw = null) {
         // Events, giveaways, quests and update logs (orbit-fun.js keeps it tidy).
         fun: plainObject(plus.fun) ? plus.fun : {},
         // Court cases (orbit-court.js).
-        court: plainObject(plus.court) ? plus.court : {}
+        court: plainObject(plus.court) ? plus.court : {},
+        // Clubs (orbit-clubs.js) and holiday events (orbit-holiday.js).
+        clubs: plainObject(plus.clubs) ? plus.clubs : {},
+        holiday: plainObject(plus.holiday) ? plus.holiday : {}
     };
     if (!Array.isArray(extras.plus.automod.blockedWords)) extras.plus.automod.blockedWords = [];
     const audit = plainObject(source?.audit) ? source.audit : {};
@@ -422,12 +494,26 @@ function spendableXp(account) {
     return Math.max(0, Math.floor((Number(account.xp) || 0) - (Number(account.spentXp) || 0)));
 }
 
-function shopState(account) {
+// Holiday items are sold from December 1 to January 6 (UTC).
+function inHolidaySeason(now = Date.now()) {
+    const date = new Date(now);
+    const month = date.getUTCMonth();
+    return month === 11 || (month === 0 && date.getUTCDate() <= 6);
+}
+
+function itemOnSale(item, now = Date.now()) {
+    return item.season !== 'holiday' || inHolidaySeason(now);
+}
+
+function shopState(account, now = Date.now()) {
     ensureAccount(account);
     return {
         balance: spendableXp(account),
         unlimited: hasUnlimitedXp(account),
-        items: SHOP_ITEMS.map(item => ({ ...item, owned: account.owned.includes(item.id) })),
+        holiday: inHolidaySeason(now),
+        items: SHOP_ITEMS
+            .filter(item => (!item.exclusive && itemOnSale(item, now)) || account.owned.includes(item.id))
+            .map(item => ({ ...item, owned: account.owned.includes(item.id), onSale: itemOnSale(item, now) })),
         equipped: { ...account.equipped }
     };
 }
@@ -437,6 +523,8 @@ function buyItem(account, itemId) {
     const item = SHOP_ITEMS.find(entry => entry.id === itemId);
     if (!item) throw httpError(404, 'That item isn’t in the shop.');
     if (account.owned.includes(item.id)) throw httpError(409, 'You already own that.');
+    if (item.exclusive) throw httpError(400, 'That one can’t be bought. It has to be earned.');
+    if (!itemOnSale(item)) throw httpError(400, 'That holiday item is only sold from December 1 to January 6.');
     if (spendableXp(account) < item.cost) throw httpError(400, `You need ${item.cost - spendableXp(account)} more XP for that.`);
     if (!hasUnlimitedXp(account)) account.spentXp = (Number(account.spentXp) || 0) + item.cost;
     account.owned = [...account.owned, item.id];
@@ -2251,6 +2339,7 @@ module.exports = {
     MAX_GROUP_MEMBERS,
     FORUM_CHANNEL_ID,
     SHOP_ITEMS,
+    inHolidaySeason,
     ACHIEVEMENTS,
     DEFAULT_ROLES,
     DEFAULT_FORUM_TAGS,

@@ -775,7 +775,7 @@ async function mysteryBoxRoute(ctx) {
     let reward = rollMysteryBox();
     let prize;
     if (reward.item) {
-        const choices = d.shopItems.filter(item => !account.owned.includes(item.id) && item.cost <= 1500);
+        const choices = d.shopItems.filter(item => !account.owned.includes(item.id) && item.cost <= 1500 && !item.season && !item.exclusive);
         if (choices.length) {
             const item = choices[crypto.randomInt(choices.length)];
             account.owned = [...account.owned, item.id];

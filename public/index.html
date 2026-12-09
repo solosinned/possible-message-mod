@@ -128,6 +128,7 @@
             --i-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
             --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
             --i-hash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h16'/%3E%3Cpath d='M4 15h16'/%3E%3Cpath d='M10 3 8 21'/%3E%3Cpath d='M16 3l-2 18'/%3E%3C/svg%3E");
+            --i-at: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8'/%3E%3C/svg%3E");
             --i-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E");
             --i-trophy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9H4.5a2.5 2.5 0 0 1 0-5H6'/%3E%3Cpath d='M18 9h1.5a2.5 2.5 0 0 0 0-5H18'/%3E%3Cpath d='M4 22h16'/%3E%3Cpath d='M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22'/%3E%3Cpath d='M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22'/%3E%3Cpath d='M18 2H6v7a6 6 0 0 0 12 0V2Z'/%3E%3C/svg%3E");
             --i-mic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z'/%3E%3Cpath d='M19 10v2a7 7 0 0 1-14 0v-2'/%3E%3Cpath d='M12 19v3'/%3E%3C/svg%3E");
@@ -291,6 +292,7 @@
         [data-icon="hash"] { --icon: var(--i-hash); }
         [data-icon="chevron"] { --icon: var(--i-chevron); }
         [data-icon="copy"] { --icon: var(--i-copy); }
+        [data-icon="at"] { --icon: var(--i-at); }
         [data-icon="trophy"] { --icon: var(--i-trophy); }
         [data-icon="mic"] { --icon: var(--i-mic); }
         [data-icon="clock"] { --icon: var(--i-clock); }
@@ -1698,6 +1700,13 @@
         .announcement-alert-kicker { color: var(--accent-text); font-size: var(--t-sm); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
         .announcement-alert h2 { margin: 8px 0 10px; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
         .announcement-alert-body { color: var(--fg-2); font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+        /* Long announcements scroll inside; the title and button stay put. */
+        #announcement-alert { max-height: calc(100dvh - 32px); overflow: hidden; }
+        #announcement-alert .announcement-alert-content { display: flex; flex-direction: column; max-height: calc(100dvh - 32px); }
+        #announcement-alert .announcement-alert-body { flex: 0 1 auto; min-height: 60px; overflow-y: auto; margin-right: -8px; padding-right: 8px; overscroll-behavior: contain; }
+        #announcement-alert .announcement-alert-image, #announcement-alert .announcement-alert-meta, #announcement-alert-close { flex: none; }
+        #announcement-alert-close { align-self: flex-end; }
+        #announcement-alert .announcement-alert-body:focus, #announcement-alert .announcement-alert-body:focus-visible { outline: none; box-shadow: none; }
         .announcement-alert-image { display: block; max-width: 100%; max-height: min(45vh, 360px); margin-top: 16px; border-radius: var(--r-md); object-fit: contain; }
         .announcement-alert-image[hidden] { display: none; }
         .announcement-alert-meta { margin-top: 16px; color: var(--fg-3); font-size: var(--t-sm); }
@@ -2320,6 +2329,179 @@
         .avatar.cos-ring-galaxy::after { background: conic-gradient(#3b2bff, #9d4bff, #ff4bd8, #4bc8ff, #3b2bff); animation-duration: 5s; filter: drop-shadow(0 0 4px rgb(157 75 255 / .6)); }
         .avatar.cos-ring-fire::after { background: conic-gradient(#ff3d00, #ffd54f, #ff9100, #ff3d00, #ffd54f, #ff3d00); animation-duration: 1.6s; filter: drop-shadow(0 0 5px rgb(255 120 0 / .7)); }
         @keyframes ring-spin { to { transform: rotate(360deg); } }
+
+
+        /* Clubs */
+        [data-club]::before { content: attr(data-club); display: inline-block; margin-right: .4em; padding: 0 .38em; border-radius: 4px; color: var(--club, var(--accent-text)); background: color-mix(in srgb, var(--club, var(--accent)) 20%, transparent); -webkit-text-fill-color: var(--club, var(--accent-text)); font-family: system-ui, sans-serif; font-size: .7em; font-style: normal; font-weight: 700; letter-spacing: .05em; line-height: 1.6; text-shadow: none; text-transform: none; vertical-align: .14em; animation: none; filter: none; -webkit-text-stroke: 0; }
+        .feature-dialog-body { overflow-y: auto; padding: 12px 20px 20px; }
+        :is(.club-card, .club-board, .holiday-card, .pin-editor) button:not(.advent-door):not([class*="club-colors"] button) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-sm); font-weight: 500; white-space: nowrap; }
+        :is(.club-card, .club-board, .holiday-card, .pin-editor) button:hover:not(:disabled) { border-color: var(--fg-3); background: var(--selected); }
+        :is(.club-card, .club-board, .holiday-card, .pin-editor) button.primary { border-color: transparent; color: var(--accent-fg); background: var(--accent); font-weight: 600; }
+        :is(.club-card, .club-board, .holiday-card, .pin-editor) button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+        :is(.club-card, .club-board, .holiday-card, .pin-editor) button.danger { border-color: rgb(240 106 106 / .35); color: var(--danger); }
+        .club-colors button { min-height: 0 !important; padding: 0 !important; }
+        .club-form > button[type="submit"] { justify-self: start; min-height: 36px; padding: 0 16px; }
+        .club-members li button, .club-board li button { min-height: 28px; }
+        .clubs-dialog.feature-dialog, .holiday-dialog.feature-dialog { width: min(680px, calc(100% - 32px)); max-width: 680px; }
+        .club-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--sunken); }
+        .club-card-head { display: flex; align-items: center; gap: 12px; }
+        .club-emoji { display: grid; flex: 0 0 auto; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: color-mix(in srgb, var(--club) 22%, var(--panel)); font-size: 24px; }
+        .club-card-head h3 { margin: 0; font-size: var(--t-lg); }
+        .club-card-head p { margin: 2px 0 0; color: var(--fg-2); font-size: var(--t-sm); }
+        .club-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; color: var(--club); background: color-mix(in srgb, var(--club) 20%, transparent); font-size: 11px; font-weight: 700; letter-spacing: .05em; vertical-align: 2px; }
+        .club-stats { display: flex; flex-wrap: wrap; gap: 8px; }
+        .club-stat { padding: 6px 10px; border-radius: var(--r-sm); background: var(--panel); font-size: var(--t-sm); }
+        .club-stat strong { display: block; font-size: var(--t-md); }
+        .club-members, .club-board { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+        .club-members li, .club-board li { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 4px 8px; border-radius: var(--r-sm); background: var(--panel); }
+        .club-members li > span:first-child, .club-board li .club-board-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .club-members small, .club-board small { color: var(--muted); font-size: var(--t-xs); }
+        .club-board-rank { width: 22px; color: var(--fg-3); font-weight: 700; text-align: center; }
+        .club-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .club-form { display: grid; gap: 10px; }
+        .club-form-row { display: grid; grid-template-columns: 1fr 110px 80px; gap: 8px; }
+        .club-form label { display: grid; gap: 4px; color: var(--fg-2); font-size: var(--t-sm); }
+        .club-form input[type="text"], .club-form input:not([type]) { min-height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--panel); }
+        .club-colors { display: flex; flex-wrap: wrap; gap: 6px; }
+        .club-colors button { width: 26px; height: 26px; border: 2px solid transparent; border-radius: 50%; }
+        .club-colors button[aria-pressed="true"] { border-color: var(--fg); }
+        .club-section-title { margin: 18px 0 8px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+        @media (max-width: 560px) { .club-form-row { grid-template-columns: 1fr 1fr; } .club-form-row label:first-child { grid-column: 1 / -1; } }
+
+        /* Showcase pins */
+        .profile-pins { display: grid; gap: 8px; margin-top: 16px; }
+        .profile-pin { margin: 0; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--sunken); }
+        .profile-pin blockquote { margin: 0; padding-left: 10px; border-left: 2px solid var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; }
+        .profile-pin figcaption, .profile-pin small { display: block; margin-top: 4px; color: var(--fg-3); font-size: var(--t-xs); }
+        .profile-pin-badge { display: flex; align-items: center; gap: 10px; }
+        .profile-pin-badge [data-icon]::before { width: 20px; height: 20px; color: #f2c35b; }
+        .profile-pin-song a { display: flex; align-items: center; gap: 8px; color: var(--fg); font-weight: 600; text-decoration: none; }
+        .profile-pin-song a:hover { text-decoration: underline; }
+        .pin-editor { display: grid; gap: 8px; }
+        .pin-editor-row { display: flex; align-items: center; gap: 8px; color: var(--fg-2); font-size: var(--t-sm); }
+        .pin-editor-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pin-editor-add { display: flex; flex-wrap: wrap; gap: 6px; }
+        .pin-editor-add select, .pin-editor-add input { min-height: 32px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--panel); }
+        .pin-editor-add input { flex: 1 1 140px; }
+
+        /* Holiday events */
+        .advent-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 440px; margin: 0 auto; }
+        .holiday-dialog .segmented { margin: 0 20px; }
+        .advent-door { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 4px; border: 1px solid rgb(217 67 79 / .45); border-radius: 10px; color: #fff; background: linear-gradient(150deg, #a92f3a, #6e1d26); font-size: 20px; font-weight: 800; }
+        .advent-door:nth-child(even) { border-color: rgb(63 174 106 / .45); background: linear-gradient(150deg, #2b7a4b, #174a2c); }
+        .advent-door small { position: absolute; bottom: 4px; left: 0; right: 0; font-size: 10px; font-weight: 600; opacity: .85; }
+        .advent-door:disabled { opacity: .45; filter: saturate(.4); cursor: default; }
+        .advent-door.is-open { border-color: var(--line-strong); color: var(--fg-2); background: var(--sunken); font-size: 14px; }
+        .advent-door.is-today { box-shadow: 0 0 0 2px var(--holiday-gold, #f4c95d), 0 0 16px rgb(244 201 93 / .5); }
+        .advent-door.just-opened { animation: advent-pop .5s ease; }
+        @keyframes advent-pop { 0% { transform: rotateY(90deg); } 100% { transform: none; } }
+        .holiday-note { margin: 10px 0; color: var(--fg-2); font-size: var(--t-sm); }
+        .holiday-panel { display: grid; gap: 12px; padding-top: 12px; }
+        .holiday-card { padding: 14px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--sunken); }
+        .holiday-card h3 { margin: 0 0 6px; }
+        .holiday-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .holiday-row input, .holiday-row textarea { min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--panel); }
+        .holiday-row textarea { flex: 1 1 100%; min-height: 60px; resize: vertical; }
+        .snow-board { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; counter-reset: snow; }
+        .snow-board li { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: var(--r-sm); background: var(--panel); counter-increment: snow; }
+        .snow-board li::before { content: counter(snow) "."; width: 24px; color: var(--fg-3); font-weight: 700; }
+        .snow-board li span { flex: 1; }
+        .snow-splat-layer { position: fixed; inset: 0; z-index: 210; pointer-events: none; }
+        .snow-splat { position: absolute; width: 220px; height: 220px; margin: -110px 0 0 -110px; border-radius: 50%; background: radial-gradient(circle at 45% 45%, #fff 0 28%, rgb(255 255 255 / .92) 34%, rgb(235 245 255 / .75) 48%, transparent 66%); filter: drop-shadow(0 4px 12px rgb(0 0 0 / .25)); animation: snow-splat 2.6s ease-out forwards; }
+        .snow-splat::before, .snow-splat::after { position: absolute; width: 46px; height: 46px; border-radius: 50%; background: #fff; content: ""; }
+        .snow-splat::before { top: 6px; left: 30px; }
+        .snow-splat::after { right: 18px; bottom: 26px; width: 32px; height: 32px; }
+        @keyframes snow-splat { 0% { opacity: 0; transform: scale(.2); } 8% { opacity: 1; transform: scale(1.08); } 14% { transform: scale(1); } 70% { opacity: 1; transform: translateY(8px); } 100% { opacity: 0; transform: translateY(40px) scale(.96); } }
+        @media (prefers-reduced-motion: reduce) { .snow-splat { animation: snow-fade 2.4s linear forwards; } @keyframes snow-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
+        .holiday-mark span { font-size: 19px; }
+        /* Shop round two */
+        .cos-name-amber { color: #ffb02e !important; }
+        .cos-name-teal { color: #2ec4b6 !important; }
+        .cos-name-bubblegum { color: #ff7eb6 !important; }
+        .cos-name-plum { color: #c27bd0 !important; }
+        .cos-name-ice { color: #bfe9ff !important; }
+        .cos-name-gingerbread { color: #d0915a !important; }
+        .cos-name-peachy, .cos-name-dusk, .cos-name-tropical, .cos-name-vaporwave, .cos-name-holo, .cos-name-candycane, .cos-name-mistletoe, .cos-name-frosty { background-clip: text; -webkit-background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent; }
+        .cos-name-peachy { background-image: linear-gradient(90deg, #ffd1a1, #ff7eb3); }
+        .cos-name-dusk { background-image: linear-gradient(90deg, #ffb88c, #8d7bff); }
+        .cos-name-tropical { background-image: linear-gradient(90deg, #00d2a8, #ffd166, #ff6b6b); }
+        .cos-name-vaporwave { background-image: linear-gradient(90deg, #ff71ce, #01cdfe, #b967ff); }
+        .cos-name-holo { background-image: linear-gradient(100deg, #d9e4ff, #ffd6f5, #c9fff4, #fff3c4, #d9e4ff); }
+        .cos-name-candycane { background-image: repeating-linear-gradient(115deg, #ff3b4f 0 5px, #ffffff 5px 10px); }
+        .cos-name-mistletoe { background-image: linear-gradient(90deg, #3fae6a, #e5484d); }
+        .cos-name-frosty { background-image: linear-gradient(90deg, #ffffff, #9fdcff); }
+
+        .cos-font-upper { text-transform: uppercase; letter-spacing: .03em; }
+        .cos-font-thin { font-weight: 300 !important; }
+        .cos-font-condensed { font-stretch: condensed; letter-spacing: -.04em; transform: scaleX(.9); display: inline-block; transform-origin: 0 50%; }
+        .cos-font-outline { -webkit-text-stroke: 1px currentColor; -webkit-text-fill-color: transparent; }
+
+        .cos-effect-zoom, .cos-effect-spin { display: inline-block; max-width: 100%; vertical-align: bottom; }
+        .cos-effect-zoom { animation: name-zoom 2.4s ease-in-out infinite; }
+        @keyframes name-zoom { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.14); } 90% { transform: scale(.98); } }
+        .cos-effect-shadow { animation: name-shadow 3s linear infinite; }
+        @keyframes name-shadow { 0% { text-shadow: 3px 0 0 rgb(0 0 0 / .55); } 25% { text-shadow: 0 3px 0 rgb(0 0 0 / .55); } 50% { text-shadow: -3px 0 0 rgb(0 0 0 / .55); } 75% { text-shadow: 0 -3px 0 rgb(0 0 0 / .55); } 100% { text-shadow: 3px 0 0 rgb(0 0 0 / .55); } }
+        .cos-effect-chroma { animation: name-chroma 6s linear infinite; }
+        @keyframes name-chroma { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+        .cos-effect-chroma:not([class*="cos-name-"]) { color: #ff6b6b !important; }
+        .cos-effect-spin { animation: name-spin 4s ease-in-out infinite; }
+        @keyframes name-spin { 0%, 75%, 100% { transform: rotateY(0); } 90% { transform: rotateY(360deg); } }
+        .cos-effect-electric { color: #9fdcff !important; animation: name-electric 1.6s steps(1) infinite; }
+        @keyframes name-electric { 0%, 100% { text-shadow: 0 0 4px #4cc3ff, 0 0 10px #2f8bff; } 30% { text-shadow: 0 0 2px #4cc3ff; } 32% { text-shadow: 0 0 6px #fff, 0 0 14px #4cc3ff, 0 0 22px #2f8bff; } 60% { text-shadow: 0 0 4px #4cc3ff, 0 0 10px #2f8bff; } 62% { text-shadow: none; } }
+        .cos-effect-holo, .cos-effect-candystripe, .cos-effect-frostbite { background-clip: text !important; -webkit-background-clip: text !important; color: transparent !important; -webkit-text-fill-color: transparent !important; }
+        .cos-effect-holo { background-image: linear-gradient(100deg, #b6c8ff, #ffc2ef, #b5fff0, #fff1b8, #b6c8ff, #ffc2ef) !important; background-size: 300% 100% !important; animation: name-flow 4s linear infinite; }
+        .cos-effect-candystripe { background-image: repeating-linear-gradient(115deg, #ff3b4f 0 6px, #ffffff 6px 12px) !important; background-size: 28px 28px !important; animation: name-candy-move 1.4s linear infinite; }
+        @keyframes name-candy-move { from { background-position: 0 0; } to { background-position: 28px 0; } }
+        .cos-effect-frostbite { background-image: linear-gradient(100deg, #9fdcff 0%, #e9f8ff 40%, #ffffff 50%, #e9f8ff 60%, #9fdcff 100%) !important; background-size: 250% 100% !important; animation: name-shimmer 3s linear infinite; filter: drop-shadow(0 0 4px rgb(159 220 255 / .55)); }
+        .cos-effect-twinkle { animation: name-twinkle 2.4s steps(1) infinite; }
+        @keyframes name-twinkle { 0%, 100% { text-shadow: 0 0 6px #ff4f5e, 0 0 12px #ff4f5e; } 33% { text-shadow: 0 0 6px #3fd47a, 0 0 12px #3fd47a; } 66% { text-shadow: 0 0 6px #ffd35c, 0 0 12px #ffd35c; } }
+        .cos-effect-snowfall { animation: name-snowfall 2.2s linear infinite; }
+        @keyframes name-snowfall {
+            0% { text-shadow: -6px -10px 0 rgb(255 255 255 / 0), 8px -12px 0 rgb(255 255 255 / 0), 20px -9px 0 rgb(255 255 255 / 0); }
+            20% { text-shadow: -6px -6px 0 rgb(255 255 255 / .9), 8px -10px 0 rgb(255 255 255 / .6), 20px -7px 0 rgb(255 255 255 / .8); }
+            100% { text-shadow: -4px 12px 0 rgb(255 255 255 / 0), 10px 10px 0 rgb(255 255 255 / 0), 18px 13px 0 rgb(255 255 255 / 0); }
+        }
+
+        .avatar.cos-ring-heart { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #ff6fa8; animation: ring-heart 1.6s ease-in-out infinite; }
+        @keyframes ring-heart { 0%, 40%, 100% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #ff6fa8, 0 0 4px rgb(255 111 168 / .3); } 15% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #ff6fa8, 0 0 16px rgb(255 111 168 / .8); } }
+        .avatar.cos-ring-obsidian { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #1a1222, 0 0 14px rgb(155 92 255 / .65); }
+        .avatar.cos-ring-holly { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #2f9a5a, 0 0 0 6px rgb(229 72 77 / .9), 0 0 12px rgb(229 72 77 / .45); }
+        .avatar.cos-ring-snow { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #f4fbff; animation: ring-snow 3s ease-in-out infinite; }
+        @keyframes ring-snow { 0%, 100% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #f4fbff, 0 0 6px rgb(220 240 255 / .4); } 50% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #f4fbff, 0 0 18px rgb(220 240 255 / .9); } }
+        .avatar.cos-ring-sunset, .avatar.cos-ring-ocean, .avatar.cos-ring-electric, .avatar.cos-ring-candycane, .avatar.cos-ring-lights { overflow: visible; }
+        .avatar.cos-ring-sunset::after, .avatar.cos-ring-ocean::after, .avatar.cos-ring-electric::after, .avatar.cos-ring-candycane::after, .avatar.cos-ring-lights::after { position: absolute; inset: -4px; pointer-events: none; border-radius: 50%; content: ""; animation: ring-spin 6s linear infinite; -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
+        .avatar.cos-ring-sunset::after { background: conic-gradient(#ff9a62, #f25c94, #8d7bff, #ff9a62); }
+        .avatar.cos-ring-ocean::after { background: conic-gradient(#1e3cff, #3fe0f0, #9ff4ff, #1e3cff); }
+        .avatar.cos-ring-electric::after { background: conic-gradient(#2f8bff, #ffffff 10%, #4cc3ff 20%, #2f8bff 50%, #ffffff 60%, #2f8bff); animation-duration: 1.1s; filter: drop-shadow(0 0 5px rgb(76 195 255 / .8)); }
+        .avatar.cos-ring-candycane::after { background: repeating-conic-gradient(#ff3b4f 0 15deg, #ffffff 15deg 30deg); animation-duration: 4s; }
+        .avatar.cos-ring-lights::after { background: repeating-conic-gradient(#ff4f5e 0 20deg, transparent 20deg 30deg, #3fd47a 30deg 50deg, transparent 50deg 60deg, #ffd35c 60deg 80deg, transparent 80deg 90deg); animation: ring-blink 1.2s steps(2) infinite; filter: drop-shadow(0 0 4px rgb(255 211 92 / .7)); }
+        @keyframes ring-blink { 0% { filter: hue-rotate(0deg) drop-shadow(0 0 4px rgb(255 211 92 / .7)); } 100% { filter: hue-rotate(120deg) drop-shadow(0 0 4px rgb(255 211 92 / .7)); } }
+
+        [class*="cos-badge-"]::after { display: inline-block; margin-left: .3em; background: none; color: initial; -webkit-text-fill-color: initial; -webkit-text-stroke: 0; font-size: .92em; font-style: normal; font-weight: 400; text-shadow: none; text-transform: none; letter-spacing: 0; animation: none; filter: none; }
+        .cos-badge-star::after { content: "⭐"; }
+        .cos-badge-music::after { content: "🎵"; }
+        .cos-badge-heart::after { content: "💖"; }
+        .cos-badge-game::after { content: "🎮"; }
+        .cos-badge-lightning::after { content: "⚡"; }
+        .cos-badge-ghost::after { content: "👻"; }
+        .cos-badge-fire::after { content: "🔥"; }
+        .cos-badge-skull::after { content: "💀"; }
+        .cos-badge-alien::after { content: "👽"; }
+        .cos-badge-gem::after { content: "💎"; }
+        .cos-badge-crown::after { content: "👑"; }
+        .cos-badge-dragon::after { content: "🐉"; }
+        .cos-badge-snowflake::after { content: "❄️"; }
+        .cos-badge-tree::after { content: "🎄"; }
+        .cos-badge-snowman::after { content: "⛄"; }
+        .cos-badge-gift::after { content: "🎁"; }
+        .cos-badge-santa::after { content: "🎅"; }
+        .cos-badge-reindeer::after { content: "🦌"; }
+        .cos-badge-advent::after { content: "🌟"; }
+
+        .shop-holiday { margin: 4px 0 8px; padding: 16px; border: 1px solid rgb(217 67 79 / .35); border-radius: var(--r-md, 10px); background: linear-gradient(160deg, rgb(217 67 79 / .1), rgb(63 174 106 / .08)); }
+        .shop-holiday .plus-section-title { margin-top: 0; }
+        .shop-holiday-note { margin: 4px 0 14px; color: var(--fg-2); font-size: var(--t-sm); }
+        .shop-limited { margin-left: 6px; padding: 1px 6px; border-radius: 999px; color: #fff; background: #d9434f; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; }
         @media (prefers-reduced-motion: reduce) {
             [class*="cos-effect-"], .avatar[class*="cos-ring-"], .avatar[class*="cos-ring-"]::after { animation: none !important; }
         }
@@ -2473,6 +2655,11 @@
         .plus-error:empty { display: none; }
         .plus-field { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); font-size: var(--t-md); outline: 0; }
         .plus-field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+        .plus-card .plus-field { display: grid; gap: 5px; padding: 0; border: 0; background: none; font-size: var(--t-sm); color: var(--muted); }
+        .plus-field input { padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--input-bg); color: var(--text); font: inherit; font-size: var(--t-md); }
+        .plus-field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+        .username-request { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+        .username-request p { margin: 2px 0 0; }
         .plus-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
         .plus-card h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--t-base); font-weight: 600; }
 
@@ -2576,6 +2763,100 @@
             .watch-panel { padding: 8px 10px; }
             .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
         }
+        /* ---------- UI polish layer ---------- */
+        :root { --ease-out: cubic-bezier(.2, .8, .2, 1); --ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+
+        /* Dialogs: soft entrance, blurred backdrop */
+        dialog[open]:not(.jumpscare):not(.prank-screen) { animation: ui-pop .2s var(--ease-out); }
+        dialog::backdrop { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+        dialog[open]::backdrop { animation: ui-fade .2s ease; }
+        @keyframes ui-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+        @keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+        .feature-dialog, .profile-dialog, #profile-dialog { border: 1px solid var(--line); }
+        .feature-dialog-header { position: sticky; top: 0; z-index: 2; background: var(--raised); }
+        .feature-dialog-close { transition: background-color .15s ease, color .15s ease, transform .15s ease; }
+        .feature-dialog-close:hover { transform: rotate(90deg); }
+
+        /* Buttons: consistent press and focus feedback */
+        button { transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .12s ease, box-shadow .15s ease, opacity .15s ease; }
+        button:not(:disabled):active { transform: translateY(1px) scale(.985); }
+        button:focus-visible, select:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: none; box-shadow: var(--ring); }
+        button.primary:not(:disabled):hover, .primary:not(:disabled):hover { filter: brightness(1.08); }
+        button:disabled { cursor: not-allowed; }
+
+        /* Inputs */
+        input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]), textarea, select { transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+        :is(.feature-dialog, dialog, .members, .plus-card, .admin-panel) :is(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]), textarea):not(.quick-switcher-search input):focus { border-color: var(--accent-line, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); outline: none; }
+        #message-input:focus { box-shadow: none; outline: none; }
+        form:has(> * #message-input:focus), form:has(#message-input:focus) { border-color: var(--accent-line, var(--line-strong)); }
+
+        /* Thin, quiet scrollbars */
+        * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 18%, transparent) transparent; }
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 99px; background: color-mix(in srgb, var(--fg) 18%, transparent); background-clip: padding-box; }
+        ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--fg) 30%, transparent); }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        /* Sidebar: foldable groups, accent marker on the open channel */
+        .group-title, .dm-section-title { margin-top: 14px; }
+        .channel-groups > .group-title:first-of-type { margin-top: 4px; }
+        .group-title.is-foldable, .dm-section-title.is-foldable { cursor: pointer; user-select: none; border-radius: var(--r-xs); }
+        .group-title.is-foldable:hover, .dm-section-title.is-foldable:hover { color: var(--fg-2); }
+        .group-title.is-foldable > span:first-child, .dm-section-title.is-foldable > span:first-child { display: inline-flex; align-items: center; gap: 4px; }
+        .group-title.is-foldable > span:first-child::before, .dm-section-title.is-foldable > span:first-child::before {
+            width: 10px; height: 10px; flex: none; background: currentColor; content: "";
+            -webkit-mask: var(--i-chevron) center / contain no-repeat; mask: var(--i-chevron) center / contain no-repeat;
+            transition: transform .18s var(--ease-out);
+        }
+        .group-title.is-folded > span:first-child::before, .dm-section-title.is-folded > span:first-child::before { transform: rotate(-90deg); }
+        .side-folded { display: none !important; }
+        .you-section, .dm-section { margin-top: 0; }
+        .staff-section { margin-bottom: 0; }
+        .channel-link { transition: background-color .14s ease, color .14s ease; }
+        .channel-link.active::before { position: absolute; left: -8px; top: 50%; width: 4px; height: 20px; border-radius: 0 4px 4px 0; background: var(--accent); transform: translateY(-50%); content: ""; animation: ui-bar .22s var(--ease-out); }
+        @keyframes ui-bar { from { height: 0; } }
+        .channel-management button { transition: background-color .14s ease, color .14s ease; }
+
+        /* Member list rows */
+        #member-list [data-profile], #offline-list [data-profile] { transition: background-color .14s ease; border-radius: var(--r-sm); }
+
+        /* Right-click menu */
+        .member-menu { min-width: 220px; padding: 6px; border-radius: 12px; animation: ui-menu .14s var(--ease-out); transform-origin: top left; backdrop-filter: saturate(1.2); }
+        @keyframes ui-menu { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+        .member-menu-head { display: flex; align-items: center; gap: 10px; padding: 6px 8px 10px; }
+        .member-menu-head > div { display: grid; min-width: 0; gap: 1px; }
+        .member-menu-avatar { width: 32px; height: 32px; flex: none; font-size: 13px; }
+        .member-menu button { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 6px 10px; }
+        .member-menu button[data-icon]::before { width: 16px; height: 16px; flex: none; opacity: .8; }
+        .member-menu button:hover, .member-menu button:focus-visible { background: var(--hover); box-shadow: none; outline: none; }
+        .member-menu button.danger:hover, .member-menu button.danger:focus-visible { color: #fff; background: var(--danger); }
+        .member-menu button.danger:hover::before, .member-menu button.danger:focus-visible::before { opacity: 1; }
+        .member-menu button.lift:hover, .member-menu button.lift:focus-visible { color: #fff; background: var(--success); }
+        .member-menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+
+        /* Cards in dialogs lift slightly on hover */
+        .shop-item, .club-card, .holiday-card { transition: border-color .16s ease, transform .16s var(--ease-out), box-shadow .16s ease; }
+        .shop-item:hover { border-color: var(--line-strong); transform: translateY(-2px); box-shadow: 0 8px 22px rgb(0 0 0 / .22); }
+        .shop-item h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; line-height: 1.3; }
+        .shop-item button { font-weight: 600; }
+        .shop-item button:not(:disabled):hover { border-color: var(--accent); color: var(--fg); background: color-mix(in srgb, var(--accent) 18%, var(--raised)); }
+
+        /* Profile card spacing */
+        .profile-guestbook { margin-bottom: 16px; }
+        .profile-actions, .profile-footer { flex-wrap: wrap; }
+
+        .mystery-box-card button[data-icon], .plus-actions button[data-icon] { display: inline-flex; align-items: center; gap: 6px; }
+        .shop-item button:disabled { opacity: .55; }
+
+        /* Toast */
+        #toast:not([hidden]), .toast:not([hidden]) { animation: ui-toast .24s var(--ease-out); }
+        @keyframes ui-toast { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+        @media (prefers-reduced-motion: reduce) {
+            dialog[open], dialog[open]::backdrop, .member-menu, #toast, .toast, .channel-link.active::before { animation: none !important; }
+            .shop-item:hover { transform: none; }
+            button:not(:disabled):active { transform: none; }
+        }
     </style>
 </head>
 <body>
@@ -2587,6 +2868,7 @@
             <button class="server-mark music-mark" id="music-open" type="button" aria-label="Music" title="Music" aria-pressed="false"><span data-icon="music" aria-hidden="true"></span><span class="music-mark-eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
             <button class="server-mark voice-mark" id="voice-rail" type="button" aria-label="Voice channels" title="Voice channels" aria-pressed="false"><span data-icon="headphones" aria-hidden="true"></span><span class="voice-mark-count" id="voice-rail-count" hidden></span></button>
             <button class="server-mark apps-mark" id="staff-apps-open" type="button" aria-label="Staff applications" title="Staff applications" hidden><span data-icon="shield" aria-hidden="true"></span><span class="apps-mark-count" id="staff-apps-count" hidden></span></button>
+            <button class="server-mark holiday-mark" id="holiday-rail" type="button" aria-label="Holiday events" title="Holiday events" hidden><span aria-hidden="true">🎄</span></button>
             <button class="server-mark apps-mark troll-mark" id="soundboard-open" type="button" aria-label="Troll menu" title="Troll menu" hidden><span class="troll-mark-emoji" aria-hidden="true">🎉</span></button>
         </nav>
         <aside class="channels">
@@ -2610,12 +2892,15 @@
                         <button id="staff-community-open" type="button" data-icon="sliders" hidden>Community</button>
                     </div>
                 </section>
+                <div class="group-title"><span>Explore</span></div>
                 <div class="channel-management">
                     <button id="channel-create-open" type="button" data-icon="plus">Create private channel</button>
                     <button id="channel-join-open" type="button" data-icon="link">Join with invite</button>
                     <button id="onboarding-open" type="button" data-icon="compass">Getting started</button>
                     <button id="leaderboard-open" type="button" data-icon="trophy">Leaderboard</button>
                     <button id="events-open" type="button" data-icon="zap">Events</button>
+                    <button id="clubs-open" type="button" data-icon="users">Clubs</button>
+                    <button id="holiday-open" type="button" data-icon="gift" hidden>Holiday events</button>
                 </div>
                 <section class="you-section" aria-labelledby="you-heading">
                     <h2 class="group-title" id="you-heading"><span>You</span></h2>
@@ -2624,7 +2909,7 @@
                         <button id="shop-open" type="button" data-icon="bag">XP shop</button>
                         <button id="invite-friends-open" type="button" data-icon="user-plus">Invite friends</button>
                         <button id="roles-open" type="button" data-icon="tag">Interest roles</button>
-                        <button id="security-open" type="button" data-icon="key">Security &amp; devices</button>
+                        <button id="security-open" type="button" data-icon="key">Account &amp; security</button>
                         <button id="my-reports-open" type="button" data-icon="flag">My reports</button>
                         <button class="music-open-mobile" id="music-open-mobile" type="button" data-icon="music">Music</button>
                         <button class="music-open-mobile" id="voice-open-mobile" type="button" data-icon="headphones">Voice channels</button>
@@ -3322,7 +3607,7 @@
                 <input id="announcement-title" maxlength="100" required>
             </label>
             <label for="announcement-body">Message
-                <textarea id="announcement-body" maxlength="1000" required></textarea>
+                <textarea id="announcement-body" required></textarea>
             </label>
             <label for="announcement-category">Category
                 <select class="announcement-category" id="announcement-category">
@@ -3423,6 +3708,30 @@
             <div id="court-dialog-body"></div>
         </div>
     </dialog>
+    <dialog class="feature-dialog clubs-dialog" id="clubs-dialog" aria-labelledby="clubs-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="clubs-dialog-title">Clubs</h2><p>Team up, wear a tag, and climb the club board together.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="clubs-dialog" type="button">Close</button>
+            </header>
+            <div class="feature-dialog-body" id="clubs-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog holiday-dialog" id="holiday-dialog" aria-labelledby="holiday-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="holiday-dialog-title">🎄 Holiday events</h2><p>Advent calendar, Secret Santa and snowball fights, until January 6.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="holiday-dialog" type="button">Close</button>
+            </header>
+            <div class="segmented" role="tablist" aria-label="Holiday events">
+                <button type="button" role="tab" data-holiday-tab="advent" aria-selected="true">Advent calendar</button>
+                <button type="button" role="tab" data-holiday-tab="santa" aria-selected="false">Secret Santa</button>
+                <button type="button" role="tab" data-holiday-tab="snow" aria-selected="false">Snowballs</button>
+            </div>
+            <div class="feature-dialog-body" id="holiday-body"></div>
+        </div>
+    </dialog>
+    <div class="snow-splat-layer" id="snow-splat-layer" aria-hidden="true"></div>
     <dialog class="feature-dialog" id="message-search-dialog" aria-labelledby="message-search-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
@@ -3767,7 +4076,7 @@
     <dialog class="feature-dialog" id="security-dialog" aria-labelledby="security-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
-                <div><h2 id="security-title">Security &amp; devices</h2><p>Two-factor sign-in, where you’re signed in, and notifications.</p></div>
+                <div><h2 id="security-title">Account &amp; security</h2><p>Your username, two-factor sign-in, where you’re signed in, and notifications.</p></div>
                 <button class="feature-dialog-close" data-close-dialog="security-dialog" type="button">Close</button>
             </header>
             <div class="plus-body" id="security-body"></div>
@@ -5980,6 +6289,9 @@
                     throw new Error('Voice chat is not supported by this browser.');
                 }
                 if (voice.channel) await leaveVoice();
+                // Voice channels start with your mic off; calls you answer start live.
+                const joinMuted = !isPrivateCall(roomId);
+                if (joinMuted) voice.muted = true;
                 const config = await request('/api/voice/config');
                 stream = await navigator.mediaDevices.getUserMedia({
                     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -6013,6 +6325,7 @@
                 }
                 voice.interval = setInterval(pollVoice, 1200);
                 playUiSound('join');
+                if (joinMuted && voice.muted && !voice.serverMuted) showToast('You joined muted. Press the mic button to talk.');
                 renderVoiceConnected();
                 await pollVoice();
             } catch (error) {
@@ -6608,6 +6921,7 @@
             appState.announcementAlertId = announcement.id;
             document.getElementById('announcement-alert-title').textContent = announcement.title;
             document.getElementById('announcement-alert-body').textContent = announcement.body;
+            document.getElementById('announcement-alert-body').scrollTop = 0;
             const image = document.getElementById('announcement-alert-image');
             image.hidden = !announcement.image;
             if (announcement.image) image.src = announcement.image;
@@ -7692,6 +8006,12 @@
                 edit.textContent = 'Edit profile';
                 edit.addEventListener('click', () => renderProfileEditor(profile, !ownProfile));
                 head.append(edit);
+            }
+            if (!ownProfile && profile.username && inHolidaySeason()) {
+                const snowball = el('button', 'profile-gift-button', '❄️ Snowball');
+                snowball.type = 'button';
+                snowball.addEventListener('click', () => throwSnowball(profile.username).catch(error => showToast(error.message)));
+                head.append(snowball);
             }
             if (!ownProfile && appState.profile?.role === 'developer' && profile.username) {
                 const gift = el('button', 'profile-gift-button', 'Gift XP');
@@ -10097,9 +10417,11 @@
                 && (role !== 'coowner' || ['developer', 'owner'].includes(myRole))
                 && (!staffOnly || roleRank(role) > roleRank(myRole));
             const items = [];
-            const add = (label, run, className = '') => {
+            const staff = isStaffRole(myRole);
+            const add = (label, run, className = '', icon = '') => {
                 const button = el('button', className, label);
                 button.type = 'button';
+                if (icon) button.dataset.icon = icon;
                 button.setAttribute('role', 'menuitem');
                 button.addEventListener('click', async () => {
                     closeMemberMenu();
@@ -10108,30 +10430,49 @@
                 items.push(button);
             };
             const head = el('div', 'member-menu-head');
-            head.append(el('strong', '', account.username), el('small', '', memberRoleLabels[role] || 'Member'));
-            add('View profile', () => openProfile(account.username));
-            if (!isSelf) add('Message', () => loadDirectMessage(account.username));
-            if (canModerate) {
-                items.push(el('div', 'member-menu-label', 'Moderation'));
+            const avatar = el('span', 'avatar member-menu-avatar');
+            const listed = appState.memberProfiles?.get(account.username.toLowerCase());
+            setAvatar(avatar, account.username, listed?.avatar || null);
+            const who = el('div');
+            who.append(el('strong', '', account.username), el('small', '', memberRoleLabels[role] || 'Member'));
+            head.append(avatar, who);
+            add('View profile', () => openProfile(account.username), '', 'users');
+            if (!isSelf) add('Message', () => loadDirectMessage(account.username), '', 'chat');
+            add('Copy username', async () => {
+                await navigator.clipboard.writeText(account.username);
+                showToast(`Copied @${account.username}.`);
+            }, '', 'copy');
+            if (!isSelf) add('Mention', () => {
+                const input = document.getElementById('message-input');
+                if (!input) return;
+                input.value = `${input.value}${input.value && !input.value.endsWith(' ') ? ' ' : ''}@${account.username} `;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.focus();
+            }, '', 'at');
+            if (staff && canModerate) {
                 const names = { warn: 'Warn', mute: 'Mute', timeout: 'Time out', ghost: 'Ghost' };
-                for (const action of ['warn', 'mute', 'timeout', 'ghost']) {
-                    if (canStaff(action)) add(`${names[action]}…`, () => openModeration(account, action));
-                }
+                const icons = { warn: 'alert', mute: 'mic-off', timeout: 'clock', ghost: 'x' };
+                const allowed = ['warn', 'mute', 'timeout', 'ghost'].filter(action => canStaff(action));
+                if (allowed.length) items.push(el('div', 'member-menu-label', 'Moderation'));
+                for (const action of allowed) add(`${names[action]}…`, () => openModeration(account, action), action === 'warn' ? '' : 'danger', icons[action]);
                 const kinds = new Set(adminRestrictions(account).map(item => item.kind));
                 const lift = async (action, done) => { await adminAction(account.username, action); showToast(`${done} ${account.username}.`); };
-                if (kinds.has('muted') && canStaff('unmute')) add('Unmute', () => lift('unmute', 'Unmuted'), 'lift');
-                if (kinds.has('timeout') && canStaff('untimeout')) add('Remove timeout', () => lift('untimeout', 'Removed the timeout for'), 'lift');
-                if (kinds.has('ghosted') && canStaff('unghost')) add('Un-ghost', () => lift('unghost', 'Un-ghosted'), 'lift');
+                if (kinds.has('muted') && canStaff('unmute')) add('Unmute', () => lift('unmute', 'Unmuted'), 'lift', 'mic');
+                if (kinds.has('timeout') && canStaff('untimeout')) add('Remove timeout', () => lift('untimeout', 'Removed the timeout for'), 'lift', 'clock');
+                if (kinds.has('ghosted') && canStaff('unghost')) add('Un-ghost', () => lift('unghost', 'Un-ghosted'), 'lift', 'users');
             }
             if (myRole === 'developer' && !isSelf) {
                 items.push(el('div', 'member-menu-label', 'XP'));
-                add('Gift XP…', () => openGiftDialog(account.username));
-                add('Remove XP…', () => openRemoveXpDialog(account), 'danger');
+                add('Gift XP…', () => openGiftDialog(account.username), '', 'gift');
+                add('Remove XP…', () => openRemoveXpDialog(account), 'danger', 'trash');
             }
-            add(staffOnly ? 'Open in Staff actions' : 'Open in panel', async () => {
-                await openAdminPanel();
-                selectAdminAccount(account.username.toLowerCase());
-            });
+            if (staff) {
+                items.push(el('div', 'member-menu-sep'));
+                add(staffOnly ? 'Open in Staff actions' : 'Open in panel', async () => {
+                    await openAdminPanel();
+                    selectAdminAccount(account.username.toLowerCase());
+                }, '', 'shield');
+            }
             memberMenu.replaceChildren(head, ...items);
             return true;
         }
@@ -10144,16 +10485,17 @@
             memberMenu.dataset.username = username;
             memberMenu.querySelector('button')?.focus({ preventScroll: true });
             // The rank and restrictions come from the staff list; load it once so undo actions show up.
-            if (!adminState.accounts.length) {
+            memberMenu.querySelector('button')?.focus({ preventScroll: true });
+            if (isStaffRole(appState.profile?.role) && !adminState.accounts.length) {
                 loadAdminAccounts().then(() => {
                     if (!memberMenu.hidden && memberMenu.dataset.username === username) renderMemberMenu(username);
                 }).catch(() => {});
             }
         }
-        for (const id of ['member-list', 'offline-list']) {
+        for (const id of ['member-list', 'offline-list', 'message-list']) {
             document.getElementById(id).addEventListener('contextmenu', event => {
                 const member = event.target.closest('[data-profile]');
-                if (!member || !appState.user || !isStaffRole(appState.profile?.role)) return;
+                if (!member || !appState.user) return;
                 if (member.dataset.profile === 'Orbit') return;
                 event.preventDefault();
                 openMemberMenu(member.dataset.profile, event.clientX, event.clientY);
@@ -10163,13 +10505,63 @@
             if (!memberMenu.hidden && !memberMenu.contains(event.target)) closeMemberMenu();
         }, true);
         document.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && !memberMenu.hidden) closeMemberMenu();
+            if (memberMenu.hidden) return;
+            if (event.key === 'Escape') { closeMemberMenu(); return; }
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const buttons = [...memberMenu.querySelectorAll('button')];
+                const index = buttons.indexOf(document.activeElement);
+                const next = event.key === 'ArrowDown' ? (index + 1) % buttons.length : (index - 1 + buttons.length) % buttons.length;
+                buttons[next]?.focus();
+            }
         });
         window.addEventListener('blur', () => { if (!memberMenu.hidden) closeMemberMenu(); });
         document.querySelector('.members')?.addEventListener('scroll', () => { if (!memberMenu.hidden) closeMemberMenu(); }, true);
         document.getElementById('profile-open').addEventListener('click', () => {
             if (appState.user) openProfile(appState.user.name);
         });
+
+        // Sidebar groups fold away; which ones are folded is remembered per device.
+        (function sidebarGroups() {
+            const root = document.querySelector('.channel-groups');
+            if (!root) return;
+            let folded = {};
+            try { folded = JSON.parse(localStorage.getItem('orbit.sidebarFolded') || '{}') || {}; } catch { folded = {}; }
+            const bodyFor = header => {
+                const parent = header.parentElement;
+                const stopAt = node => node.matches?.('.group-title, .dm-section-title, section, .sidebar-theme');
+                const nodes = [];
+                for (let node = header.nextElementSibling; node && !stopAt(node); node = node.nextElementSibling) nodes.push(node);
+                return parent === root || nodes.length ? nodes : [];
+            };
+            for (const header of root.querySelectorAll('.group-title, .dm-section-title')) {
+                const label = header.querySelector('span');
+                if (!label) continue;
+                const key = label.textContent.trim().toLowerCase().replace(/[^a-z]+/g, '-');
+                const nodes = bodyFor(header);
+                if (!nodes.length) continue;
+                header.classList.add('is-foldable');
+                header.tabIndex = 0;
+                header.setAttribute('role', 'button');
+                const apply = () => {
+                    const isFolded = Boolean(folded[key]);
+                    header.classList.toggle('is-folded', isFolded);
+                    header.setAttribute('aria-expanded', String(!isFolded));
+                    for (const node of nodes) node.classList.toggle('side-folded', isFolded);
+                };
+                const toggle = event => {
+                    if (event.target.closest('button') && event.target.closest('button') !== header) return;
+                    folded[key] = !folded[key];
+                    try { localStorage.setItem('orbit.sidebarFolded', JSON.stringify(folded)); } catch {}
+                    apply();
+                };
+                header.addEventListener('click', toggle);
+                header.addEventListener('keydown', event => {
+                    if (event.target === header && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); toggle(event); }
+                });
+                apply();
+            }
+        })();
         document.getElementById('profile-dialog').addEventListener('close', stopProfileMusic);
         document.getElementById('profile-dialog').addEventListener('click', event => {
             if (event.target === event.currentTarget) event.currentTarget.close();
@@ -10457,6 +10849,18 @@
                 messageInput.style.height = 'auto';
                 saveDraft();
                 clearChatLocally();
+                return;
+            }
+            const snowball = /^\/snowball\s+@?(\S+)\s*$/i.exec(content);
+            if (snowball && !appState.selectedImage && !appState.selectedAttachment) {
+                try {
+                    await throwSnowball(snowball[1]);
+                    messageInput.value = '';
+                    messageInput.style.height = 'auto';
+                    saveDraft();
+                } catch (error) {
+                    showToast(error.message);
+                }
                 return;
             }
             if (appState.profile?.role === 'developer' && !appState.activeDm && content.startsWith('/')
@@ -11450,12 +11854,42 @@
             }
             if (details.children.length) fragment.append(details);
 
-            if (profile.showcase) {
-                const showcase = el('figure', 'profile-showcase');
-                const quote = el('blockquote', '', profile.showcase.content);
-                const caption = el('figcaption', '', `#${profile.showcase.channelName} · ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(profile.showcase.createdAt))}`);
-                showcase.append(el('span', 'profile-section-label', 'Showcase'), quote, caption);
-                fragment.append(showcase);
+            const pins = profile.showcasePins || (profile.showcase ? [{ type: 'message', ...profile.showcase }] : []);
+            if (profile.club) {
+                const club = el('div', 'profile-pin profile-pin-badge');
+                club.style.setProperty('--club', profile.club.color);
+                const tag = el('span', 'club-tag', profile.club.tag);
+                club.append(el('span', '', profile.club.emoji || '🏷️'), el('span', '', `Member of ${profile.club.name}`), tag);
+                fragment.append(club);
+            }
+            if (pins.length) {
+                const wrap = el('section', 'profile-pins');
+                wrap.append(el('span', 'profile-section-label', 'Showcase'));
+                for (const pin of pins) {
+                    if (pin.type === 'message') {
+                        const card = el('figure', 'profile-pin');
+                        card.append(el('blockquote', '', pin.content),
+                            el('figcaption', '', `#${pin.channelName} · ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(pin.createdAt))}`));
+                        wrap.append(card);
+                    } else if (pin.type === 'badge') {
+                        const card = el('div', 'profile-pin profile-pin-badge');
+                        const icon = el('span');
+                        icon.dataset.icon = pin.icon || 'star';
+                        const text = el('div');
+                        text.append(el('strong', '', pin.name), el('small', '', pin.description));
+                        card.append(icon, text);
+                        wrap.append(card);
+                    } else if (pin.type === 'song') {
+                        const card = el('div', 'profile-pin profile-pin-song');
+                        const link = el('a', '', `🎵 ${pin.title}`);
+                        link.href = pin.url;
+                        link.target = '_blank';
+                        link.rel = 'noopener noreferrer';
+                        card.append(link, el('small', '', new URL(pin.url).hostname.replace(/^www\./, '')));
+                        wrap.append(card);
+                    }
+                }
+                fragment.append(wrap);
             }
 
             const recent = profile.kudos?.recent || [];
@@ -11862,21 +12296,8 @@
                 field('Time zone', timezone, 'Shows your local time on your profile.'),
                 receiptsLabel
             );
-            let removeShowcase = false;
-            if (profile.showcase) {
-                const showcaseRow = el('div', 'showcase-row');
-                showcaseRow.append(el('span', '', `Showcasing: “${profile.showcase.content.slice(0, 60)}${profile.showcase.content.length > 60 ? '…' : ''}”`));
-                const remove = el('button', 'btn', 'Remove');
-                remove.type = 'button';
-                remove.addEventListener('click', () => {
-                    removeShowcase = true;
-                    showcaseRow.remove();
-                });
-                showcaseRow.append(remove);
-                wrap.append(showcaseRow);
-            } else {
-                wrap.append(el('p', 'profile-edit-note', 'Tip: hover one of your messages and choose Showcase to pin it to your profile.'));
-            }
+            const removeShowcase = false;
+            wrap.append(renderPinEditor(profile));
             return {
                 element: wrap,
                 values() {
@@ -11916,16 +12337,447 @@
 
         async function showcaseMessage(message) {
             try {
-                const result = await request('/api/profile/me', {
-                    method: 'PUT',
-                    body: JSON.stringify({ showcase: { channelId: message.channelId, messageId: message.id } })
+                await request('/api/me/showcase', {
+                    method: 'POST',
+                    body: JSON.stringify({ type: 'message', channelId: message.channelId, messageId: message.id })
                 });
-                updateOwnProfile(result.profile);
-                showToast('Pinned to your profile.');
+                refreshOwnProfile().catch(() => {});
+                showToast('Pinned to your profile showcase.');
             } catch (error) {
                 showToast(error.message);
             }
         }
+
+        // Up to three pins on your profile: messages, badges you've earned, or songs.
+        function renderPinEditor(profile) {
+            const wrap = el('div', 'pin-editor');
+            let pins = profile.showcasePins || [];
+            const label = el('span', 'profile-section-label', 'Showcase (up to 3)');
+            const list = el('div', 'pin-editor');
+            const add = el('div', 'pin-editor-add');
+            const describe = pin => pin.type === 'message' ? `💬 “${pin.content.slice(0, 50)}${pin.content.length > 50 ? '…' : ''}”`
+                : pin.type === 'badge' ? `🏅 ${pin.name}` : `🎵 ${pin.title}`;
+            const save = async (url, options) => {
+                const result = await request(url, options);
+                pins = result.pins;
+                profile.showcasePins = pins;
+                draw();
+                refreshOwnProfile().catch(() => {});
+            };
+            const draw = () => {
+                list.replaceChildren(...pins.map((pin, index) => {
+                    const row = el('div', 'pin-editor-row');
+                    row.append(el('span', '', describe(pin)));
+                    if (index > 0) {
+                        row.append(plusButton('↑', () => {
+                            const order = pins.map((_, position) => position);
+                            [order[index - 1], order[index]] = [order[index], order[index - 1]];
+                            return save('/api/me/showcase', { method: 'PUT', body: JSON.stringify({ order }) });
+                        }));
+                    }
+                    row.append(plusButton('Remove', () => save(`/api/me/showcase/${index}`, { method: 'DELETE' })));
+                    return row;
+                }));
+                if (!pins.length) list.append(el('p', 'profile-edit-note', 'Nothing pinned yet. Hover one of your messages and choose Showcase, or add a badge or song below.'));
+                add.hidden = pins.length >= 3;
+            };
+            const badges = el('select');
+            badges.append(new Option('Pin a badge…', ''));
+            for (const badge of profile.achievements || []) badges.append(new Option(badge.name, badge.id));
+            badges.addEventListener('change', async () => {
+                if (!badges.value) return;
+                try { await save('/api/me/showcase', { method: 'POST', body: JSON.stringify({ type: 'badge', id: badges.value }) }); }
+                catch (error) { showToast(error.message); }
+                badges.value = '';
+            });
+            const songTitle = el('input');
+            songTitle.placeholder = 'Song title';
+            songTitle.maxLength = 80;
+            const songUrl = el('input');
+            songUrl.placeholder = 'SoundCloud, Spotify or YouTube link';
+            songUrl.type = 'url';
+            const addSong = plusButton('Pin song', async () => {
+                await save('/api/me/showcase', { method: 'POST', body: JSON.stringify({ type: 'song', title: songTitle.value, url: songUrl.value.trim() }) });
+                songTitle.value = '';
+                songUrl.value = '';
+            });
+            if ((profile.achievements || []).length) add.append(badges);
+            add.append(songTitle, songUrl, addSong);
+            wrap.append(label, list, add);
+            draw();
+            return wrap;
+        }
+
+        // ---- Clubs ----------------------------------------------------------------------------
+
+        const clubsState = { data: null, board: 'weekly', editing: false };
+
+        function clubChip(club) {
+            const chip = el('span', 'club-tag', club.tag);
+            chip.style.setProperty('--club', club.color);
+            return chip;
+        }
+
+        async function loadClubs() {
+            const body = document.getElementById('clubs-body');
+            if (!clubsState.data) plusLoading(body);
+            try {
+                clubsState.data = await request('/api/clubs');
+                renderClubs();
+            } catch (error) {
+                plusError(body, error);
+            }
+        }
+
+        function clubForm(club, onSubmit, submitLabel) {
+            const data = clubsState.data;
+            const form = el('form', 'club-form');
+            const row = el('div', 'club-form-row');
+            const field = (text, input) => { const label = el('label', '', text); label.append(input); return label; };
+            const name = el('input');
+            name.maxLength = 24;
+            name.required = true;
+            name.placeholder = 'Night Owls';
+            name.value = club?.name || '';
+            const tag = el('input');
+            tag.maxLength = 5;
+            tag.required = true;
+            tag.placeholder = 'OWL';
+            tag.value = club?.tag || '';
+            tag.addEventListener('input', () => { tag.value = tag.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+            const emoji = el('input');
+            emoji.maxLength = 8;
+            emoji.placeholder = '🦉';
+            emoji.value = club?.emoji || '';
+            row.append(field('Name', name), field('Tag', tag), field('Emoji', emoji));
+            const description = el('input');
+            description.maxLength = 160;
+            description.placeholder = 'What is your club about?';
+            description.value = club?.description || '';
+            let color = club?.color || data.colors[7];
+            const colors = el('div', 'club-colors');
+            const drawColors = () => colors.replaceChildren(...data.colors.map(value => {
+                const swatch = el('button');
+                swatch.type = 'button';
+                swatch.style.background = value;
+                swatch.setAttribute('aria-label', `Color ${value}`);
+                swatch.setAttribute('aria-pressed', String(value === color));
+                swatch.addEventListener('click', () => { color = value; drawColors(); });
+                return swatch;
+            }));
+            drawColors();
+            const open = el('input');
+            open.type = 'checkbox';
+            open.checked = club ? club.open : true;
+            const openLabel = el('label', 'holiday-row');
+            openLabel.append(open, el('span', '', 'Anyone can join (turn off to approve requests)'));
+            const error = el('p', 'plus-error');
+            const submit = el('button', 'primary', submitLabel);
+            submit.type = 'submit';
+            form.append(row, field('Description', description), field('Color', colors), openLabel, error, submit);
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                submit.disabled = true;
+                error.textContent = '';
+                try {
+                    await onSubmit({ name: name.value, tag: tag.value, emoji: emoji.value, description: description.value, color, open: open.checked });
+                } catch (requestError) {
+                    error.textContent = requestError.message;
+                } finally {
+                    submit.disabled = false;
+                }
+            });
+            return form;
+        }
+
+        function renderClubs() {
+            const body = document.getElementById('clubs-body');
+            const data = clubsState.data;
+            if (!data) return;
+            const nodes = [];
+            const mine = data.mine;
+            const act = async (path, options = {}) => {
+                const result = await request(`/api/clubs/${mine.id}${path}`, { method: 'POST', body: '{}', ...options });
+                if (result.message) showToast(result.message);
+                clubsState.editing = false;
+                await loadClubs();
+            };
+            if (mine) {
+                const card = el('section', 'club-card');
+                card.style.setProperty('--club', mine.color);
+                const head = el('div', 'club-card-head');
+                const title = el('div');
+                const h = el('h3', '', mine.name);
+                h.append(clubChip(mine));
+                title.append(h, el('p', '', mine.description || `Led by ${mine.leader}`));
+                head.append(el('span', 'club-emoji', mine.emoji || '🏷️'), title);
+                const stats = el('div', 'club-stats');
+                for (const [label, value] of [['This week', `${mine.weeklyXp.toLocaleString()} XP`], ['All time', `${mine.xp.toLocaleString()} XP`], ['Members', `${mine.memberCount}/${data.maxMembers}`], ['Joining', mine.open ? 'Open' : 'By request']]) {
+                    const stat = el('div', 'club-stat');
+                    stat.append(el('small', '', label), el('strong', '', value));
+                    stats.append(stat);
+                }
+                const members = el('ul', 'club-members');
+                for (const member of mine.members) {
+                    const row = el('li');
+                    const name = el('span', '', `${member.leader ? '👑 ' : ''}${member.username}`);
+                    row.append(name, el('small', '', `${member.weeklyXp.toLocaleString()} XP this week`));
+                    if (mine.isLeader && !member.leader) {
+                        row.append(plusButton('Make leader', () => act('/transfer', { body: JSON.stringify({ username: member.username }) })));
+                        row.append(plusButton('Remove', () => {
+                            if (!confirm(`Remove ${member.username} from ${mine.name}?`)) return;
+                            return act('/kick', { body: JSON.stringify({ username: member.username }) });
+                        }, 'danger'));
+                    }
+                    members.append(row);
+                }
+                card.append(head, stats, el('h4', 'club-section-title', 'Members'), members);
+                if (mine.isLeader && mine.requests.length) {
+                    const requests = el('ul', 'club-members');
+                    for (const username of mine.requests) {
+                        const row = el('li');
+                        row.append(el('span', '', username),
+                            plusButton('Let in', () => act('/accept', { body: JSON.stringify({ username }) }), 'primary'),
+                            plusButton('Decline', () => act('/decline', { body: JSON.stringify({ username }) })));
+                        requests.append(row);
+                    }
+                    card.append(el('h4', 'club-section-title', 'Asking to join'), requests);
+                }
+                const actions = el('div', 'club-actions');
+                if (mine.isLeader) actions.append(plusButton(clubsState.editing ? 'Cancel editing' : 'Edit club', () => { clubsState.editing = !clubsState.editing; renderClubs(); }));
+                actions.append(plusButton('Leave club', () => {
+                    if (!confirm(mine.memberCount === 1 ? 'You’re the last member, so the club will close. Leave?' : `Leave ${mine.name}?`)) return;
+                    return act('/leave');
+                }));
+                if (mine.isLeader) {
+                    actions.append(plusButton('Close club', async () => {
+                        if (!confirm(`Close ${mine.name} for everyone? This can’t be undone.`)) return;
+                        await request(`/api/clubs/${mine.id}`, { method: 'DELETE' });
+                        showToast('Club closed.');
+                        await loadClubs();
+                    }, 'danger'));
+                }
+                card.append(actions);
+                if (clubsState.editing) {
+                    card.append(clubForm(mine, values => act('', { method: 'PATCH', body: JSON.stringify(values) }), 'Save changes'));
+                }
+                nodes.push(card);
+            } else {
+                const card = el('section', 'club-card');
+                card.append(el('h3', '', 'Start a club'),
+                    el('p', 'holiday-note', data.createCost ? `It costs ${data.createCost.toLocaleString()} XP. Your club’s tag shows before your name everywhere.` : 'Your club’s tag shows before your name everywhere.'),
+                    clubForm(null, async values => {
+                        await request('/api/clubs', { method: 'POST', body: JSON.stringify(values) });
+                        showToast(`${values.name} is open! Invite your friends.`);
+                        await loadClubs();
+                        refreshUsers?.();
+                    }, 'Start club'));
+                nodes.push(card);
+            }
+            nodes.push(el('h4', 'club-section-title', 'Club leaderboard'));
+            const tabs = el('div', 'segmented');
+            for (const [value, label] of [['weekly', 'This week'], ['all', 'All time']]) {
+                const tab = el('button', '', label);
+                tab.type = 'button';
+                tab.setAttribute('aria-pressed', String(clubsState.board === value));
+                tab.addEventListener('click', () => { clubsState.board = value; renderClubs(); });
+                tabs.append(tab);
+            }
+            nodes.push(tabs);
+            const board = el('ol', 'club-board');
+            const clubs = clubsState.board === 'weekly' ? data.clubs
+                : [...data.clubs].sort((a, b) => b.xp - a.xp);
+            if (!clubs.length) board.append(el('li', 'plus-empty', 'No clubs yet. Start the first one!'));
+            clubs.forEach((club, index) => {
+                const row = el('li');
+                row.style.setProperty('--club', club.color);
+                const name = el('span', 'club-board-name', `${club.emoji ? `${club.emoji} ` : ''}${club.name}`);
+                name.append(clubChip(club));
+                row.append(el('span', 'club-board-rank', String(index + 1)), name,
+                    el('small', '', `${club.memberCount} member${club.memberCount === 1 ? '' : 's'} · ${(clubsState.board === 'weekly' ? club.weeklyXp : club.xp).toLocaleString()} XP`));
+                if (!mine && !club.full) {
+                    row.append(plusButton(club.open ? 'Join' : club.requested ? 'Cancel request' : 'Ask to join', async () => {
+                        const result = await request(`/api/clubs/${club.id}/join`, { method: 'POST', body: '{}' });
+                        showToast(result.message);
+                        await loadClubs();
+                        refreshUsers?.();
+                    }, club.open ? 'primary' : ''));
+                } else if (data.ownerTools && club.id !== mine?.id) {
+                    row.append(plusButton('Close', async () => {
+                        if (!confirm(`Close ${club.name}? Staff tool: it removes the club for everyone.`)) return;
+                        await request(`/api/clubs/${club.id}`, { method: 'DELETE' });
+                        await loadClubs();
+                    }, 'danger'));
+                }
+                board.append(row);
+            });
+            nodes.push(board);
+            body.replaceChildren(...nodes);
+        }
+
+        document.getElementById('clubs-open').addEventListener('click', () => openPlusDialog('clubs-dialog', loadClubs));
+
+        // ---- Holiday events -------------------------------------------------------------------
+
+        const holidayState = { data: null, tab: 'advent' };
+
+        function setHolidayButtons() {
+            const on = inHolidaySeason();
+            document.getElementById('holiday-open').hidden = !on;
+            document.getElementById('holiday-rail').hidden = !on;
+        }
+
+        async function loadHoliday() {
+            const body = document.getElementById('holiday-body');
+            if (!holidayState.data) plusLoading(body);
+            try {
+                holidayState.data = await request('/api/holiday');
+                renderHoliday();
+            } catch (error) {
+                plusError(body, error);
+            }
+        }
+
+        function renderHoliday(justOpened = null) {
+            const body = document.getElementById('holiday-body');
+            const data = holidayState.data;
+            if (!data) return;
+            document.querySelectorAll('[data-holiday-tab]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.holidayTab === holidayState.tab)));
+            if (!data.active) {
+                body.replaceChildren(el('p', 'plus-empty', 'The holiday events are over. See you next December!'));
+                return;
+            }
+            const panel = el('div', 'holiday-panel');
+            if (holidayState.tab === 'advent') {
+                const advent = data.advent;
+                panel.append(el('p', 'holiday-note', `Open a door each day for XP. Missed one? You can still open it later. Open all 25 for the Advent star 🌟 badge. (${advent.opened.length}/25 opened)`));
+                const grid = el('div', 'advent-grid');
+                for (const door of advent.doors) {
+                    const opened = advent.opened.includes(door.day);
+                    const button = el('button', `advent-door${opened ? ' is-open' : ''}${advent.today === door.day ? ' is-today' : ''}${justOpened === door.day ? ' just-opened' : ''}`);
+                    button.type = 'button';
+                    if (opened) {
+                        button.append(el('span', '', '✓'), el('small', '', `+${door.xp} XP`));
+                    } else {
+                        button.append(el('span', '', String(door.day)));
+                        if (door.day > advent.unlockedThrough) button.append(el('small', '', '🔒'));
+                    }
+                    button.disabled = opened || door.day > advent.unlockedThrough;
+                    button.setAttribute('aria-label', opened ? `Door ${door.day}, opened` : door.day > advent.unlockedThrough ? `Door ${door.day}, opens December ${door.day}` : `Open door ${door.day}`);
+                    button.addEventListener('click', async () => {
+                        button.disabled = true;
+                        try {
+                            const result = await request(`/api/holiday/advent/${door.day}`, { method: 'POST', body: '{}' });
+                            data.advent = result.advent;
+                            renderHoliday(door.day);
+                            showToast(result.badge ? `🌟 All 25 doors! You earned the ${result.badge} badge. Find it in the shop.` : `🎁 Door ${door.day}: +${result.xp} XP${result.levelUp ? ` · Level ${result.levelUp}!` : ''}`);
+                        } catch (error) {
+                            showToast(error.message);
+                            button.disabled = false;
+                        }
+                    });
+                    grid.append(button);
+                }
+                panel.append(grid);
+            } else if (holidayState.tab === 'santa') {
+                const santa = data.santa;
+                const card = el('section', 'holiday-card');
+                const date = value => new Date(value).toLocaleDateString([], { month: 'long', day: 'numeric' });
+                const refresh = result => { data.santa = result.santa; renderHoliday(); };
+                card.append(el('h3', '', '🎅 Secret Santa'));
+                if (santa.status === 'signup') {
+                    card.append(el('p', 'holiday-note', `Sign up by ${date(new Date(Date.parse(santa.matchAt) - 1))}. On ${date(santa.matchAt)} everyone is secretly matched with someone to gift XP to. Gifts open on ${date(santa.revealAt)}. ${santa.players} signed up so far.`));
+                    card.append(plusButton(santa.signedUp ? 'Leave Secret Santa' : 'Sign me up!', async () => {
+                        refresh(await request(`/api/holiday/santa/${santa.signedUp ? 'leave' : 'join'}`, { method: 'POST', body: '{}' }));
+                        showToast(santa.signedUp ? 'You left Secret Santa.' : 'You’re in! Check back on December 20.');
+                    }, santa.signedUp ? '' : 'primary'));
+                    if (data.ownerTools) card.append(plusButton('Match now', async () => refresh(await request('/api/holiday/santa/match', { method: 'POST', body: '{}' }))));
+                } else if (santa.status === 'matched') {
+                    if (santa.recipient) {
+                        card.append(el('p', 'holiday-note', `Your person is ${santa.recipient}. Shhh! Send them an XP gift and a note before ${date(santa.revealAt)}. The XP comes out of your balance, and you can change it until then.`));
+                        const row = el('div', 'holiday-row');
+                        const amount = el('input');
+                        amount.type = 'number';
+                        amount.min = String(santa.minGift);
+                        amount.max = String(santa.maxGift);
+                        amount.value = String(santa.gift?.amount || 200);
+                        const note = el('textarea');
+                        note.maxLength = 200;
+                        note.placeholder = 'Merry Christmas! 🎄';
+                        note.value = santa.gift?.note || '';
+                        row.append(el('span', '', 'XP'), amount, note, plusButton(santa.gift ? 'Update gift' : 'Wrap gift', async () => {
+                            refresh(await request('/api/holiday/santa/gift', { method: 'POST', body: JSON.stringify({ amount: Number(amount.value), note: note.value }) }));
+                            showToast('🎁 Gift wrapped. It opens on Christmas Day.');
+                        }, 'primary'));
+                        card.append(row);
+                        if (santa.gift) card.append(el('p', 'holiday-note', `Wrapped: ${santa.gift.amount.toLocaleString()} XP.`));
+                    } else {
+                        card.append(el('p', 'holiday-note', `Everyone has been matched. Gifts open on ${date(santa.revealAt)}. Sign up earlier next year!`));
+                    }
+                    if (data.ownerTools) card.append(plusButton('Deliver gifts now', async () => refresh(await request('/api/holiday/santa/reveal', { method: 'POST', body: '{}' }))));
+                } else if (santa.status === 'revealed') {
+                    card.append(el('p', 'holiday-note', 'The gifts have been delivered! Check your gifts to see who your Santa was. Merry Christmas! 🎄'));
+                } else {
+                    card.append(el('p', 'holiday-note', `Not enough people signed up this year (it needs ${santa.minPlayers}).`));
+                }
+                panel.append(card);
+            } else {
+                const snow = data.snowballs;
+                const card = el('section', 'holiday-card');
+                card.append(el('h3', '', '❄️ Snowball fight'),
+                    el('p', 'holiday-note', 'Throw one at anyone. Type /snowball @name in chat, use the button on their profile, or throw from here. Hits count toward this week’s board.'));
+                const row = el('div', 'holiday-row');
+                const target = el('input');
+                target.placeholder = 'Username';
+                row.append(target, plusButton('Throw!', async () => {
+                    await throwSnowball(target.value);
+                    target.value = '';
+                    loadHoliday();
+                }, 'primary'));
+                card.append(row, el('p', 'holiday-note', `Your hits this week: ${snow.mine}`));
+                const board = el('ol', 'snow-board');
+                if (!snow.board.length) board.append(el('li', '', 'No hits yet this week.'));
+                for (const entry of snow.board) {
+                    const item = el('li');
+                    item.append(el('span', '', entry.username), el('strong', '', `${entry.hits} hit${entry.hits === 1 ? '' : 's'}`));
+                    board.append(item);
+                }
+                card.append(board);
+                panel.append(card);
+            }
+            body.replaceChildren(panel);
+        }
+
+        async function throwSnowball(username, channel = !appState.activeDm ? appState.channel : null) {
+            const name = String(username || '').trim().replace(/^@/, '');
+            if (!name) throw new Error('Who are you throwing at?');
+            const result = await request('/api/holiday/snowball', { method: 'POST', body: JSON.stringify({ username: name, channel }) });
+            showToast(result.hit ? `❄️ Direct hit on ${result.target}!` : `💨 You missed ${result.target}!`);
+            return result;
+        }
+
+        function showSnowSplat(data) {
+            const layer = document.getElementById('snow-splat-layer');
+            if (data.hit) {
+                const splat = el('div', 'snow-splat');
+                splat.style.left = `${15 + Math.random() * 70}%`;
+                splat.style.top = `${20 + Math.random() * 55}%`;
+                layer.append(splat);
+                setTimeout(() => splat.remove(), 2700);
+                playUiSound?.('mute');
+            }
+            showToast(data.hit ? `❄️ ${data.from} hit you with a snowball!` : `💨 ${data.from} threw a snowball at you and missed!`);
+        }
+
+        document.querySelectorAll('[data-holiday-tab]').forEach(tab => tab.addEventListener('click', () => {
+            holidayState.tab = tab.dataset.holidayTab;
+            renderHoliday();
+            if (tab.dataset.holidayTab !== 'advent') loadHoliday();
+        }));
+        for (const id of ['holiday-open', 'holiday-rail']) {
+            document.getElementById(id).addEventListener('click', () => openPlusDialog('holiday-dialog', loadHoliday));
+        }
+        setHolidayButtons();
 
         // ---- Leaderboard ----------------------------------------------------
 
@@ -12221,7 +13073,8 @@
             ['trivia', 'Start a trivia round', '/trivia'],
             ['me', 'Describe an action', '/me waves'],
             ['shrug', 'Append ¯\\_(ツ)_/¯', '/shrug'],
-            ['clear', 'Clear the chat on your screen (only you)', '/clear']
+            ['clear', 'Clear the chat on your screen (only you)', '/clear'],
+            ...(inHolidaySeason() ? [['snowball', 'Throw a snowball at someone', '/snowball @name']] : [])
         ];
         const devSlashCommands = [
             ['sudo', 'Dev: send a message as someone', '/sudo @name hello'],
@@ -13760,11 +14613,23 @@
 
         // ---- Message decorations: stickers, forum posts, cosmetics ---------------
 
+        function applyClubTag(element, club) {
+            if (club?.tag) {
+                element.dataset.club = club.tag;
+                element.style.setProperty('--club', club.color || '');
+                element.title ||= `${club.name} [${club.tag}]`;
+            } else if (element.dataset.club) {
+                delete element.dataset.club;
+                element.style.removeProperty('--club');
+            }
+        }
+
         function applyCosmetics(element, username) {
             for (const name of [...element.classList]) if (name.startsWith('cos-')) element.classList.remove(name);
+            applyClubTag(element, appState.memberProfiles.get(String(username || '').toLowerCase())?.club);
             const equipped = appState.memberProfiles.get(String(username || '').toLowerCase())?.equipped;
             if (!equipped) return;
-            for (const slot of ['nameColor', 'nameEffect', 'nameFont']) {
+            for (const slot of ['nameColor', 'nameEffect', 'nameFont', 'nameBadge']) {
                 if (typeof equipped[slot] === 'string' && /^[a-z0-9-]+$/.test(equipped[slot])) element.classList.add(`cos-${equipped[slot]}`);
             }
         }
@@ -13797,9 +14662,10 @@
         function applyMemberCosmetics(element, user) {
             const keep = [...element.classList].filter(name => !name.startsWith('cos-'));
             element.className = keep.join(' ');
+            applyClubTag(element, user?.club);
             const equipped = user?.equipped;
             if (!equipped) return;
-            for (const slot of ['nameColor', 'nameEffect', 'nameFont']) {
+            for (const slot of ['nameColor', 'nameEffect', 'nameFont', 'nameBadge']) {
                 if (typeof equipped[slot] === 'string' && /^[a-z0-9-]+$/.test(equipped[slot])) element.classList.add(`cos-${equipped[slot]}`);
             }
         }
@@ -14052,53 +14918,71 @@
             body.append(balance);
             plusState.unlimited = shop.unlimited;
             body.append(el('h3', 'plus-section-title', 'Mystery box'), mysteryBoxCard(() => loadShop()));
-            const slots = [['decoration', 'Avatar decorations'], ['nameEffect', 'Name animations'], ['nameColor', 'Name colors'], ['nameFont', 'Name fonts'], ['ring', 'Avatar rings']];
+            const slots = [['decoration', 'Avatar decorations'], ['nameEffect', 'Name animations'], ['nameColor', 'Name colors'], ['nameBadge', 'Name badges'], ['nameFont', 'Name fonts'], ['ring', 'Avatar rings']];
             rememberShopDecorations(shop);
+            const update = result => {
+                renderShop(body, result);
+                setOwnEquipped(result.equipped);
+                showAchievements(result.achievements);
+            };
+            const card = item => {
+                const slot = item.slot;
+                const equipped = shop.equipped[slot] === item.id;
+                const article = el('article', `shop-item${equipped ? ' is-equipped' : ''}${item.season ? ' is-seasonal' : ''}`);
+                const preview = el('div', 'shop-preview');
+                const name = appState.user.name;
+                if (slot === 'ring') {
+                    const avatar = el('span', `avatar cos-${item.id}`);
+                    setAvatar(avatar, name, appState.profile?.avatar || null);
+                    preview.append(avatar);
+                } else if (slot === 'decoration') {
+                    const avatar = el('span', 'avatar shop-decoration-avatar');
+                    setAvatar(avatar, name, appState.profile?.avatar || null);
+                    setAvatarDecoration(avatar, item.decoration, true);
+                    preview.append(avatar);
+                } else {
+                    preview.append(el('span', `shop-preview-name cos-${item.id}`, displayName(name)));
+                }
+                const foot = el('div', 'shop-item-foot');
+                foot.append(el('span', 'shop-cost', item.owned ? 'Owned' : `${item.cost.toLocaleString()} XP`));
+                if (!item.owned) {
+                    const buy = plusButton('Buy', async () => {
+                        update(await request('/api/shop/buy', { method: 'POST', body: JSON.stringify({ item: item.id }) }));
+                        showToast(`${item.name} is yours and equipped.`);
+                    }, 'primary');
+                    if (shop.balance < item.cost) {
+                        buy.disabled = true;
+                        buy.title = `You need ${item.cost - shop.balance} more XP.`;
+                    }
+                    foot.append(buy);
+                } else {
+                    foot.append(plusButton(equipped ? 'Take off' : 'Use', async () => {
+                        update(await request('/api/shop/equip', { method: 'POST', body: JSON.stringify({ slot, item: equipped ? null : item.id }) }));
+                    }, equipped ? '' : 'primary'));
+                }
+                const title = el('h3', '', item.name);
+                if (item.season === 'holiday') title.append(el('span', 'shop-limited', 'Limited'));
+                article.append(preview, title, el('p', '', item.description), foot);
+                return article;
+            };
+            if (shop.holiday) {
+                const holidayItems = shop.items.filter(item => item.season === 'holiday');
+                if (holidayItems.length) {
+                    const section = el('section', 'shop-holiday');
+                    section.append(el('h3', 'plus-section-title', '🎄 Holiday shop'),
+                        el('p', 'shop-holiday-note', 'Only sold until January 6. Anything you buy is yours to keep.'));
+                    const grid = el('div', 'shop-grid');
+                    grid.append(...holidayItems.map(card));
+                    section.append(grid);
+                    body.append(section);
+                }
+            }
             for (const [slot, label] of slots) {
+                const items = shop.items.filter(entry => entry.slot === slot && !(shop.holiday && entry.season === 'holiday'));
+                if (!items.length) continue;
                 body.append(el('h3', 'plus-section-title', label));
                 const grid = el('div', 'shop-grid');
-                for (const item of shop.items.filter(entry => entry.slot === slot)) {
-                    const equipped = shop.equipped[slot] === item.id;
-                    const card = el('article', `shop-item${equipped ? ' is-equipped' : ''}`);
-                    const preview = el('div', 'shop-preview');
-                    const name = appState.user.name;
-                    if (slot === 'ring') {
-                        const avatar = el('span', `avatar cos-${item.id}`);
-                        setAvatar(avatar, name, appState.profile?.avatar || null);
-                        preview.append(avatar);
-                    } else if (slot === 'decoration') {
-                        const avatar = el('span', 'avatar shop-decoration-avatar');
-                        setAvatar(avatar, name, appState.profile?.avatar || null);
-                        setAvatarDecoration(avatar, item.decoration, true);
-                        preview.append(avatar);
-                    } else {
-                        preview.append(el('span', `shop-preview-name cos-${item.id}`, displayName(name)));
-                    }
-                    const foot = el('div', 'shop-item-foot');
-                    foot.append(el('span', 'shop-cost', item.owned ? 'Owned' : `${item.cost.toLocaleString()} XP`));
-                    const update = result => {
-                        renderShop(body, result);
-                        setOwnEquipped(result.equipped);
-                        showAchievements(result.achievements);
-                    };
-                    if (!item.owned) {
-                        const buy = plusButton('Buy', async () => {
-                            update(await request('/api/shop/buy', { method: 'POST', body: JSON.stringify({ item: item.id }) }));
-                            showToast(`${item.name} is yours and equipped.`);
-                        }, 'primary');
-                        if (shop.balance < item.cost) {
-                            buy.disabled = true;
-                            buy.title = `You need ${item.cost - shop.balance} more XP.`;
-                        }
-                        foot.append(buy);
-                    } else {
-                        foot.append(plusButton(equipped ? 'Take off' : 'Use', async () => {
-                            update(await request('/api/shop/equip', { method: 'POST', body: JSON.stringify({ slot, item: equipped ? null : item.id }) }));
-                        }, equipped ? '' : 'primary'));
-                    }
-                    card.append(preview, el('h3', '', item.name), el('p', '', item.description), foot);
-                    grid.append(card);
-                }
+                grid.append(...items.map(card));
                 body.append(grid);
             }
             body.append(el('p', 'plus-note', 'You earn XP by chatting, keeping a streak, winning trivia and claiming the daily reward.'));
@@ -17666,6 +18550,113 @@
             input.focus();
         }
 
+        // Username changes: members ask once, the owner approves, then they can
+        // rename whenever they like.
+        async function renderUsernameCards(body) {
+            const owner = OWNER_TOOL_ROLES.includes(appState.profile?.role);
+            const [info, pending] = await Promise.all([
+                request('/api/me/username').catch(() => null),
+                owner ? request('/api/admin/username-requests').catch(() => ({ requests: [] })) : null
+            ]);
+            if (!info) return;
+            const card = el('section', 'plus-card username-card');
+            const heading = el('h3', '', 'Username ');
+            const pills = { approved: ['Can change', ' is-on'], pending: ['Waiting for approval', ''], denied: ['Declined', ''], none: ['', ''] };
+            if (pills[info.status]?.[0]) heading.append(el('span', `status-pill${pills[info.status][1]}`, pills[info.status][0]));
+            card.append(heading, el('p', 'plus-note', `You’re @${appState.user.username}.${info.previousNames.length ? ` Before: ${info.previousNames.map(name => `@${name}`).join(', ')}.` : ''}`));
+            const error = el('p', 'plus-error');
+            if (info.status === 'approved') {
+                const field = el('div', 'plus-field');
+                const input = el('input');
+                input.value = appState.user.username;
+                input.maxLength = 24;
+                input.autocomplete = 'off';
+                input.spellcheck = false;
+                field.append(el('span', '', 'New username'), input);
+                const save = plusButton('Change username', async () => {
+                    error.textContent = '';
+                    const next = input.value.trim();
+                    if (!next || next === appState.user.username) return;
+                    try {
+                        await request('/api/me/username', { method: 'POST', body: JSON.stringify({ username: next }) });
+                        showToast(`You’re now @${next}.`);
+                        setTimeout(() => location.reload(), 700);
+                    } catch (failure) {
+                        error.textContent = failure.message;
+                    }
+                }, 'primary');
+                input.addEventListener('keydown', event => { if (event.key === 'Enter') save.click(); });
+                input.setAttribute('aria-label', 'New username');
+                const actions = el('div', 'plus-actions');
+                actions.append(save);
+                card.append(field, el('p', 'plus-note', '3–24 letters, numbers, dots, dashes or underscores. Your messages, DMs, XP and everything else move with you.'), actions);
+            } else if (info.status === 'pending') {
+                const actions = el('div', 'plus-actions');
+                card.append(el('p', 'plus-note', 'Your request is with the owner. You’ll get a notice when they answer.'), actions);
+                actions.append(plusButton('Cancel request', async () => {
+                        await request('/api/me/username/request', { method: 'DELETE' });
+                        loadSecurity();
+                    }));
+            } else {
+                const field = el('div', 'plus-field');
+                const note = el('input');
+                note.maxLength = 200;
+                note.placeholder = 'Optional: why, or what name you want';
+                field.append(el('span', '', 'Note for the owner'), note);
+                note.setAttribute('aria-label', 'Note for the owner');
+                const actions = el('div', 'plus-actions');
+                card.append(el('p', 'plus-note', info.status === 'denied'
+                    ? 'Your last request was declined. You can ask again a day later.'
+                    : 'Changing your username needs the owner’s OK. Once they approve, you can change it whenever you like.'),
+                    field, actions);
+                actions.append(plusButton('Ask to change username', async () => {
+                        error.textContent = '';
+                        try {
+                            await request('/api/me/username/request', { method: 'POST', body: JSON.stringify({ note: note.value }) });
+                            showToast('Request sent to the owner.');
+                            loadSecurity();
+                        } catch (failure) {
+                            error.textContent = failure.message;
+                        }
+                    }, 'primary'));
+            }
+            card.append(error);
+            body.append(card);
+            if (pending) body.append(renderUsernameRequests(pending.requests));
+        }
+
+        function renderUsernameRequests(requests) {
+            const card = el('section', 'plus-card username-requests');
+            const heading = el('h3', '', 'Username requests ');
+            heading.append(el('span', `status-pill${requests.length ? ' is-on' : ''}`, String(requests.length)));
+            card.append(heading);
+            if (!requests.length) {
+                card.append(el('p', 'plus-note', 'No one is waiting. Requests show up here and as a notice when someone asks.'));
+                return card;
+            }
+            const decide = async (username, payload) => {
+                try {
+                    const result = await request(`/api/admin/username-requests/${encodeURIComponent(username)}`, { method: 'POST', body: JSON.stringify(payload) });
+                    showToast(payload.approve ? `@${username} can change their username now.` : `Declined @${username}’s request.`);
+                    card.replaceWith(renderUsernameRequests(result.requests));
+                } catch (failure) {
+                    showToast(failure.message);
+                }
+            };
+            for (const item of requests) {
+                const row = el('div', 'username-request');
+                const text = el('div');
+                text.append(el('strong', '', `@${item.username}`));
+                if (item.note) text.append(el('p', 'plus-note', `“${item.note}”`));
+                const actions = el('div', 'plus-actions');
+                actions.append(plusButton('Allow', () => decide(item.username, { approve: true }), 'primary'),
+                    plusButton('Decline', () => decide(item.username, { approve: false }), 'danger'));
+                row.append(text, actions);
+                card.append(row);
+            }
+            return card;
+        }
+
         async function loadSecurity() {
             const body = document.getElementById('security-body');
             plusLoading(body);
@@ -17673,6 +18664,7 @@
                 const [security, { sessions }] = await Promise.all([request('/api/security'), request('/api/security/sessions')]);
                 plusState.totpEnabled = security.totpEnabled;
                 body.replaceChildren();
+                await renderUsernameCards(body);
 
                 const twoFactor = el('section', 'plus-card');
                 const heading = el('h3', '', 'Two-factor sign-in ');
@@ -18279,6 +19271,30 @@
             on('channels', () => refreshChannels().catch(() => {}));
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
+            on('snowball', data => showSnowSplat(data));
+            on('clubs', () => {
+                if (document.getElementById('clubs-dialog').open) loadClubs();
+                else clubsState.data = null;
+            });
+            on('clubRequest', data => showToast(`${data.from} asked to join ${data.club}.`));
+            on('usernameRequest', data => {
+                if (!data.decided && !data.cancelled) showToast(`@${data.username} wants to change their username. Open Account & security to answer.`);
+                if (document.getElementById('security-dialog').open) loadSecurity();
+            });
+            on('usernameDecision', data => {
+                showToast(data.status === 'approved' ? 'You can change your username now. Open Account & security.'
+                    : data.status === 'denied' ? 'Your username change request was declined.' : 'Username changes were turned off for you.');
+                if (document.getElementById('security-dialog').open) loadSecurity();
+            });
+            on('renamed', data => {
+                if (!appState.user || data.to.toLowerCase() === appState.user.username.toLowerCase()) return;
+                void refreshUsers();
+                void refreshDirectMessages();
+                if (appState.activeDm && appState.activeDm.toLowerCase() === data.from.toLowerCase()) void loadDirectMessage(data.to);
+                else if (!appState.activeDm) void loadChannel();
+            });
+            on('clubJoined', data => { showToast(`You’re in ${data.club}! 🎉`); clubsState.data = null; });
+            on('santa', data => { if (data.recipient) showToast(`🎅 Secret Santa: you’re gifting ${data.recipient}! Open Holiday events to wrap your gift.`); });
             on('invisibleAccess', data => {
                 if (funState.data) funState.data.invisibleAccess = Boolean(data?.enabled);
                 updateTrollButton();

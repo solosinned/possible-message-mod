@@ -11,6 +11,9 @@ const plus = require('./orbit-plus.js');
 const fun = require('./orbit-fun.js');
 const alts = require('./orbit-alts.js');
 const court = require('./orbit-court.js');
+const clubs = require('./orbit-clubs.js');
+const holiday = require('./orbit-holiday.js');
+const rename = require('./orbit-rename.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -77,7 +80,8 @@ function rankProtected(actor, target) {
 const MEDIA_UNLOCK_XP = 1500;
 const MAX_ANNOUNCEMENTS = 100;
 const MAX_ANNOUNCEMENT_TITLE_LENGTH = 100;
-const MAX_ANNOUNCEMENT_BODY_LENGTH = 1000;
+// No practical limit on announcement text; the request size cap still applies.
+const MAX_ANNOUNCEMENT_BODY_LENGTH = 1000000;
 const MAX_ANNOUNCEMENT_IMAGE_BYTES = 512 * 1024;
 const MAX_CHANNEL_NAME_LENGTH = 32;
 const MAX_CHANNEL_TOPIC_LENGTH = 120;
@@ -991,9 +995,14 @@ function publicProfile(account, self = false) {
         },
         progress: features.progressSummary(account),
         createdAt: account.createdAt || null,
-        ...plus.profileFields(account, currentExtras),
+        ...plusFields(account),
         ...(currentState ? fun.profileFields(currentState, account) : {})
     };
+}
+
+function plusFields(account) {
+    const fields = plus.profileFields(account, currentExtras);
+    return currentState?.extras?.plus ? { ...fields, ...clubs.profileFields(currentState, account, fields.achievements) } : fields;
 }
 
 // publicProfile has no state argument; the plus fields only need the role list.
@@ -1047,7 +1056,7 @@ function parseMood(value) {
 }
 
 function memberDirectoryProfile(account) {
-    const { music, banner, showcase, kudos, birthday, achievements, invitesCount, anthem, guestbookCount, ...profile } = publicProfile(account);
+    const { music, banner, showcase, showcasePins, kudos, birthday, achievements, invitesCount, anthem, guestbookCount, ...profile } = publicProfile(account);
     return profile;
 }
 
@@ -1697,6 +1706,7 @@ async function runScheduledWork(state, now = Date.now()) {
         }
 
         await fun.tick(state, now);
+        await holiday.tick(state, now).catch(error => console.error(`Holiday tick failed: ${error.message}`));
 
         const qotd = state.extras.settings.qotd;
         const qotdHour = Number.isInteger(qotd.hourUtc) ? qotd.hourUtc : 15;
@@ -2488,6 +2498,55 @@ async function createChatServer({
             .filter(item => Date.now() - item.lastSeenAt < 45000)
             .map(item => item.userId))
     });
+    state.renameDeps = {
+        sendJson,
+        readJson,
+        cleanUsername,
+        validUsername,
+        isOwnerTool: account => OWNER_TOOL_ROLES.has(account.role),
+        reservedUsername: name => DEVELOPER_USERNAMES.has(name),
+        saveAccountsNow: keys => withAuthLock(state, () => saveAccounts(state, userStorePath, keys)),
+        liveSend: (ids, event, data) => plus.liveSend(state, ids, event, data),
+        recordAudit: (actor, action, target, details = '') => plus.recordAudit(state, { actor, action, target, details }),
+        notifyOwners(event, data) {
+            const owners = [...state.accounts.values()]
+                .filter(item => OWNER_TOOL_ROLES.has(item.role))
+                .map(item => item.username.toLowerCase());
+            plus.liveSend(state, owners, event, data);
+        },
+        // Every place a username lives is saved: all accounts (the old row is
+        // removed), touched messages and DMs, extras, alts and sessions.
+        async persistRename(changes) {
+            await withAuthLock(state, () => saveAccounts(state, userStorePath));
+            await saveMessages(state, changes);
+            await saveExtras(state);
+            scheduleSessionSave(state);
+            state.usersCache = null;
+            state.clubIndexVersion = null;
+        }
+    };
+    state.clubDeps = {
+        ...state.funDeps,
+        profileAchievements: account => plus.profileFields(account, state.extras).achievements,
+        // A pinned message must be your own text message in a public channel.
+        showcaseMessage(current, account, channelId, messageId) {
+            const id = typeof channelId === 'string' ? channelId : '';
+            const message = CHANNELS.some(channel => channel.id === id && !channel.staffOnly)
+                ? getChannelMessage(current, id, Number(messageId))
+                : null;
+            if (!message || message.deleted || message.kind !== 'user' || !message.content
+                || message.author.toLowerCase() !== account.username.toLowerCase() || message.recipientUserId) {
+                throw Object.assign(new Error('You can pin one of your own text messages from a public channel.'), { statusCode: 400 });
+            }
+            return {
+                messageId: message.id,
+                channelId: id,
+                channelName: channelDisplayName(current, id),
+                content: message.content.slice(0, features.MAX_SHOWCASE_LENGTH),
+                createdAt: message.createdAt
+            };
+        }
+    };
     if (importingJson) {
         for (const account of state.accounts.values()) {
             delete account.salt;
@@ -3197,6 +3256,15 @@ async function createChatServer({
             return;
         }
 
+        if (pathname.startsWith('/api/holiday')) {
+            if (await holiday.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps })) return;
+        }
+        if (pathname.startsWith('/api/me/username') || pathname.startsWith('/api/admin/username-requests')) {
+            if (await rename.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.renameDeps })) return;
+        }
+        if (pathname.startsWith('/api/clubs') || pathname.startsWith('/api/me/showcase')) {
+            if (await clubs.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.clubDeps })) return;
+        }
         if (await plus.handle({
             request, response, pathname, state, session, sessionId, account: signedInAccount, deps: plusDeps
         })) return;
