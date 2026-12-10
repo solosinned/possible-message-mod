@@ -367,7 +367,7 @@ test('arena: squads of up to four can take on a dev ball', async t => {
 test('arena: the new dev balls have abilities of their own', () => {
     const used = new Map();
     for (const [id, ball] of Object.entries(arena.BALLS)) {
-        if (['tempest', 'inferno', 'eclipse', 'overclock', 'dreadnought'].includes(id)) continue;
+        if (['tempest', 'inferno', 'eclipse', 'overclock', 'dreadnought', 'general'].includes(id)) continue;
         for (const ability of ball.abilities || [id]) used.set(ability, id);
     }
     const seen = new Set();
@@ -420,8 +420,10 @@ test('arena: raids against General Grant', async t => {
         people[name] = await join(baseUrl, name);
         aged(state, name);
     }
-    // Raid fighters can't be picked.
-    assert.equal((await people.Alice.post('/api/arena/ball', { ball: 'musketeer' })).status, 400 + 3);
+    // Raid musketeers can't be picked, and General Grant is a dev ball.
+    assert.equal((await people.Alice.post('/api/arena/ball', { ball: 'musketeer' })).status, 403);
+    assert.equal((await people.Alice.post('/api/arena/ball', { ball: 'general' })).status, 403);
+    assert.ok(arena.BALLS.general.devOnly && !arena.BALLS.general.hidden);
     assert.ok(!(await people.Alice.get('/api/arena')).json.balls.some(ball => ball.hidden));
     const started = await people.Alice.post('/api/arena/raid', { channel: 'general' });
     assert.equal(started.status, 200);

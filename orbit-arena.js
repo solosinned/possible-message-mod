@@ -61,7 +61,7 @@ const BALLS = {
     dreadnought: { name: 'Dreadnought', icon: '🤖', color: '#6b7280', contact: 13, hp: 360, devOnly: true, abilities: ['plating', 'rockets', 'slam'], blurb: 'Developer only. 360 health. A walking tank: heavy plating takes a third off every hit and can’t be frozen or stunned, homing rockets blow up on whatever they hit, and a ground slam stuns everyone nearby.' },
     // Raid fighters: nobody can pick these, they only show up in raids.
     musketeer: { name: 'Musketeer', icon: '💂', color: '#2f4f8f', contact: 2, hidden: true, abilities: ['musket', 'bayonet'], blurb: 'Raid only. A musket that fires every 6 seconds for 20–30 damage, and a bayonet that reaches a bit farther than a sword for 10.' },
-    general: { name: 'General Grant', icon: '🎖️', color: '#7a5c2e', contact: 4, hidden: true, abilities: ['revolver', 'bayonet'], blurb: 'Raid boss. 80–120 health, a revolver that fires every 8 seconds for 20–40 damage, and a bayonet.' },
+    general: { name: 'General Grant', icon: '🎖️', color: '#7a5c2e', contact: 4, hp: 100, devOnly: true, abilities: ['revolver', 'bayonet'], blurb: 'Developer only, and the raid boss. 100 health (80–120 in raids), a revolver that fires every 8 seconds for 20–40 damage, and a bayonet that reaches past a sword for 10.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' }
 };
 
