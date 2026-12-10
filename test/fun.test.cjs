@@ -992,3 +992,41 @@ test('developers can remove XP from a member', async t => {
     const listed = (await dev.get('/api/admin/accounts')).json.accounts.find(item => item.username === 'Alice');
     assert.equal(listed.xp, 0);
 });
+
+test('co-dev: gets the developer fun stuff but no XP, rank or moderation powers', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const owner = await join(baseUrl, 'Olive');
+    const cody = await join(baseUrl, 'Cody');
+    await join(baseUrl, 'Bobby');
+    state.accounts.get('devon').role = 'developer';
+    state.accounts.get('olive').role = 'owner';
+    // Only the developer can hand out Co-Dev.
+    assert.ok((await owner.post('/api/admin/accounts/cody', { action: 'role', role: 'codev' })).status >= 400);
+    assert.equal(state.accounts.get('cody').role, 'member');
+    assert.equal((await dev.post('/api/admin/accounts/cody', { action: 'role', role: 'codev' })).status, 200);
+    assert.equal(state.accounts.get('cody').role, 'codev');
+    // Owners can't act on a Co-Dev.
+    assert.equal((await owner.post('/api/admin/accounts/cody', { action: 'warn', reason: 'nope' })).status >= 400, true);
+    assert.ok((await owner.post('/api/admin/accounts/cody', { action: 'role', role: 'member' })).status >= 400);
+    assert.equal(state.accounts.get('cody').role, 'codev');
+
+    // Fun stuff: troll menu, Invisible, dev commands and dev balls.
+    const funData = (await cody.get('/api/fun')).json;
+    assert.equal(funData.trollAccess, true);
+    assert.equal((await cody.get('/api/fun/sounds')).status, 200);
+    assert.equal((await cody.post('/api/fun/dev/effect', { effect: 'confetti' })).status, 200);
+    assert.equal((await cody.post('/api/fun/dev/sudo', { channel: 'general', username: 'Bobby', content: 'hello' })).status, 201);
+    assert.equal((await cody.post('/api/fun/dev/sudo', { channel: 'general', username: 'Devon', content: 'hello' })).status, 403, 'not on the developer');
+    assert.equal((await cody.post('/api/arena/ball', { ball: 'omega' })).json.ball, 'omega');
+
+    // No XP, rank, access or moderation powers.
+    assert.equal((await cody.post('/api/fun/dev/rain', { channel: 'general', amount: 500 })).status, 403);
+    assert.equal((await cody.post('/api/arena/bounties', { username: 'Bobby', amount: 500 })).status, 403);
+    assert.equal((await cody.post('/api/fun/troll/access', { username: 'bobby' })).status, 403);
+    assert.equal((await cody.post('/api/arena/access', { username: 'Bobby', ball: 'omega', grant: true })).status, 403);
+    assert.equal((await cody.post('/api/admin/accounts/bobby', { action: 'warn', reason: 'x' })).status >= 400, true);
+    assert.equal((await cody.post('/api/admin/accounts/bobby', { action: 'role', role: 'moderator' })).status >= 400, true);
+    assert.equal(state.accounts.get('bobby').role, 'member');
+    assert.equal((await cody.post('/api/fun/troll/gift', { username: 'devon', amount: 500 })).status, 403, 'can’t troll the developer');
+});

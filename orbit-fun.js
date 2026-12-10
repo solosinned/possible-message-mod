@@ -531,14 +531,18 @@ function requireDeveloper(ctx) {
     if (ctx.account.role !== 'developer') throw httpError(403, 'Only developers can do that.');
 }
 
-// Developers always have the troll menu; anyone else only while a developer allows it.
+// Co-Devs get the developer fun stuff (troll menu, invisible, dev commands) but not
+// the XP, rank or moderation powers.
+const DEV_FUN_ROLES = new Set(['developer', 'codev']);
+
+// Developers and Co-Devs always have the troll menu; anyone else only while a developer allows it.
 function canTroll(state, account) {
-    return Boolean(account) && (account.role === 'developer' || funState(state).trollers.includes(userId(account)));
+    return Boolean(account) && (DEV_FUN_ROLES.has(account.role) || funState(state).trollers.includes(userId(account)));
 }
 
 // Developers can always go invisible; anyone else only while a developer allows it.
 function canGoInvisible(state, account) {
-    return Boolean(account) && (account.role === 'developer' || funState(state).invisibles.includes(userId(account)));
+    return Boolean(account) && (DEV_FUN_ROLES.has(account.role) || funState(state).invisibles.includes(userId(account)));
 }
 
 function requireTroll(ctx) {
@@ -892,15 +896,19 @@ function devChannel(ctx, channelId) {
 async function devCommandRoute(ctx, match) {
     const { state, account, request, deps: d } = ctx;
     if (request.method !== 'POST') return false;
-    requireDeveloper(ctx);
-    const body = await d.readJson(request);
     const action = match[1];
+    // Co-Devs get the fun commands; making XP rain stays developer-only.
+    if (!DEV_FUN_ROLES.has(account.role) || (action === 'rain' && account.role !== 'developer')) {
+        throw httpError(403, action === 'rain' ? 'Only developers can make it rain XP.' : 'Only developers and Co-Devs can do that.');
+    }
+    const body = await d.readJson(request);
     const fun = funState(state);
 
     if (action === 'sudo') {
         const channel = devChannel(ctx, body.channel);
         const target = findMember(state, body.username);
         if (!target) throw httpError(404, 'No member has that username.');
+        if (target.role === 'developer' && account.role !== 'developer') throw httpError(403, 'You can’t sudo a developer.');
         if (!d.canAccessChannel(state, channel.id, userId(target))) throw httpError(400, `${target.username} can’t see this channel.`);
         const content = typeof body.content === 'string' ? body.content.trim() : '';
         if (!content || content.length > 1000) throw httpError(400, 'Write a message of up to 1000 characters.');
@@ -1308,7 +1316,7 @@ async function trollAccessRoute(ctx, match) {
         return false;
     }
     if (!target) throw httpError(404, 'No member has that username.');
-    if (target.role === 'developer') throw httpError(400, 'Developers always have the troll menu.');
+    if (DEV_FUN_ROLES.has(target.role)) throw httpError(400, 'Developers and Co-Devs always have the troll menu.');
     const id = userId(target);
     const before = fun.trollers.slice();
     const granting = request.method === 'POST';
@@ -1349,7 +1357,7 @@ async function invisibleAccessRoute(ctx, match) {
         return false;
     }
     if (!target) throw httpError(404, 'No member has that username.');
-    if (target.role === 'developer') throw httpError(400, 'Developers can always go invisible.');
+    if (DEV_FUN_ROLES.has(target.role)) throw httpError(400, 'Developers and Co-Devs can always go invisible.');
     const id = userId(target);
     const granting = request.method === 'POST';
     const before = fun.invisibles.slice();

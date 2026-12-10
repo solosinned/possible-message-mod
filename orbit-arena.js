@@ -78,7 +78,7 @@ function abilitiesOf(type) {
 // Dev balls are for developers, plus anyone a developer has given that ball to.
 function canUseBall(account, id) {
     if (!BALLS[id] || BALLS[id].hidden) return false;
-    if (!BALLS[id].devOnly || account?.role === 'developer') return true;
+    if (!BALLS[id].devOnly || account?.role === 'developer' || account?.role === 'codev') return true;
     return Array.isArray(account?.devBalls) && account.devBalls.includes(id);
 }
 
@@ -97,7 +97,7 @@ function userId(account) {
 function roster(account = null, all = false) {
     return Object.entries(BALLS)
         .filter(([id, ball]) => all || (!ball.hidden && (!ball.devOnly || canUseBall(account, id))))
-        .map(([id, ball]) => ({ id, ...ball, abilities: [...abilitiesOf(id)], hp: ball.hp || 80, granted: Boolean(ball.devOnly && account && account.role !== 'developer') }));
+        .map(([id, ball]) => ({ id, ...ball, abilities: [...abilitiesOf(id)], hp: ball.hp || 80, granted: Boolean(ball.devOnly && account && !['developer', 'codev'].includes(account.role)) }));
 }
 
 // A small seeded random number generator, so a fight can be replayed from its seed.
@@ -1380,7 +1380,7 @@ async function accessRoute(ctx) {
     const target = state.accounts.get(String(body.username || '').trim().replace(/^@/, '').toLowerCase());
     if (!target) throw httpError(404, 'No member has that username.');
     if (!BALLS[body.ball]?.devOnly) throw httpError(400, 'Pick one of the dev balls.');
-    if (target.role === 'developer') throw httpError(400, `${target.username} is a developer and already has every dev ball.`);
+    if (['developer', 'codev'].includes(target.role)) throw httpError(400, `${target.username} already has every dev ball.`);
     const before = Array.isArray(target.devBalls) ? [...target.devBalls] : [];
     const after = body.grant === false ? before.filter(id => id !== body.ball) : [...new Set([...before, body.ball])];
     target.devBalls = after;
@@ -1399,7 +1399,7 @@ async function accessRoute(ctx) {
 
 function accessList(state) {
     return [...state.accounts.values()]
-        .filter(account => Array.isArray(account.devBalls) && account.devBalls.length && account.role !== 'developer')
+        .filter(account => Array.isArray(account.devBalls) && account.devBalls.length && !['developer', 'codev'].includes(account.role))
         .map(account => ({ username: account.username, balls: account.devBalls.filter(id => BALLS[id]?.devOnly) }))
         .filter(entry => entry.balls.length)
         .sort((a, b) => a.username.localeCompare(b.username));
