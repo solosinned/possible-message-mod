@@ -708,7 +708,8 @@ function battleSummary(battle) {
         id: battle.id,
         players: battle.players,
         squad: battle.squad || null,
-        fighters: battle.raid ? battle.fighters : undefined,
+        fighters: battle.raid || battle.armies || battle.squad ? battle.fighters : undefined,
+        armies: battle.armies || null,
         raid: battle.raid || null,
         winner: battle.winner,
         bounty: battle.bounty,
@@ -725,6 +726,34 @@ function record(store, id) {
 
 // ---- Battles ------------------------------------------------------------------------
 
+// One side of a fight. General Grant never fights alone: his musketeers (4-10)
+// come in one at a time first, and he steps in once the last one falls.
+function sideFor(player, { hp, power } = {}) {
+    if (player.ball !== 'general') return { members: [{ type: player.ball, hp, power }], fighters: [player], army: 0 };
+    const army = 4 + crypto.randomInt(7);
+    return {
+        members: [
+            ...Array.from({ length: army }, () => ({ type: 'musketeer', hp: RAID_ENEMY_HP, power, reserve: true })),
+            { type: 'general', hp, power, reserve: true }
+        ],
+        fighters: [
+            ...Array.from({ length: army }, (_, index) => ({ username: `${player.username}’s musketeer ${index + 1}`, ball: 'musketeer', avatar: null, bot: true })),
+            player
+        ],
+        army
+    };
+}
+
+// Runs a fight between two sides built by sideFor; armies get the bigger arena and more time.
+function fightSides(left, right, { size } = {}) {
+    const army = left.army || right.army;
+    const fight = simulateFight([left.members, right.members], undefined, {
+        size: size || (army ? RAID_ARENA : ARENA_SIZE),
+        maxSeconds: army ? RAID_MAX_SECONDS : MAX_SECONDS
+    });
+    return { fight, fighters: [...left.fighters, ...right.fighters], armies: army ? [left.army, right.army] : null };
+}
+
 async function startBattle(ctx, challenger, target, channelId, squad = null) {
     const { state, deps: d } = ctx;
     const memory = arenaMemory(state);
@@ -734,18 +763,18 @@ async function startBattle(ctx, challenger, target, channelId, squad = null) {
     const team = squad?.length ? squad : [challenger];
     const players = [fighter(challenger, d), fighter(target, d)];
     const squadFighters = squad?.length ? team.map(member => fighter(member, d)) : null;
-    const fight = squadFighters
-        ? simulateFight([
-            squadFighters.map(member => ({ type: member.ball, hp: SQUAD_HP, power: SQUAD_POWER })),
-            [{ type: players[1].ball, power: SQUAD_DEV_POWER }]
-        ], undefined, { size: SQUAD_ARENA })
-        : simulateBattle(players[0].ball, players[1].ball);
+    const left = squadFighters
+        ? { members: squadFighters.map(member => ({ type: member.ball, hp: SQUAD_HP, power: SQUAD_POWER })), fighters: squadFighters, army: 0 }
+        : sideFor(players[0]);
+    const right = sideFor(players[1], squadFighters ? { power: SQUAD_DEV_POWER } : {});
+    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: SQUAD_ARENA } : {});
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const battle = {
         id: crypto.randomBytes(6).toString('hex'),
         players,
         squad: squadFighters,
-        fighters: squadFighters ? [...squadFighters, players[1]] : players,
+        fighters,
+        armies,
         winner: fight.winner,
         fight,
         at: now,
@@ -830,11 +859,13 @@ function practiceBattle(ctx, account, botBall) {
     const ids = Object.keys(BALLS).filter(id => !BALLS[id].devOnly && !BALLS[id].hidden);
     const ball = canUseBall(account, botBall) ? botBall : ids[crypto.randomInt(ids.length)];
     const players = [fighter(account, d), { username: BOT_NAME, ball, avatar: null, bot: true }];
-    const fight = simulateBattle(players[0].ball, ball);
+    const { fight, fighters, armies } = fightSides(sideFor(players[0]), sideFor(players[1]));
     const now = Date.now();
     const battle = {
         id: crypto.randomBytes(6).toString('hex'),
         players,
+        fighters,
+        armies,
         winner: fight.winner,
         fight,
         at: now,

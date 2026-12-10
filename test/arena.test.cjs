@@ -446,3 +446,23 @@ test('arena: raids against General Grant', async t => {
     assert.deepEqual(first, [true, ...Array(enemies).fill(false)]);
     assert.equal((await people.Cara.post(`/api/arena/raids/${id}/join`)).status, 404);
 });
+
+test('arena: General Grant brings his musketeers to every fight', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const devon = await join(baseUrl, 'Devon');
+    aged(state, 'Devon');
+    state.accounts.get('devon').role = 'developer';
+    await devon.post('/api/arena/ball', { ball: 'general' });
+    const practice = await devon.post('/api/arena/challenge', { username: 'Orbit', botBall: 'titan' });
+    const battle = (await devon.get(`/api/arena/battles/${practice.json.battle.id}`)).json.battle;
+    const army = battle.armies[0];
+    assert.ok(army >= 4 && army <= 10);
+    assert.equal(battle.armies[1], 0);
+    assert.equal(battle.fighters.length, army + 2);
+    assert.deepEqual(battle.fighters.slice(0, army).map(f => f.ball), Array(army).fill('musketeer'));
+    assert.equal(battle.fighters[army].ball, 'general');
+    assert.equal(battle.fight.size, 480);
+    // Only the first musketeer is in the field at the start.
+    const inField = battle.fight.frames[0].b.slice(0, army + 1).map(ball => (ball[5] & 512) === 0);
+    assert.deepEqual(inField, [true, ...Array(army).fill(false)]);
+});
