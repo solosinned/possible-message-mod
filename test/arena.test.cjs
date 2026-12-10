@@ -367,11 +367,11 @@ test('arena: squads of up to four can take on a dev ball', async t => {
 test('arena: the new dev balls have abilities of their own', () => {
     const used = new Map();
     for (const [id, ball] of Object.entries(arena.BALLS)) {
-        if (['tempest', 'inferno', 'eclipse'].includes(id)) continue;
+        if (['tempest', 'inferno', 'eclipse', 'overclock', 'dreadnought'].includes(id)) continue;
         for (const ability of ball.abilities || [id]) used.set(ability, id);
     }
     const seen = new Set();
-    for (const id of ['tempest', 'inferno', 'eclipse']) {
+    for (const id of ['tempest', 'inferno', 'eclipse', 'overclock', 'dreadnought']) {
         const ball = arena.BALLS[id];
         assert.ok(ball.devOnly && ball.abilities.length >= 3);
         for (const ability of ball.abilities) {
@@ -381,4 +381,66 @@ test('arena: the new dev balls have abilities of their own', () => {
         const fight = arena.simulateBattle(id, 'blade', 5);
         assert.equal(fight.winner, 0);
     }
+});
+
+test('arena: developers can give dev balls to members', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const devon = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    aged(state, 'Alice');
+    state.accounts.get('devon').role = 'developer';
+    assert.equal((await alice.post('/api/arena/access', { username: 'Alice', ball: 'overclock' })).status, 403);
+    assert.equal((await alice.post('/api/arena/ball', { ball: 'overclock' })).status, 403);
+    assert.equal((await devon.post('/api/arena/access', { username: 'Alice', ball: 'blade' })).status, 400);
+    const given = await devon.post('/api/arena/access', { username: 'Alice', ball: 'overclock' });
+    assert.deepEqual(given.json.balls, ['overclock']);
+    assert.deepEqual((await devon.get('/api/arena')).json.access, [{ username: 'Alice', balls: ['overclock'] }]);
+    const roster = (await alice.get('/api/arena')).json.balls;
+    assert.ok(roster.some(ball => ball.id === 'overclock' && ball.granted));
+    assert.ok(!roster.some(ball => ball.id === 'overlord'));
+    assert.equal((await alice.post('/api/arena/ball', { ball: 'overclock' })).json.ball, 'overclock');
+    assert.equal((await alice.post('/api/arena/ball', { ball: 'overlord' })).status, 403);
+    // Taking it back drops her to the default ball.
+    await devon.post('/api/arena/access', { username: 'Alice', ball: 'overclock', grant: false });
+    assert.equal((await alice.get('/api/arena')).json.ball, arena.DEFAULT_BALL);
+});
+
+test('arena: squad fights use a bigger arena and a harder-hitting dev ball', () => {
+    const squad = [0, 1, 2, 3].map(() => ({ type: 'blade', hp: 150, power: 1.15 }));
+    const fight = arena.simulateFight([squad, [{ type: 'overclock', power: 1.5 }]], 7, { size: 480 });
+    assert.equal(fight.size, 480);
+    assert.ok(fight.frames.every(frame => frame.b.every(([x, y]) => x >= 0 && y >= 0 && x <= 480 && y <= 480)));
+    assert.equal(arena.simulateBattle('blade', 'thorn', 3).size, arena.ARENA_SIZE);
+});
+
+test('arena: raids against General Grant', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const people = {};
+    for (const name of ['Alice', 'Bobby', 'Cara', 'Dina', 'Eddy']) {
+        people[name] = await join(baseUrl, name);
+        aged(state, name);
+    }
+    // Raid fighters can't be picked.
+    assert.equal((await people.Alice.post('/api/arena/ball', { ball: 'musketeer' })).status, 400 + 3);
+    assert.ok(!(await people.Alice.get('/api/arena')).json.balls.some(ball => ball.hidden));
+    const started = await people.Alice.post('/api/arena/raid', { channel: 'general' });
+    assert.equal(started.status, 200);
+    const id = started.json.raid.id;
+    assert.ok(state.messages.get('general').some(message => message.raidId === id));
+    assert.equal((await people.Bobby.post('/api/arena/raid', { channel: 'general' })).status, 409);
+    assert.equal((await people.Bobby.post(`/api/arena/raids/${id}/start`)).status, 403);
+    assert.equal((await people.Bobby.post(`/api/arena/raids/${id}/join`)).json.raid.members.length, 2);
+    assert.equal((await people.Bobby.post(`/api/arena/raids/${id}/join`)).status, 409);
+    const marched = await people.Alice.post(`/api/arena/raids/${id}/start`);
+    assert.equal(marched.status, 200);
+    const battle = (await people.Eddy.get(`/api/arena/battles/${marched.json.battle.id}`)).json.battle;
+    const { enemies, generalHp } = battle.raid;
+    assert.ok(enemies >= 4 && enemies <= 10);
+    assert.ok(generalHp >= 80 && generalHp <= 120);
+    assert.equal(battle.fighters.length, 2 + enemies + 1);
+    assert.deepEqual(battle.fight.maxHp, [60, 60, ...Array(enemies).fill(30), generalHp]);
+    // Enemies come in one at a time: at the start only the first is in the field.
+    const first = battle.fight.frames[0].b.slice(2).map(ball => (ball[5] & 512) === 0);
+    assert.deepEqual(first, [true, ...Array(enemies).fill(false)]);
+    assert.equal((await people.Cara.post(`/api/arena/raids/${id}/join`)).status, 404);
 });
