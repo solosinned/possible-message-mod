@@ -82,6 +82,9 @@ function rankProtected(actor, target) {
 }
 // Images, videos and files unlock at this much lifetime XP (staff are exempt).
 const MEDIA_UNLOCK_XP = 1500;
+const IP_BANNED_MESSAGE = 'This device or network is banned from Orbit.';
+// Signing in from a banned device or network only works for the top ranks.
+const IP_BAN_SIGN_IN_ROLES = new Set(['developer', 'codev', 'owner', 'coowner']);
 const MAX_ANNOUNCEMENTS = 100;
 const MAX_ANNOUNCEMENT_TITLE_LENGTH = 100;
 // No practical limit on announcement text; the request size cap still applies.
@@ -2646,6 +2649,13 @@ async function createChatServer({
                 queueAltSave(state, session.userId, userStorePath);
             }
         }
+        // IP bans: a banned device or network can't use the API (sign-in checks it itself,
+        // so the people running Orbit can still sign in if their network was caught).
+        if (pathname.startsWith('/api/') && !['/api/auth/login', '/api/auth/logout'].includes(pathname)
+            && state.accounts.get(session?.userId)?.role !== 'developer' && alts.bannedRequest(state, request)) {
+            sendJson(response, 403, { error: IP_BANNED_MESSAGE, ipBanned: true });
+            return;
+        }
         const soundMatch = pathname.match(/^\/sounds\/([a-f0-9]{24})$/);
         if (soundMatch && ['GET', 'HEAD'].includes(request.method)) {
             const meta = session ? fun.findSound(state, soundMatch[1]) : null;
@@ -2866,6 +2876,10 @@ async function createChatServer({
                         sendJson(response, 403, bannedLoginResponse(state, account));
                         return;
                     }
+                    if (!IP_BAN_SIGN_IN_ROLES.has(account.role) && alts.bannedRequest(state, request)) {
+                        sendJson(response, 403, { error: IP_BANNED_MESSAGE, ipBanned: true });
+                        return;
+                    }
                     state.authAttempts.delete(key);
                     if (account.totp?.enabled) {
                         sendJson(response, 200, { needsTotp: true, totpToken: plus.createPendingTotp(state, account) });
@@ -2885,6 +2899,10 @@ async function createChatServer({
                 if (account.banned) {
                     state.authAttempts.delete(key);
                     sendJson(response, 403, bannedLoginResponse(state, account));
+                    return;
+                }
+                if (!IP_BAN_SIGN_IN_ROLES.has(account.role) && alts.bannedRequest(state, request)) {
+                    sendJson(response, 403, { error: IP_BANNED_MESSAGE, ipBanned: true });
                     return;
                 }
                 state.authAttempts.delete(key);
@@ -4104,6 +4122,31 @@ async function createChatServer({
                 sendJson(response, 200, { alts: alts.findAlts(state), busyNetworkAccounts: alts.BUSY_NETWORK_ACCOUNTS });
                 return;
             }
+            // IP bans: owner tools can list and lift them.
+            if (!isStaffRoute && pathname === '/api/admin/ip-bans' && request.method === 'GET') {
+                sendJson(response, 200, { bans: alts.ipBans(state).map(alts.banView).reverse() });
+                return;
+            }
+            const ipBanMatch = !isStaffRoute && pathname.match(/^\/api\/admin\/ip-bans\/([a-f0-9]{12})$/);
+            if (ipBanMatch && request.method === 'DELETE') {
+                const bans = alts.ipBans(state);
+                const index = bans.findIndex(ban => ban.id === ipBanMatch[1]);
+                if (index < 0) {
+                    sendJson(response, 404, { error: 'That IP ban was already lifted.' });
+                    return;
+                }
+                const [lifted] = bans.splice(index, 1);
+                try {
+                    await saveExtras(state);
+                } catch (error) {
+                    bans.splice(index, 0, lifted);
+                    sendJson(response, 500, { error: 'The IP ban could not be lifted. Please try again.' });
+                    return;
+                }
+                plus.recordAudit(state, { actor: signedInAccount.username, action: 'member.unipban', target: lifted.username, details: 'IP ban lifted' });
+                sendJson(response, 200, { ok: true });
+                return;
+            }
             const accountsPath = isStaffRoute ? '/api/staff/members' : '/api/admin/accounts';
             const accountPathPrefix = `${accountsPath}/`;
             if (request.method === 'GET' && pathname === accountsPath) {
@@ -4184,6 +4227,7 @@ async function createChatServer({
                     }
                     const previous = { ...target, warnings: [...target.warnings] };
                     let warningAlert = null;
+                    let ipBan = null;
                     if (action === 'role') {
                         // Ranks can be handed out up to just below your own (owners can
                         // name other owners; only developers make developers elsewhere).
@@ -4256,6 +4300,17 @@ async function createChatServer({
                         target.warnings.push(warning);
                         target.warnings = target.warnings.slice(-50);
                         warningAlert = plus.queueWarning(target, warning);
+                    } else if (action === 'ipban') {
+                        if (isStaffRoute || rankProtected(signedInAccount, target) || target.username.toLowerCase() === session.userId) {
+                            sendJson(response, 400, { error: 'That account cannot be IP banned by your role.' });
+                            return;
+                        }
+                        ipBan = alts.buildBan(state, target, { by: signedInAccount.username, reason: body.reason, network: body.network === true });
+                        if (!ipBan.devices.length && !ipBan.prints.length && !ipBan.networks.length) {
+                            sendJson(response, 400, { error: `There’s no device or network on record for ${target.username} yet, so there’s nothing to IP ban. A normal ban still works.` });
+                            return;
+                        }
+                        target.banned = true;
                     } else if (action === 'ban' || action === 'unban') {
                         if (rankProtected(signedInAccount, target)) {
                             sendJson(response, 400, { error: 'That account cannot be banned by your role.' });
@@ -4357,10 +4412,27 @@ async function createChatServer({
                         sendJson(response, 200, { ok: true, removed: body.removed, xp: target.xp });
                         return;
                     }
-                    if (action === 'ban') {
+                    if (action === 'ban' || action === 'ipban') {
                         for (const [id, activeSession] of state.sessions) {
                             if (activeSession.userId === target.username.toLowerCase()) state.sessions.delete(id);
                         }
+                    }
+                    if (ipBan) {
+                        const bans = alts.ipBans(state);
+                        const replaced = bans.filter(ban => ban.userId === ipBan.userId);
+                        // One IP ban per member: a new one replaces the old.
+                        state.extras.plus.ipBans = [...bans.filter(ban => ban.userId !== ipBan.userId), ipBan].slice(-alts.MAX_IP_BANS);
+                        try {
+                            await saveExtras(state);
+                        } catch (error) {
+                            state.extras.plus.ipBans = bans;
+                            console.error(`Could not save IP ban: ${error.message}`);
+                            sendJson(response, 500, { error: 'The account was banned, but the IP ban could not be saved. Please try again.' });
+                            return;
+                        }
+                        void replaced;
+                        sendJson(response, 200, { ok: true, ipBan: alts.banView(ipBan) });
+                        return;
                     }
                     if (action === 'mute' || action === 'ghost' || action === 'timeout') {
                         const minutes = Number(body.minutes);

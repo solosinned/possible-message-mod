@@ -1804,6 +1804,10 @@
         .admin-alt-tag.device { color: var(--danger); background: var(--danger-soft); }
         .admin-alt-tag.banned { color: #fff; background: var(--danger); }
         .admin-alt-when { color: var(--fg-3); font-size: 11px; }
+        .device-banned { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 16px; background: rgba(8, 8, 14, .94); }
+        .device-banned-card { max-width: 420px; padding: 28px; border: 1px solid var(--line-strong); border-radius: var(--r-lg, 16px); color: var(--fg); background: var(--surface, #16161d); text-align: center; }
+        .device-banned-card h2 { margin: 0 0 8px; color: var(--danger); }
+        .device-banned-card p { margin: 0; color: var(--fg-2); line-height: 1.5; }
         .admin-alt-note { margin: 6px 0 0; color: var(--fg-3); font-size: var(--t-xs); line-height: 1.4; }
         .admin-you { flex: 0 0 auto; padding: 0 5px; border-radius: var(--r-xs); color: var(--fg-2); background: var(--selected); font-size: 10px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
         .admin-email { overflow: hidden; color: var(--fg-3); font-size: var(--t-sm); text-overflow: ellipsis; white-space: nowrap; }
@@ -4486,11 +4490,74 @@
         document.addEventListener('pointerdown', preparePingAudio, { once: true });
         document.addEventListener('keydown', preparePingAudio, { once: true });
 
+        // A local ID and a browser fingerprint that help Orbit recognise this device
+        // even if cookies get cleared or a web proxy is in the way (used for alt checks
+        // and device bans; only hashes are kept).
+        const deviceSignals = { local: '', print: '' };
+        try {
+            deviceSignals.local = localStorage.getItem('orbit-local-id') || '';
+            if (!/^[a-f0-9]{32}$/.test(deviceSignals.local)) {
+                deviceSignals.local = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+                localStorage.setItem('orbit-local-id', deviceSignals.local);
+            }
+        } catch { deviceSignals.local = ''; }
+        (async () => {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = 240;
+                canvas.height = 60;
+                const ctx = canvas.getContext('2d');
+                ctx.textBaseline = 'top';
+                ctx.font = '16px "Arial", sans-serif';
+                ctx.fillStyle = '#f60';
+                ctx.fillRect(10, 10, 100, 30);
+                ctx.fillStyle = '#069';
+                ctx.fillText('Orbit ✦ device 🛰️', 4, 18);
+                ctx.fillStyle = 'rgba(102, 204, 0, 0.7)';
+                ctx.fillText('Orbit ✦ device 🛰️', 6, 20);
+                let gpu = '';
+                try {
+                    const gl = document.createElement('canvas').getContext('webgl');
+                    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+                    gpu = info ? `${gl.getParameter(info.UNMASKED_VENDOR_WEBGL)}|${gl.getParameter(info.UNMASKED_RENDERER_WEBGL)}` : '';
+                } catch { gpu = ''; }
+                const parts = [
+                    canvas.toDataURL(), gpu, `${screen.width}x${screen.height}x${screen.colorDepth}`, window.devicePixelRatio,
+                    Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.languages?.join(','), navigator.platform,
+                    navigator.hardwareConcurrency, navigator.deviceMemory, navigator.maxTouchPoints
+                ].join('§');
+                const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts));
+                deviceSignals.print = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+            } catch { deviceSignals.print = ''; }
+        })();
+
+        function showDeviceBanned() {
+            if (document.getElementById('device-banned')) return;
+            const screenEl = document.createElement('div');
+            screenEl.id = 'device-banned';
+            screenEl.className = 'device-banned';
+            screenEl.setAttribute('role', 'alertdialog');
+            const card = document.createElement('div');
+            card.className = 'device-banned-card';
+            const title = document.createElement('h2');
+            title.textContent = 'This device is banned';
+            const text = document.createElement('p');
+            text.textContent = 'This device or network has been banned from Orbit, so you can’t sign in or make a new account here.';
+            card.append(title, text);
+            screenEl.append(card);
+            document.body.append(screenEl);
+        }
+
         async function request(url, options = {}) {
             const response = await fetch(url, {
                 cache: 'no-store',
                 ...options,
-                headers: { 'Content-Type': 'application/json', ...options.headers }
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(deviceSignals.local ? { 'X-Orbit-Local': deviceSignals.local } : {}),
+                    ...(deviceSignals.print ? { 'X-Orbit-Print': deviceSignals.print } : {}),
+                    ...options.headers
+                }
             });
             // A proxy error page (e.g. while Orbit restarts after an update) isn't JSON.
             const text = await response.text();
@@ -4506,6 +4573,7 @@
                 throw failure;
             }
             if (!response.ok) {
+                if (result.ipBanned) showDeviceBanned();
                 const failure = new Error(result.error || `Request failed (${response.status}).`);
                 failure.status = response.status;
                 failure.data = result;
@@ -9359,8 +9427,16 @@
             // Possible alt accounts by username (developers only).
             alts: {}
         };
+        // Only same-device links count as alts; a shared network alone is often a
+        // web proxy or a school.
         function adminAltsFor(account) {
-            return adminState.alts[account.username] || [];
+            return (adminState.alts[account.username] || []).filter(alt => alt.device);
+        }
+        function adminNetworkOnlyFor(account) {
+            return (adminState.alts[account.username] || []).filter(alt => !alt.device);
+        }
+        function adminIpBanFor(account) {
+            return (adminState.ipBans || []).find(ban => ban.username.toLowerCase() === account.username.toLowerCase());
         }
         const adminSortOptions = {
             rank: { label: 'Sort: Rank', compare: (a, b) => memberRoleOrder.indexOf(normalizedMemberRole(a)) - memberRoleOrder.indexOf(normalizedMemberRole(b)) },
@@ -9678,12 +9754,14 @@
             if (!adminState.accounts.length) list.setAttribute('aria-busy', 'true');
             try {
                 const developer = !adminState.staffOnly && appState.profile?.role === 'developer';
-                const [result, altResult] = await Promise.all([
+                const [result, altResult, banResult] = await Promise.all([
                     request(adminState.staffOnly ? '/api/staff/members' : '/api/admin/accounts'),
-                    developer ? request('/api/admin/alts').catch(() => null) : null
+                    developer ? request('/api/admin/alts').catch(() => null) : null,
+                    adminState.staffOnly ? null : request('/api/admin/ip-bans').catch(() => null)
                 ]);
                 adminState.accounts = result.accounts;
                 adminState.alts = altResult?.alts || {};
+                adminState.ipBans = banResult?.bans || [];
                 renderAdminPanel({ keepRows: true });
             } catch (error) {
                 message.textContent = error.message;
@@ -9896,7 +9974,8 @@
                 }
                 const note = document.createElement('p');
                 note.className = 'admin-alt-note';
-                note.textContent = 'Same device means they signed in from the same browser, so it’s very likely the same person. Same network can also be family, roommates or a shared Wi-Fi.';
+                const networkOnly = adminNetworkOnlyFor(account).length;
+                note.textContent = `Same device means the same browser or computer (matched by cookie, saved ID or browser fingerprint), so it’s very likely the same person.${networkOnly ? ` ${networkOnly} more only shared a network, which doesn’t count: web proxies and schools put lots of people on one address.` : ''}`;
                 group.append(heading, list, note);
                 groups.append(group);
             }
@@ -9950,12 +10029,33 @@
                 // Moderation comes first: it's what the panel is opened for most.
                 groups.prepend(adminActionGroup('Moderation', moderation, { tone: 'moderation', hint: 'They can take warnings, mutes, timeouts and ghosts to court.' }));
                 if (canStaff('ban')) {
-                    groups.append(adminActionGroup('Danger zone', [account.banned
+                    const danger = [account.banned
                         ? adminActionButton('Unban', () => adminAction(account.username, 'unban'), 'lift')
                         : adminActionButton('Ban account', async () => {
                             if (!confirm(`Ban ${account.username}? Their active sessions will be signed out.`)) return;
                             await adminAction(account.username, 'ban');
-                        }, 'danger')], { tone: 'danger', hint: 'Banning signs them out everywhere.' }));
+                        }, 'danger')];
+                    // Device bans (owner tools only): blocks their devices so a new account won't work either.
+                    if (!staffOnly) {
+                        const ban = adminIpBanFor(account);
+                        if (ban) {
+                            danger.push(adminActionButton('Lift device ban', async () => {
+                                await request(`/api/admin/ip-bans/${ban.id}`, { method: 'DELETE' });
+                                showToast(`Lifted the device ban on ${account.username}.`);
+                                await loadAdminAccounts();
+                            }, 'lift'));
+                        } else {
+                            danger.push(adminActionButton('Ban device', async () => {
+                                if (!confirm(`Device ban ${account.username}? Their account is banned too, and the devices they used can’t sign in or make new accounts.`)) return;
+                                const network = confirm('Also ban their network (IP address)?\n\nOnly do this if they keep coming back on new devices. Anyone else on the same Wi-Fi, school network or web proxy would be blocked too. Press Cancel to ban just their devices.');
+                                const result = await request(`/api/admin/accounts/${encodeURIComponent(account.username.toLowerCase())}`, { method: 'POST', body: JSON.stringify({ action: 'ipban', network }) });
+                                const done = result.ipBan;
+                                showToast(`Device banned ${account.username}: ${done.devices} device${done.devices === 1 ? '' : 's'}${done.networks ? ` and ${done.networks} network${done.networks === 1 ? '' : 's'}` : ''}.`);
+                                await loadAdminAccounts();
+                            }, 'danger'));
+                        }
+                    }
+                    groups.append(adminActionGroup('Danger zone', danger, { tone: 'danger', hint: staffOnly ? 'Banning signs them out everywhere.' : 'Banning signs them out everywhere. A device ban also stops new accounts from their devices.' }));
                 }
             }
             details.append(groups);

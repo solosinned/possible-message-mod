@@ -1030,3 +1030,97 @@ test('co-dev: gets the developer fun stuff but no XP, rank or moderation powers'
     assert.equal(state.accounts.get('bobby').role, 'member');
     assert.equal((await cody.post('/api/fun/troll/gift', { username: 'devon', amount: 500 })).status, 403, 'can’t troll the developer');
 });
+
+test('device bans: block the banned person’s devices, not everyone on a shared network', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const LOCAL_A = 'a'.repeat(32);
+    const PRINT_A = 'b'.repeat(64);
+    const device = (local, print, ip) => ({ 'X-Orbit-Local': local, 'X-Orbit-Print': print, 'X-Forwarded-For': ip });
+    const register = (username, headers) => fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ username, email: `${username.toLowerCase()}@example.com`, password: PASSWORD })
+    });
+    const signedIn = async (username, headers) => {
+        const response = await register(username, headers);
+        assert.equal(response.status, 201, `register ${username}`);
+        const cookie = response.headers.get('set-cookie').split(';')[0];
+        // Any request with the headers records the device on the account.
+        await fetch(`${baseUrl}/api/fun`, { headers: { Cookie: cookie, ...headers } });
+        return client(baseUrl, cookie);
+    };
+    const dev = await signedIn('Devon', device('d'.repeat(32), 'd'.repeat(64), '10.0.0.9'));
+    state.accounts.get('devon').role = 'developer';
+    await signedIn('Mallory', device(LOCAL_A, PRINT_A, '10.0.0.1'));
+    // Same web proxy address, different device: that's not an alt.
+    await signedIn('Pat', device('c'.repeat(32), 'c'.repeat(64), '10.0.0.1'));
+    // Same device behind a different address: that is.
+    await signedIn('Mallory2', device(LOCAL_A, PRINT_A, '10.0.0.77'));
+    const alts = (await dev.get('/api/admin/alts')).json.alts;
+    const mallory = alts.Mallory;
+    assert.equal(mallory.find(alt => alt.username === 'Mallory2').device, true);
+    assert.equal(mallory.find(alt => alt.username === 'Pat').device, false, 'shared network only');
+    assert.equal(mallory.find(alt => alt.username === 'Pat').weak, true);
+
+    // Device ban Mallory (devices only by default).
+    const banned = await dev.post('/api/admin/accounts/mallory', { action: 'ipban', reason: 'ban evasion' });
+    assert.equal(banned.status, 200);
+    assert.equal(banned.json.ipBan.networks, 0);
+    assert.ok(banned.json.ipBan.devices >= 1);
+    assert.equal(state.accounts.get('mallory').banned, true);
+
+    // A new account from her device fails, even with cookies cleared and a new address.
+    const evade = await register('Mallory3', device(LOCAL_A, '', '10.9.9.9'));
+    assert.equal(evade.status, 403);
+    assert.equal((await evade.json()).ipBanned, true);
+    // The fingerprint alone also catches it (new saved ID, same browser).
+    assert.equal((await register('Mallory4', device('e'.repeat(32), PRINT_A, '10.9.9.8'))).status, 403);
+    // Her alt can't sign in from her device either.
+    const login = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...device(LOCAL_A, PRINT_A, '10.0.0.77') },
+        body: JSON.stringify({ identifier: 'Mallory2', password: PASSWORD })
+    });
+    assert.equal(login.status, 403);
+    // Someone else on the same proxy address is fine.
+    assert.equal((await register('Quinn', device('f'.repeat(32), '1'.repeat(64), '10.0.0.1'))).status, 201);
+
+    // The ban shows in the list and can be lifted.
+    const list = (await dev.get('/api/admin/ip-bans')).json.bans;
+    assert.equal(list.length, 1);
+    assert.equal(list[0].username, 'Mallory');
+    assert.equal((await dev.del(`/api/admin/ip-bans/${list[0].id}`)).status, 200);
+    assert.equal((await register('Mallory5', device(LOCAL_A, PRINT_A, '10.9.9.7'))).status, 201);
+});
+
+test('device bans: a network ban is opt-in and never catches the people running Orbit', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const headers = (local, ip) => ({ 'X-Orbit-Local': local, 'X-Forwarded-For': ip });
+    const make = async (username, h) => {
+        const response = await fetch(`${baseUrl}/api/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...h },
+            body: JSON.stringify({ username, email: `${username.toLowerCase()}@example.com`, password: PASSWORD })
+        });
+        const cookie = response.headers.get('set-cookie').split(';')[0];
+        await fetch(`${baseUrl}/api/fun`, { headers: { Cookie: cookie, ...h } });
+        return client(baseUrl, cookie);
+    };
+    const dev = await make('Devon', headers('1'.repeat(32), '10.1.1.1'));
+    state.accounts.get('devon').role = 'developer';
+    // The developer and the troublemaker share home Wi-Fi.
+    await make('Sib', headers('2'.repeat(32), '10.1.1.1'));
+    await make('Rex', headers('3'.repeat(32), '10.2.2.2'));
+    const sib = await dev.post('/api/admin/accounts/sib', { action: 'ipban', network: true });
+    assert.equal(sib.json.ipBan.networks, 0, 'the developer’s network is protected');
+    const rex = await dev.post('/api/admin/accounts/rex', { action: 'ipban', network: true });
+    assert.equal(rex.json.ipBan.networks, 1);
+    const blocked = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers('4'.repeat(32), '10.2.2.2') },
+        body: JSON.stringify({ username: 'Newbie', email: 'newbie@example.com', password: PASSWORD })
+    });
+    assert.equal(blocked.status, 403);
+    // Staff panels can't device ban, and nobody can device ban a developer.
+    assert.equal((await dev.post('/api/admin/accounts/devon', { action: 'ipban' })).status, 400);
+});
