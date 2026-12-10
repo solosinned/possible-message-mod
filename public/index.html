@@ -2953,8 +2953,8 @@
         .battle-side-name { min-width: 0; overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
         .battle-side-name small { display: block; color: rgba(243,244,248,.6); font-size: 12px; font-weight: 600; }
         .battle-hp { position: relative; height: 10px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.1); }
-        .battle-hp span { position: absolute; inset: 0 auto 0 0; width: 100%; border-radius: inherit; background: linear-gradient(90deg, #30a46c, #8ee08c); transition: width .12s linear; }
-        .battle-side.right .battle-hp span { inset: 0 0 0 auto; }
+        .battle-hp span { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #30a46c, #8ee08c); transform-origin: left center; transition: transform .12s linear; will-change: transform; }
+        .battle-side.right .battle-hp span { transform-origin: right center; }
         .battle-hp span.low { background: linear-gradient(90deg, #e5484d, #ff8b70); }
         .battle-stage { position: relative; margin: 0 16px; overflow: hidden; border-radius: 14px; aspect-ratio: 1; }
         .battle-stage canvas { display: block; width: 100%; height: 100%; }
@@ -15948,11 +15948,13 @@
                 max += battle.fight.maxHp?.[ball] || ballInfo(fighter.ball).hp || 80;
             });
             const ratio = Math.max(0, Math.min(1, hp / (max || 1)));
-            // Only touch the page when the bar actually moves.
-            const width = `${Math.round(ratio * 1000) / 10}%`;
-            if (fill.style.width !== width) {
-                fill.style.width = width;
-                fill.classList.toggle('low', ratio < 0.3);
+            // Only touch the page when the bar actually moves. Scaling (not resizing) skips a page layout.
+            const scale = Math.round(ratio * 1000) / 1000;
+            if (fill.dataset.scale !== String(scale)) {
+                fill.dataset.scale = String(scale);
+                fill.style.transform = `scaleX(${scale})`;
+                const low = ratio < 0.3;
+                if (fill.classList.contains('low') !== low) fill.classList.toggle('low', low);
             }
         }
         function playBattle() {
@@ -15963,6 +15965,18 @@
             battleView.floats = [];
             battleView.trails = battleFighters(battle).map(() => []);
             battleView.ended = false;
+            // Worked out once per fight instead of every frame: each ball's abilities and side.
+            battleView.meta = battleFighters(battle).map((fighter, ball) => ({
+                type: fighter.ball,
+                team: battleTeam(battle, ball),
+                has: new Set(ballInfo(fighter.ball).abilities || [fighter.ball])
+            }));
+            // Draw every ball's body now, during the countdown, so the first frames don't stutter.
+            const canvas = document.getElementById('battle-canvas');
+            if (!battleCache.width) battleCache.width = canvas.clientWidth || battle.fight.size;
+            const pixels = Math.round(Math.max(1, battleCache.width) * Math.min(2, window.devicePixelRatio || 1));
+            battleFloor(battle.fight.size, pixels);
+            for (const meta of battleView.meta) battleSprite(meta.type, meta.team, pixels / battle.fight.size);
             // The frame where each ball goes down, so it can pop out of the arena.
             battleView.downAt = battleFighters(battle).map((_, ball) => {
                 const index = battle.fight.frames.findIndex(frame => frame.b[ball][2] <= 0);
@@ -16081,6 +16095,32 @@
             battleCache.sprites.clear();
             return canvas;
         }
+        // Soft round glows (fire, explosions) drawn once and stamped, instead of a new gradient every frame.
+        const glowCache = new Map();
+        function glowSprite(inner, middle) {
+            const key = inner + middle;
+            let sprite = glowCache.get(key);
+            if (sprite) return sprite;
+            sprite = document.createElement('canvas');
+            sprite.width = 128;
+            sprite.height = 128;
+            const ctx = sprite.getContext('2d');
+            const glow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+            glow.addColorStop(0, inner);
+            glow.addColorStop(0.55, middle);
+            glow.addColorStop(1, 'rgba(255,60,0,0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(0, 0, 128, 128);
+            glowCache.set(key, sprite);
+            return sprite;
+        }
+        function stampGlow(ctx, sprite, x, y, radius, alpha) {
+            if (alpha <= 0.01) return;
+            ctx.globalAlpha = Math.min(1, alpha);
+            ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
+            ctx.globalAlpha = 1;
+        }
+
         // A ball's body, outline and icon at radius 50, drawn once per ball and side.
         function battleSprite(type, team, scale) {
             const key = `${type}:${team}:${scale}`;
@@ -16176,17 +16216,25 @@
 
             const lerp = (a, b) => a + (b - a) * mix;
             const fighters = battleFighters(battle);
+            const meta = battleView.meta || fighters.map((fighter, ball) => ({ type: fighter.ball, team: battleTeam(battle, ball), has: new Set(ballInfo(fighter.ball).abilities || [fighter.ball]) }));
             const balls = from.b.map((ball, i) => {
                 const next = to.b[i];
                 return {
                     x: lerp(ball[0], next[0]), y: lerp(ball[1], next[1]), hp: ball[2], r: lerp(ball[3], next[3]),
                     angle: Math.abs(next[4] - ball[4]) > 300 ? next[4] / 100 : lerp(ball[4], next[4]) / 100,
-                    flags: ball[5], type: fighters[i].ball, team: battleTeam(battle, i),
-                    has: new Set(ballInfo(fighters[i].ball).abilities || [fighters[i].ball])
+                    flags: ball[5], type: meta[i].type, team: meta[i].team, has: meta[i].has
                 };
             });
-            const nearestFoe = ball => balls.filter(other => other.team !== ball.team && other.hp > 0 && !(other.flags & 512))
-                .sort((p, q) => Math.hypot(p.x - ball.x, p.y - ball.y) - Math.hypot(q.x - ball.x, q.y - ball.y))[0];
+            const nearestFoe = ball => {
+                let best = null;
+                let bestDistance = Infinity;
+                for (const other of balls) {
+                    if (other.team === ball.team || other.hp <= 0 || other.flags & 512) continue;
+                    const distance = (other.x - ball.x) ** 2 + (other.y - ball.y) ** 2;
+                    if (distance < bestDistance) { best = other; bestDistance = distance; }
+                }
+                return best;
+            };
 
             // Objects: 1 arrow, 2 bomb, 3 explosion, 4 mini ball, 5 spark,
             // 6 lightning, 7 fire, 8 fire nova, 10 teleport puff.
@@ -16255,12 +16303,7 @@
                 }
                 if (kind === 7) {
                     const life = Math.max(0, extra / 100) / 2.4;
-                    const flame = ctx.createRadialGradient(x, y, 0, x, y, 14);
-                    flame.addColorStop(0, `rgba(255,220,120,${0.8 * life})`);
-                    flame.addColorStop(0.6, `rgba(255,90,20,${0.55 * life})`);
-                    flame.addColorStop(1, 'rgba(255,60,0,0)');
-                    ctx.fillStyle = flame;
-                    ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.fill();
+                    stampGlow(ctx, glowSprite('rgba(255,220,120,.8)', 'rgba(255,90,20,.55)'), x, y, 14, life);
                     continue;
                 }
                 if (kind === 8) {
@@ -16307,12 +16350,7 @@
                 } else if (kind === 3) {
                     const life = extra / 100;
                     const grow = 1 - life / 0.4;
-                    const blast = ctx.createRadialGradient(x, y, 0, x, y, 30 + grow * 60);
-                    blast.addColorStop(0, `rgba(255,240,180,${0.9 * (1 - grow)})`);
-                    blast.addColorStop(0.5, `rgba(255,130,40,${0.7 * (1 - grow)})`);
-                    blast.addColorStop(1, 'rgba(255,60,20,0)');
-                    ctx.fillStyle = blast;
-                    ctx.beginPath(); ctx.arc(x, y, 30 + grow * 60, 0, Math.PI * 2); ctx.fill();
+                    stampGlow(ctx, glowSprite('rgba(255,240,180,.9)', 'rgba(255,130,40,.7)'), x, y, 30 + grow * 60, 1 - grow);
                 } else if (kind === 4) {
                     ctx.fillStyle = ballInfo(fighters[extra].ball).color;
                     ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
