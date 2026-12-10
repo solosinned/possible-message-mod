@@ -16237,8 +16237,93 @@
             };
 
             // Objects: 1 arrow, 2 bomb, 3 explosion, 4 mini ball, 5 spark,
-            // 6 lightning, 7 fire, 8 fire nova, 10 teleport puff.
+            // 6 lightning, 7 fire, 8 fire nova, 10 teleport puff, 15 black hole, 16 meteor,
+            // 17 acid glob, 18 echo, 19 laser, 20 time stop, 21 regrow.
+            const now = performance.now();
             for (const [kind, x, y, extra, extra2] of from.o) {
+                if (kind === 15) {
+                    const life = Math.max(0, extra / 100) / 2.5;
+                    ctx.strokeStyle = `rgba(150,120,255,${0.25 * life})`;
+                    ctx.lineWidth = 1.5;
+                    ctx.setLineDash([3, 8]);
+                    ctx.beginPath(); ctx.arc(x, y, 160, 0, Math.PI * 2); ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = 'rgba(8,4,20,.92)';
+                    ctx.beginPath(); ctx.arc(x, y, 22 + 18 * Math.min(1, life * 3), 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = 'rgba(170,140,255,.85)';
+                    ctx.lineWidth = 3;
+                    for (let arm = 0; arm < 3; arm++) {
+                        const start = now / 160 + (arm / 3) * Math.PI * 2;
+                        ctx.beginPath(); ctx.arc(x, y, 34, start, start + 1.2); ctx.stroke();
+                    }
+                    continue;
+                }
+                if (kind === 16) {
+                    const fuse = Math.max(0, extra / 100) / 0.8;
+                    ctx.strokeStyle = 'rgba(255,90,60,.75)';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([6, 5]);
+                    ctx.beginPath(); ctx.arc(x, y, 55, 0, Math.PI * 2); ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = 'rgba(255,90,60,.12)';
+                    ctx.beginPath(); ctx.arc(x, y, 55 * (1 - fuse), 0, Math.PI * 2); ctx.fill();
+                    // The rock falling in.
+                    const rx = x - fuse * 90;
+                    const ry = y - fuse * 220;
+                    stampGlow(ctx, glowSprite('rgba(255,220,120,.8)', 'rgba(255,90,20,.55)'), rx, ry, 22, 0.9);
+                    ctx.fillStyle = '#5b4636';
+                    ctx.beginPath(); ctx.arc(rx, ry, 11, 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
+                if (kind === 17) {
+                    ctx.fillStyle = 'rgba(80,230,120,.35)';
+                    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#7cf29a';
+                    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
+                if (kind === 18) {
+                    const owner = meta[extra];
+                    if (!owner) continue;
+                    const sprite = battleSprite(owner.type, owner.team, pixels / size);
+                    const drawn = balls[extra].r * (66 / 50);
+                    ctx.globalAlpha = 0.35;
+                    ctx.drawImage(sprite, x - drawn, y - drawn, drawn * 2, drawn * 2);
+                    ctx.globalAlpha = 1;
+                    continue;
+                }
+                if (kind === 19) {
+                    const wobble = 0.75 + Math.random() * 0.25;
+                    ctx.strokeStyle = `rgba(255,46,99,${0.35 * wobble})`;
+                    ctx.lineWidth = 14;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2); ctx.stroke();
+                    ctx.strokeStyle = `rgba(255,220,230,${wobble})`;
+                    ctx.lineWidth = 4;
+                    ctx.stroke();
+                    continue;
+                }
+                if (kind === 20) {
+                    const grow = 1 - Math.max(0, extra / 100) / 0.7;
+                    const radius = 30 + grow * 260;
+                    ctx.strokeStyle = `rgba(240,200,80,${0.9 * (1 - grow)})`;
+                    ctx.lineWidth = 5;
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke();
+                    for (let tick = 0; tick < 12; tick++) {
+                        const angle = (tick / 12) * Math.PI * 2;
+                        ctx.beginPath();
+                        ctx.moveTo(x + Math.cos(angle) * (radius - 10), y + Math.sin(angle) * (radius - 10));
+                        ctx.lineTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+                        ctx.stroke();
+                    }
+                    continue;
+                }
+                if (kind === 21) {
+                    const grow = 1 - Math.max(0, extra / 100) / 0.6;
+                    ctx.strokeStyle = `rgba(90,240,140,${0.9 * (1 - grow)})`;
+                    ctx.lineWidth = 6;
+                    ctx.beginPath(); ctx.arc(x, y, 30 + grow * 50, 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
                 if (kind === 6) {
                     ctx.beginPath();
                     ctx.moveTo(x, y);
@@ -16407,6 +16492,20 @@
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, 95, 0, Math.PI * 2); ctx.stroke();
                     ctx.setLineDash([]);
                 }
+                if (ball.has.has('horizon')) {
+                    ctx.fillStyle = 'rgba(110,86,207,.08)';
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, 90 + r, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = 'rgba(150,120,255,.35)';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, 90 + r, now / 700, now / 700 + Math.PI * 1.6); ctx.stroke();
+                }
+                if (ball.has.has('sands')) {
+                    ctx.strokeStyle = 'rgba(212,167,44,.22)';
+                    ctx.lineWidth = 1.5;
+                    ctx.setLineDash([1, 6]);
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, 130, -now / 900, -now / 900 + Math.PI * 2); ctx.stroke();
+                    ctx.setLineDash([]);
+                }
                 if (ball.flags & 256) {
                     // Stunned: little stars circling overhead.
                     ctx.fillStyle = '#ffe14d';
@@ -16450,6 +16549,30 @@
                 if (ball.flags & 4) {
                     ctx.fillStyle = 'rgba(255,255,255,.45)';
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2); ctx.fill();
+                }
+                if (ball.flags & 1024) {
+                    // Poisoned: green bubbles rising.
+                    ctx.fillStyle = 'rgba(90,230,120,.75)';
+                    for (let bubble = 0; bubble < 3; bubble++) {
+                        const rise = ((now / 600 + bubble / 3) % 1);
+                        ctx.beginPath(); ctx.arc(ball.x + (bubble - 1) * r * 0.5, ball.y - r * 0.2 - rise * r, 2.5 + bubble * 0.5, 0, Math.PI * 2); ctx.fill();
+                    }
+                    ctx.strokeStyle = 'rgba(90,230,120,.55)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 2, 0, Math.PI * 2); ctx.stroke();
+                }
+                if (ball.flags & 2048) {
+                    // Overshield: a hexagon of light around it.
+                    ctx.strokeStyle = 'rgba(255,120,170,.7)';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    for (let corner = 0; corner <= 6; corner++) {
+                        const angle = (corner / 6) * Math.PI * 2 + now / 1200;
+                        const px = ball.x + Math.cos(angle) * (r + 11);
+                        const py = ball.y + Math.sin(angle) * (r + 11);
+                        if (corner) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+                    }
+                    ctx.stroke();
                 }
                 if (ball.flags & 2) {
                     ctx.fillStyle = 'rgba(150,210,255,.4)';

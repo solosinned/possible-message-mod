@@ -367,11 +367,11 @@ test('arena: squads of up to four can take on a dev ball', async t => {
 test('arena: the new dev balls have abilities of their own', () => {
     const used = new Map();
     for (const [id, ball] of Object.entries(arena.BALLS)) {
-        if (['tempest', 'inferno', 'eclipse', 'overclock', 'dreadnought', 'general'].includes(id)) continue;
+        if (['tempest', 'inferno', 'eclipse', 'overclock', 'dreadnought', 'general', 'singularity', 'hydra', 'chronos', 'omega'].includes(id)) continue;
         for (const ability of ball.abilities || [id]) used.set(ability, id);
     }
     const seen = new Set();
-    for (const id of ['tempest', 'inferno', 'eclipse', 'overclock', 'dreadnought']) {
+    for (const id of ['tempest', 'inferno', 'eclipse', 'overclock', 'dreadnought', 'singularity', 'hydra', 'chronos', 'omega']) {
         const ball = arena.BALLS[id];
         assert.ok(ball.devOnly && ball.abilities.length >= 3);
         for (const ability of ball.abilities) {
@@ -380,6 +380,16 @@ test('arena: the new dev balls have abilities of their own', () => {
         }
         const fight = arena.simulateBattle(id, 'blade', 5);
         assert.equal(fight.winner, 0);
+    }
+});
+
+test('arena: the top dev balls beat the older dev balls', () => {
+    const older = ['overlord', 'doomsday', 'phantom', 'colossus', 'tempest', 'inferno', 'overclock', 'dreadnought', 'eclipse', 'general'];
+    for (const id of ['singularity', 'hydra', 'chronos', 'omega']) {
+        assert.ok(arena.BALLS[id].abilities.length >= 3);
+        let wins = 0;
+        for (const other of older) for (let seed = 0; seed < 4; seed++) if (arena.simulateBattle(id, other, seed * 37 + 11).winner === 0) wins += 1;
+        assert.ok(wins >= older.length * 4 * 0.85, `${id} won ${wins}`);
     }
 });
 
