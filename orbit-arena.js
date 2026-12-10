@@ -12,6 +12,7 @@ const crypto = require('node:crypto');
 const features = require('./features.js');
 
 const ARENA_SIZE = 360;
+const OVERSHIELD = 45;
 const STEP = 1 / 60;
 const RECORD_EVERY = 4; // 15 frames a second; the browser smooths between them
 const MAX_SECONDS = 45;
@@ -62,6 +63,11 @@ const BALLS = {
     // Raid fighters: nobody can pick these, they only show up in raids.
     musketeer: { name: 'Musketeer', icon: '💂', color: '#2f4f8f', contact: 2, hidden: true, abilities: ['musket', 'bayonet'], blurb: 'Raid only. A musket that fires every 6 seconds for 20–30 damage, and a bayonet that reaches a bit farther than a sword for 10.' },
     general: { name: 'General Grant', icon: '🎖️', color: '#7a5c2e', contact: 4, hp: 100, devOnly: true, abilities: ['revolver', 'bayonet'], blurb: 'Developer only, and the raid boss. 100 health (80–120 in raids), a revolver that fires every 8 seconds for 20–40 damage, and a bayonet that reaches past a sword for 10.' },
+    // The strongest dev balls: four apiece, with abilities nothing else has.
+    singularity: { name: 'Singularity', icon: '🕳️', color: '#6e56cf', contact: 10, hp: 520, devOnly: true, abilities: ['well', 'meteor', 'horizon'], blurb: 'Developer only. 520 health. Opens black holes that drag enemies in and crush them, calls down meteors where enemies are heading, and slows anyone who gets close.' },
+    hydra: { name: 'Hydra', icon: '🐉', color: '#2fbf71', contact: 11, hp: 440, devOnly: true, abilities: ['venom', 'spit', 'regrow'], blurb: 'Developer only. 480 health. Every hit stacks poison, it spits three acid globs at a time, and three times a fight it regrows: healing, growing bigger and hitting harder.' },
+    chronos: { name: 'Chronos', icon: '⏳', color: '#d4a72c', contact: 10, hp: 540, devOnly: true, abilities: ['timestop', 'afterimage', 'deflect', 'sands'], blurb: 'Developer only. 500 health. Stops time for every enemy, leaves echoes of itself that hurt to touch, sends arrows, bullets and rockets back where they came from, and drains health from anyone nearby.' },
+    omega: { name: 'Omega', icon: '✴️', color: '#ff2e63', contact: 11, hp: 560, devOnly: true, abilities: ['laser', 'overshield', 'execute'], blurb: 'Developer only. 560 health. Sweeps a tracking laser beam, carries an overshield that soaks damage and recharges, and finishes off any enemy below 15% health in one hit.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' }
 };
 
@@ -143,7 +149,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 angle: random() * Math.PI * 2, spin: 4.5 * (random() < 0.5 ? -1 : 1),
                 shieldUntil: 0, frozenUntil: 0, splitReady: 0, bladeReady: 0, flash: false,
                 burnUntil: 0, burnBy: null, fireReady: 0, dashUntil: 0, rewound: false, rewindAt: -9, reflexUntil: 0, stunnedUntil: 0,
-                shardReady: {},
+                shardReady: {}, poisonStacks: 0, poisonUntil: 0, poisonBy: null, laserUntil: 0, laserAngle: 0,
+                overshield: has.has('overshield') ? OVERSHIELD : 0, overshieldReady: 0, regrowLeft: has.has('regrow') ? [0.6, 0.35, 0.15] : [],
                 // Raid enemies wait off the field and come in one at a time.
                 waiting: Boolean(member.reserve)
             });
@@ -183,8 +190,23 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         }
         // Raid weapons deal exactly the damage they roll.
         amount *= (['bullet', 'bayonet'].includes(kind) ? 1 : 1.3) * (source ? source.power : 1);
+        if (source?.has.has('timestop') && source.timeStopUntil > time) amount *= 1.5;
         if (target.has.has('plating')) amount *= 0.66;
         if (source?.has.has('redline') && source.hp < source.maxHp * 0.4) amount *= 1.4;
+        // Omega's overshield soaks hits first and recharges after a few quiet seconds.
+        if (target.has.has('overshield')) {
+            target.overshieldReady = time + 4;
+            const soaked = Math.min(target.overshield, amount);
+            target.overshield -= soaked;
+            amount -= soaked;
+            if (soaked > 0) spark(target.x, target.y - target.r);
+            if (amount <= 0) return 0;
+        }
+        // Omega finishes off anything that's nearly down.
+        if (source?.has.has('execute') && source !== target && target.hp - amount < target.maxHp * 0.15 && target.hp - amount > 0) {
+            amount = target.hp;
+            objects.push({ kind: 3, x: target.x, y: target.y, life: 0.4 });
+        }
         target.hp = Math.max(0, target.hp - amount);
         target.flash = true;
         addHit(target, amount);
@@ -195,7 +217,20 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             target.hp = target.maxHp * 0.6;
             objects.push({ kind: 10, x: target.x, y: target.y, life: 0.6 });
         }
-        if (source && source !== target && !['reflect', 'burn'].includes(kind)) {
+        // Hydra regrows three times: a burst of health, a bit bigger and a bit stronger.
+        while (target.regrowLeft.length && target.hp > 0 && target.hp < target.maxHp * target.regrowLeft[0]) {
+            target.regrowLeft.shift();
+            target.hp = Math.min(target.maxHp, target.hp + target.maxHp * 0.18);
+            target.r = Math.min(50, target.r + 3);
+            target.power += 0.12;
+            objects.push({ kind: 21, x: target.x, y: target.y, life: 0.6 });
+        }
+        if (source && source !== target && !['reflect', 'burn', 'poison', 'sands'].includes(kind)) {
+            if (source.has.has('venom')) {
+                target.poisonStacks = Math.min(5, target.poisonStacks + 1);
+                target.poisonUntil = time + 4;
+                target.poisonBy = source;
+            }
             if (target.has.has('thorn')) damage(source, amount * 0.25, target, 'reflect');
             // Dev balls carry several abilities, so their lifesteal is weaker.
             if (source.has.has('leech')) source.hp = Math.min(source.maxHp, source.hp + amount * (BALLS[source.type].devOnly ? 0.12 : 0.4));
@@ -221,14 +256,15 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     | (ball.burnUntil > time ? 8 : 0) | (time - ball.rewindAt < 0.6 ? 16 : 0) | (ball.dashUntil > time ? 32 : 0)
                     | (ball.reflexUntil > time ? 64 : 0) | (ball.has.has('redline') && ball.hp < ball.maxHp * 0.4 ? 128 : 0)
                     | (ball.stunnedUntil > time ? 256 : 0) | (ball.waiting ? 512 : 0)
+                    | (ball.poisonUntil > time ? 1024 : 0) | (ball.overshield > 0 ? 2048 : 0)
             ]),
-            o: objects.map(object => object.kind === 6 || object.kind === 11
+            o: objects.map(object => object.kind === 6 || object.kind === 11 || object.kind === 19
                 ? [object.kind, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
                 : [
                     object.kind, Math.round(object.x), Math.round(object.y),
-                    object.kind === 1 || object.kind === 12 || object.kind === 14 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
+                    object.kind === 1 || object.kind === 12 || object.kind === 14 || object.kind === 17 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
                         : object.kind === 2 ? Math.round(object.fuse * 100)
-                            : object.kind === 4 ? object.owner
+                            : object.kind === 4 || object.kind === 18 ? object.owner
                                 : object.kind === 8 ? Math.round(object.radius)
                                     : Math.round((object.life || 0) * 100)
                 ]),
@@ -258,7 +294,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (!alive(ball)) continue;
             const enemy = nearestEnemy(ball);
             if (!enemy) break;
-            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
+            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
@@ -372,6 +408,78 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     }
                 }
             }
+            // Singularity: black holes and meteors (the slowing horizon is in movement).
+            if (has.has('well') && ball.timers.well >= 5) {
+                ball.timers.well = 0;
+                objects.push({ kind: 15, owner: ball.index, x: enemy.x, y: enemy.y, life: 2.5, ready: {} });
+            }
+            if (has.has('meteor') && ball.timers.meteor >= 2.6) {
+                ball.timers.meteor = 0;
+                const x = Math.max(30, Math.min(SIZE - 30, enemy.x + enemy.vx * 0.6));
+                const y = Math.max(30, Math.min(SIZE - 30, enemy.y + enemy.vy * 0.6));
+                objects.push({ kind: 16, owner: ball.index, x, y, life: 0.8 });
+            }
+            // Hydra spits three acid globs.
+            if (has.has('spit') && ball.timers.spit >= 2) {
+                ball.timers.spit = 0;
+                const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
+                for (const turn of [-0.3, 0, 0.3]) {
+                    objects.push({ kind: 17, owner: ball.index, x: ball.x + Math.cos(aim + turn) * ball.r, y: ball.y + Math.sin(aim + turn) * ball.r, vx: Math.cos(aim + turn) * 330, vy: Math.sin(aim + turn) * 330, life: 1 });
+                }
+            }
+            // Chronos: stops time, leaves echoes and drains anyone close.
+            if (has.has('timestop') && ball.timers.timestop >= 5.5) {
+                ball.timers.timestop = 0;
+                objects.push({ kind: 20, x: ball.x, y: ball.y, life: 0.7 });
+                for (const other of enemiesOf(ball)) other.stunnedUntil = Math.max(other.stunnedUntil, time + 1.5);
+                ball.timeStopUntil = time + 1.5;
+            }
+            if (has.has('afterimage') && ball.timers.afterimage >= 1.6) {
+                ball.timers.afterimage = 0;
+                objects.push({ kind: 18, owner: ball.index, x: ball.x, y: ball.y, r: ball.r, life: 1.6, struck: new Set() });
+            }
+            if (has.has('sands') && ball.timers.sands >= 1) {
+                ball.timers.sands = 0;
+                for (const other of enemiesOf(ball)) {
+                    if (Math.hypot(other.x - ball.x, other.y - ball.y) < 130 + other.r) {
+                        const taken = damage(other, 3, ball, 'sands');
+                        ball.hp = Math.min(ball.maxHp, ball.hp + taken);
+                    }
+                }
+            }
+            // Omega: a tracking laser beam.
+            if (has.has('laser') && ball.timers.laser >= 3.5) {
+                ball.timers.laser = 0;
+                ball.laserUntil = time + 0.9;
+                ball.laserAngle = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
+                ball.laserTick = 0;
+                ball.laserBeam = { kind: 19, owner: ball.index, x: ball.x, y: ball.y, x2: ball.x, y2: ball.y, life: 1 };
+                objects.push(ball.laserBeam);
+            }
+            if (ball.laserUntil > time) {
+                const want = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
+                const turn = Math.atan2(Math.sin(want - ball.laserAngle), Math.cos(want - ball.laserAngle));
+                ball.laserAngle += Math.max(-1.6 * STEP, Math.min(1.6 * STEP, turn));
+                const beam = ball.laserBeam;
+                beam.x = ball.x + Math.cos(ball.laserAngle) * ball.r;
+                beam.y = ball.y + Math.sin(ball.laserAngle) * ball.r;
+                beam.x2 = ball.x + Math.cos(ball.laserAngle) * SIZE * 1.5;
+                beam.y2 = ball.y + Math.sin(ball.laserAngle) * SIZE * 1.5;
+                beam.life = 1;
+                ball.laserTick += STEP;
+                if (ball.laserTick >= 0.1) {
+                    ball.laserTick = 0;
+                    for (const other of enemiesOf(ball)) {
+                        if (segmentDistance(other.x, other.y, beam.x, beam.y, beam.x2, beam.y2) < other.r + 4) damage(other, 2.2, ball, 'laser');
+                    }
+                }
+            } else if (ball.laserBeam) {
+                ball.laserBeam.life = 0;
+                ball.laserBeam = null;
+            }
+            if (has.has('overshield') && time >= ball.overshieldReady && ball.overshield < OVERSHIELD) {
+                ball.overshield = Math.min(OVERSHIELD, ball.overshield + 30 * STEP);
+            }
             // Eclipse: blinks behind its target.
             if (has.has('blink') && ball.timers.blink >= 2.8) {
                 ball.timers.blink = 0;
@@ -386,6 +494,15 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             }
         }
 
+        // Poison ticks harder the more stacks there are.
+        for (const ball of balls) {
+            if (!alive(ball) || ball.poisonUntil <= time) { ball.poisonStacks = ball.poisonUntil <= time ? 0 : ball.poisonStacks; continue; }
+            ball.timers.poisonTick = (ball.timers.poisonTick || 0) + STEP;
+            if (ball.timers.poisonTick >= 0.5) {
+                ball.timers.poisonTick = 0;
+                damage(ball, 0.9 * ball.poisonStacks, ball.poisonBy, 'poison');
+            }
+        }
         // Burning balls take damage over time.
         for (const ball of balls) {
             if (!alive(ball) || ball.burnUntil <= time) continue;
@@ -401,9 +518,11 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (!alive(ball)) continue;
             // An enemy's reflex boost slows everyone else down while it lasts.
             const slowed = balls.some(other => other.team !== ball.team && other.reflexUntil > time && alive(other));
+            // Singularity's event horizon drags on anyone close to it.
+            const dragged = balls.some(other => other.team !== ball.team && other.has.has('horizon') && alive(other) && Math.hypot(other.x - ball.x, other.y - ball.y) < 90 + ball.r);
             if (ball.stunnedUntil > time) continue;
             const speed = ball.speed * (ball.frozenUntil > time ? 0.45 : 1) * (ball.dashUntil > time ? 2.3 : 1)
-                * (ball.reflexUntil > time ? 1.9 : 1) * (slowed ? 0.35 : 1);
+                * (ball.reflexUntil > time ? 1.9 : 1) * (slowed ? 0.35 : 1) * (dragged ? 0.55 : 1);
             const current = Math.hypot(ball.vx, ball.vy) || 1;
             ball.vx = (ball.vx / current) * speed;
             ball.vy = (ball.vy / current) * speed;
@@ -511,6 +630,19 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             }
         }
 
+        // Chronos turns incoming arrows, bullets, rockets, minis and acid back around.
+        for (const ball of balls) {
+            if (!alive(ball) || !ball.has.has('deflect')) continue;
+            for (const object of objects) {
+                if (![1, 4, 12, 14, 17].includes(object.kind) || object.owner === undefined || balls[object.owner].team === ball.team) continue;
+                if (Math.hypot(object.x - ball.x, object.y - ball.y) > ball.r + 40) continue;
+                object.owner = ball.index;
+                object.vx = -object.vx;
+                object.vy = -object.vy;
+                spark(object.x, object.y);
+            }
+        }
+
         // Arrows, bombs, minis, fire, novas and effects.
         for (const object of objects) {
             const owner = object.owner === undefined ? null : balls[object.owner];
@@ -588,6 +720,51 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     }
                     objects.push({ kind: 3, x: object.x, y: object.y, life: 0.4 });
                     object.life = 0;
+                }
+            } else if (object.kind === 15) {
+                // A black hole pulls enemies in and crushes anything at its middle.
+                object.life -= STEP;
+                for (const enemy of enemiesOf(owner)) {
+                    const dx = object.x - enemy.x;
+                    const dy = object.y - enemy.y;
+                    const reach = Math.hypot(dx, dy) || 1;
+                    if (reach < 160) {
+                        enemy.vx += (dx / reach) * 900 * STEP;
+                        enemy.vy += (dy / reach) * 900 * STEP;
+                    }
+                    if (reach < 40 + enemy.r && time >= (object.ready[enemy.index] || 0)) {
+                        object.ready[enemy.index] = time + 0.35;
+                        damage(enemy, 4, owner, 'well');
+                    }
+                }
+            } else if (object.kind === 16) {
+                // A meteor lands after a short warning.
+                object.life -= STEP;
+                if (object.life <= 0) {
+                    for (const enemy of enemiesOf(owner)) {
+                        if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < 55 + enemy.r) damage(enemy, 16, owner, 'meteor');
+                    }
+                    objects.push({ kind: 3, x: object.x, y: object.y, life: 0.4 });
+                }
+            } else if (object.kind === 17) {
+                object.x += object.vx * STEP;
+                object.y += object.vy * STEP;
+                const struck = enemiesOf(owner).find(other => Math.hypot(object.x - other.x, object.y - other.y) < other.r + 5);
+                if (struck) {
+                    damage(struck, 5, owner, 'acid');
+                    object.life = 0;
+                } else {
+                    object.life = object.x < 0 || object.y < 0 || object.x > SIZE || object.y > SIZE ? 0 : 1;
+                }
+            } else if (object.kind === 18) {
+                // Chronos's echo hurts whoever touches it, once each.
+                object.life -= STEP;
+                for (const enemy of enemiesOf(owner)) {
+                    if (object.struck.has(enemy.index)) continue;
+                    if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < object.r * 0.85 + enemy.r) {
+                        object.struck.add(enemy.index);
+                        damage(enemy, 9, owner, 'echo');
+                    }
                 }
             } else if (object.kind === 7) {
                 object.life -= STEP;
