@@ -1747,7 +1747,7 @@ async function communityRolesRoute(ctx) {
 }
 
 const CUSTOM_ROLE_GIVER_ROLES = new Set(['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod']);
-const RANK_ORDER = ['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'judge', 'trialmod', 'member'];
+const RANK_ORDER = ['developer', 'codev', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'judge', 'trialmod', 'member'];
 
 function rankIndex(role) {
     const index = RANK_ORDER.indexOf(role);

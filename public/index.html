@@ -986,6 +986,7 @@
         .message-role-badge, .member-role { display: inline-grid; flex: 0 0 auto; place-items: center; align-self: center; width: 16px; height: 16px; padding: 0; border-radius: var(--r-xs); font-size: 10px; font-weight: 700; }
         .message-role-badge .rank-icon, .member-role .rank-icon { width: 12px; height: 12px; }
         .message-role-badge.rank-developer, .member-role.rank-developer, .profile-rank.rank-developer { --rank: #b69cff; }
+        .message-role-badge.rank-codev, .member-role.rank-codev, .profile-rank.rank-codev, .admin-rank-select.rank-codev { --rank: #7ad3ff; }
         .message-role-badge.rank-owner, .member-role.rank-owner, .profile-rank.rank-owner { --rank: #e7c46a; }
         .message-role-badge.rank-admin, .member-role.rank-admin, .profile-rank.rank-admin { --rank: #f08a8a; }
         .message-role-badge.rank-moderator, .member-role.rank-moderator, .profile-rank.rank-moderator { --rank: #7fb4f0; }
@@ -3355,6 +3356,7 @@
                 <select id="member-rank-filter">
                     <option value="all">All ranks</option>
                     <option value="developer">Developer</option>
+                    <option value="codev">Co-Dev</option>
                     <option value="owner">Owner</option>
                     <option value="coowner">Co-Owner</option>
                     <option value="manager">Manager</option>
@@ -3818,6 +3820,7 @@
                             <select id="admin-rank-filter">
                     <option value="all">All ranks</option>
                     <option value="developer">Developer</option>
+                    <option value="codev">Co-Dev</option>
                     <option value="owner">Owner</option>
                     <option value="coowner">Co-Owner</option>
                     <option value="manager">Manager</option>
@@ -7348,9 +7351,10 @@
             }
         }
 
-        const memberRoleOrder = ['developer', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'judge', 'trialmod', 'member'];
+        const memberRoleOrder = ['developer', 'codev', 'owner', 'coowner', 'manager', 'admin', 'headmod', 'seniormod', 'moderator', 'judge', 'trialmod', 'member'];
         const memberRoleLabels = {
             developer: 'Developer',
+            codev: 'Co-Dev',
             owner: 'Owner',
             coowner: 'Co-Owner',
             manager: 'Manager',
@@ -7363,7 +7367,7 @@
             member: 'Member'
         };
         const memberRolePlurals = {
-            developer: 'Developers', owner: 'Owner', coowner: 'Co-Owners', manager: 'Managers', admin: 'Admins',
+            developer: 'Developers', codev: 'Co-Devs', owner: 'Owner', coowner: 'Co-Owners', manager: 'Managers', admin: 'Admins',
             headmod: 'Head Mods', seniormod: 'Senior Mods', moderator: 'Moderators', judge: 'Judges', trialmod: 'Trial Mods', member: 'Members'
         };
         // Mirrors the server's rank rules (bot.js); the server has the final say.
@@ -7404,6 +7408,10 @@
                 { tag: 'ellipse', attributes: { cx: '12', cy: '12', rx: '9', ry: '4.5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', transform: 'rotate(-32 12 12)' } },
                 { tag: 'path', attributes: { d: 'm12 4 1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8L12 4Z', fill: 'currentColor' } },
                 { tag: 'circle', attributes: { cx: '19.5', cy: '5', r: '1.5', fill: 'currentColor' } }
+            ],
+            codev: [
+                { tag: 'path', attributes: { d: 'M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } },
+                { tag: 'path', attributes: { d: 'm12 8 1 2.6 2.6 1-2.6 1L12 15.2l-1-2.6-2.6-1 2.6-1L12 8Z', fill: 'currentColor' } }
             ],
             owner: [
                 { tag: 'path', attributes: { d: 'M4 18.5 2.8 8l5.1 3.6L12 4l4.1 7.6 5.1-3.6L20 18.5H4Z', fill: 'currentColor' } },
@@ -9564,8 +9572,10 @@
             const role = normalizedMemberRole(account);
             const myRank = appState.profile?.role;
             const assignable = memberRoleOrder.filter(value => value !== 'developer'
+                && (value !== 'codev' || myRank === 'developer')
                 && (myRank === 'developer' || myRank === 'owner' || roleRank(value) > roleRank(myRank)));
             const rankLocked = !canStaff('role') || account.role === 'developer'
+                || (account.role === 'codev' && myRank !== 'developer')
                 || (account.role === 'owner' && myRank !== 'developer')
                 || (account.role === 'coowner' && !['developer', 'owner'].includes(myRank))
                 || (staffOnly && roleRank(account.role) <= roleRank(myRank));
@@ -9812,7 +9822,7 @@
             details.append(facts);
 
             const canModerate = !isSelf && account.role !== 'developer'
-                && (account.role !== 'owner' || myRole === 'developer')
+                && (!['owner', 'codev'].includes(account.role) || myRole === 'developer')
                 && (account.role !== 'coowner' || ['developer', 'owner'].includes(myRole))
                 && (!staffOnly || roleRank(account.role) > roleRank(myRole));
             const groups = document.createElement('div');
@@ -10155,6 +10165,16 @@
                 cant: ['Act on Developers', 'Send announcements (Developer only)'],
                 duties: ['Set the rules and direction of the community.', 'Choose Co-Owners and trust the team to do their jobs.'],
                 promotion: null
+            },
+            codev: {
+                summary: 'The Developer’s right hand for the fun stuff. Not a moderator.',
+                can: ['The troll menu, soundboard and Invisible status', 'Every dev ball, including squad fights against them', 'Dev commands: /sudo, /confetti, /emojirain, /shake, /flip, /spotlight'],
+                cant: ['Moderate anyone or use Owner tools', 'Give or remove XP, make it rain or place bounties', 'Give out ranks, troll access or dev balls', 'Troll or /sudo the Developer'],
+                duties: [
+                    'Keep things fun without wrecking anyone’s day.',
+                    'Test new features and fights with the Developer.'
+                ],
+                promotion: 'Only the Developer gives out Co-Dev.'
             },
             developer: {
                 summary: 'Builds and runs Orbit itself.',
@@ -10819,7 +10839,7 @@
             const isSelf = account.username.toLowerCase() === appState.user?.name.toLowerCase();
             const role = account.role || 'member';
             const canModerate = !isSelf && role !== 'developer'
-                && (role !== 'owner' || myRole === 'developer')
+                && (!['owner', 'codev'].includes(role) || myRole === 'developer')
                 && (role !== 'coowner' || ['developer', 'owner'].includes(myRole))
                 && (!staffOnly || roleRank(role) > roleRank(myRole));
             const items = [];
@@ -11290,7 +11310,7 @@
                 }
                 return;
             }
-            if (appState.profile?.role === 'developer' && !appState.activeDm && content.startsWith('/')
+            if (['developer', 'codev'].includes(appState.profile?.role) && !appState.activeDm && content.startsWith('/')
                 && !appState.selectedImage && !appState.selectedAttachment && await runDevCommand(content)) {
                 return;
             }
@@ -13657,7 +13677,11 @@
             const match = /^\/([a-z0-9]*)$/i.exec(value.slice(0, caret));
             if (!match || value.includes('\n') || appState.activeDm) return null;
             const query = match[1].toLowerCase();
-            const items = [...slashCommands, ...(appState.profile?.role === 'developer' ? devSlashCommands : [])]
+            const role = appState.profile?.role;
+            // Co-Devs get the fun dev commands, but not /rain (it hands out XP).
+            const devCommands = role === 'developer' ? devSlashCommands
+                : role === 'codev' ? devSlashCommands.filter(([name]) => name !== 'rain') : [];
+            const items = [...slashCommands, ...devCommands]
                 .filter(([name]) => name.startsWith(query));
             return items.length ? items : null;
         }
@@ -18724,7 +18748,7 @@
         // Developers always have it; a developer can give it to (and take it from) anyone.
 
         function canTroll() {
-            return appState.profile?.role === 'developer' || Boolean(funState.data?.trollAccess);
+            return ['developer', 'codev'].includes(appState.profile?.role) || Boolean(funState.data?.trollAccess);
         }
 
         function updateTrollButton() {
@@ -18732,7 +18756,7 @@
             document.getElementById('soundboard-open').hidden = !allowed;
             document.getElementById('soundboard-open-mobile').hidden = !allowed;
             // The Invisible status is only offered to people who may use it.
-            const invisible = appState.profile?.role === 'developer' || Boolean(funState.data?.invisibleAccess);
+            const invisible = ['developer', 'codev'].includes(appState.profile?.role) || Boolean(funState.data?.invisibleAccess);
             document.querySelector('.status-option[data-status="invisible"]').hidden = !invisible;
         }
 

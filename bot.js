@@ -36,13 +36,14 @@ const OWNER_USERNAME = (process.env.OWNER_USERNAME || 'solosinned').toLowerCase(
 const DEVELOPER_USERNAMES = new Set(['solosinned', OWNER_USERNAME]);
 // Ranks from highest to lowest. Staff can only act on accounts ranked below them.
 const ROLE_ORDER = {
-    developer: 0, owner: 1, coowner: 2, manager: 3, admin: 4,
+    developer: 0, codev: 0.5, owner: 1, coowner: 2, manager: 3, admin: 4,
     headmod: 5, seniormod: 6, moderator: 7, judge: 8, trialmod: 9, member: 10
 };
 const ACCOUNT_ROLES = new Set(Object.keys(ROLE_ORDER));
 // Judges rank above Trial Mods but aren't staff: no staff tools, just #staff-general,
-// the staff action log and court.
-const STAFF_ROLES = new Set(Object.keys(ROLE_ORDER).filter(role => role !== 'member' && role !== 'judge'));
+// the staff action log and court. Co-Devs get the developer fun (trolling, dev balls,
+// bounties, dev commands) but no moderation or owner tools.
+const STAFF_ROLES = new Set(Object.keys(ROLE_ORDER).filter(role => !['member', 'judge', 'codev'].includes(role)));
 const STAFF_CHAT_ROLES = new Set([...STAFF_ROLES, 'judge']);
 // Owner tools (the full account directory) vs. the Staff actions panel.
 const OWNER_TOOL_ROLES = new Set(['developer', 'owner', 'coowner']);
@@ -74,6 +75,7 @@ function roleAtLeast(role, minimum) {
 // co-owners only to owners and developers.
 function rankProtected(actor, target) {
     if (target.role === 'developer') return true;
+    if (target.role === 'codev') return actor.role !== 'developer';
     if (target.role === 'owner') return actor.role !== 'developer';
     if (target.role === 'coowner') return !['developer', 'owner'].includes(actor.role);
     return false;
@@ -4186,9 +4188,10 @@ async function createChatServer({
                         // Ranks can be handed out up to just below your own (owners can
                         // name other owners; only developers make developers elsewhere).
                         const actorRank = roleRank(signedInAccount.role);
+                        // Only developers hand out Co-Dev.
                         const canAssign = ACCOUNT_ROLES.has(body.role) && body.role !== 'developer'
                             && (signedInAccount.role === 'developer'
-                                || signedInAccount.role === 'owner' && body.role !== 'developer'
+                                || signedInAccount.role === 'owner' && body.role !== 'codev'
                                 || roleRank(body.role) > actorRank);
                         if (!canAssign || rankProtected(signedInAccount, target)) {
                             sendJson(response, 400, { error: 'That account rank cannot be changed by your role.' });
