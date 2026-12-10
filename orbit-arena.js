@@ -25,6 +25,8 @@ const DEFAULT_BALL = 'blade';
 const SQUAD_SIZE = 4;
 const SQUAD_HP = 150;
 const SQUAD_POWER = 1.15;
+const SQUAD_ARENA = 480; // squad fights get a bigger arena
+const SQUAD_DEV_POWER = 1.5; // the dev ball hits 1.5x harder against a squad
 
 const BALLS = {
     blade: { name: 'Blade', icon: '🗡️', color: '#e5484d', contact: 4, blurb: 'A sword spins around it. Every hit makes it spin faster.' },
@@ -47,6 +49,7 @@ const BALLS = {
     // Dev balls with abilities no other ball has.
     tempest: { name: 'Tempest', icon: '⚡', color: '#f5c400', contact: 9, hp: 420, devOnly: true, abilities: ['chain', 'static', 'dash'], blurb: 'Developer only. 420 health. Chain lightning that jumps between enemies, a static field that shocks anyone close, and a lightning-fast dash.' },
     inferno: { name: 'Inferno', icon: '🔥', color: '#ff4d1a', contact: 9, hp: 330, devOnly: true, abilities: ['trail', 'burn', 'nova'], blurb: 'Developer only. 330 health. Leaves a trail of fire, sets enemies burning on every hit, and blasts out a ring of fire that knocks them back.' },
+    overclock: { name: 'Overclock', icon: '🦾', color: '#00d5ff', contact: 9, hp: 320, devOnly: true, abilities: ['reflex', 'whip', 'redline'], blurb: 'Developer only. 320 health. A cyber implant that kicks in a reflex boost (it speeds up while everyone else slows down), an electric whip that lashes from range, and a redline mode that hits much harder once it drops below 40% health.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' }
 };
 
@@ -54,8 +57,11 @@ function abilitiesOf(type) {
     return new Set(BALLS[type]?.abilities || [type]);
 }
 
+// Dev balls are for developers, plus anyone a developer has given that ball to.
 function canUseBall(account, id) {
-    return Boolean(BALLS[id]) && (!BALLS[id].devOnly || account?.role === 'developer');
+    if (!BALLS[id]) return false;
+    if (!BALLS[id].devOnly || account?.role === 'developer') return true;
+    return Array.isArray(account?.devBalls) && account.devBalls.includes(id);
 }
 
 function httpError(status, message) {
@@ -73,7 +79,7 @@ function userId(account) {
 function roster(account = null, all = false) {
     return Object.entries(BALLS)
         .filter(([id, ball]) => all || !ball.devOnly || canUseBall(account, id))
-        .map(([id, ball]) => ({ id, ...ball, abilities: [...abilitiesOf(id)], hp: ball.hp || 80 }));
+        .map(([id, ball]) => ({ id, ...ball, abilities: [...abilitiesOf(id)], hp: ball.hp || 80, granted: Boolean(ball.devOnly && account && account.role !== 'developer') }));
 }
 
 // A small seeded random number generator, so a fight can be replayed from its seed.
@@ -105,7 +111,8 @@ function bladeEnds(ball) {
 // Runs a whole fight and returns its frames and the winning side (0 or 1).
 // Each side is a list of balls: { type, hp, power }. Most fights are one ball a side;
 // a squad fight puts up to four on the challengers' side.
-function simulateFight(sides, seed = crypto.randomInt(2 ** 31)) {
+function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE } = {}) {
+    const SIZE = ARENA_SIZE_OPTION;
     const random = seededRandom(seed);
     const balls = [];
     sides.forEach((members, team) => {
@@ -115,15 +122,15 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31)) {
             const has = abilitiesOf(type);
             const speed = has.has('comet') ? 170 : 210;
             const hp = member.hp || BALLS[type].hp || 80;
-            const y = members.length === 1 ? ARENA_SIZE / 2 + (random() - 0.5) * 100 : ((slot + 0.5) / members.length) * ARENA_SIZE;
+            const y = members.length === 1 ? SIZE / 2 + (random() - 0.5) * 100 : ((slot + 0.5) / members.length) * SIZE;
             balls.push({
                 index: balls.length, team, type, has, power: member.power || 1, timers: {},
-                x: team === 0 ? 90 : ARENA_SIZE - 90, y,
+                x: team === 0 ? 90 : SIZE - 90, y,
                 vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed,
                 speed, r: members.length > 2 ? 26 : 30, hp, maxHp: hp,
                 angle: random() * Math.PI * 2, spin: 4.5 * (random() < 0.5 ? -1 : 1),
                 shieldUntil: 0, frozenUntil: 0, splitReady: 0, bladeReady: 0, flash: false,
-                burnUntil: 0, burnBy: null, fireReady: 0, dashUntil: 0, rewound: false, rewindAt: -9,
+                burnUntil: 0, burnBy: null, fireReady: 0, dashUntil: 0, rewound: false, rewindAt: -9, reflexUntil: 0,
                 shardReady: {}
             });
         });
@@ -159,6 +166,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31)) {
             return 0;
         }
         amount *= 1.3 * (source ? source.power : 1);
+        if (source?.has.has('redline') && source.hp < source.maxHp * 0.4) amount *= 1.4;
         target.hp = Math.max(0, target.hp - amount);
         target.flash = true;
         addHit(target, amount);
@@ -193,9 +201,10 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31)) {
                 Math.round(ball.angle * 100),
                 (ball.shieldUntil > time ? 1 : 0) | (ball.frozenUntil > time ? 2 : 0) | (ball.flash ? 4 : 0)
                     | (ball.burnUntil > time ? 8 : 0) | (time - ball.rewindAt < 0.6 ? 16 : 0) | (ball.dashUntil > time ? 32 : 0)
+                    | (ball.reflexUntil > time ? 64 : 0) | (ball.has.has('redline') && ball.hp < ball.maxHp * 0.4 ? 128 : 0)
             ]),
-            o: objects.map(object => object.kind === 6
-                ? [6, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
+            o: objects.map(object => object.kind === 6 || object.kind === 11
+                ? [object.kind, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
                 : [
                     object.kind, Math.round(object.x), Math.round(object.y),
                     object.kind === 1 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
@@ -217,7 +226,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31)) {
             if (!alive(ball)) continue;
             const enemy = nearestEnemy(ball);
             if (!enemy) break;
-            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
+            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
@@ -278,14 +287,24 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31)) {
                 ball.timers.nova = 0;
                 objects.push({ kind: 8, owner: ball.index, x: ball.x, y: ball.y, radius: ball.r, life: 1, struck: new Set() });
             }
+            // Overclock: a reflex boost, an electric whip, and redline (see damage).
+            if (has.has('reflex') && ball.timers.reflex >= 5) {
+                ball.timers.reflex = 0;
+                ball.reflexUntil = time + 1.3;
+            }
+            if (has.has('whip') && ball.timers.whip >= 1.4 && Math.hypot(enemy.x - ball.x, enemy.y - ball.y) < 130 + enemy.r) {
+                ball.timers.whip = 0;
+                objects.push({ kind: 11, x: ball.x, y: ball.y, x2: enemy.x, y2: enemy.y, life: 0.2 });
+                damage(enemy, 7, ball, 'whip');
+            }
             // Eclipse: blinks behind its target.
             if (has.has('blink') && ball.timers.blink >= 2.8) {
                 ball.timers.blink = 0;
                 objects.push({ kind: 10, x: ball.x, y: ball.y, life: 0.4 });
                 const away = Math.hypot(enemy.vx, enemy.vy) || 1;
                 const gap = enemy.r + ball.r + 6;
-                ball.x = Math.max(ball.r, Math.min(ARENA_SIZE - ball.r, enemy.x - (enemy.vx / away) * gap));
-                ball.y = Math.max(ball.r, Math.min(ARENA_SIZE - ball.r, enemy.y - (enemy.vy / away) * gap));
+                ball.x = Math.max(ball.r, Math.min(SIZE - ball.r, enemy.x - (enemy.vx / away) * gap));
+                ball.y = Math.max(ball.r, Math.min(SIZE - ball.r, enemy.y - (enemy.vy / away) * gap));
                 ball.vx = enemy.x - ball.x;
                 ball.vy = enemy.y - ball.y;
                 objects.push({ kind: 10, x: ball.x, y: ball.y, life: 0.4 });
@@ -305,16 +324,19 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31)) {
         // Move, keeping each ball at its own speed, and bounce off the walls.
         for (const ball of balls) {
             if (!alive(ball)) continue;
-            const speed = ball.speed * (ball.frozenUntil > time ? 0.45 : 1) * (ball.dashUntil > time ? 2.3 : 1);
+            // An enemy's reflex boost slows everyone else down while it lasts.
+            const slowed = balls.some(other => other.team !== ball.team && other.reflexUntil > time && alive(other));
+            const speed = ball.speed * (ball.frozenUntil > time ? 0.45 : 1) * (ball.dashUntil > time ? 2.3 : 1)
+                * (ball.reflexUntil > time ? 1.9 : 1) * (slowed ? 0.35 : 1);
             const current = Math.hypot(ball.vx, ball.vy) || 1;
             ball.vx = (ball.vx / current) * speed;
             ball.vy = (ball.vy / current) * speed;
             ball.x += ball.vx * STEP;
             ball.y += ball.vy * STEP;
             if (ball.x < ball.r) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); }
-            if (ball.x > ARENA_SIZE - ball.r) { ball.x = ARENA_SIZE - ball.r; ball.vx = -Math.abs(ball.vx); }
+            if (ball.x > SIZE - ball.r) { ball.x = SIZE - ball.r; ball.vx = -Math.abs(ball.vx); }
             if (ball.y < ball.r) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); }
-            if (ball.y > ARENA_SIZE - ball.r) { ball.y = ARENA_SIZE - ball.r; ball.vy = -Math.abs(ball.vy); }
+            if (ball.y > SIZE - ball.r) { ball.y = SIZE - ball.r; ball.vy = -Math.abs(ball.vy); }
         }
 
         // The balls bump into each other. Teammates bounce off; enemies also hurt each other.
@@ -423,7 +445,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31)) {
                 if (struck) {
                     damage(struck, 6, owner, 'arrow');
                     object.life = 0;
-                } else if (object.x < 0 || object.y < 0 || object.x > ARENA_SIZE || object.y > ARENA_SIZE) {
+                } else if (object.x < 0 || object.y < 0 || object.x > SIZE || object.y > SIZE) {
                     object.life = 0;
                 } else {
                     object.life = 1;
@@ -450,8 +472,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31)) {
                 const speed = Math.hypot(object.vx, object.vy) || 1;
                 object.vx = (object.vx / speed) * 210;
                 object.vy = (object.vy / speed) * 210;
-                object.x = Math.max(8, Math.min(ARENA_SIZE - 8, object.x + object.vx * STEP));
-                object.y = Math.max(8, Math.min(ARENA_SIZE - 8, object.y + object.vy * STEP));
+                object.x = Math.max(8, Math.min(SIZE - 8, object.x + object.vx * STEP));
+                object.y = Math.max(8, Math.min(SIZE - 8, object.y + object.vy * STEP));
                 if (reach < enemy.r + 8 && object.life > 0) {
                     damage(enemy, 5, owner, 'mini');
                     object.life = 0;
@@ -511,7 +533,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31)) {
         winner,
         timeout,
         fps: 1 / (STEP * RECORD_EVERY),
-        size: ARENA_SIZE,
+        size: SIZE,
         frames,
         team: balls.map(ball => ball.team),
         hp: balls.map(ball => Math.round(ball.hp)),
@@ -601,8 +623,8 @@ async function startBattle(ctx, challenger, target, channelId, squad = null) {
     const fight = squadFighters
         ? simulateFight([
             squadFighters.map(member => ({ type: member.ball, hp: SQUAD_HP, power: SQUAD_POWER })),
-            [{ type: players[1].ball }]
-        ])
+            [{ type: players[1].ball, power: SQUAD_DEV_POWER }]
+        ], undefined, { size: SQUAD_ARENA })
         : simulateBattle(players[0].ball, players[1].ball);
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const battle = {
@@ -888,7 +910,7 @@ async function ballRoute(ctx) {
     if (request.method !== 'POST') return false;
     const body = await d.readJson(request);
     if (!BALLS[body.ball]) throw httpError(400, 'Pick one of the balls.');
-    if (!canUseBall(account, body.ball)) throw httpError(403, 'That ball is for developers only.');
+    if (!canUseBall(account, body.ball)) throw httpError(403, 'That ball is for developers only. A developer can give you access.');
     const before = account.arenaBall;
     account.arenaBall = body.ball;
     try {
@@ -900,6 +922,40 @@ async function ballRoute(ctx) {
     state.usersCache = null;
     d.sendJson(ctx.response, 200, { ball: account.arenaBall });
     return true;
+}
+
+// Developers can give (or take back) a dev ball for any member.
+async function accessRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    if (account.role !== 'developer') throw httpError(403, 'Only developers can give out dev balls.');
+    const body = await d.readJson(request);
+    const target = state.accounts.get(String(body.username || '').trim().replace(/^@/, '').toLowerCase());
+    if (!target) throw httpError(404, 'No member has that username.');
+    if (!BALLS[body.ball]?.devOnly) throw httpError(400, 'Pick one of the dev balls.');
+    if (target.role === 'developer') throw httpError(400, `${target.username} is a developer and already has every dev ball.`);
+    const before = Array.isArray(target.devBalls) ? [...target.devBalls] : [];
+    const after = body.grant === false ? before.filter(id => id !== body.ball) : [...new Set([...before, body.ball])];
+    target.devBalls = after;
+    try {
+        await d.saveAccountsNow([userId(target)]);
+    } catch (error) {
+        target.devBalls = before;
+        throw error;
+    }
+    state.usersCache = null;
+    d.recordAudit?.(state, { actor: account.username, action: body.grant === false ? 'arena.ball.revoke' : 'arena.ball.grant', target: target.username, details: BALLS[body.ball].name });
+    if (body.grant !== false) d.liveSend(state, [userId(target)], 'arenaGranted', { ball: body.ball, name: BALLS[body.ball].name, by: account.username });
+    d.sendJson(ctx.response, 200, { username: target.username, balls: target.devBalls, access: accessList(state) });
+    return true;
+}
+
+function accessList(state) {
+    return [...state.accounts.values()]
+        .filter(account => Array.isArray(account.devBalls) && account.devBalls.length && account.role !== 'developer')
+        .map(account => ({ username: account.username, balls: account.devBalls.filter(id => BALLS[id]?.devOnly) }))
+        .filter(entry => entry.balls.length)
+        .sort((a, b) => a.username.localeCompare(b.username));
 }
 
 async function overviewRoute(ctx) {
@@ -920,7 +976,8 @@ async function overviewRoute(ctx) {
         claimed: store.items.filter(item => item.status === 'claimed').slice(-10).reverse().map(item => bountyView(state, item, d)),
         battles: [...memory.battles.values()].filter(battle => !battle.practice || battle.owner === userId(account)).reverse().slice(0, 10).map(battleSummary),
         leaders,
-        canPlaceBounties: account.role === 'developer'
+        canPlaceBounties: account.role === 'developer',
+        access: account.role === 'developer' ? accessList(state) : undefined
     });
     return true;
 }
@@ -988,6 +1045,7 @@ async function handle(ctx) {
     const routes = [
         [/^\/api\/arena$/, overviewRoute],
         [/^\/api\/arena\/ball$/, ballRoute],
+        [/^\/api\/arena\/access$/, accessRoute],
         [/^\/api\/arena\/challenge$/, challengeRoute],
         [/^\/api\/arena\/challenges\/([a-f0-9]{12})\/(accept|decline)$/, answerRoute],
         [/^\/api\/arena\/battles\/([a-f0-9]{12})$/, battleRoute],

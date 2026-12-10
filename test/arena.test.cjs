@@ -382,3 +382,33 @@ test('arena: the new dev balls have abilities of their own', () => {
         assert.equal(fight.winner, 0);
     }
 });
+
+test('arena: developers can give dev balls to members', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const devon = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    aged(state, 'Alice');
+    state.accounts.get('devon').role = 'developer';
+    assert.equal((await alice.post('/api/arena/access', { username: 'Alice', ball: 'overclock' })).status, 403);
+    assert.equal((await alice.post('/api/arena/ball', { ball: 'overclock' })).status, 403);
+    assert.equal((await devon.post('/api/arena/access', { username: 'Alice', ball: 'blade' })).status, 400);
+    const given = await devon.post('/api/arena/access', { username: 'Alice', ball: 'overclock' });
+    assert.deepEqual(given.json.balls, ['overclock']);
+    assert.deepEqual((await devon.get('/api/arena')).json.access, [{ username: 'Alice', balls: ['overclock'] }]);
+    const roster = (await alice.get('/api/arena')).json.balls;
+    assert.ok(roster.some(ball => ball.id === 'overclock' && ball.granted));
+    assert.ok(!roster.some(ball => ball.id === 'overlord'));
+    assert.equal((await alice.post('/api/arena/ball', { ball: 'overclock' })).json.ball, 'overclock');
+    assert.equal((await alice.post('/api/arena/ball', { ball: 'overlord' })).status, 403);
+    // Taking it back drops her to the default ball.
+    await devon.post('/api/arena/access', { username: 'Alice', ball: 'overclock', grant: false });
+    assert.equal((await alice.get('/api/arena')).json.ball, arena.DEFAULT_BALL);
+});
+
+test('arena: squad fights use a bigger arena and a harder-hitting dev ball', () => {
+    const squad = [0, 1, 2, 3].map(() => ({ type: 'blade', hp: 150, power: 1.15 }));
+    const fight = arena.simulateFight([squad, [{ type: 'overclock', power: 1.5 }]], 7, { size: 480 });
+    assert.equal(fight.size, 480);
+    assert.ok(fight.frames.every(frame => frame.b.every(([x, y]) => x >= 0 && y >= 0 && x <= 480 && y <= 480)));
+    assert.equal(arena.simulateBattle('blade', 'thorn', 3).size, arena.ARENA_SIZE);
+});

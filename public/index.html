@@ -2904,6 +2904,12 @@
         .ball-card strong { font-size: 15px; }
         .ball-card small { color: var(--muted); font-size: 12px; line-height: 1.35; }
         .ball-orb { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), transparent 45%), var(--ball, #888); box-shadow: inset 0 -6px 12px rgba(0,0,0,.28), 0 4px 10px rgba(0,0,0,.25); font-size: 24px; }
+        .ball-granted { font-size: 11px; font-weight: 700; color: #f5b301; }
+        .ball-access-list { display: grid; gap: 8px; margin-top: 8px; }
+        .ball-access-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); }
+        .ball-access-row strong { margin-right: 4px; }
+        .ball-access-chip { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(245,179,1,.45); background: rgba(245,179,1,.1); color: inherit; cursor: pointer; }
+        .ball-access-chip:hover { background: rgba(229,72,77,.2); border-color: rgba(229,72,77,.6); }
         .ball-card.dev-ball { border-color: rgba(245,179,1,.55); background: radial-gradient(circle at 50% 0%, rgba(245,179,1,.16), transparent 70%), var(--panel); }
         .ball-card .ball-picked { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
         .arena-challenge-form { display: flex; gap: 8px; margin: 16px 0 6px; }
@@ -15336,6 +15342,52 @@
             renderArena();
         }
 
+        // Developers: give a dev ball to a member, or take it back.
+        function devBallAccess(data) {
+            const devBalls = data.balls.filter(ball => ball.devOnly);
+            const form = el('form', 'arena-challenge-form');
+            const who = document.createElement('input');
+            who.type = 'text';
+            who.placeholder = 'Username';
+            who.maxLength = 40;
+            who.autocomplete = 'off';
+            who.value = arenaState.accessName || '';
+            who.setAttribute('aria-label', 'Member to give a dev ball');
+            const pick = document.createElement('select');
+            pick.setAttribute('aria-label', 'Dev ball');
+            pick.append(...devBalls.map(ball => new Option(`${ball.icon} ${ball.name}`, ball.id)));
+            const give = el('button', 'primary', 'Give');
+            give.type = 'submit';
+            form.append(who, pick, give);
+            const change = async (username, ball, grant) => {
+                const result = await request('/api/arena/access', { method: 'POST', body: JSON.stringify({ username, ball, grant }) });
+                data.access = result.access;
+                arenaState.accessName = '';
+                renderArena();
+                showToast(grant ? `${result.username} can use ${ballInfo(ball).name} now.` : `Took ${ballInfo(ball).name} back from ${result.username}.`);
+            };
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                change(who.value, pick.value, true).catch(error => showToast(error.message));
+            });
+            const list = el('div', 'ball-access-list');
+            if (!data.access.length) list.append(el('p', 'arena-note', 'Nobody else has a dev ball yet.'));
+            for (const entry of data.access) {
+                const row = el('div', 'ball-access-row');
+                row.append(el('strong', '', entry.username));
+                for (const id of entry.balls) {
+                    const chip = el('button', 'ball-access-chip', `${ballInfo(id).icon} ${ballInfo(id).name} ✕`);
+                    chip.type = 'button';
+                    chip.title = `Take ${ballInfo(id).name} back from ${entry.username}`;
+                    chip.addEventListener('click', () => change(entry.username, id, false).catch(error => showToast(error.message)));
+                    row.append(chip);
+                }
+                list.append(row);
+            }
+            return [el('h3', 'arena-section-title', 'Dev ball access'), form,
+                el('p', 'arena-note', 'Give a member one of the dev balls. They can pick it in their Arena until you take it back.'), list];
+        }
+
         function renderArena() {
             const data = arenaState.data;
             const body = document.getElementById('arena-body');
@@ -15358,6 +15410,7 @@
                     card.setAttribute('aria-pressed', String(ball.id === data.ball));
                     card.append(ballOrb(ball.id), el('strong', '', ball.name), el('small', '', ball.blurb));
                     if (ball.devOnly) card.classList.add('dev-ball');
+                    if (ball.granted) card.append(el('span', 'ball-granted', 'Given to you'));
                     if (ball.id === data.ball) card.append(el('span', 'ball-picked', 'Your ball'));
                     card.addEventListener('click', async () => {
                         if (ball.id === data.ball) return;
@@ -15403,9 +15456,10 @@
                 practice.append(botPick, practiceGo);
                 panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), form,
                     el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'),
-                    el('p', 'arena-note', 'Up against someone with a dev ball? Type /challenge @name squad and up to 3 others can join you from chat. It’s 4 vs 1, and everyone in the squad gets 150 health and extra damage.'),
+                    el('p', 'arena-note', 'Up against someone with a dev ball? Type /challenge @name squad and up to 3 others can join you from chat. It’s 4 vs 1 in a bigger arena. Everyone in the squad gets 150 health and extra damage, but the dev ball hits 1.5x harder.'),
                     el('h3', 'arena-section-title', 'Practice'), practice,
                     el('p', 'arena-note', 'Fight the Orbit bot to try out balls. Nothing is at stake and only you see it. In chat: /challenge @Orbit, or /challenge @Orbit thorn to pick its ball.'));
+                if (data.access) panel.append(...devBallAccess(data));
             } else if (arenaState.tab === 'wanted') {
                 if (data.canPlaceBounties) {
                     const place = plusButton('Put a bounty on someone', () => openBountyDialog(''), 'primary', 'flag');
@@ -15934,7 +15988,8 @@
         });
         battleCanvasObserver.observe(document.getElementById('battle-canvas'));
         function battleFloor(size, pixels) {
-            if (battleCache.floor && battleCache.pixels === pixels) return battleCache.floor;
+            const key = `${pixels}:${size}`;
+            if (battleCache.floor && battleCache.pixels === key) return battleCache.floor;
             const canvas = document.createElement('canvas');
             canvas.width = pixels;
             canvas.height = pixels;
@@ -15957,24 +16012,36 @@
             ctx.lineWidth = 3;
             ctx.strokeRect(1.5, 1.5, size - 3, size - 3);
             battleCache.floor = canvas;
-            battleCache.pixels = pixels;
+            battleCache.pixels = key;
             battleCache.sprites.clear();
             return canvas;
         }
         // A ball's body, outline and icon at radius 50, drawn once per ball and side.
         function battleSprite(type, team, scale) {
-            const key = `${type}:${team}`;
+            const key = `${type}:${team}:${scale}`;
             let sprite = battleCache.sprites.get(key);
             if (sprite) return sprite;
             const info = ballInfo(type);
             const r = 50;
-            const box = Math.ceil((r + 3) * 2 * scale);
+            const box = Math.ceil((r + 16) * 2 * scale);
             sprite = document.createElement('canvas');
             sprite.width = box;
             sprite.height = box;
             const ctx = sprite.getContext('2d');
             ctx.scale(scale, scale);
             const c = box / scale / 2;
+            if ((info.abilities || [type]).includes('thorn')) {
+                ctx.fillStyle = '#1f6f48';
+                for (let spike = 0; spike < 12; spike++) {
+                    const angle = (spike / 12) * Math.PI * 2;
+                    ctx.beginPath();
+                    ctx.moveTo(c + Math.cos(angle - 0.18) * r, c + Math.sin(angle - 0.18) * r);
+                    ctx.lineTo(c + Math.cos(angle) * (r + 15), c + Math.sin(angle) * (r + 15));
+                    ctx.lineTo(c + Math.cos(angle + 0.18) * r, c + Math.sin(angle + 0.18) * r);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
             const body = ctx.createRadialGradient(c - r * 0.35, c - r * 0.4, r * 0.1, c, c, r);
             body.addColorStop(0, 'rgba(255,255,255,.65)');
             body.addColorStop(0.25, info.color);
@@ -16003,7 +16070,7 @@
                 canvas.width = pixels;
                 canvas.height = pixels;
             }
-            const ctx = canvas.getContext('2d');
+            const ctx = canvas.getContext('2d', { alpha: false });
             ctx.setTransform(pixels / size, 0, 0, pixels / size, 0, 0);
             const frames = battle.fight.frames;
             const index = Math.floor(position);
@@ -16058,6 +16125,18 @@
                     ctx.stroke();
                     ctx.strokeStyle = 'rgba(255,248,190,.95)';
                     ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                    continue;
+                }
+                if (kind === 11) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.quadraticCurveTo((x + extra) / 2 + (extra2 - y) * 0.25, (y + extra2) / 2 - (extra - x) * 0.25, extra, extra2);
+                    ctx.strokeStyle = 'rgba(0,213,255,.35)';
+                    ctx.lineWidth = 7;
+                    ctx.stroke();
+                    ctx.strokeStyle = 'rgba(210,250,255,.95)';
+                    ctx.lineWidth = 2;
                     ctx.stroke();
                     continue;
                 }
@@ -16150,6 +16229,10 @@
                 const r = ball.r * shrink;
                 // Comet trail.
                 const trail = battleView.trails[i];
+                if (ball.has.has('reflex')) {
+                    trail.push([ball.x, ball.y]);
+                    if (trail.length > 10) trail.shift();
+                }
                 if (ball.has.has('comet')) {
                     trail.push([ball.x, ball.y]);
                     if (trail.length > 10) trail.shift();
@@ -16165,24 +16248,26 @@
                     ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(enemy.x, enemy.y); ctx.stroke();
                     ctx.setLineDash([]);
                 }
-                if (ball.has.has('thorn')) {
-                    ctx.fillStyle = '#1f6f48';
-                    for (let spike = 0; spike < 12; spike++) {
-                        const angle = (spike / 12) * Math.PI * 2 + ball.angle * 0.2;
-                        ctx.beginPath();
-                        ctx.moveTo(ball.x + Math.cos(angle - 0.18) * r, ball.y + Math.sin(angle - 0.18) * r);
-                        ctx.lineTo(ball.x + Math.cos(angle) * (r + 9), ball.y + Math.sin(angle) * (r + 9));
-                        ctx.lineTo(ball.x + Math.cos(angle + 0.18) * r, ball.y + Math.sin(angle + 0.18) * r);
-                        ctx.closePath();
-                        ctx.fill();
-                    }
-                }
                 if (ball.has.has('static')) {
                     ctx.strokeStyle = `rgba(255,225,80,${0.18 + Math.random() * 0.12})`;
                     ctx.lineWidth = 1.5;
                     ctx.setLineDash([2, 7]);
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, 95, 0, Math.PI * 2); ctx.stroke();
                     ctx.setLineDash([]);
+                }
+                if (ball.flags & 64) {
+                    // Reflex boost: afterimages trailing behind.
+                    const trail = battleView.trails[i];
+                    for (let ghost = 0; ghost < trail.length; ghost += 2) {
+                        const [gx, gy] = trail[ghost];
+                        ctx.fillStyle = `rgba(0,213,255,${0.08 + (ghost / trail.length) * 0.18})`;
+                        ctx.beginPath(); ctx.arc(gx, gy, r, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+                if (ball.flags & 128) {
+                    ctx.strokeStyle = `rgba(255,40,90,${0.55 + Math.sin(performance.now() / 90) * 0.3})`;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 6, 0, Math.PI * 2); ctx.stroke();
                 }
                 if (ball.flags & 32) {
                     ctx.fillStyle = 'rgba(255,230,90,.35)';
@@ -16200,7 +16285,7 @@
                 }
                 // Body, outline and icon, stamped from the cached sprite.
                 const sprite = battleSprite(ball.type, ball.team, pixels / size);
-                const drawn = r * (53 / 50);
+                const drawn = r * (66 / 50);
                 ctx.drawImage(sprite, ball.x - drawn, ball.y - drawn, drawn * 2, drawn * 2);
                 if (ball.flags & 4) {
                     ctx.fillStyle = 'rgba(255,255,255,.45)';
@@ -20951,6 +21036,11 @@
             on('wantedCleared', () => { if (document.getElementById('arena-dialog').open) loadArena(); });
             on('arenaChallenge', challenge => queueChallenge(challenge));
             on('arenaDeclined', data => showToast(`${data.username} turned down your challenge.`));
+            on('arenaGranted', data => {
+                showToast(`${data.by} gave you the ${data.name} dev ball. Pick it in the Arena.`);
+                arenaState.balls = null;
+                if (arenaState.data) loadArena();
+            });
             on('arenaSquad', squad => {
                 squadState.set(squad.id, squad);
                 syncSquadButtons();
