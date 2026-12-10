@@ -50,6 +50,7 @@ const BALLS = {
     tempest: { name: 'Tempest', icon: '⚡', color: '#f5c400', contact: 9, hp: 420, devOnly: true, abilities: ['chain', 'static', 'dash'], blurb: 'Developer only. 420 health. Chain lightning that jumps between enemies, a static field that shocks anyone close, and a lightning-fast dash.' },
     inferno: { name: 'Inferno', icon: '🔥', color: '#ff4d1a', contact: 9, hp: 330, devOnly: true, abilities: ['trail', 'burn', 'nova'], blurb: 'Developer only. 330 health. Leaves a trail of fire, sets enemies burning on every hit, and blasts out a ring of fire that knocks them back.' },
     overclock: { name: 'Overclock', icon: '🦾', color: '#00d5ff', contact: 9, hp: 320, devOnly: true, abilities: ['reflex', 'whip', 'redline'], blurb: 'Developer only. 320 health. A cyber implant that kicks in a reflex boost (it speeds up while everyone else slows down), an electric whip that lashes from range, and a redline mode that hits much harder once it drops below 40% health.' },
+    dreadnought: { name: 'Dreadnought', icon: '🤖', color: '#6b7280', contact: 13, hp: 360, devOnly: true, abilities: ['plating', 'rockets', 'slam'], blurb: 'Developer only. 360 health. A walking tank: heavy plating takes a third off every hit and can’t be frozen or stunned, homing rockets blow up on whatever they hit, and a ground slam stuns everyone nearby.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' }
 };
 
@@ -120,7 +121,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             const type = member.type;
             const heading = random() * Math.PI * 2;
             const has = abilitiesOf(type);
-            const speed = has.has('comet') ? 170 : 210;
+            const speed = has.has('comet') ? 170 : has.has('plating') ? 165 : 210;
             const hp = member.hp || BALLS[type].hp || 80;
             const y = members.length === 1 ? SIZE / 2 + (random() - 0.5) * 100 : ((slot + 0.5) / members.length) * SIZE;
             balls.push({
@@ -130,7 +131,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 speed, r: members.length > 2 ? 26 : 30, hp, maxHp: hp,
                 angle: random() * Math.PI * 2, spin: 4.5 * (random() < 0.5 ? -1 : 1),
                 shieldUntil: 0, frozenUntil: 0, splitReady: 0, bladeReady: 0, flash: false,
-                burnUntil: 0, burnBy: null, fireReady: 0, dashUntil: 0, rewound: false, rewindAt: -9, reflexUntil: 0,
+                burnUntil: 0, burnBy: null, fireReady: 0, dashUntil: 0, rewound: false, rewindAt: -9, reflexUntil: 0, stunnedUntil: 0,
                 shardReady: {}
             });
         });
@@ -166,6 +167,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             return 0;
         }
         amount *= 1.3 * (source ? source.power : 1);
+        if (target.has.has('plating')) amount *= 0.66;
         if (source?.has.has('redline') && source.hp < source.maxHp * 0.4) amount *= 1.4;
         target.hp = Math.max(0, target.hp - amount);
         target.flash = true;
@@ -181,7 +183,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (target.has.has('thorn')) damage(source, amount * 0.25, target, 'reflect');
             // Dev balls carry several abilities, so their lifesteal is weaker.
             if (source.has.has('leech')) source.hp = Math.min(source.maxHp, source.hp + amount * (BALLS[source.type].devOnly ? 0.12 : 0.4));
-            if (source.has.has('frost')) target.frozenUntil = time + 1.8;
+            if (source.has.has('frost') && !target.has.has('plating')) target.frozenUntil = time + 1.8;
             if (source.has.has('burn')) { target.burnUntil = time + 3; target.burnBy = source; }
             if (source.has.has('titan')) source.r = Math.min(50, source.r + 0.9);
         }
@@ -202,12 +204,13 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 (ball.shieldUntil > time ? 1 : 0) | (ball.frozenUntil > time ? 2 : 0) | (ball.flash ? 4 : 0)
                     | (ball.burnUntil > time ? 8 : 0) | (time - ball.rewindAt < 0.6 ? 16 : 0) | (ball.dashUntil > time ? 32 : 0)
                     | (ball.reflexUntil > time ? 64 : 0) | (ball.has.has('redline') && ball.hp < ball.maxHp * 0.4 ? 128 : 0)
+                    | (ball.stunnedUntil > time ? 256 : 0)
             ]),
             o: objects.map(object => object.kind === 6 || object.kind === 11
                 ? [object.kind, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
                 : [
                     object.kind, Math.round(object.x), Math.round(object.y),
-                    object.kind === 1 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
+                    object.kind === 1 || object.kind === 12 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
                         : object.kind === 2 ? Math.round(object.fuse * 100)
                             : object.kind === 4 ? object.owner
                                 : object.kind === 8 ? Math.round(object.radius)
@@ -226,7 +229,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (!alive(ball)) continue;
             const enemy = nearestEnemy(ball);
             if (!enemy) break;
-            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
+            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
@@ -297,6 +300,22 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 objects.push({ kind: 11, x: ball.x, y: ball.y, x2: enemy.x, y2: enemy.y, life: 0.2 });
                 damage(enemy, 7, ball, 'whip');
             }
+            // Dreadnought: homing rockets and a stunning ground slam (plating is in damage).
+            if (has.has('rockets') && ball.timers.rockets >= 2.2) {
+                ball.timers.rockets = 0;
+                const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x) + (random() - 0.5) * 1.2;
+                objects.push({ kind: 12, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim) * 230, vy: Math.sin(aim) * 230, life: 3 });
+            }
+            if (has.has('slam') && ball.timers.slam >= 4.5) {
+                ball.timers.slam = 0;
+                objects.push({ kind: 13, x: ball.x, y: ball.y, life: 0.5 });
+                for (const other of enemiesOf(ball)) {
+                    if (Math.hypot(other.x - ball.x, other.y - ball.y) < 110 + other.r) {
+                        damage(other, 12, ball, 'slam');
+                        if (!other.has.has('plating')) other.stunnedUntil = time + 0.8;
+                    }
+                }
+            }
             // Eclipse: blinks behind its target.
             if (has.has('blink') && ball.timers.blink >= 2.8) {
                 ball.timers.blink = 0;
@@ -326,6 +345,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (!alive(ball)) continue;
             // An enemy's reflex boost slows everyone else down while it lasts.
             const slowed = balls.some(other => other.team !== ball.team && other.reflexUntil > time && alive(other));
+            if (ball.stunnedUntil > time) continue;
             const speed = ball.speed * (ball.frozenUntil > time ? 0.45 : 1) * (ball.dashUntil > time ? 2.3 : 1)
                 * (ball.reflexUntil > time ? 1.9 : 1) * (slowed ? 0.35 : 1);
             const current = Math.hypot(ball.vx, ball.vy) || 1;
@@ -476,6 +496,31 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 object.y = Math.max(8, Math.min(SIZE - 8, object.y + object.vy * STEP));
                 if (reach < enemy.r + 8 && object.life > 0) {
                     damage(enemy, 5, owner, 'mini');
+                    object.life = 0;
+                }
+            } else if (object.kind === 12) {
+                // A rocket steers toward the nearest enemy and blows up on contact.
+                object.life -= STEP;
+                const enemy = nearestEnemy(owner, object.x, object.y);
+                if (enemy) {
+                    const ax = enemy.x - object.x;
+                    const ay = enemy.y - object.y;
+                    const reach = Math.hypot(ax, ay) || 1;
+                    object.vx += (ax / reach) * 700 * STEP;
+                    object.vy += (ay / reach) * 700 * STEP;
+                    const speed = Math.hypot(object.vx, object.vy) || 1;
+                    object.vx = (object.vx / speed) * 260;
+                    object.vy = (object.vy / speed) * 260;
+                }
+                object.x += object.vx * STEP;
+                object.y += object.vy * STEP;
+                const struck = enemiesOf(owner).find(other => Math.hypot(object.x - other.x, object.y - other.y) < other.r + 4);
+                const outside = object.x < 0 || object.y < 0 || object.x > SIZE || object.y > SIZE;
+                if (struck || outside || object.life <= 0) {
+                    for (const other of enemiesOf(owner)) {
+                        if (Math.hypot(object.x - other.x, object.y - other.y) < 45 + other.r) damage(other, other === struck ? 9 : 5, owner, 'rocket');
+                    }
+                    objects.push({ kind: 3, x: object.x, y: object.y, life: 0.4 });
                     object.life = 0;
                 }
             } else if (object.kind === 7) {

@@ -16051,6 +16051,21 @@
             ctx.strokeStyle = team === 0 ? 'rgba(120,180,255,.9)' : 'rgba(255,120,120,.9)';
             ctx.lineWidth = 4;
             ctx.stroke();
+            if ((info.abilities || [type]).includes('plating')) {
+                // Armor plates bolted around the edge.
+                ctx.fillStyle = '#3b3f47';
+                ctx.strokeStyle = '#9aa0aa';
+                ctx.lineWidth = 2;
+                for (let plate = 0; plate < 8; plate++) {
+                    const angle = (plate / 8) * Math.PI * 2;
+                    ctx.save();
+                    ctx.translate(c + Math.cos(angle) * (r + 4), c + Math.sin(angle) * (r + 4));
+                    ctx.rotate(angle);
+                    ctx.fillRect(-5, -11, 10, 22);
+                    ctx.strokeRect(-5, -11, 10, 22);
+                    ctx.restore();
+                }
+            }
             ctx.font = `${Math.round(r * 0.95)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -16126,6 +16141,29 @@
                     ctx.strokeStyle = 'rgba(255,248,190,.95)';
                     ctx.lineWidth = 2.5;
                     ctx.stroke();
+                    continue;
+                }
+                if (kind === 12) {
+                    // Homing rocket with a flame tail.
+                    const angle = extra / 100;
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.rotate(angle);
+                    ctx.fillStyle = 'rgba(255,140,40,.7)';
+                    ctx.beginPath(); ctx.moveTo(-8, -3); ctx.lineTo(-18 - Math.random() * 6, 0); ctx.lineTo(-8, 3); ctx.closePath(); ctx.fill();
+                    ctx.fillStyle = '#c9ccd3';
+                    ctx.fillRect(-8, -3.5, 14, 7);
+                    ctx.fillStyle = '#e5484d';
+                    ctx.beginPath(); ctx.moveTo(6, -3.5); ctx.lineTo(11, 0); ctx.lineTo(6, 3.5); ctx.closePath(); ctx.fill();
+                    ctx.restore();
+                    continue;
+                }
+                if (kind === 13) {
+                    // Ground slam shockwave.
+                    const grow = 1 - Math.max(0, extra / 100) / 0.5;
+                    ctx.strokeStyle = `rgba(210,200,180,${0.8 * (1 - grow)})`;
+                    ctx.lineWidth = 8 * (1 - grow) + 2;
+                    ctx.beginPath(); ctx.arc(x, y, 30 + grow * 110, 0, Math.PI * 2); ctx.stroke();
                     continue;
                 }
                 if (kind === 11) {
@@ -16254,6 +16292,14 @@
                     ctx.setLineDash([2, 7]);
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, 95, 0, Math.PI * 2); ctx.stroke();
                     ctx.setLineDash([]);
+                }
+                if (ball.flags & 256) {
+                    // Stunned: little stars circling overhead.
+                    ctx.fillStyle = '#ffe14d';
+                    for (let star = 0; star < 3; star++) {
+                        const angle = performance.now() / 200 + (star / 3) * Math.PI * 2;
+                        ctx.beginPath(); ctx.arc(ball.x + Math.cos(angle) * r * 0.7, ball.y - r - 6 + Math.sin(angle) * 4, 2.5, 0, Math.PI * 2); ctx.fill();
+                    }
                 }
                 if (ball.flags & 64) {
                     // Reflex boost: afterimages trailing behind.

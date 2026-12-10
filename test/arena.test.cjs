@@ -367,11 +367,11 @@ test('arena: squads of up to four can take on a dev ball', async t => {
 test('arena: the new dev balls have abilities of their own', () => {
     const used = new Map();
     for (const [id, ball] of Object.entries(arena.BALLS)) {
-        if (['tempest', 'inferno', 'eclipse'].includes(id)) continue;
+        if (['tempest', 'inferno', 'eclipse', 'overclock', 'dreadnought'].includes(id)) continue;
         for (const ability of ball.abilities || [id]) used.set(ability, id);
     }
     const seen = new Set();
-    for (const id of ['tempest', 'inferno', 'eclipse']) {
+    for (const id of ['tempest', 'inferno', 'eclipse', 'overclock', 'dreadnought']) {
         const ball = arena.BALLS[id];
         assert.ok(ball.devOnly && ball.abilities.length >= 3);
         for (const ability of ball.abilities) {
