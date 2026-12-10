@@ -18,6 +18,22 @@ const REFRESH_MS = 6 * 60 * 60 * 1000;
 // A network shared by more accounts than this is treated as public (a school,
 // a library, a mobile carrier) and doesn't count as a link.
 const BUSY_NETWORK_ACCOUNTS = 6;
+// A browser fingerprint shared by more accounts than this is a common setup
+// (say, identical school laptops), so it isn't treated as one device.
+const COMMON_PRINT_ACCOUNTS = 3;
+
+// Besides the cookie, the page keeps its own ID in local storage and sends a
+// fingerprint of the browser (screen, fonts, graphics...). Clearing cookies or
+// going through a web proxy usually leaves at least one of them the same.
+function readLocalId(request) {
+    const value = String(request.headers['x-orbit-local'] || '');
+    return /^[a-f0-9]{32}$/.test(value) ? value : '';
+}
+
+function readPrint(request) {
+    const value = String(request.headers['x-orbit-print'] || '');
+    return /^[a-f0-9]{64}$/.test(value) ? value : '';
+}
 
 function readDeviceId(request) {
     const cookies = String(request.headers.cookie || '').split(';').map(part => part.trim());
@@ -79,14 +95,20 @@ function remember(list, hash, now) {
 function record(state, session, account, request, { saveExtras, now = Date.now() } = {}) {
     if (!session || !account) return false;
     const deviceId = request.orbitDeviceId || readDeviceId(request);
+    const localId = readLocalId(request);
+    const print = readPrint(request);
     const ip = clientIp(request);
-    const key = `${deviceId}|${ip}`;
+    const key = `${deviceId}|${localId}|${print}|${ip}`;
     if (session.altKey === key && now - (session.altAt || 0) < REFRESH_MS) return false;
     session.altKey = key;
     session.altAt = now;
     const signals = account.altSignals && typeof account.altSignals === 'object' ? account.altSignals : {};
+    let devices = signals.devices || [];
+    if (deviceId) devices = remember(devices, hashSignal(state, 'device', deviceId, saveExtras), now);
+    if (localId) devices = remember(devices, hashSignal(state, 'local', localId, saveExtras), now);
     const next = {
-        devices: deviceId ? remember(signals.devices, hashSignal(state, 'device', deviceId, saveExtras), now) : (signals.devices || []),
+        devices,
+        prints: print ? remember(signals.prints, hashSignal(state, 'print', print, saveExtras), now) : (signals.prints || []),
         networks: ip ? remember(signals.networks, hashSignal(state, 'ip', ip, saveExtras), now) : (signals.networks || [])
     };
     account.altSignals = next;
@@ -105,18 +127,20 @@ function findAlts(state) {
         const signals = account.altSignals;
         if (!signals) continue;
         for (const item of signals.devices || []) add('device', item.h, id, item.last);
+        for (const item of signals.prints || []) add('print', item.h, id, item.last);
         for (const item of signals.networks || []) add('network', item.h, id, item.last);
     }
     const links = new Map();
     for (const [key, members] of byHash) {
         if (members.size < 2) continue;
-        const kind = key.startsWith('device:') ? 'device' : 'network';
+        const kind = key.slice(0, key.indexOf(':'));
         if (kind === 'network' && members.size > BUSY_NETWORK_ACCOUNTS) continue;
+        if (kind === 'print' && members.size > COMMON_PRINT_ACCOUNTS) continue;
         for (const [id, last] of members) {
             for (const [otherId, otherLast] of members) {
                 if (id === otherId) continue;
                 if (!links.has(id)) links.set(id, new Map());
-                const link = links.get(id).get(otherId) || { device: false, network: false, lastSeen: 0 };
+                const link = links.get(id).get(otherId) || { device: false, print: false, network: false, lastSeen: 0 };
                 link[kind] = true;
                 link.lastSeen = Math.max(link.lastSeen, Math.min(last, otherLast));
                 links.get(id).set(otherId, link);
@@ -133,8 +157,12 @@ function findAlts(state) {
                 username: other?.username || otherId,
                 role: other?.role || 'member',
                 banned: Boolean(other?.banned),
-                device: link.device,
+                // Same device: the same cookie or local ID, or a rare browser fingerprint.
+                // Same network alone is weak (web proxies and schools share addresses),
+                // so it isn't counted as an alt.
+                device: link.device || link.print,
                 network: link.network,
+                weak: !link.device && !link.print,
                 lastSeen: link.lastSeen ? new Date(link.lastSeen).toISOString() : null
             };
         }).sort((a, b) => Number(b.device) - Number(a.device) || a.username.localeCompare(b.username));
@@ -142,9 +170,116 @@ function findAlts(state) {
     return result;
 }
 
+// ---- IP bans ------------------------------------------------------------------
+// An IP ban blocks the banned member's devices and networks (stored only as the
+// same keyed hashes as above), so making a new account from them doesn't work.
+// Networks shared by lots of accounts (schools, libraries, phone carriers) are
+// left out so one ban doesn't lock out everyone there.
+
+const MAX_IP_BANS = 500;
+
+function ipBans(state) {
+    const plus = state.extras.plus ||= {};
+    if (!Array.isArray(plus.ipBans)) plus.ipBans = [];
+    return plus.ipBans;
+}
+
+// Accounts seen on each network hash, so busy networks can be skipped.
+function networkUse(state) {
+    const counts = new Map();
+    for (const account of state.accounts.values()) {
+        for (const item of account.altSignals?.networks || []) counts.set(item.h, (counts.get(item.h) || 0) + 1);
+    }
+    return counts;
+}
+
+// Devices and networks the top ranks use are never banned, so a ban can't lock
+// out the people running Orbit (say, a family sharing Wi-Fi).
+const PROTECTED_ROLES = new Set(['developer', 'codev', 'owner', 'coowner']);
+
+function protectedSignals(state) {
+    const hashes = new Set();
+    for (const account of state.accounts.values()) {
+        if (!PROTECTED_ROLES.has(account.role)) continue;
+        for (const item of account.altSignals?.devices || []) hashes.add(item.h);
+        for (const item of account.altSignals?.networks || []) hashes.add(item.h);
+    }
+    return hashes;
+}
+
+// Accounts seen with each browser fingerprint.
+function printUse(state) {
+    const counts = new Map();
+    for (const account of state.accounts.values()) {
+        for (const item of account.altSignals?.prints || []) counts.set(item.h, (counts.get(item.h) || 0) + 1);
+    }
+    return counts;
+}
+
+// Bans the member's devices. Their networks are only added when asked, since a
+// network can be a web proxy or a school that lots of other people use too.
+function buildBan(state, account, { by, reason = '', network = false, now = Date.now() } = {}) {
+    const signals = account.altSignals || {};
+    const safe = protectedSignals(state);
+    const devices = [...new Set((signals.devices || []).map(item => item.h))].filter(hash => !safe.has(hash));
+    const prints = printUse(state);
+    const rarePrints = [...new Set((signals.prints || []).map(item => item.h))]
+        .filter(hash => !safe.has(hash) && (prints.get(hash) || 0) <= COMMON_PRINT_ACCOUNTS);
+    const use = networkUse(state);
+    const allNetworks = network ? [...new Set((signals.networks || []).map(item => item.h))].filter(hash => !safe.has(hash)) : [];
+    const networks = allNetworks.filter(hash => (use.get(hash) || 0) <= BUSY_NETWORK_ACCOUNTS);
+    return {
+        id: crypto.randomBytes(6).toString('hex'),
+        userId: account.username.toLowerCase(),
+        username: account.username,
+        devices,
+        prints: rarePrints,
+        networks,
+        skippedNetworks: allNetworks.length - networks.length,
+        by,
+        reason: String(reason || '').trim().slice(0, 200),
+        at: new Date(now).toISOString()
+    };
+}
+
+// The ban this request's device or network falls under, if any.
+function bannedRequest(state, request) {
+    const bans = state.extras.plus?.ipBans;
+    if (!Array.isArray(bans) || !bans.length) return null;
+    const deviceId = request.orbitDeviceId || readDeviceId(request);
+    const localId = readLocalId(request);
+    const printId = readPrint(request);
+    const ip = clientIp(request);
+    const devices = [deviceId && hashSignal(state, 'device', deviceId), localId && hashSignal(state, 'local', localId)].filter(Boolean);
+    const print = printId ? hashSignal(state, 'print', printId) : null;
+    const network = ip ? hashSignal(state, 'ip', ip) : null;
+    return bans.find(ban => devices.some(hash => ban.devices.includes(hash))
+        || (print && (ban.prints || []).includes(print))
+        || (network && ban.networks.includes(network))) || null;
+}
+
+function banView(ban) {
+    return {
+        id: ban.id,
+        username: ban.username,
+        devices: ban.devices.length + (ban.prints || []).length,
+        networks: ban.networks.length,
+        skippedNetworks: ban.skippedNetworks || 0,
+        by: ban.by,
+        reason: ban.reason,
+        at: ban.at
+    };
+}
+
 module.exports = {
+    MAX_IP_BANS,
+    ipBans,
+    buildBan,
+    bannedRequest,
+    banView,
     DEVICE_COOKIE,
     BUSY_NETWORK_ACCOUNTS,
+    COMMON_PRINT_ACCOUNTS,
     readDeviceId,
     ensureDeviceCookie,
     clientIp,
