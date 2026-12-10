@@ -27,6 +27,14 @@ const SQUAD_HP = 150;
 const SQUAD_POWER = 1.15;
 const SQUAD_ARENA = 480; // squad fights get a bigger arena
 const SQUAD_DEV_POWER = 1.5; // the dev ball hits 1.5x harder against a squad
+// Raids: a party of musketeers fights through 4-10 enemy musketeers, one at a time, then General Grant.
+const RAID_SIZE = 4;
+const RAID_LOBBY_MS = 45 * 1000;
+const RAID_PLAYER_HP = 60;
+const RAID_ENEMY_HP = 30;
+const RAID_ARENA = 480;
+const RAID_MAX_SECONDS = 240;
+const GENERAL_NAME = 'General Grant';
 
 const BALLS = {
     blade: { name: 'Blade', icon: '🗡️', color: '#e5484d', contact: 4, blurb: 'A sword spins around it. Every hit makes it spin faster.' },
@@ -51,6 +59,9 @@ const BALLS = {
     inferno: { name: 'Inferno', icon: '🔥', color: '#ff4d1a', contact: 9, hp: 330, devOnly: true, abilities: ['trail', 'burn', 'nova'], blurb: 'Developer only. 330 health. Leaves a trail of fire, sets enemies burning on every hit, and blasts out a ring of fire that knocks them back.' },
     overclock: { name: 'Overclock', icon: '🦾', color: '#00d5ff', contact: 9, hp: 320, devOnly: true, abilities: ['reflex', 'whip', 'redline'], blurb: 'Developer only. 320 health. A cyber implant that kicks in a reflex boost (it speeds up while everyone else slows down), an electric whip that lashes from range, and a redline mode that hits much harder once it drops below 40% health.' },
     dreadnought: { name: 'Dreadnought', icon: '🤖', color: '#6b7280', contact: 13, hp: 360, devOnly: true, abilities: ['plating', 'rockets', 'slam'], blurb: 'Developer only. 360 health. A walking tank: heavy plating takes a third off every hit and can’t be frozen or stunned, homing rockets blow up on whatever they hit, and a ground slam stuns everyone nearby.' },
+    // Raid fighters: nobody can pick these, they only show up in raids.
+    musketeer: { name: 'Musketeer', icon: '💂', color: '#2f4f8f', contact: 2, hidden: true, abilities: ['musket', 'bayonet'], blurb: 'Raid only. A musket that fires every 6 seconds for 20–30 damage, and a bayonet that reaches a bit farther than a sword for 10.' },
+    general: { name: 'General Grant', icon: '🎖️', color: '#7a5c2e', contact: 4, hidden: true, abilities: ['revolver', 'bayonet'], blurb: 'Raid boss. 80–120 health, a revolver that fires every 8 seconds for 20–40 damage, and a bayonet.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' }
 };
 
@@ -60,7 +71,7 @@ function abilitiesOf(type) {
 
 // Dev balls are for developers, plus anyone a developer has given that ball to.
 function canUseBall(account, id) {
-    if (!BALLS[id]) return false;
+    if (!BALLS[id] || BALLS[id].hidden) return false;
     if (!BALLS[id].devOnly || account?.role === 'developer') return true;
     return Array.isArray(account?.devBalls) && account.devBalls.includes(id);
 }
@@ -79,7 +90,7 @@ function userId(account) {
 
 function roster(account = null, all = false) {
     return Object.entries(BALLS)
-        .filter(([id, ball]) => all || !ball.devOnly || canUseBall(account, id))
+        .filter(([id, ball]) => all || (!ball.hidden && (!ball.devOnly || canUseBall(account, id))))
         .map(([id, ball]) => ({ id, ...ball, abilities: [...abilitiesOf(id)], hp: ball.hp || 80, granted: Boolean(ball.devOnly && account && account.role !== 'developer') }));
 }
 
@@ -112,7 +123,7 @@ function bladeEnds(ball) {
 // Runs a whole fight and returns its frames and the winning side (0 or 1).
 // Each side is a list of balls: { type, hp, power }. Most fights are one ball a side;
 // a squad fight puts up to four on the challengers' side.
-function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE } = {}) {
+function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS } = {}) {
     const SIZE = ARENA_SIZE_OPTION;
     const random = seededRandom(seed);
     const balls = [];
@@ -132,7 +143,9 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 angle: random() * Math.PI * 2, spin: 4.5 * (random() < 0.5 ? -1 : 1),
                 shieldUntil: 0, frozenUntil: 0, splitReady: 0, bladeReady: 0, flash: false,
                 burnUntil: 0, burnBy: null, fireReady: 0, dashUntil: 0, rewound: false, rewindAt: -9, reflexUntil: 0, stunnedUntil: 0,
-                shardReady: {}
+                shardReady: {},
+                // Raid enemies wait off the field and come in one at a time.
+                waiting: Boolean(member.reserve)
             });
         });
     });
@@ -143,7 +156,9 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
     let time = 0;
     let winner = null;
 
-    const alive = ball => ball.hp > 0;
+    const alive = ball => ball.hp > 0 && !ball.waiting;
+    const between = (low, high) => low + random() * (high - low);
+    for (const ball of balls) if (ball.has.has('musket') || ball.has.has('revolver')) ball.timers.gun = between(3, 5.5);
     const enemiesOf = ball => balls.filter(other => other.team !== ball.team && alive(other));
     const nearestEnemy = (ball, x = ball.x, y = ball.y) => {
         let best = null;
@@ -166,7 +181,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             spark(target.x, target.y - target.r);
             return 0;
         }
-        amount *= 1.3 * (source ? source.power : 1);
+        // Raid weapons deal exactly the damage they roll.
+        amount *= (['bullet', 'bayonet'].includes(kind) ? 1 : 1.3) * (source ? source.power : 1);
         if (target.has.has('plating')) amount *= 0.66;
         if (source?.has.has('redline') && source.hp < source.maxHp * 0.4) amount *= 1.4;
         target.hp = Math.max(0, target.hp - amount);
@@ -204,13 +220,13 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 (ball.shieldUntil > time ? 1 : 0) | (ball.frozenUntil > time ? 2 : 0) | (ball.flash ? 4 : 0)
                     | (ball.burnUntil > time ? 8 : 0) | (time - ball.rewindAt < 0.6 ? 16 : 0) | (ball.dashUntil > time ? 32 : 0)
                     | (ball.reflexUntil > time ? 64 : 0) | (ball.has.has('redline') && ball.hp < ball.maxHp * 0.4 ? 128 : 0)
-                    | (ball.stunnedUntil > time ? 256 : 0)
+                    | (ball.stunnedUntil > time ? 256 : 0) | (ball.waiting ? 512 : 0)
             ]),
             o: objects.map(object => object.kind === 6 || object.kind === 11
                 ? [object.kind, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
                 : [
                     object.kind, Math.round(object.x), Math.round(object.y),
-                    object.kind === 1 || object.kind === 12 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
+                    object.kind === 1 || object.kind === 12 || object.kind === 14 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
                         : object.kind === 2 ? Math.round(object.fuse * 100)
                             : object.kind === 4 ? object.owner
                                 : object.kind === 8 ? Math.round(object.radius)
@@ -222,8 +238,21 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         for (const ball of balls) ball.flash = false;
     };
 
+    // When the side's fighter in the field falls, the next one in line steps in.
+    const bringInNext = () => {
+        for (const team of [0, 1]) {
+            if (balls.some(ball => ball.team === team && alive(ball))) continue;
+            const next = balls.find(ball => ball.team === team && ball.waiting && ball.hp > 0);
+            if (!next) continue;
+            next.waiting = false;
+            next.x = team === 0 ? 70 : SIZE - 70;
+            next.y = between(next.r + 20, SIZE - next.r - 20);
+            objects.push({ kind: 10, x: next.x, y: next.y, life: 0.4 });
+        }
+    };
+    bringInNext();
     record();
-    for (let step = 1; time < MAX_SECONDS; step++) {
+    for (let step = 1; time < maxSeconds; step++) {
         time += STEP;
         for (const ball of balls) {
             if (!alive(ball)) continue;
@@ -299,6 +328,33 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 ball.timers.whip = 0;
                 objects.push({ kind: 11, x: ball.x, y: ball.y, x2: enemy.x, y2: enemy.y, life: 0.2 });
                 damage(enemy, 7, ball, 'whip');
+            }
+            // Raid weapons: a musket (6s reload) or a revolver (8s), and a bayonet.
+            if (has.has('musket') || has.has('revolver') || has.has('bayonet')) {
+                if (!has.has('blade')) ball.angle = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
+            }
+            if (has.has('musket') || has.has('revolver')) {
+                ball.timers.gun = (ball.timers.gun || 0) + STEP;
+                const reload = has.has('revolver') ? 8 : 6;
+                if (ball.timers.gun >= reload) {
+                    ball.timers.gun = 0;
+                    const aim = ball.angle + (random() - 0.5) * 0.08;
+                    const hurt = has.has('revolver') ? between(20, 40) : between(20, 30);
+                    objects.push({ kind: 14, owner: ball.index, x: ball.x + Math.cos(aim) * ball.r, y: ball.y + Math.sin(aim) * ball.r, vx: Math.cos(aim) * 650, vy: Math.sin(aim) * 650, hurt });
+                    spark(ball.x + Math.cos(aim) * (ball.r + 8), ball.y + Math.sin(aim) * (ball.r + 8));
+                }
+            }
+            if (has.has('bayonet') && time >= (ball.bayonetReady || 0)) {
+                const x1 = ball.x + Math.cos(ball.angle) * ball.r;
+                const y1 = ball.y + Math.sin(ball.angle) * ball.r;
+                const x2 = ball.x + Math.cos(ball.angle) * (ball.r + 56);
+                const y2 = ball.y + Math.sin(ball.angle) * (ball.r + 56);
+                const stabbed = enemiesOf(ball).find(other => segmentDistance(other.x, other.y, x1, y1, x2, y2) < other.r);
+                if (stabbed) {
+                    ball.bayonetReady = time + 0.8;
+                    damage(stabbed, 10, ball, 'bayonet');
+                    spark(x2, y2);
+                }
             }
             // Dreadnought: homing rockets and a stunning ground slam (plating is in damage).
             if (has.has('rockets') && ball.timers.rockets >= 2.2) {
@@ -498,6 +554,16 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     damage(enemy, 5, owner, 'mini');
                     object.life = 0;
                 }
+            } else if (object.kind === 14) {
+                object.x += object.vx * STEP;
+                object.y += object.vy * STEP;
+                const struck = enemiesOf(owner).find(other => Math.hypot(object.x - other.x, object.y - other.y) < other.r);
+                if (struck) {
+                    damage(struck, object.hurt, owner, 'bullet');
+                    object.life = 0;
+                } else {
+                    object.life = object.x < 0 || object.y < 0 || object.x > SIZE || object.y > SIZE ? 0 : 1;
+                }
             } else if (object.kind === 12) {
                 // A rocket steers toward the nearest enemy and blows up on contact.
                 object.life -= STEP;
@@ -556,7 +622,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         // Old fire burns out first when there is a lot of it.
         while (objects.filter(object => object.kind === 7).length > 24) objects.splice(objects.findIndex(object => object.kind === 7), 1);
 
-        const standing = [0, 1].map(team => balls.some(ball => ball.team === team && alive(ball)));
+        bringInNext();
+        const standing = [0, 1].map(team => balls.some(ball => ball.team === team && ball.hp > 0));
         if (!standing[0] || !standing[1]) {
             winner = !standing[0] && !standing[1] ? (random() < 0.5 ? 0 : 1) : standing[0] ? 0 : 1;
             record();
@@ -641,6 +708,8 @@ function battleSummary(battle) {
         id: battle.id,
         players: battle.players,
         squad: battle.squad || null,
+        fighters: battle.raid ? battle.fighters : undefined,
+        raid: battle.raid || null,
         winner: battle.winner,
         bounty: battle.bounty,
         practice: Boolean(battle.practice),
@@ -758,7 +827,7 @@ const BOT_NAME = 'Orbit';
 function practiceBattle(ctx, account, botBall) {
     const { state, deps: d } = ctx;
     const memory = arenaMemory(state);
-    const ids = Object.keys(BALLS).filter(id => !BALLS[id].devOnly);
+    const ids = Object.keys(BALLS).filter(id => !BALLS[id].devOnly && !BALLS[id].hidden);
     const ball = canUseBall(account, botBall) ? botBall : ids[crypto.randomInt(ids.length)];
     const players = [fighter(account, d), { username: BOT_NAME, ball, avatar: null, bot: true }];
     const fight = simulateBattle(players[0].ball, ball);
@@ -969,6 +1038,131 @@ async function ballRoute(ctx) {
     return true;
 }
 
+// ---- Raids ------------------------------------------------------------------------
+
+function raidView(state, lobby, closed = false) {
+    return {
+        id: lobby.id,
+        leader: state.accounts.get(lobby.leader)?.username,
+        members: lobby.members.map(id => state.accounts.get(id)?.username).filter(Boolean),
+        max: RAID_SIZE,
+        expires: lobby.expires,
+        closed
+    };
+}
+
+async function launchRaid(ctx, lobby) {
+    const { state, deps: d } = ctx;
+    const memory = arenaMemory(state);
+    if (memory.raid !== lobby) return null;
+    memory.raid = null;
+    clearTimeout(lobby.timer);
+    d.liveSend(state, null, 'arenaRaid', raidView(state, lobby, true));
+    const free = account => account && !account.banned && (memory.busy.get(userId(account)) || 0) <= Date.now();
+    const party = lobby.members.map(id => state.accounts.get(id)).filter(free);
+    if (!party.length) return null;
+    const enemies = 4 + crypto.randomInt(7);
+    const generalHp = 80 + crypto.randomInt(41);
+    const partyFighters = party.map(account => ({ ...fighter(account, d), ball: 'musketeer' }));
+    const general = { username: GENERAL_NAME, ball: 'general', avatar: null, bot: true };
+    const fight = simulateFight([
+        partyFighters.map(() => ({ type: 'musketeer', hp: RAID_PLAYER_HP })),
+        [
+            ...Array.from({ length: enemies }, () => ({ type: 'musketeer', hp: RAID_ENEMY_HP, reserve: true })),
+            { type: 'general', hp: generalHp, reserve: true }
+        ]
+    ], undefined, { size: RAID_ARENA, maxSeconds: RAID_MAX_SECONDS });
+    const now = Date.now();
+    const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
+    const battle = {
+        id: crypto.randomBytes(6).toString('hex'),
+        players: [partyFighters[0], general],
+        squad: partyFighters,
+        fighters: [
+            ...partyFighters,
+            ...Array.from({ length: enemies }, (_, index) => ({ username: `Musketeer ${index + 1}`, ball: 'musketeer', avatar: null, bot: true })),
+            general
+        ],
+        raid: { enemies, generalHp },
+        winner: fight.winner,
+        fight,
+        at: now,
+        endsAt: now + duration + 2500,
+        bounty: null,
+        channel: lobby.channel
+    };
+    memory.battles.set(battle.id, battle);
+    while (memory.battles.size > MAX_BATTLES_KEPT) memory.battles.delete(memory.battles.keys().next().value);
+    const store = bountyStore(state);
+    for (const account of party) {
+        memory.busy.set(userId(account), battle.endsAt);
+        record(store, userId(account))[fight.winner === 0 ? 'wins' : 'losses'] += 1;
+    }
+    await d.saveExtras(state).catch(() => {});
+    const names = party.map(account => `**${account.username}**`).join(', ');
+    d.recordAudit?.(state, { actor: party[0].username, action: 'arena.raid', target: GENERAL_NAME, details: `${party.length} vs ${enemies} musketeers and the General (${generalHp} HP); ${fight.winner === 0 ? 'won' : 'lost'}` });
+    d.liveSend(state, party.map(userId), 'arenaBattle', battleSummary(battle));
+    if (lobby.channel) {
+        await d.postChannelMessage(state, lobby.channel, 'System', `🎖️ ${names} march on **${GENERAL_NAME}**! ${enemies} musketeers stand in the way, one at a time. Watch the raid below.`, 'system', { battleId: battle.id }).catch(() => {});
+        const timer = setTimeout(() => {
+            const text = fight.winner === 0
+                ? `🏆 ${names} cut through ${enemies} musketeers and brought down **${GENERAL_NAME}**!`
+                : `💀 **${GENERAL_NAME}**'s army held the line against ${names}.`;
+            d.postChannelMessage(state, lobby.channel, 'System', text, 'system').catch(() => {});
+        }, duration + 500);
+        timer.unref?.();
+    }
+    return battle;
+}
+
+async function raidRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    if (d.accountIsMuted(account)) throw httpError(403, 'You can’t start raids while muted.');
+    const memory = arenaMemory(state);
+    if (memory.raid) throw httpError(409, 'A raid is already gathering. Join it instead.');
+    checkFighter(state, account, 'You’re');
+    const body = await d.readJson(request);
+    const channel = typeof body.channel === 'string' && d.getChannel(state, body.channel) && d.canAccessChannel(state, body.channel, userId(account))
+        ? body.channel : '';
+    const lobby = { id: crypto.randomBytes(6).toString('hex'), leader: userId(account), members: [userId(account)], channel, expires: Date.now() + RAID_LOBBY_MS };
+    lobby.timer = setTimeout(() => launchRaid(ctx, lobby).catch(error => console.error(`Raid failed: ${error.message}`)), RAID_LOBBY_MS);
+    lobby.timer.unref?.();
+    memory.raid = lobby;
+    if (channel) {
+        await d.postChannelMessage(state, channel, 'System',
+            `🎖️ **${account.username}** is raising a party to take on **${GENERAL_NAME}**! Everyone fights as a musketeer with ${RAID_PLAYER_HP} health. Up to ${RAID_SIZE} can join, and the party marches in ${RAID_LOBBY_MS / 1000} seconds.`,
+            'system', { raidId: lobby.id }).catch(() => {});
+    }
+    d.liveSend(state, null, 'arenaRaid', raidView(state, lobby));
+    d.sendJson(ctx.response, 200, { raid: raidView(state, lobby) });
+    return true;
+}
+
+async function raidActionRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    const memory = arenaMemory(state);
+    const lobby = memory.raid;
+    if (!lobby || lobby.id !== match[1]) throw httpError(404, 'That raid already marched.');
+    if (match[2] === 'start') {
+        if (lobby.leader !== userId(account)) throw httpError(403, 'Only the raid leader can march early.');
+        const battle = await launchRaid(ctx, lobby);
+        d.sendJson(ctx.response, 200, { battle: battle ? battleSummary(battle) : null });
+        return true;
+    }
+    if (lobby.members.includes(userId(account))) throw httpError(409, 'You’re already in this raid.');
+    if (lobby.members.length >= RAID_SIZE) throw httpError(409, 'The raid party is full.');
+    if (d.accountIsMuted(account)) throw httpError(403, 'You can’t fight while muted.');
+    checkFighter(state, account, 'You’re');
+    lobby.members.push(userId(account));
+    d.liveSend(state, null, 'arenaRaid', raidView(state, lobby));
+    let battle = null;
+    if (lobby.members.length >= RAID_SIZE) battle = await launchRaid(ctx, lobby);
+    d.sendJson(ctx.response, 200, { raid: raidView(state, lobby, Boolean(battle)), battle: battle ? battleSummary(battle) : null });
+    return true;
+}
+
 // Developers can give (or take back) a dev ball for any member.
 async function accessRoute(ctx) {
     const { state, account, request, deps: d } = ctx;
@@ -1091,6 +1285,8 @@ async function handle(ctx) {
         [/^\/api\/arena$/, overviewRoute],
         [/^\/api\/arena\/ball$/, ballRoute],
         [/^\/api\/arena\/access$/, accessRoute],
+        [/^\/api\/arena\/raid$/, raidRoute],
+        [/^\/api\/arena\/raids\/([a-f0-9]{12})\/(join|start)$/, raidActionRoute],
         [/^\/api\/arena\/challenge$/, challengeRoute],
         [/^\/api\/arena\/challenges\/([a-f0-9]{12})\/(accept|decline)$/, answerRoute],
         [/^\/api\/arena\/battles\/([a-f0-9]{12})$/, battleRoute],

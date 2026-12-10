@@ -3014,6 +3014,7 @@
         .heist-run-kicker { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #e2a336; }
         .heist-run-card h2 { margin: 0; font-size: 24px; }
         .battle-squad-orbs { display: flex; }
+        .raid-actions { display: flex; flex-wrap: wrap; gap: 6px; }
         .battle-squad-orbs > * { width: 28px; height: 28px; font-size: 15px; margin-right: -8px; box-shadow: 0 0 0 2px var(--panel, #151821); }
         .heist-run-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
         .heist-run-steps li { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.06); animation: heist-step .35s ease-out; }
@@ -5402,6 +5403,7 @@
             if (message.giveawayId && message.channelId && !message.deleted) content.append(renderGiveawayJoin(message.giveawayId));
             if (message.battleId && message.channelId && !message.deleted) content.append(renderBattleWatch(message.battleId));
             if (message.squadId && message.channelId && !message.deleted) content.append(renderSquadJoin(message.squadId));
+            if (message.raidId && message.channelId && !message.deleted) content.append(renderRaidJoin(message.raidId));
             if (message.heistId && message.channelId && !message.deleted) content.append(renderHeistJoin(message.heistId));
             if (message.channelId && !message.deleted) {
                 const reactions = document.createElement('div');
@@ -11256,10 +11258,12 @@
                 clearChatLocally();
                 return;
             }
-            const gameCommand = /^\/(challenge|fight)\s+@?(\S+)(?:\s+(\S+))?\s*$/i.exec(content) || /^\/(heist)(?:\s+(join|go|plan))?\s*$/i.exec(content);
+            const gameCommand = /^\/(challenge|fight)\s+@?(\S+)(?:\s+(\S+))?\s*$/i.exec(content) || /^\/(heist)(?:\s+(join|go|plan))?\s*$/i.exec(content) || /^\/(raid)\s*$/i.exec(content);
             if (gameCommand && !appState.selectedImage && !appState.selectedAttachment) {
                 try {
-                    if (gameCommand[1].toLowerCase() === 'heist') {
+                    if (gameCommand[1].toLowerCase() === 'raid') {
+                        await startRaid();
+                    } else if (gameCommand[1].toLowerCase() === 'heist') {
                         const step = gameCommand[2]?.toLowerCase() || (heistState.lobby && !heistState.lobby.running ? 'join' : 'plan');
                         await heistAction(step);
                     } else {
@@ -13544,6 +13548,7 @@
             ['shrug', 'Append ¯\\_(ツ)_/¯', '/shrug'],
             ['clear', 'Clear the chat on your screen (only you)', '/clear'],
             ['challenge', 'Challenge someone to a ball fight', '/challenge @name'],
+            ['raid', 'Raise a party to fight General Grant’s army', '/raid'],
             ['heist', 'Plan or join a heist on the Vault', '/heist'],
             ...(inHolidaySeason() ? [['snowball', 'Throw a snowball at someone', '/snowball @name']] : [])
         ];
@@ -15585,6 +15590,60 @@
             return result;
         }
 
+        // Raids: a party of musketeers against General Grant's army.
+        const raidState = new Map();
+        async function startRaid(channel = currentChatChannel()) {
+            const result = await request('/api/arena/raid', { method: 'POST', body: JSON.stringify({ channel }) });
+            raidState.set(result.raid.id, result.raid);
+            syncRaidButtons();
+            showToast('🎖️ Raid party started. Up to 3 more can join from chat, and you march in 45 seconds.');
+        }
+        function renderRaidJoin(raidId) {
+            const wrap = el('div', 'raid-actions');
+            const join = el('button', 'chat-game-button', '🎖️ Join the raid');
+            join.type = 'button';
+            join.dataset.raidId = raidId;
+            const march = el('button', 'chat-game-button raid-march', 'March now');
+            march.type = 'button';
+            march.dataset.raidMarch = raidId;
+            const act = async (button, step) => {
+                button.disabled = true;
+                try {
+                    const result = await request(`/api/arena/raids/${raidId}/${step}`, { method: 'POST', body: '{}' });
+                    if (result.raid) raidState.set(raidId, result.raid);
+                    if (result.battle) await openBattle(result.battle.id);
+                    else if (step === 'join') showToast('🎖️ You’re in the raid party.');
+                } catch (error) {
+                    showToast(error.message);
+                    if (/marched/.test(error.message)) raidState.set(raidId, { ...(raidState.get(raidId) || {}), closed: true });
+                }
+                syncRaidButtons();
+            };
+            join.addEventListener('click', () => act(join, 'join'));
+            march.addEventListener('click', () => act(march, 'start'));
+            wrap.append(join, march);
+            syncRaidButton(join);
+            return wrap;
+        }
+        function syncRaidButton(button) {
+            const raid = raidState.get(button.dataset.raidId);
+            const me = appState.user?.name?.toLowerCase();
+            const open = raid && !raid.closed && raid.expires > Date.now();
+            const members = raid?.members || [];
+            const joined = members.some(name => name.toLowerCase() === me);
+            button.disabled = !open || joined || members.length >= (raid?.max || 4);
+            button.textContent = !raid ? '🎖️ Join the raid'
+                : !open ? '🎖️ This raid already marched'
+                    : joined ? `🎖️ You’re in · ${members.length}/${raid.max}`
+                        : members.length >= raid.max ? `🎖️ Party full · ${members.length}/${raid.max}`
+                            : `🎖️ Join the raid · ${members.length}/${raid.max}`;
+            const march = button.parentElement?.querySelector('[data-raid-march]');
+            if (march) march.hidden = !open || raid.leader?.toLowerCase() !== me;
+        }
+        function syncRaidButtons() {
+            document.querySelectorAll('.chat-game-button[data-raid-id]').forEach(syncRaidButton);
+        }
+
         // "Join the squad" under a squad's message in chat.
         const squadState = new Map();
         function renderSquadJoin(squadId) {
@@ -15836,7 +15895,7 @@
 
         const battleView = { id: null, battle: null, raf: 0, startedAt: 0, last: -1, floats: [], trails: [], ended: false };
         // The balls in a fight, in the order the fight records them (a squad first, then who they fought).
-        const battleFighters = battle => battle.squad?.length ? [...battle.squad, battle.players[1]] : battle.players;
+        const battleFighters = battle => battle.fighters || (battle.squad?.length ? [...battle.squad, battle.players[1]] : battle.players);
         const battleTeam = (battle, index) => battle.fight?.team?.[index] ?? index;
         async function openBattle(id) {
             const dialog = document.getElementById('battle-viewer');
@@ -15868,8 +15927,10 @@
             const squad = index === 0 && battle.squad?.length ? battle.squad : null;
             const side = document.getElementById(`battle-side-${index}`);
             if (!side.firstChild) {
-                const name = el('div', 'battle-side-name', squad ? `Squad of ${squad.length}` : player.username);
-                name.append(el('small', '', squad ? squad.map(member => member.username).join(', ') : `${info.icon} ${info.name}`));
+                const raidArmy = index === 1 && battle.raid;
+                const name = el('div', 'battle-side-name', squad ? (battle.raid ? `Raid party of ${squad.length}` : `Squad of ${squad.length}`) : raidArmy ? `${player.username}’s army` : player.username);
+                name.append(el('small', '', squad ? squad.map(member => member.username).join(', ')
+                    : raidArmy ? `${battle.raid.enemies} musketeers, then the General` : `${info.icon} ${info.name}`));
                 const bar = el('div', 'battle-hp');
                 bar.append(el('span'));
                 const orb = squad ? el('div', 'battle-squad-orbs') : ballOrb(player.ball);
@@ -15912,7 +15973,8 @@
             document.getElementById('battle-title').textContent = battle.bounty
                 ? `🎯 ${battle.bounty.amount.toLocaleString()} XP bounty on ${battle.bounty.target}`
                 : battle.practice ? 'Practice fight · nothing at stake'
-                    : battle.squad?.length ? `Squad of ${battle.squad.length} vs ${b.username}` : `${a.username} vs ${b.username}`;
+                    : battle.raid ? `Raid · ${battle.raid.enemies} musketeers stand before ${b.username}`
+                        : battle.squad?.length ? `Squad of ${battle.squad.length} vs ${b.username}` : `${a.username} vs ${b.username}`;
             document.getElementById('battle-banner').hidden = true;
             const countdown = document.getElementById('battle-countdown');
             const steps = ['3', '2', '1', 'FIGHT!'];
@@ -15957,8 +16019,9 @@
             const squad = battle.squad?.length ? battle.squad : null;
             const winner = battle.players[battle.winner];
             const loser = battle.players[1 - battle.winner];
-            const winnerName = squad && battle.winner === 0 ? 'The squad' : winner.username;
-            const loserName = squad && battle.winner === 1 ? 'The whole squad' : loser.username;
+            const party = battle.raid ? 'The raid party' : 'The squad';
+            const winnerName = squad && battle.winner === 0 ? party : battle.raid ? `${winner.username}’s army` : winner.username;
+            const loserName = squad && battle.winner === 1 ? (battle.raid ? 'The whole raid party' : 'The whole squad') : loser.username;
             const banner = document.getElementById('battle-banner');
             const detail = battle.bounty
                 ? battle.winner === 0
@@ -16120,7 +16183,7 @@
                     has: new Set(ballInfo(fighters[i].ball).abilities || [fighters[i].ball])
                 };
             });
-            const nearestFoe = ball => balls.filter(other => other.team !== ball.team && other.hp > 0)
+            const nearestFoe = ball => balls.filter(other => other.team !== ball.team && other.hp > 0 && !(other.flags & 512))
                 .sort((p, q) => Math.hypot(p.x - ball.x, p.y - ball.y) - Math.hypot(q.x - ball.x, q.y - ball.y))[0];
 
             // Objects: 1 arrow, 2 bomb, 3 explosion, 4 mini ball, 5 spark,
@@ -16141,6 +16204,16 @@
                     ctx.strokeStyle = 'rgba(255,248,190,.95)';
                     ctx.lineWidth = 2.5;
                     ctx.stroke();
+                    continue;
+                }
+                if (kind === 14) {
+                    // Musket ball with a short tracer.
+                    const angle = extra / 100;
+                    ctx.strokeStyle = 'rgba(255,230,160,.55)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.moveTo(x - Math.cos(angle) * 16, y - Math.sin(angle) * 16); ctx.lineTo(x, y); ctx.stroke();
+                    ctx.fillStyle = '#2b2b2b';
+                    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
                     continue;
                 }
                 if (kind === 12) {
@@ -16257,6 +16330,7 @@
             }
 
             balls.forEach((ball, i) => {
+                if (ball.flags & 512) return; // still waiting to come in
                 const enemy = nearestFoe(ball) || balls.find(other => other.team !== ball.team);
                 // A ball pops out once it's knocked out; on a timeout the losing side pops at the end.
                 const downFrame = battleView.downAt?.[i] ?? Infinity;
@@ -16383,6 +16457,22 @@
                     ctx.strokeStyle = '#c69a5b';
                     ctx.lineWidth = 3;
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 6, ball.angle - 0.7, ball.angle + 0.7); ctx.stroke();
+                }
+                if (ball.has.has('bayonet')) {
+                    // Musket (or revolver) with a bayonet, pointed at the nearest enemy.
+                    ctx.save();
+                    ctx.translate(ball.x, ball.y);
+                    ctx.rotate(ball.angle);
+                    ctx.fillStyle = '#5a3b1e';
+                    ctx.fillRect(r - 6, -3, ball.has.has('revolver') ? 14 : 30, 6);
+                    ctx.fillStyle = '#3a3d44';
+                    ctx.fillRect(r + 4, -1.5, ball.has.has('revolver') ? 12 : 30, 3);
+                    ctx.fillStyle = '#d9dce3';
+                    ctx.beginPath();
+                    ctx.moveTo(r + 30, -2); ctx.lineTo(r + 56, 0); ctx.lineTo(r + 30, 2);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
                 }
                 if (ball.has.has('shards')) {
                     for (let shard = 0; shard < 3; shard++) {
@@ -21086,6 +21176,10 @@
                 showToast(`${data.by} gave you the ${data.name} dev ball. Pick it in the Arena.`);
                 arenaState.balls = null;
                 if (arenaState.data) loadArena();
+            });
+            on('arenaRaid', raid => {
+                raidState.set(raid.id, raid);
+                syncRaidButtons();
             });
             on('arenaSquad', squad => {
                 squadState.set(squad.id, squad);

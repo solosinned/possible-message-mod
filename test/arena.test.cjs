@@ -412,3 +412,35 @@ test('arena: squad fights use a bigger arena and a harder-hitting dev ball', () 
     assert.ok(fight.frames.every(frame => frame.b.every(([x, y]) => x >= 0 && y >= 0 && x <= 480 && y <= 480)));
     assert.equal(arena.simulateBattle('blade', 'thorn', 3).size, arena.ARENA_SIZE);
 });
+
+test('arena: raids against General Grant', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const people = {};
+    for (const name of ['Alice', 'Bobby', 'Cara', 'Dina', 'Eddy']) {
+        people[name] = await join(baseUrl, name);
+        aged(state, name);
+    }
+    // Raid fighters can't be picked.
+    assert.equal((await people.Alice.post('/api/arena/ball', { ball: 'musketeer' })).status, 400 + 3);
+    assert.ok(!(await people.Alice.get('/api/arena')).json.balls.some(ball => ball.hidden));
+    const started = await people.Alice.post('/api/arena/raid', { channel: 'general' });
+    assert.equal(started.status, 200);
+    const id = started.json.raid.id;
+    assert.ok(state.messages.get('general').some(message => message.raidId === id));
+    assert.equal((await people.Bobby.post('/api/arena/raid', { channel: 'general' })).status, 409);
+    assert.equal((await people.Bobby.post(`/api/arena/raids/${id}/start`)).status, 403);
+    assert.equal((await people.Bobby.post(`/api/arena/raids/${id}/join`)).json.raid.members.length, 2);
+    assert.equal((await people.Bobby.post(`/api/arena/raids/${id}/join`)).status, 409);
+    const marched = await people.Alice.post(`/api/arena/raids/${id}/start`);
+    assert.equal(marched.status, 200);
+    const battle = (await people.Eddy.get(`/api/arena/battles/${marched.json.battle.id}`)).json.battle;
+    const { enemies, generalHp } = battle.raid;
+    assert.ok(enemies >= 4 && enemies <= 10);
+    assert.ok(generalHp >= 80 && generalHp <= 120);
+    assert.equal(battle.fighters.length, 2 + enemies + 1);
+    assert.deepEqual(battle.fight.maxHp, [60, 60, ...Array(enemies).fill(30), generalHp]);
+    // Enemies come in one at a time: at the start only the first is in the field.
+    const first = battle.fight.frames[0].b.slice(2).map(ball => (ball[5] & 512) === 0);
+    assert.deepEqual(first, [true, ...Array(enemies).fill(false)]);
+    assert.equal((await people.Cara.post(`/api/arena/raids/${id}/join`)).status, 404);
+});
