@@ -5246,10 +5246,12 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             return colors[hash % colors.length];
         }
 
+        // Restarts a CSS entrance animation on the next frame. Reading offsetWidth here used to
+        // force a full layout of the page in the middle of drawing a channel.
         function replayEntrance(element, className) {
+            if (!element) return;
             element.classList.remove(className);
-            void element.offsetWidth;
-            element.classList.add(className);
+            requestAnimationFrame(() => element.classList.add(className));
         }
 
         function preparePingAudio() {
@@ -5600,7 +5602,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     ? `/api/dms/${encodeURIComponent(dm)}?before=${beforeId}&limit=${MESSAGE_PAGE_SIZE}`
                     : `/api/messages?channel=${encodeURIComponent(channel)}&before=${beforeId}&limit=${MESSAGE_PAGE_SIZE}`);
                 if (dm ? appState.activeDm !== dm : appState.activeDm || appState.channel !== channel) return;
-                result.messages.forEach(message => appendMessage(message, { animate: false }));
+                { const wasAtBottom = messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100; result.messages.forEach(message => appendMessage(message, { animate: false, wasAtBottom })); }
                 setHasMoreMessages(result.hasMore);
                 if (!result.hasMore && !dm) claimSecret({ id: 'archaeologist' });
                 messageScroll.scrollTop += messageScroll.scrollHeight - oldHeight;
@@ -5844,8 +5846,21 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             if (typeof renderNotifyMenu === 'function') renderNotifyMenu();
         }
 
+        // Building an Intl.DateTimeFormat is slow (it showed up as most of the cost of drawing a
+        // channel), so each set of options is built once and reused.
+        const dtfCache = new Map();
+        function dtf(options) {
+            const key = JSON.stringify(options);
+            let format = dtfCache.get(key);
+            if (!format) {
+                format = new Intl.DateTimeFormat(undefined, options);
+                dtfCache.set(key, format);
+            }
+            return format;
+        }
+
         function formatTime(value) {
-            return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(value));
+            return dtf({ hour: 'numeric', minute: '2-digit' }).format(new Date(value));
         }
 
         // Avatars and names in messages open that member's profile card.
@@ -6052,7 +6067,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             time.className = 'message-time';
             time.dateTime = message.createdAt;
             time.textContent = formatTime(message.createdAt);
-            time.title = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'short' }).format(new Date(message.createdAt));
+            time.title = dtf({ dateStyle: 'full', timeStyle: 'short' }).format(new Date(message.createdAt));
             meta.append(author);
             const authorRole = normalizedMemberRole(authorProfile || { role: 'member' });
             if (message.kind === 'user') {
@@ -6111,7 +6126,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 const date = document.createElement('time');
                 date.className = 'event-date';
                 date.dateTime = message.event.startsAt;
-                date.textContent = new Intl.DateTimeFormat(undefined, {
+                date.textContent = dtf({
                     dateStyle: 'medium',
                     timeStyle: 'short'
                 }).format(new Date(message.event.startsAt));
@@ -7905,7 +7920,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             try {
                 const result = await request(`/api/messages?channel=${encodeURIComponent(channelId)}&limit=${MESSAGE_PAGE_SIZE}`);
                 if (appState.channel !== channelId) return;
-                result.messages.forEach(message => appendMessage(message, { animate: false }));
+                { const wasAtBottom = messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100; result.messages.forEach(message => appendMessage(message, { animate: false, wasAtBottom })); }
                 appState.lastMessageRevision = result.revision || appState.lastMessageRevision;
                 setHasMoreMessages(result.hasMore);
                 replayEntrance(document.querySelector('.welcome'), 'channel-enter');
@@ -7936,7 +7951,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     : `/api/messages?channel=${encodeURIComponent(channelId)}&after=${appState.lastMessageId}&changesAfter=${appState.lastMessageRevision}`;
                 const result = await request(url);
                 if (directMessageUser && appState.activeDm?.toLowerCase() === directMessageUser.toLowerCase()) {
-                    result.messages.forEach(message => appendMessage(message, { notify: true }));
+                    { const wasAtBottom = messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100; result.messages.forEach(message => appendMessage(message, { notify: true, wasAtBottom })); }
                     for (const message of result.messages) {
                         if (message.author.toLowerCase() !== appState.user.name.toLowerCase()) {
                             appState.dmSeen.set(directMessageUser.toLowerCase(), message.id);
@@ -8622,7 +8637,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             try {
                 const result = await request(`/api/dms/${encodeURIComponent(username)}?limit=${MESSAGE_PAGE_SIZE}`);
                 if (appState.activeDm?.toLowerCase() !== userId) return;
-                result.messages.forEach(message => appendMessage(message, { animate: false }));
+                { const wasAtBottom = messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100; result.messages.forEach(message => appendMessage(message, { animate: false, wasAtBottom })); }
                 appState.hasMoreMessages = Boolean(result.hasMore);
                 document.getElementById('load-older').hidden = !appState.hasMoreMessages;
                 const lastIncomingId = result.messages
@@ -8826,7 +8841,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     const result = await request(
                         `/api/messages?channel=${encodeURIComponent(appState.channel)}&after=${channel.readId || 0}`
                     );
-                    result.messages.forEach(message => appendMessage(message));
+                    { const wasAtBottom = messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100; result.messages.forEach(message => appendMessage(message, { wasAtBottom })); }
                     target = messageList.querySelector(`[data-message-id="${channel.firstMessageId}"]`);
                 }
                 target?.scrollIntoView({
@@ -9013,7 +9028,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     return;
                 }
                 const list = el('ul', 'plus-list');
-                const date = value => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+                const date = value => dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
                 for (const report of reports) {
                     const row = el('li', 'plus-row');
                     const main = el('div', 'plus-row-main');
@@ -10149,7 +10164,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function formatDate(value, style = 'medium') {
             const time = Date.parse(value);
             return Number.isFinite(time)
-                ? new Intl.DateTimeFormat(undefined, { dateStyle: style }).format(new Date(time))
+                ? dtf({ dateStyle: style }).format(new Date(time))
                 : null;
         }
 
@@ -11505,7 +11520,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 });
                 document.getElementById('announcement-dialog').close();
                 if (result.scheduled) {
-                    showToast(`Scheduled for ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(result.scheduled.publishAt))}.`);
+                    showToast(`Scheduled for ${dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(result.scheduled.publishAt))}.`);
                 }
                 refreshAnnouncements();
             } catch (error) {
@@ -12204,7 +12219,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             const diffDays = Math.round((startOf(today) - startOf(date)) / 86400000);
             if (diffDays === 0) return 'Today';
             if (diffDays === 1) return 'Yesterday';
-            return new Intl.DateTimeFormat(undefined, {
+            return dtf({
                 weekday: 'long', month: 'long', day: 'numeric',
                 ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' })
             }).format(date);
@@ -12988,7 +13003,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
 
         function localTimeIn(timeZone) {
             try {
-                return new Intl.DateTimeFormat(undefined, { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date());
+                return dtf({ timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date());
             } catch {
                 return null;
             }
@@ -12997,7 +13012,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function formatBirthday(value) {
             if (!value) return null;
             const [month, day] = value.split('-').map(Number);
-            return new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', timeZone: 'UTC' })
+            return dtf({ month: 'long', day: 'numeric', timeZone: 'UTC' })
                 .format(new Date(Date.UTC(2024, month - 1, day)));
         }
 
@@ -13026,7 +13041,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             }
             chips.append(el('span', 'profile-chip', `${(profile.kudos?.count || 0).toLocaleString()} kudos`));
             if (profile.createdAt) {
-                chips.append(el('span', 'profile-chip', `Joined ${new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }).format(new Date(profile.createdAt))}`));
+                chips.append(el('span', 'profile-chip', `Joined ${dtf({ month: 'short', year: 'numeric' }).format(new Date(profile.createdAt))}`));
             }
             stats.append(chips);
             fragment.append(stats);
@@ -13101,7 +13116,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     if (pin.type === 'message') {
                         const card = el('figure', 'profile-pin');
                         card.append(el('blockquote', '', pin.content),
-                            el('figcaption', '', `#${pin.channelName} · ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(pin.createdAt))}`));
+                            el('figcaption', '', `#${pin.channelName} · ${dtf({ dateStyle: 'medium' }).format(new Date(pin.createdAt))}`));
                         wrap.append(card);
                     } else if (pin.type === 'badge') {
                         const card = el('div', 'profile-pin profile-pin-badge');
@@ -13405,7 +13420,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             month.setAttribute('aria-label', 'Birthday month');
             month.append(new Option('Month', ''));
             for (let index = 0; index < 12; index += 1) {
-                month.append(new Option(new Intl.DateTimeFormat(undefined, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, index, 1))), String(index + 1).padStart(2, '0')));
+                month.append(new Option(dtf({ month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, index, 1))), String(index + 1).padStart(2, '0')));
             }
             const day = el('select');
             day.setAttribute('aria-label', 'Birthday day');
@@ -14637,7 +14652,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     const row = el('li', 'scheduled-item');
                     const copy = el('div', 'scheduled-copy');
                     copy.append(el('strong', '', item.channelName ? `#${item.channelName}` : `@${item.recipient}`));
-                    copy.append(el('span', '', `${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.sendAt))} · ${formatRelativeFuture(item.sendAt)}`));
+                    copy.append(el('span', '', `${dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.sendAt))} · ${formatRelativeFuture(item.sendAt)}`));
                     copy.append(el('p', '', item.content));
                     const cancel = el('button', 'btn', 'Cancel');
                     cancel.type = 'button';
@@ -14700,7 +14715,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     updateComposerCount();
                 }
                 document.getElementById('schedule-content').value = '';
-                showToast(`Scheduled for ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(sendAt)}.`);
+                showToast(`Scheduled for ${dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(sendAt)}.`);
                 refreshScheduledList();
             } catch (error) {
                 errorElement.textContent = error.message;
@@ -14876,7 +14891,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             const appeal = data.appeal;
             const deniedRecently = appeal?.status === 'denied' && Date.now() - Date.parse(appeal.reviewedAt) < 7 * 86400000;
             if (appeal?.status === 'open') {
-                status.textContent = `Your appeal from ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(appeal.createdAt))} is waiting for review.`;
+                status.textContent = `Your appeal from ${dtf({ dateStyle: 'medium' }).format(new Date(appeal.createdAt))} is waiting for review.`;
                 formWrap.hidden = true;
             } else if (deniedRecently) {
                 status.textContent = `Your last appeal was denied${appeal.note ? `: “${appeal.note}”` : '.'} You can appeal again 7 days after that decision.`;
@@ -14942,7 +14957,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
 
         function formatUntil(value) {
             if (!value) return 'until a moderator lifts it';
-            return `until ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))}`;
+            return `until ${dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))}`;
         }
 
         function renderVortexState() {
@@ -15401,7 +15416,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 tile(analytics.totals.accounts, 'Total accounts');
                 view.append(tiles);
 
-                const dayLabelFor = key => new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${key}T12:00:00Z`));
+                const dayLabelFor = key => dtf({ month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${key}T12:00:00Z`));
                 const every = Math.ceil(analytics.days.length / 7);
                 const dayAxis = analytics.days.map((day, index) => index % every === 0 || index === analytics.days.length - 1 ? dayLabelFor(day.day) : '');
                 const grid = el('div', 'analytics-grid');
@@ -15428,7 +15443,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     if (recent.length < 2) {
                         onlineCard.append(el('p', 'analytics-note', 'Not enough data yet. Check back in an hour.'));
                     } else {
-                        const timeLabel = time => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(time));
+                        const timeLabel = time => dtf({ hour: 'numeric', minute: '2-digit' }).format(new Date(time));
                         const step = Math.ceil(recent.length / 6);
                         onlineCard.append(barChart({
                             values: recent.map(([, count]) => count),
@@ -15459,7 +15474,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 const hoursCard = el('section', 'analytics-card');
                 const hourOffset = -new Date().getTimezoneOffset() / 60;
                 const localHours = Array.from({ length: 24 }, (_, hour) => analytics.hours[((hour - hourOffset) % 24 + 24) % 24] || 0);
-                const hourLabel = hour => new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).format(new Date(2024, 0, 1, hour));
+                const hourLabel = hour => dtf({ hour: 'numeric' }).format(new Date(2024, 0, 1, hour));
                 hoursCard.append(el('h4', '', 'Busiest hours'), el('p', 'analytics-note', 'Your local time'));
                 hoursCard.append(barChart({
                     values: localHours,
@@ -15524,7 +15539,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 const head = el('div', 'appeal-head');
                 head.append(el('strong', '', appeal.username));
                 head.append(el('span', `admin-pill pill-${appeal.status === 'open' ? 'muted' : appeal.status === 'accepted' ? 'ok' : 'banned'}`, appeal.status === 'open' ? 'Waiting' : appeal.status === 'accepted' ? 'Accepted' : 'Denied'));
-                head.append(el('span', 'appeal-date', new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(appeal.createdAt))));
+                head.append(el('span', 'appeal-date', dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(appeal.createdAt))));
                 card.append(head, el('p', 'appeal-message', appeal.message));
                 card.append(el('div', 'appeal-meta', `${appeal.warnings} warning${appeal.warnings === 1 ? '' : 's'} on record · ${appeal.stillBanned ? 'still banned' : 'not banned'}`));
                 if (appeal.status === 'open') {
@@ -15547,7 +15562,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     }
                     card.append(note, actions);
                 } else {
-                    card.append(el('div', 'appeal-meta', `Reviewed by ${appeal.reviewedBy} on ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(appeal.reviewedAt))}${appeal.note ? ` · “${appeal.note}”` : ''}`));
+                    card.append(el('div', 'appeal-meta', `Reviewed by ${appeal.reviewedBy} on ${dtf({ dateStyle: 'medium' }).format(new Date(appeal.reviewedAt))}${appeal.note ? ` · “${appeal.note}”` : ''}`));
                 }
                 list.append(card);
             }
@@ -15611,7 +15626,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 hour.setAttribute('aria-label', 'Time to post');
                 for (let utc = 0; utc < 24; utc += 1) {
                     const local = new Date(Date.UTC(2024, 0, 1, utc));
-                    hour.append(new Option(new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(local), String(utc), false, utc === settings.qotd.hourUtc));
+                    hour.append(new Option(dtf({ hour: 'numeric', minute: '2-digit' }).format(local), String(utc), false, utc === settings.qotd.hourUtc));
                 }
                 const row = el('div', 'field-pair');
                 row.append(qotdChannel, hour);
@@ -15688,7 +15703,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     const top = el('div', 'appeal-head');
                     top.append(el('strong', '', item.title), el('span', `announcement-category-badge category-${item.category}`, item.category));
                     card.append(top, el('p', 'appeal-message', item.body));
-                    const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+                    const when = dtf({ dateStyle: 'medium', timeStyle: 'short' });
                     card.append(el('div', 'appeal-meta', `Publishes ${when.format(new Date(item.publishAt))} (${formatRelativeFuture(item.publishAt)})${item.expiresAt ? ` · expires ${when.format(new Date(item.expiresAt))}` : ''}`));
                     const actions = el('div', 'admin-controls');
                     actions.append(adminActionButton('Cancel', async () => {
@@ -19239,7 +19254,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
 
         function staffAppDate(value) {
             const time = Date.parse(value);
-            return Number.isFinite(time) ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(time)) : '';
+            return Number.isFinite(time) ? dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(time)) : '';
         }
 
         function staffAppStatus(status) {
@@ -21052,7 +21067,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                         setAvatar(avatar, person.username, appState.memberProfiles.get(person.username.toLowerCase())?.avatar || null);
                         const main = el('div', 'plus-row-main');
                         main.append(el('span', 'plus-row-title', person.username),
-                            el('span', 'plus-row-sub', person.joinedAt ? `Joined ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(person.joinedAt))}` : 'Joined'));
+                            el('span', 'plus-row-sub', person.joinedAt ? `Joined ${dtf({ dateStyle: 'medium' }).format(new Date(person.joinedAt))}` : 'Joined'));
                         row.append(avatar, main, el('span', `status-pill${person.credited ? ' is-on' : ''}`, person.credited ? 'Counted' : 'Not yet'));
                         list.append(row);
                     }
@@ -21520,7 +21535,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     image.src = item.image || `/stickers/${item.sticker.id}`;
                     image.alt = item.sticker ? `Sticker: ${item.sticker.name}` : `Image from ${item.author}`;
                     image.loading = 'lazy';
-                    button.append(image, el('span', '', `${displayName(item.author)} · ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(item.createdAt))}`));
+                    button.append(image, el('span', '', `${displayName(item.author)} · ${dtf({ dateStyle: 'medium' }).format(new Date(item.createdAt))}`));
                     button.setAttribute('aria-label', `${image.alt}. Jump to message.`);
                     button.addEventListener('click', () => {
                         document.getElementById('gallery-dialog').close();
@@ -22361,7 +22376,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             if (minutes < 2) return 'Active now';
             if (minutes < 60) return `${minutes} min ago`;
             if (minutes < 60 * 24) return `${Math.round(minutes / 60)} h ago`;
-            return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
+            return dtf({ dateStyle: 'medium' }).format(new Date(value));
         }
 
         function renderRecoveryCodes(container, codes) {
@@ -22583,7 +22598,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     const row = el('li', 'plus-row');
                     const main = el('div', 'plus-row-main');
                     main.append(el('span', 'plus-row-title', session.device),
-                        el('span', 'plus-row-sub', `${session.current ? 'This device' : formatWhen(session.lastSeenAt)}${session.createdAt ? ` · signed in ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(session.createdAt))}` : ''}`));
+                        el('span', 'plus-row-sub', `${session.current ? 'This device' : formatWhen(session.lastSeenAt)}${session.createdAt ? ` · signed in ${dtf({ dateStyle: 'medium' }).format(new Date(session.createdAt))}` : ''}`));
                     row.append(main);
                     if (session.current) row.append(el('span', 'status-pill is-on session-current', 'Current'));
                     else {
@@ -22754,7 +22769,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 for (const badge of badges) {
                     const item = el('span', 'badge', badge.name);
                     item.dataset.icon = badge.icon;
-                    item.title = `${badge.description}${badge.unlockedAt ? ` · ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(badge.unlockedAt))}` : ''}`;
+                    item.title = `${badge.description}${badge.unlockedAt ? ` · ${dtf({ dateStyle: 'medium' }).format(new Date(badge.unlockedAt))}` : ''}`;
                     grid.append(item);
                 }
                 section.append(grid);
@@ -22871,7 +22886,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 }
                 for (const item of result.items) {
                     const row = el('div', 'audit-item');
-                    const time = el('time', '', new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.at)));
+                    const time = el('time', '', dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.at)));
                     time.dateTime = item.at;
                     const line = el('div');
                     line.append(el('strong', '', item.actor), ' ', el('code', '', item.action));
