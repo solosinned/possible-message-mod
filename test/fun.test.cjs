@@ -1163,3 +1163,45 @@ test('server events: blackout hides names and an outbreak spreads through replie
     assert.equal(ended.json.outbreak, null);
     assert.equal(ended.json.lastOutbreak.survivors, 1, 'Bobby chatted and ended up healthy');
 });
+
+test('device bans: the ban grows to catch evasion and sweeps in known alts', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const LOCAL_A = 'a'.repeat(32), PRINT_A = 'b'.repeat(64);
+    const LOCAL_B = '1'.repeat(32), PRINT_B = '2'.repeat(64);
+    const device = (local, print, ip) => ({ 'X-Orbit-Local': local, 'X-Orbit-Print': print, 'X-Forwarded-For': ip });
+    const register = (username, headers) => fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ username, email: `${username.toLowerCase()}@example.com`, password: PASSWORD })
+    });
+    const seenOn = async (cookie, headers) => { await fetch(`${baseUrl}/api/fun`, { headers: { Cookie: cookie, ...headers } }); };
+    const signedIn = async (username, headers) => {
+        const response = await register(username, headers);
+        assert.equal(response.status, 201, `register ${username}`);
+        const cookie = response.headers.get('set-cookie').split(';')[0];
+        await seenOn(cookie, headers);
+        return { client: client(baseUrl, cookie), cookie };
+    };
+    const dev = await signedIn('Devon', device('d'.repeat(32), 'd'.repeat(64), '10.0.0.9'));
+    state.accounts.get('devon').role = 'developer';
+
+    // Mallory on device A; her alt Mallory2 was seen on device A and also device B.
+    await signedIn('Mallory', device(LOCAL_A, PRINT_A, '10.0.0.1'));
+    const alt = await signedIn('Mallory2', device(LOCAL_A, PRINT_A, '10.0.0.1'));
+    await seenOn(alt.cookie, device(LOCAL_B, PRINT_B, '10.0.0.2'));
+
+    assert.equal((await dev.client.post('/api/admin/accounts/mallory', { action: 'ipban', reason: 'evasion' })).status, 200);
+
+    // Device B was only ever Mallory2's, but the ban swept it in with her alt.
+    assert.equal((await register('MalloryB', device(LOCAL_B, PRINT_B, '10.5.5.5'))).status, 403, 'alt device swept into the ban');
+
+    // Evasion that slips in on one matching signal gets its new signals absorbed.
+    const LOCAL_C = '3'.repeat(32), PRINT_C = '4'.repeat(64);
+    // New saved ID but the same browser fingerprint: blocked, and LOCAL_C is now banned too.
+    assert.equal((await register('MalloryC', device(LOCAL_C, PRINT_A, '10.6.6.6'))).status, 403);
+    // Next time they also fake a new fingerprint but keep that saved ID: still blocked.
+    assert.equal((await register('MalloryD', device(LOCAL_C, PRINT_C, '10.7.7.7'))).status, 403, 'ban grew to the absorbed signal');
+
+    // A completely unrelated person is still fine.
+    assert.equal((await register('Stranger', device('9'.repeat(32), '8'.repeat(64), '10.8.8.8'))).status, 201);
+});

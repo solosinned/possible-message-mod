@@ -2662,6 +2662,7 @@ async function createChatServer({
         // so the people running Orbit can still sign in if their network was caught).
         if (pathname.startsWith('/api/') && !['/api/auth/login', '/api/auth/logout'].includes(pathname)
             && state.accounts.get(session?.userId)?.role !== 'developer' && alts.bannedRequest(state, request)) {
+            alts.tightenBan(state, request, { saveExtras });
             sendJson(response, 403, { error: IP_BANNED_MESSAGE, ipBanned: true });
             return;
         }
@@ -2886,6 +2887,7 @@ async function createChatServer({
                         return;
                     }
                     if (!IP_BAN_SIGN_IN_ROLES.has(account.role) && alts.bannedRequest(state, request)) {
+                        alts.tightenBan(state, request, { saveExtras });
                         sendJson(response, 403, { error: IP_BANNED_MESSAGE, ipBanned: true });
                         return;
                     }
@@ -2911,6 +2913,7 @@ async function createChatServer({
                     return;
                 }
                 if (!IP_BAN_SIGN_IN_ROLES.has(account.role) && alts.bannedRequest(state, request)) {
+                    alts.tightenBan(state, request, { saveExtras });
                     sendJson(response, 403, { error: IP_BANNED_MESSAGE, ipBanned: true });
                     return;
                 }

@@ -5154,7 +5154,10 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 localStorage.setItem('orbit-local-id', deviceSignals.local);
             }
         } catch { deviceSignals.local = ''; }
-        (async () => {
+        // The fingerprint is the one signal that survives clearing cookies, so it has to be
+        // ready before the first request (sign-in or sign-up) or a banned device slips through
+        // the moment it clears its storage. request() awaits this, capped so it never hangs.
+        const deviceReady = (async () => {
             try {
                 const canvas = document.createElement('canvas');
                 canvas.width = 240;
@@ -5183,6 +5186,10 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 deviceSignals.print = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
             } catch { deviceSignals.print = ''; }
         })();
+        // Don't let a slow or wedged fingerprint hold the whole app hostage.
+        const deviceReadyCapped = Promise.race([deviceReady, new Promise(resolve => setTimeout(resolve, 1500))]);
+        let deviceReadyDone = false;
+        deviceReadyCapped.finally(() => { deviceReadyDone = true; });
 
         function showDeviceBanned() {
             if (document.getElementById('device-banned')) return;
@@ -5202,6 +5209,9 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         }
 
         async function request(url, options = {}) {
+            // Wait for the fingerprint the first time so the earliest calls (sign-in, sign-up)
+            // carry it. Once it's settled this is a no-op, so steady-state requests aren't slowed.
+            if (!deviceReadyDone && !deviceSignals.print) await deviceReadyCapped;
             const response = await fetch(url, {
                 cache: 'no-store',
                 ...options,

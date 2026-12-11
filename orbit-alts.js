@@ -221,9 +221,25 @@ function printUse(state) {
 function buildBan(state, account, { by, reason = '', network = false, now = Date.now() } = {}) {
     const signals = account.altSignals || {};
     const safe = protectedSignals(state);
-    const devices = [...new Set((signals.devices || []).map(item => item.h))].filter(hash => !safe.has(hash));
+    // Start from the target's own device-level signals.
+    const ownDevices = new Set((signals.devices || []).map(item => item.h));
+    const ownPrints = new Set((signals.prints || []).map(item => item.h));
+    // Then sweep in every account that already shares one of those signals: the
+    // alts they've made are banned in the same stroke, along with their devices.
+    for (const other of state.accounts.values()) {
+        if (other.username.toLowerCase() === account.username.toLowerCase()) continue;
+        if (['developer', 'codev'].includes(other.role)) continue;
+        const otherSignals = other.altSignals || {};
+        const otherDevices = (otherSignals.devices || []).map(item => item.h);
+        const otherPrints = (otherSignals.prints || []).map(item => item.h);
+        const linked = otherDevices.some(hash => ownDevices.has(hash)) || otherPrints.some(hash => ownPrints.has(hash));
+        if (!linked) continue;
+        otherDevices.forEach(hash => ownDevices.add(hash));
+        otherPrints.forEach(hash => ownPrints.add(hash));
+    }
+    const devices = [...ownDevices].filter(hash => !safe.has(hash));
     const prints = printUse(state);
-    const rarePrints = [...new Set((signals.prints || []).map(item => item.h))]
+    const rarePrints = [...ownPrints]
         .filter(hash => !safe.has(hash) && (prints.get(hash) || 0) <= COMMON_PRINT_ACCOUNTS);
     const use = networkUse(state);
     const allNetworks = network ? [...new Set((signals.networks || []).map(item => item.h))].filter(hash => !safe.has(hash)) : [];
@@ -242,20 +258,71 @@ function buildBan(state, account, { by, reason = '', network = false, now = Date
     };
 }
 
-// The ban this request's device or network falls under, if any.
-function bannedRequest(state, request) {
-    const bans = state.extras.plus?.ipBans;
-    if (!Array.isArray(bans) || !bans.length) return null;
+// The hashes this request carries, split into per-device signals (which identify
+// one browser) and the network (which a whole household or school can share).
+function requestSignals(state, request) {
     const deviceId = request.orbitDeviceId || readDeviceId(request);
     const localId = readLocalId(request);
     const printId = readPrint(request);
     const ip = clientIp(request);
-    const devices = [deviceId && hashSignal(state, 'device', deviceId), localId && hashSignal(state, 'local', localId)].filter(Boolean);
-    const print = printId ? hashSignal(state, 'print', printId) : null;
-    const network = ip ? hashSignal(state, 'ip', ip) : null;
+    return {
+        devices: [deviceId && hashSignal(state, 'device', deviceId), localId && hashSignal(state, 'local', localId)].filter(Boolean),
+        prints: [printId && hashSignal(state, 'print', printId)].filter(Boolean),
+        network: ip ? hashSignal(state, 'ip', ip) : null
+    };
+}
+
+// The ban this request's device or network falls under, if any.
+function bannedRequest(state, request) {
+    const bans = state.extras.plus?.ipBans;
+    if (!Array.isArray(bans) || !bans.length) return null;
+    const { devices, prints, network } = requestSignals(state, request);
     return bans.find(ban => devices.some(hash => ban.devices.includes(hash))
-        || (print && (ban.prints || []).includes(print))
+        || prints.some(hash => (ban.prints || []).includes(hash))
         || (network && ban.networks.includes(network))) || null;
+}
+
+// Sticky bans: when a banned browser comes back after clearing cookies or
+// changing one signal, the request still matches on another signal (its
+// fingerprint, say). We fold whatever new per-device signals it's carrying into
+// the ban, so the net tightens instead of leaking. Networks are never absorbed
+// this way, since a ban that grabbed every device on a shared network would trap
+// innocent housemates. Returns true when the ban grew (and should be saved).
+function tightenBan(state, request, { now = Date.now(), saveExtras } = {}) {
+    const bans = state.extras.plus?.ipBans;
+    if (!Array.isArray(bans) || !bans.length) return false;
+    const { devices, prints, network } = requestSignals(state, request);
+    const safe = protectedSignals(state);
+    const rarePrints = printUse(state);
+    let changed = false;
+    for (const ban of bans) {
+        // Only widen on a per-device match. A network-only match (the dev chose to
+        // ban the whole network) must not vacuum up every device behind it.
+        const deviceMatch = devices.some(hash => ban.devices.includes(hash))
+            || prints.some(hash => (ban.prints || []).includes(hash));
+        if (!deviceMatch) continue;
+        for (const hash of devices) {
+            if (!safe.has(hash) && !ban.devices.includes(hash)) { ban.devices.push(hash); changed = true; }
+        }
+        ban.prints ||= [];
+        for (const hash of prints) {
+            if (!safe.has(hash) && (rarePrints.get(hash) || 0) <= COMMON_PRINT_ACCOUNTS && !ban.prints.includes(hash)) {
+                ban.prints.push(hash);
+                changed = true;
+            }
+        }
+        // A returning banned device also tells us its current network. Only add it
+        // when the dev already chose to ban networks for this person and the network
+        // isn't a busy/shared one.
+        if (network && ban.networks.length && !safe.has(network)
+            && !ban.networks.includes(network) && (networkUse(state).get(network) || 0) <= BUSY_NETWORK_ACCOUNTS) {
+            ban.networks.push(network);
+            changed = true;
+        }
+        if (changed) ban.updatedAt = new Date(now).toISOString();
+    }
+    if (changed) Promise.resolve(saveExtras?.(state)).catch(error => console.error(`Could not grow ban: ${error.message}`));
+    return changed;
 }
 
 function banView(ban) {
@@ -276,6 +343,7 @@ module.exports = {
     ipBans,
     buildBan,
     bannedRequest,
+    tightenBan,
     banView,
     DEVICE_COOKIE,
     BUSY_NETWORK_ACCOUNTS,
