@@ -924,10 +924,11 @@ function sideFor(player, { hp, power } = {}) {
 // Runs a fight between two sides built by sideFor; armies get the bigger arena and more time.
 function fightSides(left, right, { size } = {}) {
     const army = left.army || right.army;
-    const fight = simulateFight([left.members, right.members], undefined, {
-        size: size || (army ? RAID_ARENA : ARENA_SIZE),
-        maxSeconds: army ? RAID_MAX_SECONDS : MAX_SECONDS
-    });
+    const seed = crypto.randomInt(2 ** 31);
+    const options = { size: size || (army ? RAID_ARENA : ARENA_SIZE), maxSeconds: army ? RAID_MAX_SECONDS : MAX_SECONDS };
+    const fight = simulateFight([left.members, right.members], seed, options);
+    // Enough to replay the exact same fight later without keeping every frame.
+    Object.defineProperty(fight, 'recipe', { value: { sides: [left.members, right.members], seed, options }, enumerable: false });
     return { fight, fighters: [...left.fighters, ...right.fighters], armies: army ? [left.army, right.army] : null };
 }
 
@@ -1519,6 +1520,9 @@ async function handle(ctx) {
 }
 
 module.exports = {
+    arenaMemory,
+    battleSummary,
+    roster,
     ARENA_SIZE,
     BALLS,
     DEFAULT_BALL,

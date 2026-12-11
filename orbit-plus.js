@@ -203,6 +203,14 @@ const SHOP_ITEMS = [
     { id: 'badge-gift', slot: 'nameBadge', season: 'holiday', name: 'Present badge', description: 'A 🎁 after your name.', cost: 600 },
     { id: 'badge-santa', slot: 'nameBadge', season: 'holiday', name: 'Santa badge', description: 'A 🎅 after your name.', cost: 800 },
     { id: 'badge-reindeer', slot: 'nameBadge', season: 'holiday', name: 'Reindeer badge', description: 'A 🦌 after your name.', cost: 800 },
+    // Black market only: never in the normal shop or mystery boxes.
+    { id: 'badge-mask', slot: 'nameBadge', exclusive: true, market: true, name: 'Mask badge', description: 'A 🎭 after your name.', cost: 1200 },
+    { id: 'badge-dagger', slot: 'nameBadge', exclusive: true, market: true, name: 'Dagger badge', description: 'A 🗡️ after your name.', cost: 1400 },
+    { id: 'badge-moneybag', slot: 'nameBadge', exclusive: true, market: true, name: 'Loot badge', description: 'A 💰 after your name.', cost: 1600 },
+    { id: 'badge-skull', slot: 'nameBadge', exclusive: true, market: true, name: 'Skull badge', description: 'A ☠️ after your name.', cost: 1800 },
+    { id: 'name-contraband', slot: 'nameColor', exclusive: true, market: true, name: 'Contraband name', description: 'Toxic green fading into black.', cost: 2200 },
+    { id: 'name-counterfeit', slot: 'nameColor', exclusive: true, market: true, name: 'Counterfeit name', description: 'Fake gold with a crooked shine.', cost: 2600 },
+    { id: 'effect-static', slot: 'nameEffect', exclusive: true, market: true, name: 'Static', description: 'Your name glitches like a bad signal.', cost: 5000 },
     // Earned, never sold: open every door of the advent calendar.
     { id: 'badge-advent', slot: 'nameBadge', exclusive: true, name: 'Advent star', description: 'A 🌟 for opening all 25 advent doors.', cost: 0 },
 

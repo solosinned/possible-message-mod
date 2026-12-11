@@ -15,6 +15,9 @@ const clubs = require('./orbit-clubs.js');
 const holiday = require('./orbit-holiday.js');
 const arena = require('./orbit-arena.js');
 const heist = require('./orbit-heist.js');
+const crime = require('./orbit-crime.js');
+const secrets = require('./orbit-secrets.js');
+const devtools = require('./orbit-devtools.js');
 const rename = require('./orbit-rename.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
@@ -382,7 +385,8 @@ const CHANNELS = [
     { id: 'ai-lab', name: 'ideas', topic: 'Share projects, ideas, and things you’re curious about.' },
     { id: 'off-topic', name: 'off-topic', topic: 'Games, music, and everything else.' },
     { id: plus.FORUM_CHANNEL_ID, name: 'forum', topic: 'Longer posts with tags. Replies go in each post’s thread.', forum: true },
-    { id: ORBIT_VORTEX_CHANNEL_ID, name: 'vortex-global', topic: 'Live chat shared with Vortex. Connect Vortex to join in.' }
+    { id: ORBIT_VORTEX_CHANNEL_ID, name: 'vortex-global', topic: 'Live chat shared with Vortex. Connect Vortex to join in.' },
+    { id: crime.JAIL_CHANNEL_ID, name: 'jail', topic: 'Prisoners can only talk here. Pay a friend’s bail, or try a jailbreak from the Prison window.' }
 ];
 
 function getUserStorePath(environment = process.env) {
@@ -1724,6 +1728,8 @@ async function runScheduledWork(state, now = Date.now()) {
         }
 
         if (extrasChanged || state.extrasDirty) await saveExtras(state);
+        // Overdue loans and the black market's opening hours.
+        await crime.tick(state, now);
     } catch (error) {
         console.error(`Scheduled work failed: ${error.message}`);
     } finally {
@@ -3281,6 +3287,15 @@ async function createChatServer({
 
         if (pathname.startsWith('/api/arena')) {
             if (await arena.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
+        if (pathname.startsWith('/api/devtools')) {
+            if (await devtools.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
+        if (pathname.startsWith('/api/secrets')) {
+            if (await secrets.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
+        if (pathname.startsWith('/api/crime')) {
+            if (await crime.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
         if (pathname.startsWith('/api/heist')) {
             if (await heist.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps })) return;
@@ -6295,7 +6310,9 @@ async function createChatServer({
             try {
                 const body = await readJson(request);
                 const channel = getChannel(state, body.channel);
-                const content = typeof body.content === 'string' ? body.content.trim() : '';
+                let content = typeof body.content === 'string' ? body.content.trim() : '';
+                // Troll: for a couple of minutes, this person's messages come out backwards.
+                if (content && !content.startsWith('/') && Number(state.accounts.get(session.userId)?.backwardsUntil) > Date.now()) content = Array.from(content).reverse().join('');
                 const image = body.image === undefined || body.image === null ? null : body.image;
                 const audio = body.audio === undefined || body.audio === null ? null : body.audio;
                 const sticker = body.sticker === undefined || body.sticker === null ? null : plus.findSticker(state, Number(body.sticker));
@@ -6359,6 +6376,11 @@ async function createChatServer({
                 }
                 if (maintenanceBlocks(state, currentAccount)) {
                     sendJson(response, 403, { error: 'Orbit is in maintenance mode. Chat is read-only for a few minutes.' });
+                    return;
+                }
+                const jailNote = court.canSpeakInCourt(channel, session.userId) ? null : crime.blocksChannel(currentAccount, channel.id);
+                if (jailNote) {
+                    sendJson(response, 403, { error: jailNote });
                     return;
                 }
                 if (command?.trivia) {
