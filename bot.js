@@ -4413,6 +4413,17 @@ async function createChatServer({
                         return;
                     }
                     if (action === 'ban' || action === 'ipban') {
+                        // When the developer bans someone, everyone online gets the ban animation
+                        // (the banned person sees it too, right before they're signed out).
+                        if (signedInAccount.role === 'developer') {
+                            plus.liveSend(state, null, 'banHammer', {
+                                username: target.username,
+                                // Sent inline: banned accounts' pictures aren't served any more.
+                                avatar: typeof target.avatar === 'string' && target.avatar.startsWith('data:image/') ? target.avatar : null,
+                                kind: action === 'ipban' ? 'device' : 'ban',
+                                by: signedInAccount.username
+                            });
+                        }
                         for (const [id, activeSession] of state.sessions) {
                             if (activeSession.userId === target.username.toLowerCase()) state.sessions.delete(id);
                         }

@@ -2953,6 +2953,9 @@
         .battle-side { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "orb name" "bar bar"; align-items: center; gap: 6px 10px; min-width: 0; }
         .battle-side.right { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name orb" "bar bar"; text-align: right; }
         .battle-side .ball-orb { grid-area: orb; width: 40px; height: 40px; font-size: 18px; }
+        /* A fighter's profile picture fills the orb; the ball's emoji sits small in the corner. */
+        .ball-orb.has-avatar { position: relative; background-size: cover; background-position: center; box-shadow: 0 0 0 3px var(--ball, #888), 0 4px 10px rgba(0,0,0,.25); font-size: 0; }
+        .ball-orb.has-avatar::after { content: attr(data-icon); position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--ball, #888); font-size: 11px; }
         .battle-side .battle-side-name { grid-area: name; }
         .battle-side .battle-hp { grid-area: bar; }
         .battle-side-name { min-width: 0; overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
@@ -2976,6 +2979,70 @@
         .battle-buttons button { padding: 8px 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(255,255,255,.08); color: #f3f4f8; font: inherit; font-weight: 600; cursor: pointer; }
         .battle-buttons button:hover { background: rgba(255,255,255,.16); }
 
+        /* Ban animations: a gavel slam for a ban, and a full device takedown for a device ban. */
+        .ban-fx { position: fixed; inset: 0; z-index: 9000; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: inherit; display: grid; place-items: center; overflow: hidden; pointer-events: none;
+            background: radial-gradient(circle at 50% 45%, rgba(120,10,20,.55), rgba(5,2,6,.92) 70%); animation: ban-fx-in .25s ease-out both, ban-fx-out .45s ease-in var(--out, 3.2s) forwards; }
+        @keyframes ban-fx-in { from { opacity: 0; } }
+        @keyframes ban-fx-out { to { opacity: 0; } }
+        .ban-fx-stage { position: relative; display: grid; justify-items: center; gap: 14px; }
+        .ban-fx.shake .ban-fx-stage { animation: ban-shake .45s cubic-bezier(.36,.07,.19,.97) var(--hit, .7s) both; }
+        @keyframes ban-shake { 10%, 90% { transform: translate(-2px, 1px); } 20%, 80% { transform: translate(5px, -3px); } 30%, 50%, 70% { transform: translate(-9px, 4px); } 40%, 60% { transform: translate(9px, -4px); } }
+        .ban-fx-avatar { position: relative; width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+            border: 4px solid rgba(255,255,255,.85); background: #4b3a63 center / cover no-repeat; color: #fff; font-size: 64px; font-weight: 800; box-shadow: 0 18px 50px rgba(0,0,0,.6);
+            animation: ban-avatar-in .5s cubic-bezier(.2,1.4,.4,1) both, ban-avatar-hit .35s ease-out var(--hit, .7s) both; }
+        @keyframes ban-avatar-in { from { transform: scale(.3); opacity: 0; } }
+        @keyframes ban-avatar-hit { 0% { transform: scale(1); filter: none; } 30% { transform: scale(.86, 1.08); filter: brightness(2.2); } 100% { transform: scale(1); filter: grayscale(.85) brightness(.75); } }
+        .ban-fx-name { color: #fff; font-size: 22px; font-weight: 800; text-shadow: 0 2px 10px rgba(0,0,0,.7); animation: ban-fx-in .4s ease-out .3s both; }
+        .ban-fx-sub { color: rgba(255,255,255,.75); font-size: 14px; animation: ban-fx-in .4s ease-out calc(var(--hit, .7s) + .5s) both; }
+        .ban-fx-hammer { position: absolute; top: -150px; left: 50%; width: 220px; height: 220px; margin-left: 10px; transform-origin: 90% 92%;
+            animation: ban-hammer-swing var(--hit, .7s) cubic-bezier(.6,0,.9,.4) both, ban-hammer-rest .9s ease-out var(--hit, .7s) both; filter: drop-shadow(0 14px 18px rgba(0,0,0,.6)); }
+        @keyframes ban-hammer-swing { from { transform: rotate(-75deg) translate(-40px, -40px); opacity: 0; } 25% { opacity: 1; } to { transform: rotate(8deg); } }
+        @keyframes ban-hammer-rest { 0% { transform: rotate(8deg); } 30% { transform: rotate(-6deg); } 100% { transform: rotate(-22deg) translateY(-14px); opacity: .0; } }
+        .ban-fx-flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: ban-flash .5s ease-out var(--hit, .7s) forwards; }
+        @keyframes ban-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+        .ban-fx-cracks { position: absolute; left: 50%; top: 50%; width: 520px; height: 520px; margin: -260px 0 0 -260px; opacity: 0; animation: ban-cracks .2s ease-out var(--hit, .7s) both; }
+        @keyframes ban-cracks { from { opacity: 0; transform: scale(.6); } to { opacity: .9; transform: scale(1); } }
+        .ban-fx-stamp { position: absolute; top: 34%; left: 50%; padding: 4px 18px; border: 6px solid #ff2a3d; border-radius: 10px; color: #ff2a3d; background: rgba(20,0,4,.35);
+            font: 900 clamp(48px, 13vw, 84px)/1 Impact, 'Arial Black', system-ui, sans-serif; letter-spacing: .08em; text-shadow: 0 0 24px rgba(255,40,60,.6);
+            transform: translate(-50%, -50%) rotate(-14deg); animation: ban-stamp .35s cubic-bezier(.2,1.6,.4,1) calc(var(--hit, .7s) + .08s) both; }
+        @keyframes ban-stamp { from { transform: translate(-50%, -50%) rotate(-14deg) scale(3); opacity: 0; } to { transform: translate(-50%, -50%) rotate(-14deg) scale(1); opacity: 1; } }
+
+        /* Device ban extras: alarms, a glitchy terminal, the device shattering. */
+        .ban-fx.device { background: #050308; }
+        .ban-fx.device::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,30,50,.07) 0 2px, transparent 2px 5px); animation: ban-scan 1.2s linear infinite; }
+        .ban-fx.device::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 160px rgba(255,0,30,.65); animation: ban-alarm .55s ease-in-out infinite alternate; }
+        @keyframes ban-scan { to { background-position: 0 50px; } }
+        @keyframes ban-alarm { from { opacity: .25; } to { opacity: 1; } }
+        .ban-fx-terminal { position: absolute; top: 9%; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); color: #ff4d5e; font: 700 14px/1.6 ui-monospace, 'SFMono-Regular', Menlo, monospace; text-align: left; }
+        .ban-fx-terminal div { overflow: hidden; white-space: nowrap; width: 0; animation: ban-type .45s steps(34, end) both; }
+        @keyframes ban-type { to { width: 100%; } }
+        .ban-fx-device { position: relative; width: 210px; height: 270px; padding: 26px 18px 40px; border: 8px solid #2b2d35; border-radius: 26px; background: #0d0e13;
+            box-shadow: 0 0 0 2px #4a4d57, 0 30px 80px rgba(255,0,40,.35); animation: ban-avatar-in .5s cubic-bezier(.2,1.4,.4,1) both, ban-device-gone .01s linear calc(var(--hit) + .04s) forwards; }
+        @keyframes ban-device-gone { to { visibility: hidden; } }
+        .ban-fx-device .ban-fx-avatar { width: 100%; height: 100%; border-radius: 12px; border: 0; animation: none; }
+        .ban-fx-reticle { position: absolute; inset: -30px; border: 3px solid #ff2a3d; border-radius: 50%; animation: ban-reticle 1.2s cubic-bezier(.3,0,.2,1) .2s both; }
+        .ban-fx-reticle::before, .ban-fx-reticle::after { content: ''; position: absolute; left: 50%; top: -18px; bottom: -18px; width: 3px; margin-left: -1.5px; background: #ff2a3d; }
+        .ban-fx-reticle::after { top: 50%; bottom: auto; left: -18px; right: -18px; width: auto; height: 3px; margin: -1.5px 0 0; }
+        @keyframes ban-reticle { from { transform: scale(2.4) rotate(-90deg); opacity: 0; } 60% { opacity: 1; } to { transform: scale(1) rotate(0); opacity: .9; } }
+        .ban-fx-shard { position: absolute; left: 50%; top: 50%; width: 210px; height: 270px; margin: -135px 0 0 -105px; border-radius: 26px; background: #0d0e13 center / cover no-repeat;
+            opacity: 0; animation: ban-shard 1.4s cubic-bezier(.15,.7,.3,1) calc(var(--hit) + .04s) forwards; }
+        @keyframes ban-shard { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(.6); } }
+        .ban-fx-glitch { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); color: #fff; white-space: nowrap;
+            font: 900 clamp(40px, 11vw, 92px)/1 Impact, 'Arial Black', system-ui, sans-serif; letter-spacing: .06em;
+            text-shadow: 3px 0 #ff1744, -3px 0 #00e5ff; animation: ban-glitch-in .2s steps(2) calc(var(--hit) + .1s) both, ban-glitch 1.4s steps(1) calc(var(--hit) + .3s) infinite; }
+        @keyframes ban-glitch-in { from { opacity: 0; transform: translate(-50%, -50%) scale(2.2); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+        @keyframes ban-glitch { 0%, 100% { text-shadow: 3px 0 #ff1744, -3px 0 #00e5ff; clip-path: none; }
+            12% { text-shadow: -6px 0 #ff1744, 6px 0 #00e5ff; clip-path: inset(10% 0 55% 0); transform: translate(-48%, -50%); }
+            14% { clip-path: inset(60% 0 8% 0); transform: translate(-53%, -50%); }
+            16% { clip-path: none; transform: translate(-50%, -50%); }
+            58% { text-shadow: 8px 0 #ff1744, -8px 0 #00e5ff; } 60% { text-shadow: 3px 0 #ff1744, -3px 0 #00e5ff; } }
+        .ban-fx-bolt { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 46%, rgba(255,255,255,.95) 49%, transparent 52%); opacity: 0; animation: ban-flash .35s ease-out calc(var(--hit) + .12s) forwards; }
+        @media (prefers-reduced-motion: reduce) {
+            .ban-fx, .ban-fx * { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+            .ban-fx { animation: ban-fx-out .3s ease-in 2.6s forwards !important; }
+            .ban-fx-hammer, .ban-fx-shard, .ban-fx-flash, .ban-fx-bolt, .ban-fx-cracks, .ban-fx-reticle { display: none; }
+            .ban-fx-device { animation: none !important; }
+        }
         .wanted-overlay { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; color: inherit; display: grid; place-items: center; padding: 16px; background: radial-gradient(circle at 50% 40%, rgba(60,30,10,.35), rgba(5,3,1,.82)); cursor: pointer; animation: wanted-fade .35s ease-out; }
         .wanted-overlay.leaving { animation: wanted-fade .4s ease-in reverse forwards; }
         @keyframes wanted-fade { from { opacity: 0; } }
@@ -15444,10 +15511,15 @@
                 || (battleView.battle?.balls || []).find(ball => ball.id === id)
                 || { ...FALLBACK_BALL, id };
         }
-        function ballOrb(id) {
+        function ballOrb(id, avatar = null) {
             const info = ballInfo(id);
-            const orb = el('span', 'ball-orb', info.icon);
+            const picture = typeof avatar === 'string' && avatar.startsWith('/media/');
+            const orb = el('span', `ball-orb${picture ? ' has-avatar' : ''}`, info.icon);
             orb.style.setProperty('--ball', info.color);
+            if (picture) {
+                orb.style.backgroundImage = `url("${avatar.replace(/"/g, '%22')}")`;
+                orb.dataset.icon = info.icon;
+            }
             orb.setAttribute('aria-hidden', 'true');
             return orb;
         }
@@ -15855,6 +15927,78 @@
         const wantedQueue = [];
         let wantedShowing = false;
         let wantedTimer = null;
+        // The developer's ban animations. kind: 'ban' (gavel slam) or 'device' (full takedown).
+        const BAN_HAMMER_SVG = '<svg viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="bh-wood" x1="0" x2="1"><stop offset="0" stop-color="#7a4a22"/><stop offset=".5" stop-color="#a8692f"/><stop offset="1" stop-color="#5c3517"/></linearGradient><linearGradient id="bh-steel" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f1f3f8"/><stop offset=".45" stop-color="#9ea4b3"/><stop offset="1" stop-color="#4b505c"/></linearGradient></defs><rect x="112" y="70" width="18" height="140" rx="8" fill="url(#bh-wood)" transform="rotate(38 121 140)"/><g transform="rotate(38 110 70)"><rect x="40" y="38" width="140" height="64" rx="12" fill="url(#bh-steel)" stroke="#2c2f37" stroke-width="4"/><rect x="34" y="34" width="20" height="72" rx="6" fill="#c9a240" stroke="#2c2f37" stroke-width="4"/><rect x="166" y="34" width="20" height="72" rx="6" fill="#c9a240" stroke="#2c2f37" stroke-width="4"/></g></svg>';
+        const BAN_CRACKS_SVG = '<svg viewBox="0 0 520 520" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.75)" stroke-width="3" stroke-linecap="round"><path d="M260 260 L170 190 L120 200 L60 150"/><path d="M260 260 L330 170 L360 120 L420 90"/><path d="M260 260 L380 290 L440 270 L500 300"/><path d="M260 260 L300 370 L280 430 L310 500"/><path d="M260 260 L170 330 L110 340 L40 400"/><path d="M170 190 L150 130"/><path d="M380 290 L400 350"/><path d="M170 330 L190 400"/></g></svg>';
+        function banAvatar(data, className = 'ban-fx-avatar') {
+            const avatar = el('div', className);
+            if (data.avatar && /^data:image\//.test(data.avatar)) avatar.style.backgroundImage = `url("${data.avatar.replace(/"/g, '%22')}")`;
+            else avatar.textContent = initials(data.username || '?');
+            return avatar;
+        }
+        function showBanHammer(data) {
+            document.querySelector('.ban-fx')?.remove();
+            const device = data.kind === 'device';
+            const fx = el('div', `ban-fx shake${device ? ' device' : ''}`);
+            fx.setAttribute('role', 'alert');
+            fx.setAttribute('aria-label', `${data.username} was ${device ? 'device banned' : 'banned'}`);
+            const hit = device ? 1.9 : 0.7;
+            const out = device ? 5 : 3.2;
+            fx.style.setProperty('--hit', `${hit}s`);
+            fx.style.setProperty('--out', `${out}s`);
+            const stage = el('div', 'ban-fx-stage');
+            const hammer = el('div', 'ban-fx-hammer');
+            hammer.innerHTML = BAN_HAMMER_SVG;
+            const cracks = el('div', 'ban-fx-cracks');
+            cracks.innerHTML = BAN_CRACKS_SVG;
+            if (device) {
+                const terminal = el('div', 'ban-fx-terminal');
+                const lines = [`> locating ${data.username}…`, '> devices found: fingerprint, saved ID, cookie', '> revoking access…', '> DEVICE BAN EXECUTED'];
+                lines.forEach((line, index) => {
+                    const row = el('div', '', line);
+                    row.style.animationDelay = `${0.15 + index * 0.42}s`;
+                    terminal.append(row);
+                });
+                const screen = el('div', 'ban-fx-device');
+                screen.append(banAvatar(data), el('div', 'ban-fx-reticle'));
+                const wrap = el('div', '');
+                wrap.style.position = 'relative';
+                wrap.append(screen);
+                // Shards of the device fly apart when the hammer lands.
+                const shards = [
+                    '0 0, 55% 0, 40% 38%, 0 30%', '55% 0, 100% 0, 100% 28%, 62% 44%, 40% 38%', '0 30%, 40% 38%, 30% 70%, 0 62%',
+                    '40% 38%, 62% 44%, 58% 72%, 30% 70%', '62% 44%, 100% 28%, 100% 66%, 58% 72%', '0 62%, 30% 70%, 22% 100%, 0 100%',
+                    '30% 70%, 58% 72%, 66% 100%, 22% 100%', '58% 72%, 100% 66%, 100% 100%, 66% 100%'
+                ];
+                shards.forEach((shape, index) => {
+                    const shard = el('div', 'ban-fx-shard');
+                    shard.style.clipPath = `polygon(${shape})`;
+                    if (data.avatar && /^data:image\//.test(data.avatar)) shard.style.backgroundImage = `url("${data.avatar.replace(/"/g, '%22')}")`;
+                    const angle = (index / shards.length) * Math.PI * 2 + Math.random() * 0.6;
+                    const reach = 260 + Math.random() * 220;
+                    shard.style.setProperty('--dx', `${Math.round(Math.cos(angle) * reach)}px`);
+                    shard.style.setProperty('--dy', `${Math.round(Math.sin(angle) * reach + 120)}px`);
+                    shard.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 540)}deg`);
+                    wrap.append(shard);
+                });
+                wrap.append(hammer);
+                stage.append(wrap, el('div', 'ban-fx-name', data.username), el('div', 'ban-fx-sub', `Every device they used is now locked out of Orbit · by ${data.by}`));
+                fx.append(terminal, cracks, stage, el('div', 'ban-fx-glitch', 'DEVICE BANNED'), el('div', 'ban-fx-flash'), el('div', 'ban-fx-bolt'));
+            } else {
+                const wrap = el('div', '');
+                wrap.style.position = 'relative';
+                wrap.append(banAvatar(data), hammer);
+                stage.append(wrap, el('div', 'ban-fx-name', data.username), el('div', 'ban-fx-sub', `was banned by ${data.by}`));
+                fx.append(cracks, stage, el('div', 'ban-fx-stamp', 'BANNED'), el('div', 'ban-fx-flash'));
+            }
+            document.body.append(fx);
+            // Top layer, so it shows above any open window (like Owner tools, where bans happen).
+            if (typeof fx.showPopover === 'function') {
+                fx.popover = 'manual';
+                try { fx.showPopover(); } catch {}
+            }
+            setTimeout(() => fx.remove(), (out + 0.6) * 1000);
+        }
         function showWanted(bounty) {
             if (!bounty?.username) return;
             wantedQueue.push(bounty);
@@ -16059,8 +16203,9 @@
                         : army ? `${info.icon} ${info.name} + ${army} musketeers` : `${info.icon} ${info.name}`));
                 const bar = el('div', 'battle-hp');
                 bar.append(el('span'));
-                const orb = squad ? el('div', 'battle-squad-orbs') : ballOrb(player.ball);
-                if (squad) orb.append(...squad.map(member => ballOrb(member.ball)));
+                const face = fighter => (fighter.bot ? null : fighter.avatar);
+                const orb = squad ? el('div', 'battle-squad-orbs') : ballOrb(player.ball, face(player));
+                if (squad) orb.append(...squad.map(member => ballOrb(member.ball, face(member))));
                 side.replaceChildren(orb, name, bar);
             }
             const fill = side.querySelector('.battle-hp span');
@@ -16093,14 +16238,17 @@
             battleView.meta = battleFighters(battle).map((fighter, ball) => ({
                 type: fighter.ball,
                 team: battleTeam(battle, ball),
-                has: new Set(ballInfo(fighter.ball).abilities || [fighter.ball])
+                has: new Set(ballInfo(fighter.ball).abilities || [fighter.ball]),
+                // Players fight as their profile picture; bots and musketeers keep the emoji.
+                avatar: !fighter.bot && typeof fighter.avatar === 'string' && fighter.avatar.startsWith('/media/') ? fighter.avatar : null
             }));
+            for (const meta of battleView.meta) if (meta.avatar) battleAvatar(meta.avatar);
             // Draw every ball's body now, during the countdown, so the first frames don't stutter.
             const canvas = document.getElementById('battle-canvas');
             if (!battleCache.width) battleCache.width = canvas.clientWidth || battle.fight.size;
             const pixels = Math.round(Math.max(1, battleCache.width) * Math.min(2, window.devicePixelRatio || 1));
             battleFloor(battle.fight.size, pixels);
-            for (const meta of battleView.meta) battleSprite(meta.type, meta.team, pixels / battle.fight.size);
+            for (const meta of battleView.meta) battleSprite(meta.type, meta.team, pixels / battle.fight.size, meta.avatar);
             // The frame where each ball goes down, so it can pop out of the arena.
             battleView.downAt = battleFighters(battle).map((_, ball) => {
                 const index = battle.fight.frames.findIndex(frame => frame.b[ball][2] <= 0);
@@ -16246,8 +16394,25 @@
         }
 
         // A ball's body, outline and icon at radius 50, drawn once per ball and side.
-        function battleSprite(type, team, scale) {
-            const key = `${type}:${team}:${scale}`;
+        // Profile pictures for the balls, loaded once each. Until one has loaded the
+        // ball shows its emoji, then the sprite is redrawn with the picture.
+        const battleAvatars = new Map();
+        function battleAvatar(url) {
+            let entry = battleAvatars.get(url);
+            if (entry) return entry;
+            entry = { image: new Image(), ready: false };
+            entry.image.decoding = 'async';
+            entry.image.onload = () => { entry.ready = true; };
+            entry.image.onerror = () => { entry.failed = true; };
+            entry.image.src = url;
+            battleAvatars.set(url, entry);
+            if (battleAvatars.size > 200) battleAvatars.delete(battleAvatars.keys().next().value);
+            return entry;
+        }
+        function battleSprite(type, team, scale, avatarUrl = null) {
+            const picture = avatarUrl ? battleAvatar(avatarUrl) : null;
+            const avatar = picture?.ready ? picture.image : null;
+            const key = `${type}:${team}:${scale}:${avatar ? avatarUrl : ''}`;
             let sprite = battleCache.sprites.get(key);
             if (sprite) return sprite;
             const info = ballInfo(type);
@@ -16295,10 +16460,40 @@
                     ctx.restore();
                 }
             }
-            ctx.font = `${Math.round(r * 0.95)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(info.icon, c, c + 1);
+            const emoji = size => {
+                ctx.font = `${Math.round(size)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+            };
+            if (avatar) {
+                // The picture fills the ball inside a ring of the ball's colour, with the
+                // ball's emoji as a small badge so you can still tell which ball it is.
+                const inner = r - 7;
+                ctx.save();
+                ctx.beginPath(); ctx.arc(c, c, inner, 0, Math.PI * 2); ctx.clip();
+                const side = Math.min(avatar.naturalWidth, avatar.naturalHeight) || 1;
+                ctx.drawImage(avatar, (avatar.naturalWidth - side) / 2, (avatar.naturalHeight - side) / 2, side, side, c - inner, c - inner, inner * 2, inner * 2);
+                // A soft shine so it still reads as a ball.
+                const shine = ctx.createRadialGradient(c - r * 0.4, c - r * 0.45, 0, c, c, inner);
+                shine.addColorStop(0, 'rgba(255,255,255,.35)');
+                shine.addColorStop(0.45, 'rgba(255,255,255,0)');
+                shine.addColorStop(1, 'rgba(0,0,0,.28)');
+                ctx.fillStyle = shine;
+                ctx.fillRect(c - inner, c - inner, inner * 2, inner * 2);
+                ctx.restore();
+                const bx = c + r * 0.62;
+                const by = c + r * 0.62;
+                ctx.fillStyle = shadeColor(info.color, -0.35);
+                ctx.beginPath(); ctx.arc(bx, by, 17, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,.9)';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                emoji(20);
+                ctx.fillText(info.icon, bx, by + 1);
+            } else {
+                emoji(r * 0.95);
+                ctx.fillText(info.icon, c, c + 1);
+            }
             battleCache.sprites.set(key, sprite);
             return sprite;
         }
@@ -16340,7 +16535,7 @@
 
             const lerp = (a, b) => a + (b - a) * mix;
             const fighters = battleFighters(battle);
-            const meta = battleView.meta || fighters.map((fighter, ball) => ({ type: fighter.ball, team: battleTeam(battle, ball), has: new Set(ballInfo(fighter.ball).abilities || [fighter.ball]) }));
+            const meta = battleView.meta || fighters.map((fighter, ball) => ({ type: fighter.ball, team: battleTeam(battle, ball), has: new Set(ballInfo(fighter.ball).abilities || [fighter.ball]), avatar: null }));
             const balls = from.b.map((ball, i) => {
                 const next = to.b[i];
                 return {
@@ -16409,7 +16604,7 @@
                 if (kind === 18) {
                     const owner = meta[extra];
                     if (!owner) continue;
-                    const sprite = battleSprite(owner.type, owner.team, pixels / size);
+                    const sprite = battleSprite(owner.type, owner.team, pixels / size, owner.avatar);
                     const drawn = balls[extra].r * (66 / 50);
                     ctx.globalAlpha = 0.35;
                     ctx.drawImage(sprite, x - drawn, y - drawn, drawn * 2, drawn * 2);
@@ -16667,7 +16862,7 @@
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 14, 0, Math.PI * 2); ctx.stroke();
                 }
                 // Body, outline and icon, stamped from the cached sprite.
-                const sprite = battleSprite(ball.type, ball.team, pixels / size);
+                const sprite = battleSprite(ball.type, ball.team, pixels / size, meta[i].avatar);
                 const drawn = r * (66 / 50);
                 ctx.drawImage(sprite, ball.x - drawn, ball.y - drawn, drawn * 2, drawn * 2);
                 if (ball.flags & 4) {
@@ -21452,6 +21647,7 @@
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
             on('snowball', data => showSnowSplat(data));
+            on('banHammer', data => showBanHammer(data));
             on('wanted', bounty => {
                 showWanted(bounty);
                 if (document.getElementById('arena-dialog').open) loadArena();
