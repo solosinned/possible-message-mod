@@ -1240,6 +1240,7 @@ async function soundboardRoute(ctx, match) {
 // Developers choose who else gets the troll menu (soundboard and troll gifts).
 
 const TROLL_GIFT_COOLDOWN_MS = 5000;
+const BACKWARDS_MS = 2 * 60000;
 const FAKE_PROMOTION_RANKS = ['trialmod', 'moderator', 'seniormod', 'headmod', 'admin', 'manager', 'coowner', 'owner'];
 
 // Someone who is online right now and fair game for this troller.
@@ -1267,15 +1268,25 @@ async function trollPrankRoute(ctx) {
     requireTroll(ctx);
     const body = await d.readJson(request);
     const kind = body.kind;
-    if (!['ban', 'promote', 'demote', 'crash'].includes(kind)) throw httpError(400, 'Pick a prank.');
+    if (!['ban', 'promote', 'demote', 'crash', 'gravity', 'quake', 'backwards'].includes(kind)) throw httpError(400, 'Pick a prank.');
     const target = trollTarget(ctx, body.username);
     let payload;
     if (kind === 'demote') {
         // Only works on staff: it "takes away" the rank they really have.
         if (!target.role || target.role === 'member') throw httpError(400, `${target.username} isn’t staff, so there’s nothing to demote.`);
         payload = { kind, rank: target.role };
-    } else if (kind === 'crash') {
+    } else if (kind === 'crash' || kind === 'gravity' || kind === 'quake') {
         payload = { kind };
+    } else if (kind === 'backwards') {
+        const before = target.backwardsUntil;
+        target.backwardsUntil = Date.now() + BACKWARDS_MS;
+        try {
+            await d.saveAccountsNow([userId(target)]);
+        } catch (error) {
+            target.backwardsUntil = before;
+            throw error;
+        }
+        payload = { kind, until: target.backwardsUntil };
     } else if (kind === 'ban') {
         payload = { kind, reason: cleanLine(body.reason || '', 160) || 'Breaking the community rules.' };
     } else {
