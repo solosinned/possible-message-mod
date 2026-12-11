@@ -63,6 +63,7 @@ const BALLS = {
     overlord: { name: 'Overlord', icon: '👑', color: '#f5b301', contact: 10, hp: 180, devOnly: true, abilities: ['blade', 'guardian', 'medic', 'leech'], blurb: 'Developer only. 180 health, a spinning sword, a bubble shield, healing and lifesteal.' },
     doomsday: { name: 'Doomsday', icon: '☢️', color: '#9be22d', contact: 10, hp: 370, devOnly: true, abilities: ['bomber', 'archer', 'magnet', 'thorn'], blurb: 'Developer only. 370 health, bombs, arrows, a magnet pull and spikes.' },
     phantom: { name: 'Phantom', icon: '👻', color: '#b8a6ff', contact: 9, hp: 280, devOnly: true, abilities: ['comet', 'frost', 'splitter', 'blade'], blurb: 'Developer only. 280 health, keeps speeding up, freezes, splits into minis and carries a sword.' },
+    behemoth: { name: 'The Behemoth', icon: '👹', color: '#7b1f2a', contact: 9, hp: 3000, hidden: true, abilities: ['titan', 'thorn', 'bomber'], blurb: 'Boss of the week. Everyone chips away at it together.' },
     colossus: { name: 'Colossus', icon: '🗿', color: '#a1887f', contact: 12, hp: 250, devOnly: true, abilities: ['titan', 'thorn', 'medic', 'guardian'], blurb: 'Developer only. 250 health, grows huge, spiked, heals and shields itself.' },
     // Dev balls with abilities no other ball has.
     tempest: { name: 'Tempest', icon: '⚡', color: '#f5c400', contact: 9, hp: 420, devOnly: true, abilities: ['chain', 'static', 'dash'], blurb: 'Developer only. 420 health. Chain lightning that jumps between enemies, a static field that shocks anyone close, and a lightning-fast dash.' },
@@ -979,6 +980,7 @@ function battleSummary(battle) {
         winner: battle.winner,
         bounty: battle.bounty,
         practice: Boolean(battle.practice),
+        boss: battle.boss || null,
         at: battle.at,
         endsAt: battle.endsAt
     };
@@ -1202,6 +1204,7 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
     record(store, userId(target))[teamWon ? 'losses' : 'wins'] += 1;
     if (teamWon) team.forEach((member, index) => countBallWin(store, userId(member), (squadFighters ? squadFighters[index] : players[0]).ball));
     else countBallWin(store, userId(target), players[1].ball);
+    await chipBoss(state, d, [...team, target].map(userId));
     if (book?.status === 'locked') {
         // Pay out once the fight has played out, so nobody's balance spoils the ending.
         const payTimer = setTimeout(() => settleBets(state, d, book, teamWon ? 'from' : 'to').catch(error => console.error(`Bet payout failed: ${error.message}`)), duration + 2500);
@@ -1295,6 +1298,178 @@ function practiceBattle(ctx, account, botBall) {
     return battle;
 }
 
+// ---- Boss of the week ---------------------------------------------------------------
+// One giant boss a week with a big shared health pool. Everyone attacks it once an hour
+// (and every real fight chips a little off). Beat it and everyone who hit it gets paid.
+const BOSS_HP = 15000;
+const BOSS_ATTACK_MS = 60 * 60 * 1000;
+const BOSS_MAX_HIT = 400;
+const BOSS_FIGHT_HP = 3000;
+const BOSS_FIGHT_CHIP = 25;
+const BOSS_POOL = 3000;
+const BOSS_BASE_REWARD = 100;
+const BOSS_NAMES = ['The Behemoth', 'Grimjaw', 'The Molten King', 'Sir Crumbleton', 'The Hollow Giant', 'Mawthorn', 'The Gloomwyrm', 'Old Rustbelly'];
+
+function weekKey(now = Date.now()) {
+    const date = new Date(now);
+    const day = (date.getUTCDay() + 6) % 7; // Monday = 0
+    const monday = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - day);
+    return new Date(monday).toISOString().slice(0, 10);
+}
+
+function bossStore(state, now = Date.now()) {
+    const plus = state.extras.plus;
+    const week = weekKey(now);
+    if (!plainObject(plus.boss) || plus.boss.week !== week) {
+        const previous = plainObject(plus.boss) ? plus.boss : null;
+        const number = (Number(previous?.number) || 0) + 1;
+        plus.boss = {
+            week,
+            number,
+            name: BOSS_NAMES[(number - 1) % BOSS_NAMES.length],
+            hp: BOSS_HP,
+            maxHp: BOSS_HP,
+            hitters: {},
+            lastAttack: {},
+            defeatedAt: null,
+            lastResult: previous ? { name: previous.name, defeated: Boolean(previous.defeatedAt), hitters: Object.keys(previous.hitters || {}).length } : null
+        };
+    }
+    const boss = plus.boss;
+    if (!plainObject(boss.hitters)) boss.hitters = {};
+    if (!plainObject(boss.lastAttack)) boss.lastAttack = {};
+    return boss;
+}
+
+function bossView(state, account, now = Date.now()) {
+    const boss = bossStore(state, now);
+    const id = account ? userId(account) : null;
+    const top = Object.entries(boss.hitters)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8)
+        .map(([hitter, damage]) => ({ username: state.accounts.get(hitter)?.username || hitter, damage }));
+    const next = id ? (Number(boss.lastAttack[id]) || 0) + BOSS_ATTACK_MS : 0;
+    const monday = Date.parse(`${boss.week}T00:00:00Z`) + 7 * 86400000;
+    return {
+        name: boss.name,
+        number: boss.number,
+        hp: Math.max(0, Math.round(boss.hp)),
+        maxHp: boss.maxHp,
+        defeated: Boolean(boss.defeatedAt),
+        top,
+        hitters: Object.keys(boss.hitters).length,
+        mine: id ? Math.round(boss.hitters[id] || 0) : 0,
+        readyAt: id && !unlimitedAttacks(account) && next > now ? next : null,
+        endsAt: monday,
+        lastResult: boss.lastResult || null
+    };
+}
+
+function unlimitedAttacks(account) {
+    return account?.role === 'developer';
+}
+
+// Damage the boss; returns true when this hit finished it off.
+function hurtBoss(state, id, amount) {
+    const boss = bossStore(state);
+    if (boss.defeatedAt || amount <= 0) return false;
+    const dealt = Math.min(amount, boss.hp);
+    boss.hp -= dealt;
+    boss.hitters[id] = Math.round((Number(boss.hitters[id]) || 0) + dealt);
+    if (boss.hp > 0) return false;
+    boss.hp = 0;
+    boss.defeatedAt = new Date().toISOString();
+    return true;
+}
+
+async function rewardBoss(state, d) {
+    const boss = bossStore(state);
+    const total = Object.values(boss.hitters).reduce((sum, value) => sum + value, 0) || 1;
+    const paid = [];
+    for (const [id, damage] of Object.entries(boss.hitters)) {
+        const account = state.accounts.get(id);
+        if (!account) continue;
+        const reward = BOSS_BASE_REWARD + Math.floor(BOSS_POOL * (damage / total));
+        if (!d.hasUnlimitedXp(account)) features.addXp(account, reward);
+        paid.push(id);
+        d.liveSend(state, [id], 'arenaBossReward', { name: boss.name, reward, damage });
+    }
+    if (paid.length) {
+        await d.saveAccountsNow(paid).catch(() => {});
+        state.usersCache = null;
+    }
+    const top = Object.entries(boss.hitters).sort((a, b) => b[1] - a[1])[0];
+    const general = d.getChannel(state, 'general') ? 'general' : null;
+    if (general) {
+        await d.postChannelMessage(state, general, 'System',
+            `👹 **${boss.name}** has fallen! ${paid.length} fighter${paid.length === 1 ? '' : 's'} took it down together${top ? `, led by **${state.accounts.get(top[0])?.username || top[0]}** with ${top[1].toLocaleString()} damage` : ''}. Rewards are on their way. A new boss shows up on Monday.`,
+            'system').catch(() => {});
+    }
+}
+
+// Real fights between members chip a little off the boss too.
+async function chipBoss(state, d, ids) {
+    let killed = false;
+    for (const id of ids) killed = hurtBoss(state, id, BOSS_FIGHT_CHIP) || killed;
+    if (killed) await rewardBoss(state, d);
+}
+
+async function bossRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    const now = Date.now();
+    if (request.method === 'GET' && !match[1]) {
+        d.sendJson(ctx.response, 200, { boss: bossView(state, account, now) });
+        return true;
+    }
+    if (request.method !== 'POST' || match[1] !== '/attack') return false;
+    if (d.accountIsMuted(account)) throw httpError(403, 'You can’t fight while muted.');
+    const boss = bossStore(state, now);
+    if (boss.defeatedAt) throw httpError(409, `${boss.name} is already beaten. A new boss shows up on Monday.`);
+    const id = userId(account);
+    const wait = (Number(boss.lastAttack[id]) || 0) + BOSS_ATTACK_MS - now;
+    if (wait > 0 && !unlimitedAttacks(account)) throw httpError(429, `You can attack again in ${Math.ceil(wait / 60000)} min.`);
+    checkFighter(state, account, 'You’re');
+    const memory = arenaMemory(state);
+    const players = [fighter(account, d), { username: boss.name, ball: 'behemoth', avatar: null, bot: true }];
+    players[0].level = ballLevel(bountyStore(state), id, players[0].ball);
+    const startHp = Math.min(BOSS_FIGHT_HP, Math.max(1, Math.round(boss.hp)));
+    const { fight, fighters, armies } = fightSides(
+        sideFor(players[0], levelBoost(players[0].level, players[0].ball)),
+        { members: [{ type: 'behemoth', hp: startHp }], fighters: [players[1]], army: 0 },
+        { maxSeconds: 30 }
+    );
+    const last = fight.frames.at(-1).b;
+    const bossBall = last[last.length - 1];
+    const damage = Math.max(0, Math.min(BOSS_MAX_HIT, Math.round(startHp - Math.max(0, bossBall[2]))));
+    boss.lastAttack[id] = now;
+    const killed = hurtBoss(state, id, damage);
+    const battle = {
+        id: crypto.randomBytes(6).toString('hex'),
+        players,
+        fighters,
+        armies,
+        winner: fight.winner,
+        fight,
+        at: now,
+        endsAt: now + Math.ceil((fight.frames.length / fight.fps) * 1000) + 2500,
+        bounty: null,
+        practice: true,
+        boss: { name: boss.name, damage },
+        owner: id
+    };
+    memory.battles.set(battle.id, battle);
+    while (memory.battles.size > MAX_BATTLES_KEPT) memory.battles.delete(memory.battles.keys().next().value);
+    memory.busy.set(id, battle.endsAt);
+    await d.saveExtras(state);
+    if (killed) {
+        const timer = setTimeout(() => rewardBoss(state, d).then(() => d.saveExtras(state)).catch(error => console.error(`Boss rewards failed: ${error.message}`)), battle.endsAt - now);
+        timer.unref?.();
+    }
+    d.liveSend(state, null, 'arenaBoss', bossView(state, null));
+    d.sendJson(ctx.response, 200, { battle: battleSummary(battle), damage, killed, boss: bossView(state, account) });
+    return true;
+}
+
 function checkFighter(state, account, label) {
     const memory = arenaMemory(state);
     if ((memory.busy.get(userId(account)) || 0) > Date.now()) throw httpError(409, `${label} already in a fight.`);
@@ -1382,7 +1557,8 @@ function challengeView(state, challenge, d) {
         from: fighter(from, d),
         expires: challenge.expires,
         squad: challenge.squad ? challenge.squad.map(id => state.accounts.get(id)?.username).filter(Boolean) : null,
-        wanted: Boolean(openBounty(state, challenge.to))
+        wanted: Boolean(openBounty(state, challenge.to)),
+        rules: challenge.squad ? { size: challenge.rules.size, hp: challenge.rules.hp, power: challenge.rules.power } : undefined
     };
 }
 
@@ -1670,6 +1846,7 @@ async function overviewRoute(ctx) {
     d.sendJson(ctx.response, 200, {
         balls: roster(account),
         ball: ballOf(account),
+        boss: bossView(state, account),
         levels: Object.fromEntries(Object.keys(BALLS).filter(ball => !BALLS[ball].devOnly && !BALLS[ball].hidden).map(ball => {
             const wins = Number(store.records[userId(account)]?.balls?.[ball]) || 0;
             const level = ballLevel(store, userId(account), ball);
@@ -1757,6 +1934,7 @@ async function handle(ctx) {
         [/^\/api\/arena\/battles\/([a-f0-9]{12})$/, battleRoute],
         [/^\/api\/arena\/squads\/([a-f0-9]{12})\/join$/, joinSquadRoute],
         [/^\/api\/arena\/bets\/([a-f0-9]{12})$/, betRoute],
+        [/^\/api\/arena\/boss(\/attack)?$/, bossRoute],
         [/^\/api\/arena\/bounties$/, placeBountyRoute],
         [/^\/api\/arena\/bounties\/(\d{1,9})$/, cancelBountyRoute]
     ];

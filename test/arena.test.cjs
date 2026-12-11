@@ -531,3 +531,35 @@ test('arena: betting on a pending fight and ball levels', async t => {
     assert.equal(levelled.json.levels.blade.level, 2);
     assert.equal(levelled.json.levels.blade.next, 15);
 });
+
+test('arena: boss of the week takes shared damage and pays everyone who hit it', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    aged(state, 'Alice');
+    const view = (await alice.get('/api/arena/boss')).json.boss;
+    assert.equal(view.hp, view.maxHp);
+    const hit = await alice.post('/api/arena/boss/attack');
+    assert.equal(hit.status, 200, JSON.stringify(hit.json));
+    assert.ok(hit.json.damage >= 0 && hit.json.damage <= 400);
+    assert.equal(hit.json.boss.hp, view.maxHp - hit.json.damage);
+    assert.ok(hit.json.battle.boss);
+    state.arena.busy.clear();
+    assert.equal((await alice.post('/api/arena/boss/attack')).status, 429, 'once an hour');
+
+    // Finish it off and check the payout.
+    const boss = state.extras.plus.boss;
+    boss.hp = 1;
+    boss.lastAttack = {};
+    const before = Number(state.accounts.get('alice').xp) || 0;
+    let final;
+    for (let tries = 0; tries < 6; tries++) {
+        state.arena.busy.clear();
+        boss.lastAttack = {};
+        final = await alice.post('/api/arena/boss/attack');
+        if (final.json.killed) break;
+    }
+    assert.equal(final.json.killed, true);
+    assert.equal(final.json.boss.defeated, true);
+    await sleep(final.json.battle.endsAt - Date.now() + 300);
+    assert.ok((Number(state.accounts.get('alice').xp) || 0) > before, 'the hitter got paid');
+});

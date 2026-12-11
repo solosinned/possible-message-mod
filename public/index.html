@@ -2940,6 +2940,18 @@
         .ball-access-chip { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(245,179,1,.45); background: rgba(245,179,1,.1); color: inherit; cursor: pointer; }
         .ball-access-chip:hover { background: rgba(229,72,77,.2); border-color: rgba(229,72,77,.6); }
         .ball-card.dev-ball { border-color: rgba(245,179,1,.55); background: radial-gradient(circle at 50% 0%, rgba(245,179,1,.16), transparent 70%), var(--panel); }
+        .boss-card { display: grid; gap: 10px; padding: 16px; border: 1px solid rgba(220, 60, 80, .35); border-radius: 14px; background: linear-gradient(160deg, rgba(123, 31, 42, .28), transparent 70%); }
+        .boss-head { display: flex; align-items: center; gap: 12px; }
+        .boss-head .boss-icon { font-size: 40px; line-height: 1; }
+        .boss-head strong { display: block; font-size: 18px; }
+        .boss-head small { color: var(--fg-3); }
+        .boss-bar { height: 14px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .08); }
+        .boss-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #e0455a, #ff8a5c); transition: width .6s ease; }
+        .boss-numbers { font-size: 12px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+        .boss-attack { justify-self: start; padding: 9px 16px; border: 0; border-radius: 10px; color: #fff; background: linear-gradient(135deg, #e0455a, #ff7a45); font: inherit; font-weight: 700; cursor: pointer; }
+        .boss-attack:disabled { opacity: .55; cursor: default; }
+        .boss-top { display: grid; gap: 4px; margin: 0; padding-left: 20px; }
+        .boss-top li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
         .ball-card .ball-level { font-size: 11px; font-weight: 600; color: #f5c542; font-variant-numeric: tabular-nums; }
         .bet-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
         .bet-box .bet-status { flex-basis: 100%; font-size: 12px; color: var(--fg-3); }
@@ -4190,6 +4202,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             </header>
             <div class="segmented" role="tablist" aria-label="Arena">
                 <button type="button" role="tab" data-arena-tab="balls" aria-selected="true">Your ball</button>
+                <button type="button" role="tab" data-arena-tab="boss" aria-selected="false">Boss</button>
                 <button type="button" role="tab" data-arena-tab="wanted" aria-selected="false">Wanted</button>
                 <button type="button" role="tab" data-arena-tab="fights" aria-selected="false">Fights</button>
             </div>
@@ -16239,6 +16252,51 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 el('p', 'arena-note', 'Give a member one of the dev balls. They can pick it in their Arena until you take it back.'), list];
         }
 
+        // Boss of the week: one shared health bar the whole server chips away at.
+        function renderBossPanel(boss) {
+            if (!boss) return [el('p', 'arena-note', 'No boss right now.')];
+            const card = el('div', 'boss-card');
+            const head = el('div', 'boss-head');
+            head.append(el('span', 'boss-icon', '👹'));
+            const title = el('div');
+            title.append(el('strong', '', boss.name), el('small', '', `Boss #${boss.number} · ${boss.defeated ? 'beaten!' : `leaves ${new Date(boss.endsAt).toLocaleDateString(undefined, { weekday: 'long' })}`}`));
+            head.append(title);
+            const bar = el('div', 'boss-bar');
+            const fill = el('span');
+            fill.style.width = `${Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100))}%`;
+            bar.append(fill);
+            const numbers = el('div', 'boss-numbers', `${boss.hp.toLocaleString()} / ${boss.maxHp.toLocaleString()} health · ${boss.hitters} fighter${boss.hitters === 1 ? '' : 's'} so far`);
+            card.append(head, bar, numbers);
+            const attack = el('button', 'boss-attack', boss.defeated ? 'Beaten this week' : boss.readyAt ? `Ready again at ${new Date(boss.readyAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '⚔️ Attack the boss');
+            attack.type = 'button';
+            attack.disabled = boss.defeated || Boolean(boss.readyAt && boss.readyAt > Date.now());
+            attack.addEventListener('click', async () => {
+                attack.disabled = true;
+                try {
+                    const result = await request('/api/arena/boss/attack', { method: 'POST', body: '{}' });
+                    arenaState.data.boss = result.boss;
+                    await openBattle(result.battle.id, result.battle);
+                    const wait = Math.max(0, (result.battle.endsAt || Date.now()) - Date.now() - 1500);
+                    setTimeout(() => showToast(result.killed ? `👹 You landed the final blow on ${result.boss.name}! (${result.damage} damage)` : `👹 You dealt ${result.damage} damage to ${result.boss.name}.`), wait);
+                } catch (error) {
+                    showToast(error.message);
+                }
+                renderArena();
+            });
+            card.append(attack);
+            card.append(el('p', 'arena-note', `Attack once an hour with your ball. Real fights between members chip a little off too. When it falls, everyone who hit it gets 100 XP plus a share of ${(3000).toLocaleString()} XP based on damage. You’ve dealt ${boss.mine.toLocaleString()} so far.`));
+            const list = el('ol', 'boss-top');
+            for (const hitter of boss.top) {
+                const row = el('li');
+                row.append(el('span', '', hitter.username), el('strong', '', hitter.damage.toLocaleString()));
+                list.append(row);
+            }
+            const parts = [card];
+            if (boss.top.length) parts.push(el('h3', 'arena-section-title', 'Top hitters'), list);
+            if (boss.lastResult) parts.push(el('p', 'arena-note', `Last week: ${boss.lastResult.name} ${boss.lastResult.defeated ? 'was beaten' : 'got away'} (${boss.lastResult.hitters} fighters).`));
+            return parts;
+        }
+
         function renderArena() {
             const data = arenaState.data;
             const body = document.getElementById('arena-body');
@@ -16317,6 +16375,8 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     el('h3', 'arena-section-title', 'Practice'), practice,
                     el('p', 'arena-note', 'Fight the Orbit bot to try out balls. Nothing is at stake and only you see it. In chat: /challenge @Orbit, or /challenge @Orbit thorn to pick its ball.'));
                 if (data.access) panel.append(...devBallAccess(data));
+            } else if (arenaState.tab === 'boss') {
+                panel.append(...renderBossPanel(data.boss));
             } else if (arenaState.tab === 'wanted') {
                 if (data.canPlaceBounties) {
                     const place = plusButton('Put a bounty on someone', () => openBountyDialog(''), 'primary', 'flag');
@@ -16851,7 +16911,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     ? `A squad of ${squad.length} wants to fight you!`
                     : `${from.username} wants to fight!`;
                 body.textContent = squad
-                    ? `${squad.join(', ')} ${squad.length === 1 ? 'is' : 'are'} teaming up against your dev ball (up to 4, each with 150 health and extra damage). ${challengeCurrent.wanted ? `You’re wanted, so the fight starts when the squad is full or in ${left}s.` : `More can join until you accept. ${left}s to answer.`}`
+                    ? `${squad.join(', ')} ${squad.length === 1 ? 'is' : 'are'} teaming up against your dev ball (up to ${challengeCurrent.rules?.size || 4}, each with ${challengeCurrent.rules?.hp || 150} health and ${(challengeCurrent.rules?.power || 1) >= 2 ? 'double' : 'extra'} damage). ${challengeCurrent.wanted ? `You’re wanted, so the fight starts when the squad is full or in ${left}s.` : `More can join until you accept. ${left}s to answer.`}`
                     : `They’re bringing ${ballInfo(from.ball).name}.${mine ? ` You’ll fight with ${ballInfo(mine).name}.` : ''} ${left}s to answer.`;
                 document.getElementById('arena-challenge-no').hidden = Boolean(squad && challengeCurrent.wanted);
                 if (!left) finishChallenge();
@@ -22961,6 +23021,12 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 if (!appState.activeDm && data.channel === appState.channel) refreshTyping(data.channel);
             });
             on('channels', () => refreshChannels().catch(() => {}));
+            on('arenaBoss', boss => {
+                if (!arenaState.data || !boss) return;
+                arenaState.data.boss = { ...arenaState.data.boss, ...boss, mine: arenaState.data.boss?.mine ?? 0, readyAt: arenaState.data.boss?.readyAt ?? null };
+                if (arenaState.tab === 'boss' && document.getElementById('arena-dialog')?.open) renderArena();
+            });
+            on('arenaBossReward', reward => showToast(`👹 ${reward.name} has fallen! You earned ${reward.reward.toLocaleString()} XP for ${reward.damage.toLocaleString()} damage.`));
             on('arenaBets', book => {
                 if (!book?.id || !betState.has(book.id)) return;
                 const previous = betState.get(book.id);
