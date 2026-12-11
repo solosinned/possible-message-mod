@@ -776,7 +776,22 @@
         .channel-link { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin: 1px 0; padding: 0 8px; border: 0; border-radius: var(--r-sm); color: var(--muted); background: transparent; text-align: left; font-size: var(--t-base); }
         .channel-link > span:first-child { display: grid; place-items: center; width: 16px; color: var(--fg-3); font-size: 16px; line-height: 1; }
         .channel-link > span.channel-link-lock { font-size: 0; }
-        .channel-dev-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0 4px; padding: 0 8px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+        .channel-dev-toggle {
+            margin-left: auto;
+            padding: 2px 8px;
+            border: 1px solid var(--line, rgba(255,255,255,.15));
+            border-radius: 999px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0;
+            text-transform: none;
+            cursor: pointer;
+        }
+        .channel-dev-toggle:hover { background: rgba(255,255,255,.08); }
+        .channel-dev-heading { display: flex; align-items: center; white-space: nowrap; justify-content: space-between; gap: 8px; margin: 12px 0 4px; padding: 0 8px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
         .channel-dev-heading small { color: #b69cff; font-size: 10px; letter-spacing: .02em; text-transform: none; }
         .channel-link > span.channel-link-lock::before { width: 13px; height: 13px; }
         .channel-link-name { overflow: hidden; color: inherit; text-overflow: ellipsis; white-space: nowrap; }
@@ -2925,6 +2940,27 @@
         .ball-access-chip { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(245,179,1,.45); background: rgba(245,179,1,.1); color: inherit; cursor: pointer; }
         .ball-access-chip:hover { background: rgba(229,72,77,.2); border-color: rgba(229,72,77,.6); }
         .ball-card.dev-ball { border-color: rgba(245,179,1,.55); background: radial-gradient(circle at 50% 0%, rgba(245,179,1,.16), transparent 70%), var(--panel); }
+        .blackout-overlay { position: fixed; inset: 0; z-index: 9000; pointer-events: none; --fx: 50vw; --fy: 50vh; background: radial-gradient(circle 150px at var(--fx) var(--fy), rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, .35) 110px, rgba(0, 0, 0, .95) 170px); }
+        body.blackout-on .message-avatar { filter: brightness(0); }
+        .world-event-banner { position: fixed; top: 10px; left: 50%; z-index: 9001; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; max-width: min(92vw, 720px); padding: 8px 14px; transform: translateX(-50%); border: 1px solid rgba(255, 255, 255, .15); border-radius: 14px; color: #fff; background: rgba(12, 14, 20, .92); font-size: 13px; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
+        .world-event-banner .event-sick { color: #6dff8a; font-weight: 600; }
+        .event-cure { padding: 5px 10px; border: 0; border-radius: 8px; color: #04210c; background: #6dff8a; font: inherit; font-weight: 700; cursor: pointer; }
+        .boss-card { display: grid; gap: 10px; padding: 16px; border: 1px solid rgba(220, 60, 80, .35); border-radius: 14px; background: linear-gradient(160deg, rgba(123, 31, 42, .28), transparent 70%); }
+        .boss-head { display: flex; align-items: center; gap: 12px; }
+        .boss-head .boss-icon { font-size: 40px; line-height: 1; }
+        .boss-head strong { display: block; font-size: 18px; }
+        .boss-head small { color: var(--fg-3); }
+        .boss-bar { height: 14px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .08); }
+        .boss-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #e0455a, #ff8a5c); transition: width .6s ease; }
+        .boss-numbers { font-size: 12px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+        .boss-attack { justify-self: start; padding: 9px 16px; border: 0; border-radius: 10px; color: #fff; background: linear-gradient(135deg, #e0455a, #ff7a45); font: inherit; font-weight: 700; cursor: pointer; }
+        .boss-attack:disabled { opacity: .55; cursor: default; }
+        .boss-top { display: grid; gap: 4px; margin: 0; padding-left: 20px; }
+        .boss-top li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+        .ball-card .ball-level { font-size: 11px; font-weight: 600; color: #f5c542; font-variant-numeric: tabular-nums; }
+        .bet-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+        .bet-box .bet-status { flex-basis: 100%; font-size: 12px; color: var(--fg-3); }
+        .bet-box input { width: 80px; padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg-2, transparent); color: inherit; font: inherit; }
         .ball-card .ball-picked { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
         .arena-challenge-form { display: flex; gap: 8px; margin: 16px 0 6px; }
         .arena-challenge-form input { flex: 1; min-width: 0; }
@@ -2964,7 +3000,7 @@
         .battle-side .ball-orb { grid-area: orb; width: 40px; height: 40px; font-size: 18px; }
         /* A fighter's profile picture fills the orb; the ball's emoji sits small in the corner. */
         .ball-orb.has-avatar { position: relative; background-size: cover; background-position: center; box-shadow: 0 0 0 3px var(--ball, #888), 0 4px 10px rgba(0,0,0,.25); font-size: 0; }
-        .ball-orb.has-avatar::after { content: attr(data-icon); position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--ball, #888); font-size: 11px; }
+        .ball-orb.has-avatar::after { content: attr(data-ball-icon); position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--ball, #888); font-size: 11px; }
         .battle-side .battle-side-name { grid-area: name; }
         .battle-side .battle-hp { grid-area: bar; }
         .battle-side-name { min-width: 0; overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
@@ -4171,6 +4207,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             </header>
             <div class="segmented" role="tablist" aria-label="Arena">
                 <button type="button" role="tab" data-arena-tab="balls" aria-selected="true">Your ball</button>
+                <button type="button" role="tab" data-arena-tab="boss" aria-selected="false">Boss</button>
                 <button type="button" role="tab" data-arena-tab="wanted" aria-selected="false">Wanted</button>
                 <button type="button" role="tab" data-arena-tab="fights" aria-selected="false">Fights</button>
             </div>
@@ -5117,7 +5154,10 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 localStorage.setItem('orbit-local-id', deviceSignals.local);
             }
         } catch { deviceSignals.local = ''; }
-        (async () => {
+        // The fingerprint is the one signal that survives clearing cookies, so it has to be
+        // ready before the first request (sign-in or sign-up) or a banned device slips through
+        // the moment it clears its storage. request() awaits this, capped so it never hangs.
+        const deviceReady = (async () => {
             try {
                 const canvas = document.createElement('canvas');
                 canvas.width = 240;
@@ -5146,6 +5186,10 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 deviceSignals.print = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
             } catch { deviceSignals.print = ''; }
         })();
+        // Don't let a slow or wedged fingerprint hold the whole app hostage.
+        const deviceReadyCapped = Promise.race([deviceReady, new Promise(resolve => setTimeout(resolve, 1500))]);
+        let deviceReadyDone = false;
+        deviceReadyCapped.finally(() => { deviceReadyDone = true; });
 
         function showDeviceBanned() {
             if (document.getElementById('device-banned')) return;
@@ -5165,6 +5209,9 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         }
 
         async function request(url, options = {}) {
+            // Wait for the fingerprint the first time so the earliest calls (sign-in, sign-up)
+            // carry it. Once it's settled this is a no-op, so steady-state requests aren't slowed.
+            if (!deviceReadyDone && !deviceSignals.print) await deviceReadyCapped;
             const response = await fetch(url, {
                 cache: 'no-store',
                 ...options,
@@ -5209,10 +5256,12 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             return colors[hash % colors.length];
         }
 
+        // Restarts a CSS entrance animation on the next frame. Reading offsetWidth here used to
+        // force a full layout of the page in the middle of drawing a channel.
         function replayEntrance(element, className) {
+            if (!element) return;
             element.classList.remove(className);
-            void element.offsetWidth;
-            element.classList.add(className);
+            requestAnimationFrame(() => element.classList.add(className));
         }
 
         function preparePingAudio() {
@@ -5393,6 +5442,10 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             updateActivityControls(channelDetails[appState.channel]);
         }
 
+        function devChannelsShown() {
+            try { return localStorage.getItem('orbit-dev-channels') === 'shown'; } catch { return false; }
+        }
+
         function renderChannelList() {
             const list = document.getElementById('channel-list');
             const staffList = document.getElementById('staff-channel-list');
@@ -5405,10 +5458,20 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 if (channel.group) continue;
                 if (channel.devView && !devHeading) {
                     devHeading = true;
+                    const count = ordered.filter(item => item.devView && !item.group).length;
                     const heading = el('div', 'channel-dev-heading');
-                    heading.append(el('span', '', 'All private channels'), el('small', '', 'Dev view'));
+                    const toggle = el('button', 'channel-dev-toggle', devChannelsShown() ? 'Hide' : `Show (${count})`);
+                    toggle.type = 'button';
+                    toggle.setAttribute('aria-expanded', String(devChannelsShown()));
+                    toggle.addEventListener('click', () => {
+                        try { localStorage.setItem('orbit-dev-channels', devChannelsShown() ? 'hidden' : 'shown'); } catch {}
+                        renderChannelList();
+                    });
+                    heading.append(el('span', '', 'Other private channels'), toggle);
                     list.append(heading);
                 }
+                // Other people's private channels stay tucked away until you press Show (the one you're in always shows).
+                if (channel.devView && !devChannelsShown() && channel.id !== appState.channel) continue;
                 const link = document.createElement('button');
                 link.type = 'button';
                 link.className = `channel-link${channel.id === appState.channel && !appState.activeDm ? ' active' : ''}`;
@@ -5549,7 +5612,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     ? `/api/dms/${encodeURIComponent(dm)}?before=${beforeId}&limit=${MESSAGE_PAGE_SIZE}`
                     : `/api/messages?channel=${encodeURIComponent(channel)}&before=${beforeId}&limit=${MESSAGE_PAGE_SIZE}`);
                 if (dm ? appState.activeDm !== dm : appState.activeDm || appState.channel !== channel) return;
-                result.messages.forEach(message => appendMessage(message, { animate: false }));
+                { const wasAtBottom = messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100; result.messages.forEach(message => appendMessage(message, { animate: false, wasAtBottom })); }
                 setHasMoreMessages(result.hasMore);
                 if (!result.hasMore && !dm) claimSecret({ id: 'archaeologist' });
                 messageScroll.scrollTop += messageScroll.scrollHeight - oldHeight;
@@ -5793,8 +5856,21 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             if (typeof renderNotifyMenu === 'function') renderNotifyMenu();
         }
 
+        // Building an Intl.DateTimeFormat is slow (it showed up as most of the cost of drawing a
+        // channel), so each set of options is built once and reused.
+        const dtfCache = new Map();
+        function dtf(options) {
+            const key = JSON.stringify(options);
+            let format = dtfCache.get(key);
+            if (!format) {
+                format = new Intl.DateTimeFormat(undefined, options);
+                dtfCache.set(key, format);
+            }
+            return format;
+        }
+
         function formatTime(value) {
-            return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(value));
+            return dtf({ hour: 'numeric', minute: '2-digit' }).format(new Date(value));
         }
 
         // Avatars and names in messages open that member's profile card.
@@ -6001,7 +6077,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             time.className = 'message-time';
             time.dateTime = message.createdAt;
             time.textContent = formatTime(message.createdAt);
-            time.title = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'short' }).format(new Date(message.createdAt));
+            time.title = dtf({ dateStyle: 'full', timeStyle: 'short' }).format(new Date(message.createdAt));
             meta.append(author);
             const authorRole = normalizedMemberRole(authorProfile || { role: 'member' });
             if (message.kind === 'user') {
@@ -6060,7 +6136,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 const date = document.createElement('time');
                 date.className = 'event-date';
                 date.dateTime = message.event.startsAt;
-                date.textContent = new Intl.DateTimeFormat(undefined, {
+                date.textContent = dtf({
                     dateStyle: 'medium',
                     timeStyle: 'short'
                 }).format(new Date(message.event.startsAt));
@@ -6094,6 +6170,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             if (message.giveawayId && message.channelId && !message.deleted) content.append(renderGiveawayJoin(message.giveawayId));
             if (message.battleId && message.channelId && !message.deleted) content.append(renderBattleWatch(message.battleId));
             if (message.squadId && message.channelId && !message.deleted) content.append(renderSquadJoin(message.squadId));
+            if (message.betId && message.channelId && !message.deleted) content.append(renderBetBox(message.betId));
             if (message.raidId && message.channelId && !message.deleted) content.append(renderRaidJoin(message.raidId));
             if (message.heistId && message.channelId && !message.deleted) content.append(renderHeistJoin(message.heistId));
             if (message.channelId && !message.deleted) {
@@ -7853,7 +7930,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             try {
                 const result = await request(`/api/messages?channel=${encodeURIComponent(channelId)}&limit=${MESSAGE_PAGE_SIZE}`);
                 if (appState.channel !== channelId) return;
-                result.messages.forEach(message => appendMessage(message, { animate: false }));
+                { const wasAtBottom = messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100; result.messages.forEach(message => appendMessage(message, { animate: false, wasAtBottom })); }
                 appState.lastMessageRevision = result.revision || appState.lastMessageRevision;
                 setHasMoreMessages(result.hasMore);
                 replayEntrance(document.querySelector('.welcome'), 'channel-enter');
@@ -7884,7 +7961,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     : `/api/messages?channel=${encodeURIComponent(channelId)}&after=${appState.lastMessageId}&changesAfter=${appState.lastMessageRevision}`;
                 const result = await request(url);
                 if (directMessageUser && appState.activeDm?.toLowerCase() === directMessageUser.toLowerCase()) {
-                    result.messages.forEach(message => appendMessage(message, { notify: true }));
+                    { const wasAtBottom = messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100; result.messages.forEach(message => appendMessage(message, { notify: true, wasAtBottom })); }
                     for (const message of result.messages) {
                         if (message.author.toLowerCase() !== appState.user.name.toLowerCase()) {
                             appState.dmSeen.set(directMessageUser.toLowerCase(), message.id);
@@ -8216,6 +8293,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 const username = String(user.username || user.name || 'Unknown');
                 const name = document.createElement('span');
                 name.className = 'member-name';
+                name.dataset.username = username.toLowerCase();
                 name.textContent = user.nickname || username;
                 if (user.nickname) name.title = `@${username}`;
                 applyMemberCosmetics(name, user);
@@ -8569,7 +8647,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             try {
                 const result = await request(`/api/dms/${encodeURIComponent(username)}?limit=${MESSAGE_PAGE_SIZE}`);
                 if (appState.activeDm?.toLowerCase() !== userId) return;
-                result.messages.forEach(message => appendMessage(message, { animate: false }));
+                { const wasAtBottom = messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100; result.messages.forEach(message => appendMessage(message, { animate: false, wasAtBottom })); }
                 appState.hasMoreMessages = Boolean(result.hasMore);
                 document.getElementById('load-older').hidden = !appState.hasMoreMessages;
                 const lastIncomingId = result.messages
@@ -8773,7 +8851,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     const result = await request(
                         `/api/messages?channel=${encodeURIComponent(appState.channel)}&after=${channel.readId || 0}`
                     );
-                    result.messages.forEach(message => appendMessage(message));
+                    { const wasAtBottom = messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100; result.messages.forEach(message => appendMessage(message, { wasAtBottom })); }
                     target = messageList.querySelector(`[data-message-id="${channel.firstMessageId}"]`);
                 }
                 target?.scrollIntoView({
@@ -8960,7 +9038,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     return;
                 }
                 const list = el('ul', 'plus-list');
-                const date = value => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+                const date = value => dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
                 for (const report of reports) {
                     const row = el('li', 'plus-row');
                     const main = el('div', 'plus-row-main');
@@ -10096,7 +10174,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function formatDate(value, style = 'medium') {
             const time = Date.parse(value);
             return Number.isFinite(time)
-                ? new Intl.DateTimeFormat(undefined, { dateStyle: style }).format(new Date(time))
+                ? dtf({ dateStyle: style }).format(new Date(time))
                 : null;
         }
 
@@ -11452,7 +11530,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 });
                 document.getElementById('announcement-dialog').close();
                 if (result.scheduled) {
-                    showToast(`Scheduled for ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(result.scheduled.publishAt))}.`);
+                    showToast(`Scheduled for ${dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(result.scheduled.publishAt))}.`);
                 }
                 refreshAnnouncements();
             } catch (error) {
@@ -12151,7 +12229,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             const diffDays = Math.round((startOf(today) - startOf(date)) / 86400000);
             if (diffDays === 0) return 'Today';
             if (diffDays === 1) return 'Yesterday';
-            return new Intl.DateTimeFormat(undefined, {
+            return dtf({
                 weekday: 'long', month: 'long', day: 'numeric',
                 ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' })
             }).format(date);
@@ -12935,7 +13013,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
 
         function localTimeIn(timeZone) {
             try {
-                return new Intl.DateTimeFormat(undefined, { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date());
+                return dtf({ timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date());
             } catch {
                 return null;
             }
@@ -12944,7 +13022,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function formatBirthday(value) {
             if (!value) return null;
             const [month, day] = value.split('-').map(Number);
-            return new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', timeZone: 'UTC' })
+            return dtf({ month: 'long', day: 'numeric', timeZone: 'UTC' })
                 .format(new Date(Date.UTC(2024, month - 1, day)));
         }
 
@@ -12973,7 +13051,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             }
             chips.append(el('span', 'profile-chip', `${(profile.kudos?.count || 0).toLocaleString()} kudos`));
             if (profile.createdAt) {
-                chips.append(el('span', 'profile-chip', `Joined ${new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }).format(new Date(profile.createdAt))}`));
+                chips.append(el('span', 'profile-chip', `Joined ${dtf({ month: 'short', year: 'numeric' }).format(new Date(profile.createdAt))}`));
             }
             stats.append(chips);
             fragment.append(stats);
@@ -13048,7 +13126,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     if (pin.type === 'message') {
                         const card = el('figure', 'profile-pin');
                         card.append(el('blockquote', '', pin.content),
-                            el('figcaption', '', `#${pin.channelName} · ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(pin.createdAt))}`));
+                            el('figcaption', '', `#${pin.channelName} · ${dtf({ dateStyle: 'medium' }).format(new Date(pin.createdAt))}`));
                         wrap.append(card);
                     } else if (pin.type === 'badge') {
                         const card = el('div', 'profile-pin profile-pin-badge');
@@ -13352,7 +13430,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             month.setAttribute('aria-label', 'Birthday month');
             month.append(new Option('Month', ''));
             for (let index = 0; index < 12; index += 1) {
-                month.append(new Option(new Intl.DateTimeFormat(undefined, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, index, 1))), String(index + 1).padStart(2, '0')));
+                month.append(new Option(dtf({ month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, index, 1))), String(index + 1).padStart(2, '0')));
             }
             const day = el('select');
             day.setAttribute('aria-label', 'Birthday day');
@@ -14362,8 +14440,99 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             ['shake', 'Dev: shake everyone’s screen', '/shake'],
             ['flip', 'Dev: flip everyone’s chat for 10s', '/flip'],
             ['rain', 'Dev: split XP between people online', '/rain 500'],
-            ['spotlight', 'Dev: make someone’s name glow', '/spotlight @name 10']
+            ['spotlight', 'Dev: make someone’s name glow', '/spotlight @name 10'],
+            ['blackout', 'Dev: kill the lights, anonymous chat', '/blackout 5'],
+            ['lightson', 'Dev: end a blackout early', '/lightson'],
+            ['outbreak', 'Dev: start an infection outbreak', '/outbreak @name'],
+            ['cure', 'Dev: end the outbreak early', '/cure']
         ];
+
+        // ---- Server events: blackout + outbreak ----
+        const serverEventState = { blackout: null, outbreak: null };
+        let blackoutTimer = null;
+        let flashlightFrame = 0;
+        function moveFlashlight(event) {
+            const point = event.touches?.[0] || event;
+            if (flashlightFrame) return;
+            flashlightFrame = requestAnimationFrame(() => {
+                flashlightFrame = 0;
+                const overlay = document.getElementById('blackout-overlay');
+                overlay?.style.setProperty('--fx', `${point.clientX}px`);
+                overlay?.style.setProperty('--fy', `${point.clientY}px`);
+            });
+        }
+        function applyServerEvents(view) {
+            if (!view) return;
+            serverEventState.blackout = view.blackout;
+            serverEventState.outbreak = view.outbreak;
+            // Blackout: darkness with a flashlight that follows the cursor.
+            let overlay = document.getElementById('blackout-overlay');
+            const dark = Boolean(view.blackout && view.blackout.until > Date.now());
+            if (dark && !overlay) {
+                overlay = el('div', 'blackout-overlay');
+                overlay.id = 'blackout-overlay';
+                overlay.setAttribute('aria-hidden', 'true');
+                document.body.append(overlay);
+                window.addEventListener('pointermove', moveFlashlight, { passive: true });
+                window.addEventListener('touchmove', moveFlashlight, { passive: true });
+            } else if (!dark && overlay) {
+                overlay.remove();
+                window.removeEventListener('pointermove', moveFlashlight);
+                window.removeEventListener('touchmove', moveFlashlight);
+            }
+            document.body.classList.toggle('blackout-on', dark);
+            clearTimeout(blackoutTimer);
+            if (dark) blackoutTimer = setTimeout(() => applyServerEvents({ ...serverEventState, blackout: null }), view.blackout.until - Date.now() + 200);
+            renderWorldEventBanner();
+            // Outbreak: infected names glow green everywhere.
+            let style = document.getElementById('infected-style');
+            const names = view.outbreak?.infected || [];
+            if (!style) {
+                style = document.createElement('style');
+                style.id = 'infected-style';
+                document.head.append(style);
+            }
+            style.textContent = names.map(name => {
+                const key = CSS.escape(String(name).toLowerCase());
+                return `.message-author[data-username="${key}"], .member-name[data-username="${key}"]`;
+            }).join(',\n') + (names.length ? ' { color: #6dff8a !important; text-shadow: 0 0 8px rgba(80, 255, 120, .55); }' : '');
+        }
+        function renderWorldEventBanner() {
+            let banner = document.getElementById('world-event-banner');
+            const { blackout, outbreak } = serverEventState;
+            if (!blackout && !outbreak) {
+                banner?.remove();
+                return;
+            }
+            if (!banner) {
+                banner = el('div', 'world-event-banner');
+                banner.id = 'world-event-banner';
+                banner.setAttribute('role', 'status');
+                document.body.append(banner);
+            }
+            banner.replaceChildren();
+            if (blackout) banner.append(el('span', '', `🔦 Blackout! Chat is anonymous until ${new Date(blackout.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`));
+            if (outbreak) {
+                const me = appState.user?.name?.toLowerCase();
+                const sick = outbreak.infected.some(name => name.toLowerCase() === me);
+                banner.append(el('span', sick ? 'event-sick' : '', `🧟 Outbreak: ${outbreak.infected.length} infected${sick ? ' (including you!)' : ''} · ends ${new Date(outbreak.endsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Don’t reply to green names.`));
+                if (sick) {
+                    const cure = el('button', 'event-cure', `💉 Antidote · ${outbreak.antidoteCost} XP`);
+                    cure.type = 'button';
+                    cure.addEventListener('click', async () => {
+                        cure.disabled = true;
+                        try {
+                            applyServerEvents(await request('/api/server-events/antidote', { method: 'POST', body: '{}' }));
+                            showToast('💉 You’re cured. Stay away from green names!');
+                        } catch (error) {
+                            showToast(error.message);
+                            cure.disabled = false;
+                        }
+                    });
+                    banner.append(cure);
+                }
+            }
+        }
 
         // Developer fun commands. Returns true when the text was one of them.
         async function runDevCommand(content) {
@@ -14389,6 +14558,15 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 if (['confetti', 'shake', 'flip', 'emojirain'].includes(command)) {
                     await post('effect', { effect: command, emoji: command === 'emojirain' ? (args || '🎉') : undefined });
                     done();
+                    return true;
+                }
+                if (['blackout', 'lightson', 'outbreak', 'cure'].includes(command)) {
+                    const paths = { blackout: 'blackout', lightson: 'blackout/end', outbreak: 'outbreak', cure: 'outbreak/end' };
+                    const body = command === 'blackout' ? { minutes: Number(args) || 5 } : command === 'outbreak' ? { username: args.replace(/^@/, '') } : {};
+                    const result = await request(`/api/server-events/${paths[command]}`, { method: 'POST', body: JSON.stringify(body) });
+                    done();
+                    applyServerEvents(result);
+                    if (command === 'outbreak') showToast(`🧟 Outbreak started. Patient zero: ${result.outbreak?.patientZero}.`);
                     return true;
                 }
                 if (command === 'rain') {
@@ -14484,7 +14662,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     const row = el('li', 'scheduled-item');
                     const copy = el('div', 'scheduled-copy');
                     copy.append(el('strong', '', item.channelName ? `#${item.channelName}` : `@${item.recipient}`));
-                    copy.append(el('span', '', `${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.sendAt))} · ${formatRelativeFuture(item.sendAt)}`));
+                    copy.append(el('span', '', `${dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.sendAt))} · ${formatRelativeFuture(item.sendAt)}`));
                     copy.append(el('p', '', item.content));
                     const cancel = el('button', 'btn', 'Cancel');
                     cancel.type = 'button';
@@ -14547,7 +14725,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     updateComposerCount();
                 }
                 document.getElementById('schedule-content').value = '';
-                showToast(`Scheduled for ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(sendAt)}.`);
+                showToast(`Scheduled for ${dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(sendAt)}.`);
                 refreshScheduledList();
             } catch (error) {
                 errorElement.textContent = error.message;
@@ -14723,7 +14901,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             const appeal = data.appeal;
             const deniedRecently = appeal?.status === 'denied' && Date.now() - Date.parse(appeal.reviewedAt) < 7 * 86400000;
             if (appeal?.status === 'open') {
-                status.textContent = `Your appeal from ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(appeal.createdAt))} is waiting for review.`;
+                status.textContent = `Your appeal from ${dtf({ dateStyle: 'medium' }).format(new Date(appeal.createdAt))} is waiting for review.`;
                 formWrap.hidden = true;
             } else if (deniedRecently) {
                 status.textContent = `Your last appeal was denied${appeal.note ? `: “${appeal.note}”` : '.'} You can appeal again 7 days after that decision.`;
@@ -14789,7 +14967,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
 
         function formatUntil(value) {
             if (!value) return 'until a moderator lifts it';
-            return `until ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))}`;
+            return `until ${dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))}`;
         }
 
         function renderVortexState() {
@@ -15248,7 +15426,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 tile(analytics.totals.accounts, 'Total accounts');
                 view.append(tiles);
 
-                const dayLabelFor = key => new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${key}T12:00:00Z`));
+                const dayLabelFor = key => dtf({ month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${key}T12:00:00Z`));
                 const every = Math.ceil(analytics.days.length / 7);
                 const dayAxis = analytics.days.map((day, index) => index % every === 0 || index === analytics.days.length - 1 ? dayLabelFor(day.day) : '');
                 const grid = el('div', 'analytics-grid');
@@ -15275,7 +15453,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     if (recent.length < 2) {
                         onlineCard.append(el('p', 'analytics-note', 'Not enough data yet. Check back in an hour.'));
                     } else {
-                        const timeLabel = time => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(time));
+                        const timeLabel = time => dtf({ hour: 'numeric', minute: '2-digit' }).format(new Date(time));
                         const step = Math.ceil(recent.length / 6);
                         onlineCard.append(barChart({
                             values: recent.map(([, count]) => count),
@@ -15306,7 +15484,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 const hoursCard = el('section', 'analytics-card');
                 const hourOffset = -new Date().getTimezoneOffset() / 60;
                 const localHours = Array.from({ length: 24 }, (_, hour) => analytics.hours[((hour - hourOffset) % 24 + 24) % 24] || 0);
-                const hourLabel = hour => new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).format(new Date(2024, 0, 1, hour));
+                const hourLabel = hour => dtf({ hour: 'numeric' }).format(new Date(2024, 0, 1, hour));
                 hoursCard.append(el('h4', '', 'Busiest hours'), el('p', 'analytics-note', 'Your local time'));
                 hoursCard.append(barChart({
                     values: localHours,
@@ -15371,7 +15549,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 const head = el('div', 'appeal-head');
                 head.append(el('strong', '', appeal.username));
                 head.append(el('span', `admin-pill pill-${appeal.status === 'open' ? 'muted' : appeal.status === 'accepted' ? 'ok' : 'banned'}`, appeal.status === 'open' ? 'Waiting' : appeal.status === 'accepted' ? 'Accepted' : 'Denied'));
-                head.append(el('span', 'appeal-date', new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(appeal.createdAt))));
+                head.append(el('span', 'appeal-date', dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(appeal.createdAt))));
                 card.append(head, el('p', 'appeal-message', appeal.message));
                 card.append(el('div', 'appeal-meta', `${appeal.warnings} warning${appeal.warnings === 1 ? '' : 's'} on record · ${appeal.stillBanned ? 'still banned' : 'not banned'}`));
                 if (appeal.status === 'open') {
@@ -15394,7 +15572,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     }
                     card.append(note, actions);
                 } else {
-                    card.append(el('div', 'appeal-meta', `Reviewed by ${appeal.reviewedBy} on ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(appeal.reviewedAt))}${appeal.note ? ` · “${appeal.note}”` : ''}`));
+                    card.append(el('div', 'appeal-meta', `Reviewed by ${appeal.reviewedBy} on ${dtf({ dateStyle: 'medium' }).format(new Date(appeal.reviewedAt))}${appeal.note ? ` · “${appeal.note}”` : ''}`));
                 }
                 list.append(card);
             }
@@ -15458,7 +15636,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 hour.setAttribute('aria-label', 'Time to post');
                 for (let utc = 0; utc < 24; utc += 1) {
                     const local = new Date(Date.UTC(2024, 0, 1, utc));
-                    hour.append(new Option(new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(local), String(utc), false, utc === settings.qotd.hourUtc));
+                    hour.append(new Option(dtf({ hour: 'numeric', minute: '2-digit' }).format(local), String(utc), false, utc === settings.qotd.hourUtc));
                 }
                 const row = el('div', 'field-pair');
                 row.append(qotdChannel, hour);
@@ -15535,7 +15713,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     const top = el('div', 'appeal-head');
                     top.append(el('strong', '', item.title), el('span', `announcement-category-badge category-${item.category}`, item.category));
                     card.append(top, el('p', 'appeal-message', item.body));
-                    const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+                    const when = dtf({ dateStyle: 'medium', timeStyle: 'short' });
                     card.append(el('div', 'appeal-meta', `Publishes ${when.format(new Date(item.publishAt))} (${formatRelativeFuture(item.publishAt)})${item.expiresAt ? ` · expires ${when.format(new Date(item.expiresAt))}` : ''}`));
                     const actions = el('div', 'admin-controls');
                     actions.append(adminActionButton('Cancel', async () => {
@@ -16134,7 +16312,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             orb.style.setProperty('--ball', info.color);
             if (picture) {
                 orb.style.backgroundImage = `url("${avatar.replace(/"/g, '%22')}")`;
-                orb.dataset.icon = info.icon;
+                orb.dataset.ballIcon = info.icon;
             }
             orb.setAttribute('aria-hidden', 'true');
             return orb;
@@ -16205,6 +16383,51 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 el('p', 'arena-note', 'Give a member one of the dev balls. They can pick it in their Arena until you take it back.'), list];
         }
 
+        // Boss of the week: one shared health bar the whole server chips away at.
+        function renderBossPanel(boss) {
+            if (!boss) return [el('p', 'arena-note', 'No boss right now.')];
+            const card = el('div', 'boss-card');
+            const head = el('div', 'boss-head');
+            head.append(el('span', 'boss-icon', '👹'));
+            const title = el('div');
+            title.append(el('strong', '', boss.name), el('small', '', `Boss #${boss.number} · ${boss.defeated ? 'beaten!' : `leaves ${new Date(boss.endsAt).toLocaleDateString(undefined, { weekday: 'long' })}`}`));
+            head.append(title);
+            const bar = el('div', 'boss-bar');
+            const fill = el('span');
+            fill.style.width = `${Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100))}%`;
+            bar.append(fill);
+            const numbers = el('div', 'boss-numbers', `${boss.hp.toLocaleString()} / ${boss.maxHp.toLocaleString()} health · ${boss.hitters} fighter${boss.hitters === 1 ? '' : 's'} so far`);
+            card.append(head, bar, numbers);
+            const attack = el('button', 'boss-attack', boss.defeated ? 'Beaten this week' : boss.readyAt ? `Ready again at ${new Date(boss.readyAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '⚔️ Attack the boss');
+            attack.type = 'button';
+            attack.disabled = boss.defeated || Boolean(boss.readyAt && boss.readyAt > Date.now());
+            attack.addEventListener('click', async () => {
+                attack.disabled = true;
+                try {
+                    const result = await request('/api/arena/boss/attack', { method: 'POST', body: '{}' });
+                    arenaState.data.boss = result.boss;
+                    await openBattle(result.battle.id, result.battle);
+                    const wait = Math.max(0, (result.battle.endsAt || Date.now()) - Date.now() - 1500);
+                    setTimeout(() => showToast(result.killed ? `👹 You landed the final blow on ${result.boss.name}! (${result.damage} damage)` : `👹 You dealt ${result.damage} damage to ${result.boss.name}.`), wait);
+                } catch (error) {
+                    showToast(error.message);
+                }
+                renderArena();
+            });
+            card.append(attack);
+            card.append(el('p', 'arena-note', `Attack once an hour with your ball. Real fights between members chip a little off too. When it falls, everyone who hit it gets 100 XP plus a share of ${(3000).toLocaleString()} XP based on damage. You’ve dealt ${boss.mine.toLocaleString()} so far.`));
+            const list = el('ol', 'boss-top');
+            for (const hitter of boss.top) {
+                const row = el('li');
+                row.append(el('span', '', hitter.username), el('strong', '', hitter.damage.toLocaleString()));
+                list.append(row);
+            }
+            const parts = [card];
+            if (boss.top.length) parts.push(el('h3', 'arena-section-title', 'Top hitters'), list);
+            if (boss.lastResult) parts.push(el('p', 'arena-note', `Last week: ${boss.lastResult.name} ${boss.lastResult.defeated ? 'was beaten' : 'got away'} (${boss.lastResult.hitters} fighters).`));
+            return parts;
+        }
+
         function renderArena() {
             const data = arenaState.data;
             const body = document.getElementById('arena-body');
@@ -16228,6 +16451,12 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     card.append(ballOrb(ball.id), el('strong', '', ball.name), el('small', '', ball.blurb));
                     if (ball.devOnly) card.classList.add('dev-ball');
                     if (ball.granted) card.append(el('span', 'ball-granted', 'Given to you'));
+                    const level = data.levels?.[ball.id];
+                    if (level) {
+                        const meter = el('span', 'ball-level', level.next ? `Lv ${level.level} · ${level.wins}/${level.next} wins` : `Lv ${level.level} · MAX`);
+                        meter.title = 'Every 5 wins with a ball levels it up (max 5): +3% health and +2% damage per level.';
+                        card.append(meter);
+                    }
                     if (ball.id === data.ball) card.append(el('span', 'ball-picked', 'Your ball'));
                     card.addEventListener('click', async () => {
                         if (ball.id === data.ball) return;
@@ -16277,6 +16506,8 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     el('h3', 'arena-section-title', 'Practice'), practice,
                     el('p', 'arena-note', 'Fight the Orbit bot to try out balls. Nothing is at stake and only you see it. In chat: /challenge @Orbit, or /challenge @Orbit thorn to pick its ball.'));
                 if (data.access) panel.append(...devBallAccess(data));
+            } else if (arenaState.tab === 'boss') {
+                panel.append(...renderBossPanel(data.boss));
             } else if (arenaState.tab === 'wanted') {
                 if (data.canPlaceBounties) {
                     const place = plusButton('Put a bounty on someone', () => openBountyDialog(''), 'primary', 'flag');
@@ -16454,6 +16685,76 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         }
         function syncRaidButtons() {
             document.querySelectorAll('.chat-game-button[data-raid-id]').forEach(syncRaidButton);
+        }
+
+        // Betting on a pending 1v1 fight, right under its challenge message.
+        const betState = new Map();
+        function renderBetBox(betId) {
+            const box = el('div', 'bet-box');
+            box.dataset.betId = betId;
+            if (!betState.has(betId)) {
+                betState.set(betId, null);
+                request(`/api/arena/bets/${betId}`).then(result => {
+                    betState.set(betId, result.book);
+                    syncBetBoxes(betId);
+                }).catch(() => {
+                    betState.set(betId, { status: 'gone' });
+                    syncBetBoxes(betId);
+                });
+            }
+            syncBetBox(box);
+            return box;
+        }
+        function syncBetBoxes(betId) {
+            document.querySelectorAll(`.bet-box[data-bet-id="${betId}"]`).forEach(syncBetBox);
+        }
+        function syncBetBox(box) {
+            const book = betState.get(box.dataset.betId);
+            box.replaceChildren();
+            if (!book) return;
+            if (book.status === 'gone') {
+                box.append(el('span', 'bet-status', '🎲 Betting on this fight is over.'));
+                return;
+            }
+            const me = appState.user?.name?.toLowerCase();
+            const fighting = [book.from, book.to].some(name => name?.toLowerCase() === me);
+            const pot = (book.totals?.from || 0) + (book.totals?.to || 0);
+            const summary = `🎲 ${book.count} bet${book.count === 1 ? '' : 's'} · ${pot.toLocaleString()} XP on the line`;
+            if (book.mine) {
+                const side = book.mine.side === 'from' ? book.from : book.to;
+                const result = book.status === 'settled' ? (book.winner === book.mine.side ? ` · you won ${Math.floor(book.mine.amount * book.mine.odds).toLocaleString()} XP!` : ' · you lost it') : book.status === 'refunded' ? ' · refunded' : '';
+                box.append(el('span', 'bet-status', `${summary}. You bet ${book.mine.amount} XP on ${side} at ${book.mine.odds}x${result}`));
+                return;
+            }
+            if (book.status !== 'open' || fighting) {
+                const ended = book.status === 'settled' ? ` · ${book.winner === 'from' ? book.from : book.to} won` : book.status === 'refunded' ? ' · bets refunded' : book.status === 'locked' ? ' · bets closed, fight in progress' : '';
+                box.append(el('span', 'bet-status', `${summary}${ended}`));
+                return;
+            }
+            box.append(el('span', 'bet-status', `${summary}. Pick a winner (10–500 XP):`));
+            const amount = el('input');
+            amount.type = 'number';
+            amount.min = '10';
+            amount.max = '500';
+            amount.value = '50';
+            amount.setAttribute('aria-label', 'Bet amount in XP');
+            box.append(amount);
+            for (const side of ['from', 'to']) {
+                const button = el('button', 'chat-game-button', `${side === 'from' ? book.from : book.to} · ${book.odds[side]}x`);
+                button.type = 'button';
+                button.addEventListener('click', async () => {
+                    button.disabled = true;
+                    try {
+                        const result = await request(`/api/arena/bets/${book.id}`, { method: 'POST', body: JSON.stringify({ side, amount: Number(amount.value) }) });
+                        betState.set(book.id, result.book);
+                        showToast(`🎲 Bet placed on ${side === 'from' ? book.from : book.to}.`);
+                    } catch (error) {
+                        showToast(error.message);
+                    }
+                    syncBetBoxes(book.id);
+                });
+                box.append(button);
+            }
         }
 
         // "Join the squad" under a squad's message in chat.
@@ -16741,7 +17042,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     ? `A squad of ${squad.length} wants to fight you!`
                     : `${from.username} wants to fight!`;
                 body.textContent = squad
-                    ? `${squad.join(', ')} ${squad.length === 1 ? 'is' : 'are'} teaming up against your dev ball (up to 4, each with 150 health and extra damage). ${challengeCurrent.wanted ? `You’re wanted, so the fight starts when the squad is full or in ${left}s.` : `More can join until you accept. ${left}s to answer.`}`
+                    ? `${squad.join(', ')} ${squad.length === 1 ? 'is' : 'are'} teaming up against your dev ball (up to ${challengeCurrent.rules?.size || 4}, each with ${challengeCurrent.rules?.hp || 150} health and ${(challengeCurrent.rules?.power || 1) >= 2 ? 'double' : 'extra'} damage). ${challengeCurrent.wanted ? `You’re wanted, so the fight starts when the squad is full or in ${left}s.` : `More can join until you accept. ${left}s to answer.`}`
                     : `They’re bringing ${ballInfo(from.ball).name}.${mine ? ` You’ll fight with ${ballInfo(mine).name}.` : ''} ${left}s to answer.`;
                 document.getElementById('arena-challenge-no').hidden = Boolean(squad && challengeCurrent.wanted);
                 if (!left) finishChallenge();
@@ -17269,6 +17570,40 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     }
                     continue;
                 }
+                if (kind === 22) {
+                    // Solosinned's moons: small gold orbs with a soft halo.
+                    ctx.fillStyle = 'rgba(245,197,66,.25)';
+                    ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#ffe9a8';
+                    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
+                if (kind === 23) {
+                    // Decree: a gold pillar of light crashing down on each enemy.
+                    const fade = Math.max(0, extra / 100) / 0.6;
+                    ctx.fillStyle = `rgba(255,214,90,${0.45 * fade})`;
+                    ctx.fillRect(x - 10, y - 220, 20, 220);
+                    ctx.strokeStyle = `rgba(255,236,160,${0.9 * fade})`;
+                    ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.arc(x, y, 18 + (1 - fade) * 30, 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 24) {
+                    // Star bolt: a little four-point star with a tail.
+                    const angle = extra / 100;
+                    ctx.strokeStyle = 'rgba(255,214,90,.5)';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(angle) * 18, y - Math.sin(angle) * 18); ctx.stroke();
+                    ctx.fillStyle = '#fff3c4';
+                    ctx.beginPath();
+                    for (let point = 0; point < 8; point++) {
+                        const a = (point / 8) * Math.PI * 2 + angle;
+                        const reach = point % 2 ? 2.5 : 7;
+                        ctx.lineTo(x + Math.cos(a) * reach, y + Math.sin(a) * reach);
+                    }
+                    ctx.closePath(); ctx.fill();
+                    continue;
+                }
                 if (kind === 21) {
                     const grow = 1 - Math.max(0, extra / 100) / 0.6;
                     ctx.strokeStyle = `rgba(90,240,140,${0.9 * (1 - grow)})`;
@@ -17497,7 +17832,10 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 // Body, outline and icon, stamped from the cached sprite.
                 const sprite = battleSprite(ball.type, ball.team, pixels / size, meta[i].avatar);
                 const drawn = r * (66 / 50);
+                // Phased (Solosinned): see-through while it passes through enemies.
+                if (ball.flags & 4096) ctx.globalAlpha = 0.4;
                 ctx.drawImage(sprite, ball.x - drawn, ball.y - drawn, drawn * 2, drawn * 2);
+                ctx.globalAlpha = 1;
                 if (ball.flags & 4) {
                     ctx.fillStyle = 'rgba(255,255,255,.45)';
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2); ctx.fill();
@@ -18926,7 +19264,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
 
         function staffAppDate(value) {
             const time = Date.parse(value);
-            return Number.isFinite(time) ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(time)) : '';
+            return Number.isFinite(time) ? dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(time)) : '';
         }
 
         function staffAppStatus(status) {
@@ -20739,7 +21077,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                         setAvatar(avatar, person.username, appState.memberProfiles.get(person.username.toLowerCase())?.avatar || null);
                         const main = el('div', 'plus-row-main');
                         main.append(el('span', 'plus-row-title', person.username),
-                            el('span', 'plus-row-sub', person.joinedAt ? `Joined ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(person.joinedAt))}` : 'Joined'));
+                            el('span', 'plus-row-sub', person.joinedAt ? `Joined ${dtf({ dateStyle: 'medium' }).format(new Date(person.joinedAt))}` : 'Joined'));
                         row.append(avatar, main, el('span', `status-pill${person.credited ? ' is-on' : ''}`, person.credited ? 'Counted' : 'Not yet'));
                         list.append(row);
                     }
@@ -21207,7 +21545,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     image.src = item.image || `/stickers/${item.sticker.id}`;
                     image.alt = item.sticker ? `Sticker: ${item.sticker.name}` : `Image from ${item.author}`;
                     image.loading = 'lazy';
-                    button.append(image, el('span', '', `${displayName(item.author)} · ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(item.createdAt))}`));
+                    button.append(image, el('span', '', `${displayName(item.author)} · ${dtf({ dateStyle: 'medium' }).format(new Date(item.createdAt))}`));
                     button.setAttribute('aria-label', `${image.alt}. Jump to message.`);
                     button.addEventListener('click', () => {
                         document.getElementById('gallery-dialog').close();
@@ -22048,7 +22386,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             if (minutes < 2) return 'Active now';
             if (minutes < 60) return `${minutes} min ago`;
             if (minutes < 60 * 24) return `${Math.round(minutes / 60)} h ago`;
-            return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
+            return dtf({ dateStyle: 'medium' }).format(new Date(value));
         }
 
         function renderRecoveryCodes(container, codes) {
@@ -22270,7 +22608,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     const row = el('li', 'plus-row');
                     const main = el('div', 'plus-row-main');
                     main.append(el('span', 'plus-row-title', session.device),
-                        el('span', 'plus-row-sub', `${session.current ? 'This device' : formatWhen(session.lastSeenAt)}${session.createdAt ? ` · signed in ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(session.createdAt))}` : ''}`));
+                        el('span', 'plus-row-sub', `${session.current ? 'This device' : formatWhen(session.lastSeenAt)}${session.createdAt ? ` · signed in ${dtf({ dateStyle: 'medium' }).format(new Date(session.createdAt))}` : ''}`));
                     row.append(main);
                     if (session.current) row.append(el('span', 'status-pill is-on session-current', 'Current'));
                     else {
@@ -22441,7 +22779,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 for (const badge of badges) {
                     const item = el('span', 'badge', badge.name);
                     item.dataset.icon = badge.icon;
-                    item.title = `${badge.description}${badge.unlockedAt ? ` · ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(badge.unlockedAt))}` : ''}`;
+                    item.title = `${badge.description}${badge.unlockedAt ? ` · ${dtf({ dateStyle: 'medium' }).format(new Date(badge.unlockedAt))}` : ''}`;
                     grid.append(item);
                 }
                 section.append(grid);
@@ -22558,7 +22896,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 }
                 for (const item of result.items) {
                     const row = el('div', 'audit-item');
-                    const time = el('time', '', new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.at)));
+                    const time = el('time', '', dtf({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.at)));
                     time.dateTime = item.at;
                     const line = el('div');
                     line.append(el('strong', '', item.actor), ' ', el('code', '', item.action));
@@ -22814,6 +23152,30 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 if (!appState.activeDm && data.channel === appState.channel) refreshTyping(data.channel);
             });
             on('channels', () => refreshChannels().catch(() => {}));
+            on('serverEvents', view => applyServerEvents(view));
+            on('outbreakCaught', caught => showToast(`🧟 You caught it from ${caught.by}! Get an antidote or ride it out.`));
+            on('outbreakSurvived', data => showToast(`💉 You survived the outbreak! +${data.reward} XP`));
+            request('/api/server-events').then(applyServerEvents).catch(() => {});
+            on('arenaBoss', boss => {
+                if (!arenaState.data || !boss) return;
+                arenaState.data.boss = { ...arenaState.data.boss, ...boss, mine: arenaState.data.boss?.mine ?? 0, readyAt: arenaState.data.boss?.readyAt ?? null };
+                if (arenaState.tab === 'boss' && document.getElementById('arena-dialog')?.open) renderArena();
+            });
+            on('arenaBossReward', reward => showToast(`👹 ${reward.name} has fallen! You earned ${reward.reward.toLocaleString()} XP for ${reward.damage.toLocaleString()} damage.`));
+            on('arenaBets', book => {
+                if (!book?.id || !betState.has(book.id)) return;
+                const previous = betState.get(book.id);
+                betState.set(book.id, { ...book, mine: previous?.mine || book.mine || null });
+                syncBetBoxes(book.id);
+            });
+            on('arenaBetResult', book => {
+                if (!book?.id) return;
+                betState.set(book.id, book);
+                syncBetBoxes(book.id);
+                if (book.refunded) showToast(`🎲 Your bet was refunded: ${book.reason || 'the fight didn’t happen.'}`);
+                else if (book.won) showToast(`🎲 Your bet paid off! +${book.payout.toLocaleString()} XP`);
+                else showToast('🎲 Your bet lost this time.');
+            });
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
             on('snowball', data => showSnowSplat(data));

@@ -17,6 +17,7 @@ const arena = require('./orbit-arena.js');
 const heist = require('./orbit-heist.js');
 const crime = require('./orbit-crime.js');
 const secrets = require('./orbit-secrets.js');
+const serverEvents = require('./orbit-events.js');
 const devtools = require('./orbit-devtools.js');
 const rename = require('./orbit-rename.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
@@ -1778,7 +1779,7 @@ function canAccessChannel(state, channelId, userId) {
         return (builtIn.staffRoles || STAFF_ROLES).has(state.accounts.get(userId)?.role);
     }
     const channel = state.privateChannels.get(channelId);
-    if (!channel) return false;
+    if (!channel || channel.court?.deleted) return false;
     return channel.members.includes(userId) || (!channel.group && isDeveloperId(state, userId));
 }
 
@@ -2466,6 +2467,7 @@ async function createChatServer({
         isOnline: (current, userId) => Boolean(current.live?.clients?.get(userId)?.size),
         roleLabel: role => ROLE_LABELS[role] || 'Staff'
     };
+    court.cleanupClosedCourts(state, courtDeps);
     const plusDeps = {
         sendJson,
         readJson,
@@ -2539,6 +2541,7 @@ async function createChatServer({
         }
     };
     state.arenaDeps = { ...state.funDeps, mediaUrl };
+    serverEvents.resume(state, state.funDeps);
     state.clubDeps = {
         ...state.funDeps,
         profileAchievements: account => plus.profileFields(account, state.extras).achievements,
@@ -2659,6 +2662,7 @@ async function createChatServer({
         // so the people running Orbit can still sign in if their network was caught).
         if (pathname.startsWith('/api/') && !['/api/auth/login', '/api/auth/logout'].includes(pathname)
             && state.accounts.get(session?.userId)?.role !== 'developer' && alts.bannedRequest(state, request)) {
+            alts.tightenBan(state, request, { saveExtras });
             sendJson(response, 403, { error: IP_BANNED_MESSAGE, ipBanned: true });
             return;
         }
@@ -2883,6 +2887,7 @@ async function createChatServer({
                         return;
                     }
                     if (!IP_BAN_SIGN_IN_ROLES.has(account.role) && alts.bannedRequest(state, request)) {
+                        alts.tightenBan(state, request, { saveExtras });
                         sendJson(response, 403, { error: IP_BANNED_MESSAGE, ipBanned: true });
                         return;
                     }
@@ -2908,6 +2913,7 @@ async function createChatServer({
                     return;
                 }
                 if (!IP_BAN_SIGN_IN_ROLES.has(account.role) && alts.bannedRequest(state, request)) {
+                    alts.tightenBan(state, request, { saveExtras });
                     sendJson(response, 403, { error: IP_BANNED_MESSAGE, ipBanned: true });
                     return;
                 }
@@ -3296,6 +3302,9 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/crime')) {
             if (await crime.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
+        if (pathname.startsWith('/api/server-events')) {
+            if (await serverEvents.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
         if (pathname.startsWith('/api/heist')) {
             if (await heist.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps })) return;
@@ -6287,7 +6296,7 @@ async function createChatServer({
                 return;
             }
             const allMessages = getVisibleChannelHistory(state, channel.id, session.userId);
-            const messages = getVisibleMessages(state, channel.id, afterValue, session.userId, beforeValue, limit);
+            let messages = getVisibleMessages(state, channel.id, afterValue, session.userId, beforeValue, limit);
             if (afterValue > 0 && changesAfter !== null) {
                 for (const message of getVisibleChannelHistory(state, channel.id, session.userId)) {
                     if (message.revision > changesAfter && !messages.some(item => item.id === message.id)) {
@@ -6296,6 +6305,7 @@ async function createChatServer({
                 }
                 messages.sort((a, b) => a.id - b.id);
             }
+            messages = serverEvents.maskMessages(state, session.userId, messages);
             sendJson(response, 200, {
                 messages,
                 hasMore: beforeValue > 0
@@ -6492,6 +6502,7 @@ async function createChatServer({
                 if (attachment) message.attachment = state.uploads.claim(attachment.id, session.userId) || attachment;
                 if (forumPost) message.forum = forumPost;
                 message.replyTo = replyTo;
+                const caught = serverEvents.beforeMessage(state, currentAccount, message, replyTo ? channelMessages.find(item => item.id === replyTo.id) : null);
                 if (channel.id === ORBIT_VORTEX_CHANNEL_ID) {
                     try {
                         const sent = await state.vortexBridge.send(currentAccount, content, vortexReplyId);
@@ -6535,6 +6546,13 @@ async function createChatServer({
                 }
                 if (message.attachment) attachmentIndex(state).set(message.attachment.id, { channelId: channel.id, messageId: message.id });
                 plus.afterChannelMessage(state, currentAccount, message, channel);
+                if (caught) {
+                    plus.liveSend(state, null, 'serverEvents', serverEvents.publicView(state));
+                    plus.liveSend(state, [session.userId], 'outbreakCaught', caught);
+                    saveExtras(state).catch(() => {});
+                } else if (message.blackout || serverEvents.eventStore(state).outbreak.active) {
+                    state.extrasDirty = true;
+                }
                 if (!message.recipientUserId) fun.afterChannelMessage(state, currentAccount, message, channel);
                 sendJson(response, 201, {
                     message,
