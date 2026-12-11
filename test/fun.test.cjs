@@ -1124,3 +1124,42 @@ test('device bans: a network ban is opt-in and never catches the people running 
     // Staff panels can't device ban, and nobody can device ban a developer.
     assert.equal((await dev.post('/api/admin/accounts/devon', { action: 'ipban' })).status, 400);
 });
+
+test('server events: blackout hides names and an outbreak spreads through replies', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const devon = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    const bobby = await join(baseUrl, 'Bobby');
+    for (const name of ['Devon', 'Alice', 'Bobby']) aged(state, name);
+    state.accounts.get('devon').role = 'developer';
+
+    assert.equal((await alice.post('/api/server-events/blackout', { minutes: 5 })).status, 403);
+    const dark = await devon.post('/api/server-events/blackout', { minutes: 5 });
+    assert.equal(dark.status, 200, JSON.stringify(dark.json));
+    assert.ok(dark.json.blackout);
+    assert.equal((await say(alice, 'general', 'who am i')).status, 201);
+    const seenByBobby = (await bobby.get('/api/messages?channel=general')).json.messages.find(item => item.content === 'who am i');
+    assert.equal(seenByBobby.author, 'Someone in the dark');
+    const seenByAlice = (await alice.get('/api/messages?channel=general')).json.messages.find(item => item.content === 'who am i');
+    assert.equal(seenByAlice.author, 'Alice', 'you still see your own name');
+    const seenByDev = (await devon.get('/api/messages?channel=general')).json.messages.find(item => item.content === 'who am i');
+    assert.equal(seenByDev.author, 'Alice', 'the developer sees who it was');
+    await devon.post('/api/server-events/blackout/end');
+    assert.equal((await alice.get('/api/server-events')).json.blackout, null);
+
+    // Outbreak: replying to Alice infects Bobby.
+    const started = await devon.post('/api/server-events/outbreak', { username: 'Alice' });
+    assert.equal(started.status, 200, JSON.stringify(started.json));
+    assert.deepEqual(started.json.outbreak.infected, ['Alice']);
+    const sick = await say(alice, 'general', 'achoo');
+    await say(bobby, 'general', 'bless you', { replyToId: sick.json.message.id });
+    const view = (await bobby.get('/api/server-events')).json.outbreak;
+    assert.deepEqual(view.infected.sort(), ['Alice', 'Bobby']);
+    state.accounts.get('bobby').xp = 1000;
+    const cured = await bobby.post('/api/server-events/antidote');
+    assert.equal(cured.status, 200, JSON.stringify(cured.json));
+    assert.deepEqual(cured.json.outbreak.infected, ['Alice']);
+    const ended = await devon.post('/api/server-events/outbreak/end');
+    assert.equal(ended.json.outbreak, null);
+    assert.equal(ended.json.lastOutbreak.survivors, 1, 'Bobby chatted and ended up healthy');
+});

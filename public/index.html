@@ -2940,6 +2940,11 @@
         .ball-access-chip { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(245,179,1,.45); background: rgba(245,179,1,.1); color: inherit; cursor: pointer; }
         .ball-access-chip:hover { background: rgba(229,72,77,.2); border-color: rgba(229,72,77,.6); }
         .ball-card.dev-ball { border-color: rgba(245,179,1,.55); background: radial-gradient(circle at 50% 0%, rgba(245,179,1,.16), transparent 70%), var(--panel); }
+        .blackout-overlay { position: fixed; inset: 0; z-index: 9000; pointer-events: none; --fx: 50vw; --fy: 50vh; background: radial-gradient(circle 150px at var(--fx) var(--fy), rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, .35) 110px, rgba(0, 0, 0, .95) 170px); }
+        body.blackout-on .message-avatar { filter: brightness(0); }
+        .event-banner { position: fixed; top: 10px; left: 50%; z-index: 9001; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; max-width: min(92vw, 720px); padding: 8px 14px; transform: translateX(-50%); border: 1px solid rgba(255, 255, 255, .15); border-radius: 14px; color: #fff; background: rgba(12, 14, 20, .92); font-size: 13px; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
+        .event-banner .event-sick { color: #6dff8a; font-weight: 600; }
+        .event-cure { padding: 5px 10px; border: 0; border-radius: 8px; color: #04210c; background: #6dff8a; font: inherit; font-weight: 700; cursor: pointer; }
         .boss-card { display: grid; gap: 10px; padding: 16px; border: 1px solid rgba(220, 60, 80, .35); border-radius: 14px; background: linear-gradient(160deg, rgba(123, 31, 42, .28), transparent 70%); }
         .boss-head { display: flex; align-items: center; gap: 12px; }
         .boss-head .boss-icon { font-size: 40px; line-height: 1; }
@@ -8263,6 +8268,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 const username = String(user.username || user.name || 'Unknown');
                 const name = document.createElement('span');
                 name.className = 'member-name';
+                name.dataset.username = username.toLowerCase();
                 name.textContent = user.nickname || username;
                 if (user.nickname) name.title = `@${username}`;
                 applyMemberCosmetics(name, user);
@@ -14409,8 +14415,99 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             ['shake', 'Dev: shake everyone’s screen', '/shake'],
             ['flip', 'Dev: flip everyone’s chat for 10s', '/flip'],
             ['rain', 'Dev: split XP between people online', '/rain 500'],
-            ['spotlight', 'Dev: make someone’s name glow', '/spotlight @name 10']
+            ['spotlight', 'Dev: make someone’s name glow', '/spotlight @name 10'],
+            ['blackout', 'Dev: kill the lights, anonymous chat', '/blackout 5'],
+            ['lightson', 'Dev: end a blackout early', '/lightson'],
+            ['outbreak', 'Dev: start an infection outbreak', '/outbreak @name'],
+            ['cure', 'Dev: end the outbreak early', '/cure']
         ];
+
+        // ---- Server events: blackout + outbreak ----
+        const serverEventState = { blackout: null, outbreak: null };
+        let blackoutTimer = null;
+        let flashlightFrame = 0;
+        function moveFlashlight(event) {
+            const point = event.touches?.[0] || event;
+            if (flashlightFrame) return;
+            flashlightFrame = requestAnimationFrame(() => {
+                flashlightFrame = 0;
+                const overlay = document.getElementById('blackout-overlay');
+                overlay?.style.setProperty('--fx', `${point.clientX}px`);
+                overlay?.style.setProperty('--fy', `${point.clientY}px`);
+            });
+        }
+        function applyServerEvents(view) {
+            if (!view) return;
+            serverEventState.blackout = view.blackout;
+            serverEventState.outbreak = view.outbreak;
+            // Blackout: darkness with a flashlight that follows the cursor.
+            let overlay = document.getElementById('blackout-overlay');
+            const dark = Boolean(view.blackout && view.blackout.until > Date.now());
+            if (dark && !overlay) {
+                overlay = el('div', 'blackout-overlay');
+                overlay.id = 'blackout-overlay';
+                overlay.setAttribute('aria-hidden', 'true');
+                document.body.append(overlay);
+                window.addEventListener('pointermove', moveFlashlight, { passive: true });
+                window.addEventListener('touchmove', moveFlashlight, { passive: true });
+            } else if (!dark && overlay) {
+                overlay.remove();
+                window.removeEventListener('pointermove', moveFlashlight);
+                window.removeEventListener('touchmove', moveFlashlight);
+            }
+            document.body.classList.toggle('blackout-on', dark);
+            clearTimeout(blackoutTimer);
+            if (dark) blackoutTimer = setTimeout(() => applyServerEvents({ ...serverEventState, blackout: null }), view.blackout.until - Date.now() + 200);
+            renderEventBanner();
+            // Outbreak: infected names glow green everywhere.
+            let style = document.getElementById('infected-style');
+            const names = view.outbreak?.infected || [];
+            if (!style) {
+                style = document.createElement('style');
+                style.id = 'infected-style';
+                document.head.append(style);
+            }
+            style.textContent = names.map(name => {
+                const key = CSS.escape(String(name).toLowerCase());
+                return `.message-author[data-username="${key}"], .member-name[data-username="${key}"]`;
+            }).join(',\n') + (names.length ? ' { color: #6dff8a !important; text-shadow: 0 0 8px rgba(80, 255, 120, .55); }' : '');
+        }
+        function renderEventBanner() {
+            let banner = document.getElementById('event-banner');
+            const { blackout, outbreak } = serverEventState;
+            if (!blackout && !outbreak) {
+                banner?.remove();
+                return;
+            }
+            if (!banner) {
+                banner = el('div', 'event-banner');
+                banner.id = 'event-banner';
+                banner.setAttribute('role', 'status');
+                document.body.append(banner);
+            }
+            banner.replaceChildren();
+            if (blackout) banner.append(el('span', '', `🔦 Blackout! Chat is anonymous until ${new Date(blackout.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`));
+            if (outbreak) {
+                const me = appState.user?.name?.toLowerCase();
+                const sick = outbreak.infected.some(name => name.toLowerCase() === me);
+                banner.append(el('span', sick ? 'event-sick' : '', `🧟 Outbreak: ${outbreak.infected.length} infected${sick ? ' (including you!)' : ''} · ends ${new Date(outbreak.endsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Don’t reply to green names.`));
+                if (sick) {
+                    const cure = el('button', 'event-cure', `💉 Antidote · ${outbreak.antidoteCost} XP`);
+                    cure.type = 'button';
+                    cure.addEventListener('click', async () => {
+                        cure.disabled = true;
+                        try {
+                            applyServerEvents(await request('/api/server-events/antidote', { method: 'POST', body: '{}' }));
+                            showToast('💉 You’re cured. Stay away from green names!');
+                        } catch (error) {
+                            showToast(error.message);
+                            cure.disabled = false;
+                        }
+                    });
+                    banner.append(cure);
+                }
+            }
+        }
 
         // Developer fun commands. Returns true when the text was one of them.
         async function runDevCommand(content) {
@@ -14436,6 +14533,15 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 if (['confetti', 'shake', 'flip', 'emojirain'].includes(command)) {
                     await post('effect', { effect: command, emoji: command === 'emojirain' ? (args || '🎉') : undefined });
                     done();
+                    return true;
+                }
+                if (['blackout', 'lightson', 'outbreak', 'cure'].includes(command)) {
+                    const paths = { blackout: 'blackout', lightson: 'blackout/end', outbreak: 'outbreak', cure: 'outbreak/end' };
+                    const body = command === 'blackout' ? { minutes: Number(args) || 5 } : command === 'outbreak' ? { username: args.replace(/^@/, '') } : {};
+                    const result = await request(`/api/server-events/${paths[command]}`, { method: 'POST', body: JSON.stringify(body) });
+                    done();
+                    applyServerEvents(result);
+                    if (command === 'outbreak') showToast(`🧟 Outbreak started. Patient zero: ${result.outbreak?.patientZero}.`);
                     return true;
                 }
                 if (command === 'rain') {
@@ -23021,6 +23127,10 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 if (!appState.activeDm && data.channel === appState.channel) refreshTyping(data.channel);
             });
             on('channels', () => refreshChannels().catch(() => {}));
+            on('serverEvents', view => applyServerEvents(view));
+            on('outbreakCaught', caught => showToast(`🧟 You caught it from ${caught.by}! Get an antidote or ride it out.`));
+            on('outbreakSurvived', data => showToast(`💉 You survived the outbreak! +${data.reward} XP`));
+            request('/api/server-events').then(applyServerEvents).catch(() => {});
             on('arenaBoss', boss => {
                 if (!arenaState.data || !boss) return;
                 arenaState.data.boss = { ...arenaState.data.boss, ...boss, mine: arenaState.data.boss?.mine ?? 0, readyAt: arenaState.data.boss?.readyAt ?? null };
