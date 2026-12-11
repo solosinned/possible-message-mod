@@ -28,6 +28,15 @@ const SQUAD_HP = 150;
 const SQUAD_POWER = 1.15;
 const SQUAD_ARENA = 480; // squad fights get a bigger arena
 const SQUAD_DEV_POWER = 1.5; // the dev ball hits 1.5x harder against a squad
+const AEGIS_CAP = 18;
+// The Solosinned ball gets a bigger, stronger squad to make it a fair fight.
+const SQUAD_RULES = {
+    default: { size: SQUAD_SIZE, hp: SQUAD_HP, power: SQUAD_POWER, devPower: SQUAD_DEV_POWER, arena: SQUAD_ARENA },
+    solosinned: { size: 6, hp: 200, power: 2, devPower: 0.55, arena: 560, maxSeconds: 90 }
+};
+function squadRules(ball) {
+    return SQUAD_RULES[ball] || SQUAD_RULES.default;
+}
 // Raids: a party of musketeers fights through 4-10 enemy musketeers, one at a time, then General Grant.
 const RAID_SIZE = 4;
 const RAID_LOBBY_MS = 45 * 1000;
@@ -67,6 +76,7 @@ const BALLS = {
     singularity: { name: 'Singularity', icon: '🕳️', color: '#6e56cf', contact: 10, hp: 520, devOnly: true, abilities: ['well', 'meteor', 'horizon'], blurb: 'Developer only. 520 health. Opens black holes that drag enemies in and crush them, calls down meteors where enemies are heading, and slows anyone who gets close.' },
     hydra: { name: 'Hydra', icon: '🐉', color: '#2fbf71', contact: 11, hp: 440, devOnly: true, abilities: ['venom', 'spit', 'regrow'], blurb: 'Developer only. 480 health. Every hit stacks poison, it spits three acid globs at a time, and three times a fight it regrows: healing, growing bigger and hitting harder.' },
     chronos: { name: 'Chronos', icon: '⏳', color: '#d4a72c', contact: 10, hp: 540, devOnly: true, abilities: ['timestop', 'afterimage', 'deflect', 'sands'], blurb: 'Developer only. 500 health. Stops time for every enemy, leaves echoes of itself that hurt to touch, sends arrows, bullets and rockets back where they came from, and drains health from anyone nearby.' },
+    solosinned: { name: 'Solosinned', icon: '⚜️', color: '#f5c542', contact: 12, hp: 1000, devOnly: true, abilities: ['moons', 'decree', 'phase', 'wrath', 'barrage', 'aegis'], blurb: 'The developer’s own ball. 1000 health. Two moons orbit it, a royal decree strikes every enemy on the field at once, it phases through enemies, hits harder the longer the fight goes, fires star barrages, and no single hit can take more than 18 health off it.' },
     omega: { name: 'Omega', icon: '✴️', color: '#ff2e63', contact: 11, hp: 560, devOnly: true, abilities: ['laser', 'overshield', 'execute'], blurb: 'Developer only. 560 health. Sweeps a tracking laser beam, carries an overshield that soaks damage and recharges, and finishes off any enemy below 15% health in one hit.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' }
 };
@@ -151,6 +161,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 burnUntil: 0, burnBy: null, fireReady: 0, dashUntil: 0, rewound: false, rewindAt: -9, reflexUntil: 0, stunnedUntil: 0,
                 shardReady: {}, poisonStacks: 0, poisonUntil: 0, poisonBy: null, laserUntil: 0, laserAngle: 0,
                 overshield: has.has('overshield') ? OVERSHIELD : 0, overshieldReady: 0, regrowLeft: has.has('regrow') ? [0.6, 0.35, 0.15] : [],
+                phaseUntil: 0, phaseHit: new Set(), moonAngle: 0, moonReady: {},
                 // Raid enemies wait off the field and come in one at a time.
                 waiting: Boolean(member.reserve)
             });
@@ -192,6 +203,10 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         amount *= (['bullet', 'bayonet'].includes(kind) ? 1 : 1.3) * (source ? source.power : 1);
         if (source?.has.has('timestop') && source.timeStopUntil > time) amount *= 1.5;
         if (target.has.has('plating')) amount *= 0.66;
+        // Solosinned: phased bodies can't be bumped, wrath builds over the fight, aegis caps every hit.
+        if (target.phaseUntil > time && kind === 'body') return 0;
+        if (source?.has.has('wrath')) amount *= 1 + Math.min(0.6, Math.floor(time / 5) * 0.04);
+        if (target.has.has('aegis')) amount = Math.min(amount, AEGIS_CAP);
         if (source?.has.has('redline') && source.hp < source.maxHp * 0.4) amount *= 1.4;
         // Omega's overshield soaks hits first and recharges after a few quiet seconds.
         if (target.has.has('overshield')) {
@@ -256,13 +271,13 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     | (ball.burnUntil > time ? 8 : 0) | (time - ball.rewindAt < 0.6 ? 16 : 0) | (ball.dashUntil > time ? 32 : 0)
                     | (ball.reflexUntil > time ? 64 : 0) | (ball.has.has('redline') && ball.hp < ball.maxHp * 0.4 ? 128 : 0)
                     | (ball.stunnedUntil > time ? 256 : 0) | (ball.waiting ? 512 : 0)
-                    | (ball.poisonUntil > time ? 1024 : 0) | (ball.overshield > 0 ? 2048 : 0)
+                    | (ball.poisonUntil > time ? 1024 : 0) | (ball.overshield > 0 ? 2048 : 0) | (ball.phaseUntil > time ? 4096 : 0)
             ]),
             o: objects.map(object => object.kind === 6 || object.kind === 11 || object.kind === 19
                 ? [object.kind, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
                 : [
                     object.kind, Math.round(object.x), Math.round(object.y),
-                    object.kind === 1 || object.kind === 12 || object.kind === 14 || object.kind === 17 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
+                    object.kind === 1 || object.kind === 12 || object.kind === 14 || object.kind === 17 || object.kind === 24 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
                         : object.kind === 2 ? Math.round(object.fuse * 100)
                             : object.kind === 4 || object.kind === 18 ? object.owner
                                 : object.kind === 8 ? Math.round(object.radius)
@@ -294,7 +309,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (!alive(ball)) continue;
             const enemy = nearestEnemy(ball);
             if (!enemy) break;
-            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
+            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
@@ -480,6 +495,30 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (has.has('overshield') && time >= ball.overshieldReady && ball.overshield < OVERSHIELD) {
                 ball.overshield = Math.min(OVERSHIELD, ball.overshield + 30 * STEP);
             }
+            // Solosinned: a royal decree strikes every enemy on the field at once.
+            if (has.has('decree') && ball.timers.decree >= 7) {
+                ball.timers.decree = 0;
+                for (const other of enemiesOf(ball)) {
+                    objects.push({ kind: 23, x: other.x, y: other.y, life: 0.6 });
+                    damage(other, 7, ball, 'decree');
+                    if (!other.has.has('plating')) other.stunnedUntil = Math.max(other.stunnedUntil, time + 0.6);
+                }
+            }
+            // Solosinned: phases out and passes straight through enemies, hurting each one once.
+            if (has.has('phase') && ball.timers.phase >= 6) {
+                ball.timers.phase = 0;
+                ball.phaseUntil = time + 1.3;
+                ball.phaseHit = new Set();
+            }
+            // Solosinned: a fan of five star bolts that bounce off a wall once.
+            if (has.has('barrage') && ball.timers.barrage >= 3) {
+                ball.timers.barrage = 0;
+                const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
+                for (let bolt = -2; bolt <= 2; bolt++) {
+                    const angle = aim + bolt * 0.22;
+                    objects.push({ kind: 24, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(angle) * 360, vy: Math.sin(angle) * 360, life: 2.4, bounces: 1 });
+                }
+            }
             // Eclipse: blinks behind its target.
             if (has.has('blink') && ball.timers.blink >= 2.8) {
                 ball.timers.blink = 0;
@@ -550,6 +589,16 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 const dy = b.y - a.y;
                 const distance = Math.hypot(dx, dy) || 0.01;
                 if (distance >= a.r + b.r) continue;
+                if (a.team !== b.team && (a.phaseUntil > time || b.phaseUntil > time)) {
+                    for (const [phased, other] of [[a, b], [b, a]]) {
+                        if (phased.phaseUntil > time && !phased.phaseHit.has(other.index)) {
+                            phased.phaseHit.add(other.index);
+                            damage(other, 12, phased, 'phase');
+                            spark(other.x, other.y);
+                        }
+                    }
+                    continue;
+                }
                 const nx = dx / distance;
                 const ny = dy / distance;
                 const overlap = a.r + b.r - distance;
@@ -630,6 +679,31 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             }
         }
 
+        // Solosinned's two moons circle far out and clip anything they pass.
+        for (const ball of balls) {
+            if (!alive(ball) || !ball.has.has('moons')) continue;
+            ball.moonAngle += 2.4 * STEP;
+            ball.moons ||= [0, 1].map(() => { const moon = { kind: 22, owner: ball.index, x: ball.x, y: ball.y, life: 1 }; objects.push(moon); return moon; });
+            ball.moons.forEach((moon, index) => {
+                const angle = ball.moonAngle + index * Math.PI;
+                moon.x = ball.x + Math.cos(angle) * (ball.r + 40);
+                moon.y = ball.y + Math.sin(angle) * (ball.r + 40);
+                moon.life = 1;
+                for (const enemy of enemiesOf(ball)) {
+                    const key = `${index}:${enemy.index}`;
+                    if (time < (ball.moonReady[key] || 0)) continue;
+                    if (Math.hypot(enemy.x - moon.x, enemy.y - moon.y) < enemy.r + 10) {
+                        ball.moonReady[key] = time + 0.4;
+                        damage(enemy, 6, ball, 'moon');
+                        spark(moon.x, moon.y);
+                    }
+                }
+            });
+        }
+        for (const ball of balls) {
+            if (ball.moons && !alive(ball)) { ball.moons.forEach(moon => { moon.life = 0; }); ball.moons = null; }
+        }
+
         // Chronos turns incoming arrows, bullets, rockets, minis and acid back around.
         for (const ball of balls) {
             if (!alive(ball) || !ball.has.has('deflect')) continue;
@@ -657,6 +731,19 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     object.life = 0;
                 } else {
                     object.life = 1;
+                }
+            } else if (object.kind === 24) {
+                object.x += object.vx * STEP;
+                object.y += object.vy * STEP;
+                object.life -= STEP;
+                if ((object.x < 0 || object.x > SIZE) && object.bounces > 0) { object.vx = -object.vx; object.bounces -= 1; }
+                if ((object.y < 0 || object.y > SIZE) && object.bounces > 0) { object.vy = -object.vy; object.bounces -= 1; }
+                const struck = owner && enemiesOf(owner).find(enemy => Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r + 4);
+                if (struck) {
+                    damage(struck, 5, owner, 'star');
+                    object.life = 0;
+                } else if (object.x < -20 || object.y < -20 || object.x > SIZE + 20 || object.y > SIZE + 20) {
+                    object.life = 0;
                 }
             } else if (object.kind === 2) {
                 object.fuse -= STEP;
@@ -922,17 +1009,17 @@ function sideFor(player, { hp, power } = {}) {
 }
 
 // Runs a fight between two sides built by sideFor; armies get the bigger arena and more time.
-function fightSides(left, right, { size } = {}) {
+function fightSides(left, right, { size, maxSeconds } = {}) {
     const army = left.army || right.army;
     const seed = crypto.randomInt(2 ** 31);
-    const options = { size: size || (army ? RAID_ARENA : ARENA_SIZE), maxSeconds: army ? RAID_MAX_SECONDS : MAX_SECONDS };
+    const options = { size: size || (army ? RAID_ARENA : ARENA_SIZE), maxSeconds: maxSeconds || (army ? RAID_MAX_SECONDS : MAX_SECONDS) };
     const fight = simulateFight([left.members, right.members], seed, options);
     // Enough to replay the exact same fight later without keeping every frame.
     Object.defineProperty(fight, 'recipe', { value: { sides: [left.members, right.members], seed, options }, enumerable: false });
     return { fight, fighters: [...left.fighters, ...right.fighters], armies: army ? [left.army, right.army] : null };
 }
 
-async function startBattle(ctx, challenger, target, channelId, squad = null) {
+async function startBattle(ctx, challenger, target, channelId, squad = null, squadRulesFor = null) {
     const { state, deps: d } = ctx;
     const memory = arenaMemory(state);
     const now = Date.now();
@@ -941,11 +1028,12 @@ async function startBattle(ctx, challenger, target, channelId, squad = null) {
     const team = squad?.length ? squad : [challenger];
     const players = [fighter(challenger, d), fighter(target, d)];
     const squadFighters = squad?.length ? team.map(member => fighter(member, d)) : null;
+    const rules = squadRulesFor || squadRules(players[1].ball);
     const left = squadFighters
-        ? { members: squadFighters.map(member => ({ type: member.ball, hp: SQUAD_HP, power: SQUAD_POWER })), fighters: squadFighters, army: 0 }
+        ? { members: squadFighters.map(member => ({ type: member.ball, hp: rules.hp, power: rules.power })), fighters: squadFighters, army: 0 }
         : sideFor(players[0]);
-    const right = sideFor(players[1], squadFighters ? { power: SQUAD_DEV_POWER } : {});
-    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: SQUAD_ARENA } : {});
+    const right = sideFor(players[1], squadFighters ? { power: rules.devPower } : {});
+    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds } : {});
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const battle = {
         id: crypto.randomBytes(6).toString('hex'),
@@ -1101,7 +1189,8 @@ async function challengeRoute(ctx) {
         to: userId(target),
         channel: channelId,
         expires: Date.now() + CHALLENGE_MS,
-        squad: body.squad ? [userId(account)] : null
+        squad: body.squad ? [userId(account)] : null,
+        rules: squadRules(ballOf(target))
     };
     memory.challenges.set(challenge.id, challenge);
     d.liveSend(state, [userId(target)], 'arenaChallenge', challengeView(state, challenge, d));
@@ -1116,7 +1205,7 @@ async function challengeRoute(ctx) {
         }
         if (channelId) {
             await d.postChannelMessage(state, channelId, 'System',
-                `🛡️ **${account.username}** is putting a squad together to take on **${target.username}** and their ${BALLS[ballOf(target)].name} dev ball! Up to ${SQUAD_SIZE} can join, each with ${SQUAD_HP} health and extra damage.`,
+                `🛡️ **${account.username}** is putting a squad together to take on **${target.username}** and their ${BALLS[ballOf(target)].name} dev ball! Up to ${challenge.rules.size} can join, each with ${challenge.rules.hp} health and ${challenge.rules.power >= 2 ? 'double' : 'extra'} damage.`,
                 'system', { squadId: challenge.id }).catch(() => {});
         }
         d.liveSend(state, null, 'arenaSquad', squadView(state, challenge));
@@ -1142,7 +1231,7 @@ function squadView(state, challenge, closed = false) {
         leader: state.accounts.get(challenge.from)?.username,
         target: state.accounts.get(challenge.to)?.username,
         members: (challenge.squad || []).map(id => state.accounts.get(id)?.username).filter(Boolean),
-        max: SQUAD_SIZE,
+        max: (challenge.rules || squadRules()).size,
         expires: challenge.expires,
         closed
     };
@@ -1160,7 +1249,7 @@ async function launchSquad(ctx, challenge) {
     const free = account => account && !account.banned && (memory.busy.get(userId(account)) || 0) <= Date.now();
     const squad = challenge.squad.map(id => state.accounts.get(id)).filter(free);
     if (!squad.length || !free(target)) return null;
-    return startBattle(ctx, squad[0], target, challenge.channel, squad);
+    return startBattle(ctx, squad[0], target, challenge.channel, squad, challenge.rules);
 }
 
 async function joinSquadRoute(ctx, match) {
@@ -1171,14 +1260,14 @@ async function joinSquadRoute(ctx, match) {
     if (!challenge?.squad || challenge.expires < Date.now()) throw httpError(404, 'That squad already left.');
     if (challenge.to === userId(account)) throw httpError(400, 'You can’t join the squad that’s after you.');
     if (challenge.squad.includes(userId(account))) throw httpError(409, 'You’re already in this squad.');
-    if (challenge.squad.length >= SQUAD_SIZE) throw httpError(409, 'The squad is full.');
+    if (challenge.squad.length >= challenge.rules.size) throw httpError(409, 'The squad is full.');
     if (d.accountIsMuted(account)) throw httpError(403, 'You can’t fight while muted.');
     checkFighter(state, account, 'You’re');
     challenge.squad.push(userId(account));
     d.liveSend(state, null, 'arenaSquad', squadView(state, challenge));
     d.liveSend(state, [challenge.to], 'arenaChallenge', challengeView(state, challenge, d));
     let battle = null;
-    if (challenge.squad.length >= SQUAD_SIZE && openBounty(state, challenge.to)) battle = await launchSquad(ctx, challenge);
+    if (challenge.squad.length >= challenge.rules.size && openBounty(state, challenge.to)) battle = await launchSquad(ctx, challenge);
     d.sendJson(ctx.response, 200, { squad: squadView(state, challenge, Boolean(battle)), battle: battle ? battleSummary(battle) : null });
     return true;
 }

@@ -2964,7 +2964,7 @@
         .battle-side .ball-orb { grid-area: orb; width: 40px; height: 40px; font-size: 18px; }
         /* A fighter's profile picture fills the orb; the ball's emoji sits small in the corner. */
         .ball-orb.has-avatar { position: relative; background-size: cover; background-position: center; box-shadow: 0 0 0 3px var(--ball, #888), 0 4px 10px rgba(0,0,0,.25); font-size: 0; }
-        .ball-orb.has-avatar::after { content: attr(data-icon); position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--ball, #888); font-size: 11px; }
+        .ball-orb.has-avatar::after { content: attr(data-ball-icon); position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--ball, #888); font-size: 11px; }
         .battle-side .battle-side-name { grid-area: name; }
         .battle-side .battle-hp { grid-area: bar; }
         .battle-side-name { min-width: 0; overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
@@ -16134,7 +16134,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             orb.style.setProperty('--ball', info.color);
             if (picture) {
                 orb.style.backgroundImage = `url("${avatar.replace(/"/g, '%22')}")`;
-                orb.dataset.icon = info.icon;
+                orb.dataset.ballIcon = info.icon;
             }
             orb.setAttribute('aria-hidden', 'true');
             return orb;
@@ -17269,6 +17269,40 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     }
                     continue;
                 }
+                if (kind === 22) {
+                    // Solosinned's moons: small gold orbs with a soft halo.
+                    ctx.fillStyle = 'rgba(245,197,66,.25)';
+                    ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#ffe9a8';
+                    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
+                if (kind === 23) {
+                    // Decree: a gold pillar of light crashing down on each enemy.
+                    const fade = Math.max(0, extra / 100) / 0.6;
+                    ctx.fillStyle = `rgba(255,214,90,${0.45 * fade})`;
+                    ctx.fillRect(x - 10, y - 220, 20, 220);
+                    ctx.strokeStyle = `rgba(255,236,160,${0.9 * fade})`;
+                    ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.arc(x, y, 18 + (1 - fade) * 30, 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 24) {
+                    // Star bolt: a little four-point star with a tail.
+                    const angle = extra / 100;
+                    ctx.strokeStyle = 'rgba(255,214,90,.5)';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(angle) * 18, y - Math.sin(angle) * 18); ctx.stroke();
+                    ctx.fillStyle = '#fff3c4';
+                    ctx.beginPath();
+                    for (let point = 0; point < 8; point++) {
+                        const a = (point / 8) * Math.PI * 2 + angle;
+                        const reach = point % 2 ? 2.5 : 7;
+                        ctx.lineTo(x + Math.cos(a) * reach, y + Math.sin(a) * reach);
+                    }
+                    ctx.closePath(); ctx.fill();
+                    continue;
+                }
                 if (kind === 21) {
                     const grow = 1 - Math.max(0, extra / 100) / 0.6;
                     ctx.strokeStyle = `rgba(90,240,140,${0.9 * (1 - grow)})`;
@@ -17497,7 +17531,10 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 // Body, outline and icon, stamped from the cached sprite.
                 const sprite = battleSprite(ball.type, ball.team, pixels / size, meta[i].avatar);
                 const drawn = r * (66 / 50);
+                // Phased (Solosinned): see-through while it passes through enemies.
+                if (ball.flags & 4096) ctx.globalAlpha = 0.4;
                 ctx.drawImage(sprite, ball.x - drawn, ball.y - drawn, drawn * 2, drawn * 2);
+                ctx.globalAlpha = 1;
                 if (ball.flags & 4) {
                     ctx.fillStyle = 'rgba(255,255,255,.45)';
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2); ctx.fill();

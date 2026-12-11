@@ -476,3 +476,19 @@ test('arena: General Grant brings his musketeers to every fight', async t => {
     const inField = battle.fight.frames[0].b.slice(0, army + 1).map(ball => (ball[5] & 512) === 0);
     assert.deepEqual(inField, [true, ...Array(army).fill(false)]);
 });
+
+test('arena: Solosinned is a 1000-health dev ball with a squad of six against it', () => {
+    const arena = require('../orbit-arena.js');
+    const ball = arena.BALLS.solosinned;
+    assert.equal(ball.hp, 1000);
+    assert.ok(ball.devOnly);
+    assert.ok(ball.abilities.length >= 6);
+    const others = Object.entries(arena.BALLS).filter(([id]) => id !== 'solosinned').flatMap(([, b]) => b.abilities || []);
+    for (const ability of ball.abilities) assert.ok(!others.includes(ability), `${ability} should be unique`);
+    const fight = arena.simulateFight([
+        Array.from({ length: 6 }, () => ({ type: 'blade', hp: 200, power: 2 })),
+        [{ type: 'solosinned', power: 0.55 }]
+    ], 11, { size: 560, maxSeconds: 90 });
+    assert.equal(fight.frames[0].b.length, 7);
+    assert.equal(fight.frames[0].b[0][2], 200);
+});
