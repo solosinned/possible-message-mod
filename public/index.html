@@ -791,7 +791,7 @@
             cursor: pointer;
         }
         .channel-dev-toggle:hover { background: rgba(255,255,255,.08); }
-        .channel-dev-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0 4px; padding: 0 8px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+        .channel-dev-heading { display: flex; align-items: center; white-space: nowrap; justify-content: space-between; gap: 8px; margin: 12px 0 4px; padding: 0 8px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
         .channel-dev-heading small { color: #b69cff; font-size: 10px; letter-spacing: .02em; text-transform: none; }
         .channel-link > span.channel-link-lock::before { width: 13px; height: 13px; }
         .channel-link-name { overflow: hidden; color: inherit; text-overflow: ellipsis; white-space: nowrap; }
@@ -2942,8 +2942,8 @@
         .ball-card.dev-ball { border-color: rgba(245,179,1,.55); background: radial-gradient(circle at 50% 0%, rgba(245,179,1,.16), transparent 70%), var(--panel); }
         .blackout-overlay { position: fixed; inset: 0; z-index: 9000; pointer-events: none; --fx: 50vw; --fy: 50vh; background: radial-gradient(circle 150px at var(--fx) var(--fy), rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, .35) 110px, rgba(0, 0, 0, .95) 170px); }
         body.blackout-on .message-avatar { filter: brightness(0); }
-        .event-banner { position: fixed; top: 10px; left: 50%; z-index: 9001; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; max-width: min(92vw, 720px); padding: 8px 14px; transform: translateX(-50%); border: 1px solid rgba(255, 255, 255, .15); border-radius: 14px; color: #fff; background: rgba(12, 14, 20, .92); font-size: 13px; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
-        .event-banner .event-sick { color: #6dff8a; font-weight: 600; }
+        .world-event-banner { position: fixed; top: 10px; left: 50%; z-index: 9001; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; max-width: min(92vw, 720px); padding: 8px 14px; transform: translateX(-50%); border: 1px solid rgba(255, 255, 255, .15); border-radius: 14px; color: #fff; background: rgba(12, 14, 20, .92); font-size: 13px; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
+        .world-event-banner .event-sick { color: #6dff8a; font-weight: 600; }
         .event-cure { padding: 5px 10px; border: 0; border-radius: 8px; color: #04210c; background: #6dff8a; font: inherit; font-weight: 700; cursor: pointer; }
         .boss-card { display: grid; gap: 10px; padding: 16px; border: 1px solid rgba(220, 60, 80, .35); border-radius: 14px; background: linear-gradient(160deg, rgba(123, 31, 42, .28), transparent 70%); }
         .boss-head { display: flex; align-items: center; gap: 12px; }
@@ -14473,7 +14473,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             document.body.classList.toggle('blackout-on', dark);
             clearTimeout(blackoutTimer);
             if (dark) blackoutTimer = setTimeout(() => applyServerEvents({ ...serverEventState, blackout: null }), view.blackout.until - Date.now() + 200);
-            renderEventBanner();
+            renderWorldEventBanner();
             // Outbreak: infected names glow green everywhere.
             let style = document.getElementById('infected-style');
             const names = view.outbreak?.infected || [];
@@ -14487,16 +14487,16 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 return `.message-author[data-username="${key}"], .member-name[data-username="${key}"]`;
             }).join(',\n') + (names.length ? ' { color: #6dff8a !important; text-shadow: 0 0 8px rgba(80, 255, 120, .55); }' : '');
         }
-        function renderEventBanner() {
-            let banner = document.getElementById('event-banner');
+        function renderWorldEventBanner() {
+            let banner = document.getElementById('world-event-banner');
             const { blackout, outbreak } = serverEventState;
             if (!blackout && !outbreak) {
                 banner?.remove();
                 return;
             }
             if (!banner) {
-                banner = el('div', 'event-banner');
-                banner.id = 'event-banner';
+                banner = el('div', 'world-event-banner');
+                banner.id = 'world-event-banner';
                 banner.setAttribute('role', 'status');
                 document.body.append(banner);
             }
