@@ -1778,7 +1778,7 @@ function canAccessChannel(state, channelId, userId) {
         return (builtIn.staffRoles || STAFF_ROLES).has(state.accounts.get(userId)?.role);
     }
     const channel = state.privateChannels.get(channelId);
-    if (!channel) return false;
+    if (!channel || channel.court?.deleted) return false;
     return channel.members.includes(userId) || (!channel.group && isDeveloperId(state, userId));
 }
 
@@ -2466,6 +2466,7 @@ async function createChatServer({
         isOnline: (current, userId) => Boolean(current.live?.clients?.get(userId)?.size),
         roleLabel: role => ROLE_LABELS[role] || 'Staff'
     };
+    court.cleanupClosedCourts(state, courtDeps);
     const plusDeps = {
         sendJson,
         readJson,

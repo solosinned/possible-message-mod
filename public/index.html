@@ -776,6 +776,21 @@
         .channel-link { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin: 1px 0; padding: 0 8px; border: 0; border-radius: var(--r-sm); color: var(--muted); background: transparent; text-align: left; font-size: var(--t-base); }
         .channel-link > span:first-child { display: grid; place-items: center; width: 16px; color: var(--fg-3); font-size: 16px; line-height: 1; }
         .channel-link > span.channel-link-lock { font-size: 0; }
+        .channel-dev-toggle {
+            margin-left: auto;
+            padding: 2px 8px;
+            border: 1px solid var(--line, rgba(255,255,255,.15));
+            border-radius: 999px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0;
+            text-transform: none;
+            cursor: pointer;
+        }
+        .channel-dev-toggle:hover { background: rgba(255,255,255,.08); }
         .channel-dev-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0 4px; padding: 0 8px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
         .channel-dev-heading small { color: #b69cff; font-size: 10px; letter-spacing: .02em; text-transform: none; }
         .channel-link > span.channel-link-lock::before { width: 13px; height: 13px; }
@@ -5393,6 +5408,10 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             updateActivityControls(channelDetails[appState.channel]);
         }
 
+        function devChannelsShown() {
+            try { return localStorage.getItem('orbit-dev-channels') === 'shown'; } catch { return false; }
+        }
+
         function renderChannelList() {
             const list = document.getElementById('channel-list');
             const staffList = document.getElementById('staff-channel-list');
@@ -5405,10 +5424,20 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 if (channel.group) continue;
                 if (channel.devView && !devHeading) {
                     devHeading = true;
+                    const count = ordered.filter(item => item.devView && !item.group).length;
                     const heading = el('div', 'channel-dev-heading');
-                    heading.append(el('span', '', 'All private channels'), el('small', '', 'Dev view'));
+                    const toggle = el('button', 'channel-dev-toggle', devChannelsShown() ? 'Hide' : `Show (${count})`);
+                    toggle.type = 'button';
+                    toggle.setAttribute('aria-expanded', String(devChannelsShown()));
+                    toggle.addEventListener('click', () => {
+                        try { localStorage.setItem('orbit-dev-channels', devChannelsShown() ? 'hidden' : 'shown'); } catch {}
+                        renderChannelList();
+                    });
+                    heading.append(el('span', '', 'Other private channels'), toggle);
                     list.append(heading);
                 }
+                // Other people's private channels stay tucked away until you press Show (the one you're in always shows).
+                if (channel.devView && !devChannelsShown() && channel.id !== appState.channel) continue;
                 const link = document.createElement('button');
                 link.type = 'button';
                 link.className = `channel-link${channel.id === appState.channel && !appState.activeDm ? ' active' : ''}`;

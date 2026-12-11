@@ -471,11 +471,38 @@ async function handleCourtRoute(ctx) {
         if (channel) await systemMessage(state, deps, channel.id, `⚖️ ${account.username} ruled: ${outcome}${note ? ` “${note}”` : ''} ${item.supreme ? 'This ruling is final. The Supreme Court is adjourned.' : verdict === 'upheld' ? 'Court is adjourned. This can be appealed to the Supreme Court within 24 hours.' : 'Court is adjourned.'}`);
         deps.recordAudit(state, { actor: account.username, action: `court.${verdict}`, target: item.defendant, details: `Case #${item.id}: ${chargeText(item)}${note ? ` · ${note}` : ''}` });
         deps.liveSend(state, [item.defendantId], 'courtVerdict', caseView(deps, item, target));
+        if (channel) scheduleCourtCleanup(state, deps, channel.id);
         deps.sendJson(response, 200, { case: caseView(deps, item, account) });
         return true;
     } catch (error) {
         deps.sendJson(response, error.statusCode || 400, { error: error.message });
         return true;
+    }
+}
+
+// Once the verdict is in, the courtroom stays up for a minute so people can read the ruling, then it's gone.
+const COURT_CLEANUP_MS = 60 * 1000;
+function scheduleCourtCleanup(state, deps, channelId, delay = COURT_CLEANUP_MS) {
+    const timer = setTimeout(() => removeCourtroom(state, deps, channelId).catch(error => console.error(`Court cleanup failed: ${error.message}`)), delay);
+    timer.unref?.();
+}
+
+async function removeCourtroom(state, deps, channelId) {
+    const channel = state.privateChannels.get(channelId);
+    if (!channel?.court?.closed || channel.court.deleted) return;
+    channel.court.deleted = true;
+    channel.members = [];
+    const removedMessages = (state.messages.get(channelId) || []).map(message => ({ channelId, id: message.id }));
+    state.messages.set(channelId, []);
+    state.messageRevisions.set(channelId, (state.messageRevisions.get(channelId) || 0) + 1);
+    await deps.saveMessages(state, { privateChannels: [channel], removedMessages });
+    deps.liveSend(state, null, 'channels', {});
+}
+
+// Courtrooms that closed before a restart (or before this cleanup existed) go away on startup.
+function cleanupClosedCourts(state, deps) {
+    for (const channel of state.privateChannels.values()) {
+        if (channel.court?.closed && !channel.court.deleted) scheduleCourtCleanup(state, deps, channel.id, 5000);
     }
 }
 
@@ -495,5 +522,6 @@ module.exports = {
     handleCourtRoute,
     canSpeakInCourt,
     isCourtChannel,
+    cleanupClosedCourts,
     courtStore
 };
