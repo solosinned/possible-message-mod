@@ -492,3 +492,42 @@ test('arena: Solosinned is a 1000-health dev ball with a squad of six against it
     assert.equal(fight.frames[0].b.length, 7);
     assert.equal(fight.frames[0].b[0][2], 200);
 });
+
+test('arena: betting on a pending fight and ball levels', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bobby = await join(baseUrl, 'Bobby');
+    const cara = await join(baseUrl, 'Cara');
+    for (const name of ['Alice', 'Bobby', 'Cara']) aged(state, name);
+    state.accounts.get('cara').xp = 1000;
+
+    const asked = await alice.post('/api/arena/challenge', { username: 'Bobby', channel: 'general' });
+    assert.equal(asked.json.pending, true, JSON.stringify(asked.json));
+    const id = [...state.arena.challenges.keys()][0];
+    const message = state.messages.get('general').find(item => item.betId === id);
+    assert.ok(message, 'the challenge is announced with a bet box');
+
+    assert.equal((await alice.post(`/api/arena/bets/${id}`, { side: 'from', amount: 50 })).status, 400, 'fighters can’t bet');
+    assert.equal((await cara.post(`/api/arena/bets/${id}`, { side: 'from', amount: 5 })).status, 400, 'too small');
+    const placed = await cara.post(`/api/arena/bets/${id}`, { side: 'to', amount: 100 });
+    assert.equal(placed.status, 200, JSON.stringify(placed.json));
+    assert.equal(placed.json.book.mine.amount, 100);
+    assert.equal(state.accounts.get('cara').spentXp, 100);
+    assert.equal((await cara.post(`/api/arena/bets/${id}`, { side: 'from', amount: 50 })).status, 409, 'one bet per fight');
+
+    // Turning the fight down refunds everyone.
+    assert.equal((await bobby.post(`/api/arena/challenges/${id}/decline`)).json.declined, true);
+    assert.equal(state.accounts.get('cara').spentXp, 0);
+    assert.equal((await cara.get(`/api/arena/bets/${id}`)).json.book.status, 'refunded');
+
+    // Ball levels come from wins with that ball.
+    state.extras.plus.bounties ||= { items: [], records: {} };
+    const overview = await alice.get('/api/arena');
+    assert.equal(overview.json.levels.blade.level, 0);
+    const records = (await alice.get('/api/arena')).json && state.extras.plus;
+    const store = Object.values(records).find(value => value && value.records && value.items);
+    store.records.alice = { wins: 12, losses: 0, bounties: 0, earned: 0, balls: { blade: 12 } };
+    const levelled = await alice.get('/api/arena');
+    assert.equal(levelled.json.levels.blade.level, 2);
+    assert.equal(levelled.json.levels.blade.next, 15);
+});

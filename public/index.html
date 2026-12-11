@@ -2940,6 +2940,10 @@
         .ball-access-chip { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(245,179,1,.45); background: rgba(245,179,1,.1); color: inherit; cursor: pointer; }
         .ball-access-chip:hover { background: rgba(229,72,77,.2); border-color: rgba(229,72,77,.6); }
         .ball-card.dev-ball { border-color: rgba(245,179,1,.55); background: radial-gradient(circle at 50% 0%, rgba(245,179,1,.16), transparent 70%), var(--panel); }
+        .ball-card .ball-level { font-size: 11px; font-weight: 600; color: #f5c542; font-variant-numeric: tabular-nums; }
+        .bet-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+        .bet-box .bet-status { flex-basis: 100%; font-size: 12px; color: var(--fg-3); }
+        .bet-box input { width: 80px; padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg-2, transparent); color: inherit; font: inherit; }
         .ball-card .ball-picked { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
         .arena-challenge-form { display: flex; gap: 8px; margin: 16px 0 6px; }
         .arena-challenge-form input { flex: 1; min-width: 0; }
@@ -6123,6 +6127,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             if (message.giveawayId && message.channelId && !message.deleted) content.append(renderGiveawayJoin(message.giveawayId));
             if (message.battleId && message.channelId && !message.deleted) content.append(renderBattleWatch(message.battleId));
             if (message.squadId && message.channelId && !message.deleted) content.append(renderSquadJoin(message.squadId));
+            if (message.betId && message.channelId && !message.deleted) content.append(renderBetBox(message.betId));
             if (message.raidId && message.channelId && !message.deleted) content.append(renderRaidJoin(message.raidId));
             if (message.heistId && message.channelId && !message.deleted) content.append(renderHeistJoin(message.heistId));
             if (message.channelId && !message.deleted) {
@@ -16257,6 +16262,12 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     card.append(ballOrb(ball.id), el('strong', '', ball.name), el('small', '', ball.blurb));
                     if (ball.devOnly) card.classList.add('dev-ball');
                     if (ball.granted) card.append(el('span', 'ball-granted', 'Given to you'));
+                    const level = data.levels?.[ball.id];
+                    if (level) {
+                        const meter = el('span', 'ball-level', level.next ? `Lv ${level.level} · ${level.wins}/${level.next} wins` : `Lv ${level.level} · MAX`);
+                        meter.title = 'Every 5 wins with a ball levels it up (max 5): +3% health and +2% damage per level.';
+                        card.append(meter);
+                    }
                     if (ball.id === data.ball) card.append(el('span', 'ball-picked', 'Your ball'));
                     card.addEventListener('click', async () => {
                         if (ball.id === data.ball) return;
@@ -16483,6 +16494,76 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         }
         function syncRaidButtons() {
             document.querySelectorAll('.chat-game-button[data-raid-id]').forEach(syncRaidButton);
+        }
+
+        // Betting on a pending 1v1 fight, right under its challenge message.
+        const betState = new Map();
+        function renderBetBox(betId) {
+            const box = el('div', 'bet-box');
+            box.dataset.betId = betId;
+            if (!betState.has(betId)) {
+                betState.set(betId, null);
+                request(`/api/arena/bets/${betId}`).then(result => {
+                    betState.set(betId, result.book);
+                    syncBetBoxes(betId);
+                }).catch(() => {
+                    betState.set(betId, { status: 'gone' });
+                    syncBetBoxes(betId);
+                });
+            }
+            syncBetBox(box);
+            return box;
+        }
+        function syncBetBoxes(betId) {
+            document.querySelectorAll(`.bet-box[data-bet-id="${betId}"]`).forEach(syncBetBox);
+        }
+        function syncBetBox(box) {
+            const book = betState.get(box.dataset.betId);
+            box.replaceChildren();
+            if (!book) return;
+            if (book.status === 'gone') {
+                box.append(el('span', 'bet-status', '🎲 Betting on this fight is over.'));
+                return;
+            }
+            const me = appState.user?.name?.toLowerCase();
+            const fighting = [book.from, book.to].some(name => name?.toLowerCase() === me);
+            const pot = (book.totals?.from || 0) + (book.totals?.to || 0);
+            const summary = `🎲 ${book.count} bet${book.count === 1 ? '' : 's'} · ${pot.toLocaleString()} XP on the line`;
+            if (book.mine) {
+                const side = book.mine.side === 'from' ? book.from : book.to;
+                const result = book.status === 'settled' ? (book.winner === book.mine.side ? ` · you won ${Math.floor(book.mine.amount * book.mine.odds).toLocaleString()} XP!` : ' · you lost it') : book.status === 'refunded' ? ' · refunded' : '';
+                box.append(el('span', 'bet-status', `${summary}. You bet ${book.mine.amount} XP on ${side} at ${book.mine.odds}x${result}`));
+                return;
+            }
+            if (book.status !== 'open' || fighting) {
+                const ended = book.status === 'settled' ? ` · ${book.winner === 'from' ? book.from : book.to} won` : book.status === 'refunded' ? ' · bets refunded' : book.status === 'locked' ? ' · bets closed, fight in progress' : '';
+                box.append(el('span', 'bet-status', `${summary}${ended}`));
+                return;
+            }
+            box.append(el('span', 'bet-status', `${summary}. Pick a winner (10–500 XP):`));
+            const amount = el('input');
+            amount.type = 'number';
+            amount.min = '10';
+            amount.max = '500';
+            amount.value = '50';
+            amount.setAttribute('aria-label', 'Bet amount in XP');
+            box.append(amount);
+            for (const side of ['from', 'to']) {
+                const button = el('button', 'chat-game-button', `${side === 'from' ? book.from : book.to} · ${book.odds[side]}x`);
+                button.type = 'button';
+                button.addEventListener('click', async () => {
+                    button.disabled = true;
+                    try {
+                        const result = await request(`/api/arena/bets/${book.id}`, { method: 'POST', body: JSON.stringify({ side, amount: Number(amount.value) }) });
+                        betState.set(book.id, result.book);
+                        showToast(`🎲 Bet placed on ${side === 'from' ? book.from : book.to}.`);
+                    } catch (error) {
+                        showToast(error.message);
+                    }
+                    syncBetBoxes(book.id);
+                });
+                box.append(button);
+            }
         }
 
         // "Join the squad" under a squad's message in chat.
@@ -22880,6 +22961,20 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 if (!appState.activeDm && data.channel === appState.channel) refreshTyping(data.channel);
             });
             on('channels', () => refreshChannels().catch(() => {}));
+            on('arenaBets', book => {
+                if (!book?.id || !betState.has(book.id)) return;
+                const previous = betState.get(book.id);
+                betState.set(book.id, { ...book, mine: previous?.mine || book.mine || null });
+                syncBetBoxes(book.id);
+            });
+            on('arenaBetResult', book => {
+                if (!book?.id) return;
+                betState.set(book.id, book);
+                syncBetBoxes(book.id);
+                if (book.refunded) showToast(`🎲 Your bet was refunded: ${book.reason || 'the fight didn’t happen.'}`);
+                else if (book.won) showToast(`🎲 Your bet paid off! +${book.payout.toLocaleString()} XP`);
+                else showToast('🎲 Your bet lost this time.');
+            });
             on('announcement', () => refreshAnnouncements());
             on('xpGift', gift => showXpGifts([gift]));
             on('snowball', data => showSnowSplat(data));

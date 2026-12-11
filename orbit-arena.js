@@ -936,6 +936,7 @@ function bountyStore(state) {
 
 function arenaMemory(state) {
     state.arena ||= { battles: new Map(), challenges: new Map(), busy: new Map(), cooldowns: new Map() };
+    state.arena.bets ||= new Map();
     return state.arena;
 }
 
@@ -988,6 +989,139 @@ function record(store, id) {
     return store.records[id];
 }
 
+// Ball leveling: every 5 wins with a ball is a level, up to level 5. Each level gives that
+// ball 3% more health and 2% more damage, so a main feels earned without breaking fights.
+// Dev balls and bot-only balls don't level.
+const LEVEL_WINS = 5;
+const MAX_BALL_LEVEL = 5;
+function ballLevel(store, id, ball) {
+    if (!BALLS[ball] || BALLS[ball].devOnly || BALLS[ball].hidden) return 0;
+    const wins = Number(store.records[id]?.balls?.[ball]) || 0;
+    return Math.min(MAX_BALL_LEVEL, Math.floor(wins / LEVEL_WINS));
+}
+function levelBoost(level, ball, { hp, power } = {}) {
+    if (!level) return { hp, power };
+    return {
+        hp: Math.round((hp || BALLS[ball].hp || 80) * (1 + 0.03 * level)),
+        power: Math.round((power || 1) * (1 + 0.02 * level) * 1000) / 1000
+    };
+}
+function countBallWin(store, id, ball) {
+    const stats = record(store, id);
+    stats.balls ||= {};
+    stats.balls[ball] = (Number(stats.balls[ball]) || 0) + 1;
+}
+
+// ---- Betting ----------------------------------------------------------------------------
+// While a 1v1 challenge waits for an answer, anyone else can put XP on who wins.
+// Odds come from each fighter's record and lock in when you bet.
+const MIN_BET = 10;
+const MAX_BET = 500;
+function oddsFor(store, fromId, toId) {
+    const rate = id => {
+        const stats = store.records[id] || {};
+        return ((Number(stats.wins) || 0) + 1) / ((Number(stats.wins) || 0) + (Number(stats.losses) || 0) + 2);
+    };
+    const a = rate(fromId);
+    const b = rate(toId);
+    const price = chance => Math.max(1.1, Math.min(5, Math.round((0.95 / chance) * 100) / 100));
+    return { from: price(a / (a + b)), to: price(b / (a + b)) };
+}
+function betBook(state, id) {
+    return arenaMemory(state).bets.get(id) || null;
+}
+function betView(state, book, viewerId) {
+    if (!book) return null;
+    const total = side => book.bets.filter(bet => bet.side === side).reduce((sum, bet) => sum + bet.amount, 0);
+    const mine = book.bets.find(bet => bet.user === viewerId);
+    return {
+        id: book.id,
+        from: state.accounts.get(book.from)?.username || book.from,
+        to: state.accounts.get(book.to)?.username || book.to,
+        odds: book.odds,
+        totals: { from: total('from'), to: total('to') },
+        count: book.bets.length,
+        status: book.status,
+        winner: book.winner || null,
+        mine: mine ? { side: mine.side, amount: mine.amount, odds: mine.odds } : null
+    };
+}
+async function refundBets(state, d, book, reason) {
+    if (!book || book.status !== 'open') return;
+    book.status = 'refunded';
+    const changed = [];
+    for (const bet of book.bets) {
+        const account = state.accounts.get(bet.user);
+        if (!account || !bet.paid) continue;
+        account.spentXp = Math.max(0, (Number(account.spentXp) || 0) - bet.paid);
+        changed.push(bet.user);
+    }
+    if (changed.length) {
+        await d.saveAccountsNow(changed).catch(() => {});
+        state.usersCache = null;
+        d.liveSend(state, changed, 'arenaBetResult', { ...betView(state, book), refunded: true, reason });
+    }
+    d.liveSend(state, null, 'arenaBets', betView(state, book));
+}
+async function settleBets(state, d, book, winnerSide) {
+    if (!book || book.status !== 'locked') return;
+    book.status = 'settled';
+    book.winner = winnerSide;
+    const changed = [];
+    for (const bet of book.bets) {
+        const account = state.accounts.get(bet.user);
+        if (!account) continue;
+        const won = bet.side === winnerSide;
+        const payout = won ? Math.floor(bet.amount * bet.odds) : 0;
+        if (payout && !d.hasUnlimitedXp(account)) features.addXp(account, payout);
+        changed.push(bet.user);
+        d.liveSend(state, [bet.user], 'arenaBetResult', { ...betView(state, book, bet.user), won, payout });
+    }
+    if (changed.length) {
+        await d.saveAccountsNow(changed).catch(() => {});
+        state.usersCache = null;
+    }
+    d.liveSend(state, null, 'arenaBets', betView(state, book));
+}
+
+async function betRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    const book = betBook(state, match[1]);
+    if (!book) throw httpError(404, 'Betting on that fight is over.');
+    const id = userId(account);
+    if (request.method === 'GET') {
+        d.sendJson(ctx.response, 200, { book: betView(state, book, id) });
+        return true;
+    }
+    if (request.method !== 'POST') return false;
+    if (book.status !== 'open') throw httpError(409, 'Bets are closed. The fight already started.');
+    if (id === book.from || id === book.to) throw httpError(400, 'You can’t bet on your own fight.');
+    if (book.bets.some(bet => bet.user === id)) throw httpError(409, 'You already bet on this fight.');
+    if (d.accountIsMuted(account)) throw httpError(403, 'You can’t bet while muted.');
+    const body = await d.readJson(request);
+    const side = body.side === 'to' ? 'to' : body.side === 'from' ? 'from' : null;
+    if (!side) throw httpError(400, 'Pick a side.');
+    const amount = Math.floor(Number(body.amount));
+    if (!Number.isFinite(amount) || amount < MIN_BET || amount > MAX_BET) throw httpError(400, `Bets are ${MIN_BET} to ${MAX_BET} XP.`);
+    let paid = 0;
+    if (!d.hasUnlimitedXp(account)) {
+        if (d.spendableXp(account) < amount) throw httpError(400, 'You don’t have that much XP.');
+        account.spentXp = (Number(account.spentXp) || 0) + amount;
+        try {
+            await d.saveAccountsNow([id]);
+        } catch (error) {
+            account.spentXp -= amount;
+            throw error;
+        }
+        state.usersCache = null;
+        paid = amount;
+    }
+    book.bets.push({ user: id, side, amount, odds: book.odds[side], paid });
+    d.liveSend(state, null, 'arenaBets', betView(state, book));
+    d.sendJson(ctx.response, 200, { book: betView(state, book, id) });
+    return true;
+}
+
 // ---- Battles ------------------------------------------------------------------------
 
 // One side of a fight. General Grant never fights alone: his musketeers (4-10)
@@ -1019,7 +1153,7 @@ function fightSides(left, right, { size, maxSeconds } = {}) {
     return { fight, fighters: [...left.fighters, ...right.fighters], armies: army ? [left.army, right.army] : null };
 }
 
-async function startBattle(ctx, challenger, target, channelId, squad = null, squadRulesFor = null) {
+async function startBattle(ctx, challenger, target, channelId, squad = null, squadRulesFor = null, betId = null) {
     const { state, deps: d } = ctx;
     const memory = arenaMemory(state);
     const now = Date.now();
@@ -1029,10 +1163,19 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
     const players = [fighter(challenger, d), fighter(target, d)];
     const squadFighters = squad?.length ? team.map(member => fighter(member, d)) : null;
     const rules = squadRulesFor || squadRules(players[1].ball);
+    // Ball levels from past wins.
+    players[0].level = ballLevel(store, userId(challenger), players[0].ball);
+    players[1].level = ballLevel(store, userId(target), players[1].ball);
+    squadFighters?.forEach((member, index) => { member.level = ballLevel(store, userId(team[index]), member.ball); });
     const left = squadFighters
-        ? { members: squadFighters.map(member => ({ type: member.ball, hp: rules.hp, power: rules.power })), fighters: squadFighters, army: 0 }
-        : sideFor(players[0]);
-    const right = sideFor(players[1], squadFighters ? { power: rules.devPower } : {});
+        ? { members: squadFighters.map(member => ({ type: member.ball, ...levelBoost(member.level, member.ball, { hp: rules.hp, power: rules.power }) })), fighters: squadFighters, army: 0 }
+        : sideFor(players[0], levelBoost(players[0].level, players[0].ball));
+    const right = sideFor(players[1], squadFighters ? { power: rules.devPower } : levelBoost(players[1].level, players[1].ball));
+    const book = betId ? betBook(state, betId) : null;
+    if (book?.status === 'open') {
+        book.status = 'locked';
+        d.liveSend(state, null, 'arenaBets', betView(state, book));
+    }
     const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds } : {});
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const battle = {
@@ -1057,6 +1200,13 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
     const teamWon = fight.winner === 0;
     for (const member of team) record(store, userId(member))[teamWon ? 'wins' : 'losses'] += 1;
     record(store, userId(target))[teamWon ? 'losses' : 'wins'] += 1;
+    if (teamWon) team.forEach((member, index) => countBallWin(store, userId(member), (squadFighters ? squadFighters[index] : players[0]).ball));
+    else countBallWin(store, userId(target), players[1].ball);
+    if (book?.status === 'locked') {
+        // Pay out once the fight has played out, so nobody's balance spoils the ending.
+        const payTimer = setTimeout(() => settleBets(state, d, book, teamWon ? 'from' : 'to').catch(error => console.error(`Bet payout failed: ${error.message}`)), duration + 2500);
+        payTimer.unref?.();
+    }
     let claimed = false;
     const paid = [];
     if (bounty) {
@@ -1194,6 +1344,17 @@ async function challengeRoute(ctx) {
     };
     memory.challenges.set(challenge.id, challenge);
     d.liveSend(state, [userId(target)], 'arenaChallenge', challengeView(state, challenge, d));
+    if (!challenge.squad && channelId) {
+        const store = bountyStore(state);
+        const book = { id: challenge.id, from: challenge.from, to: challenge.to, odds: oddsFor(store, challenge.from, challenge.to), bets: [], status: 'open' };
+        memory.bets.set(book.id, book);
+        while (memory.bets.size > 200) memory.bets.delete(memory.bets.keys().next().value);
+        const refundTimer = setTimeout(() => refundBets(state, d, book, `${target.username} never answered.`).catch(() => {}), CHALLENGE_MS + 3000);
+        refundTimer.unref?.();
+        await d.postChannelMessage(state, channelId, 'System',
+            `⚔️ **${account.username}** (${BALLS[ballOf(account)].name}) challenged **${target.username}** (${BALLS[ballOf(target)].name})! Place your bets before they answer.`,
+            'system', { betId: book.id }).catch(() => {});
+    }
     if (challenge.squad) {
         // Wanted members can't run: the squad goes in when it's full or time runs out.
         if (openBounty(state, userId(target))) {
@@ -1298,12 +1459,13 @@ async function answerRoute(ctx, match) {
     }
     if (match[2] === 'decline') {
         d.liveSend(state, [challenge.from], 'arenaDeclined', { username: account.username });
+        await refundBets(state, d, betBook(state, challenge.id), `${account.username} turned down the fight.`);
         d.sendJson(ctx.response, 200, { declined: true });
         return true;
     }
     checkFighter(state, account, 'You’re');
     checkFighter(state, challenger, `${challenger.username} is`);
-    const battle = await startBattle(ctx, challenger, account, challenge.channel);
+    const battle = await startBattle(ctx, challenger, account, challenge.channel, null, null, challenge.id);
     d.sendJson(ctx.response, 200, { battle: battleSummary(battle) });
     return true;
 }
@@ -1508,6 +1670,11 @@ async function overviewRoute(ctx) {
     d.sendJson(ctx.response, 200, {
         balls: roster(account),
         ball: ballOf(account),
+        levels: Object.fromEntries(Object.keys(BALLS).filter(ball => !BALLS[ball].devOnly && !BALLS[ball].hidden).map(ball => {
+            const wins = Number(store.records[userId(account)]?.balls?.[ball]) || 0;
+            const level = ballLevel(store, userId(account), ball);
+            return [ball, { level, wins, next: level >= MAX_BALL_LEVEL ? null : (level + 1) * LEVEL_WINS }];
+        })),
         record: store.records[userId(account)] || { wins: 0, losses: 0, bounties: 0, earned: 0 },
         wanted: store.items.filter(item => item.status === 'open').map(item => bountyView(state, item, d)).sort((a, b) => b.amount - a.amount),
         claimed: store.items.filter(item => item.status === 'claimed').slice(-10).reverse().map(item => bountyView(state, item, d)),
@@ -1589,6 +1756,7 @@ async function handle(ctx) {
         [/^\/api\/arena\/challenges\/([a-f0-9]{12})\/(accept|decline)$/, answerRoute],
         [/^\/api\/arena\/battles\/([a-f0-9]{12})$/, battleRoute],
         [/^\/api\/arena\/squads\/([a-f0-9]{12})\/join$/, joinSquadRoute],
+        [/^\/api\/arena\/bets\/([a-f0-9]{12})$/, betRoute],
         [/^\/api\/arena\/bounties$/, placeBountyRoute],
         [/^\/api\/arena\/bounties\/(\d{1,9})$/, cancelBountyRoute]
     ];
