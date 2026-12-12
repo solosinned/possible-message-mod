@@ -2941,17 +2941,21 @@
         .ball-access-chip { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(245,179,1,.45); background: rgba(245,179,1,.1); color: inherit; cursor: pointer; }
         .ball-access-chip:hover { background: rgba(229,72,77,.2); border-color: rgba(229,72,77,.6); }
         .ball-card.dev-ball { border-color: rgba(245,179,1,.55); background: radial-gradient(circle at 50% 0%, rgba(245,179,1,.16), transparent 70%), var(--panel); }
-        /* The flashlight is one big radial-gradient layer centred on the origin and
-           moved with transform, so following the cursor is a compositor-only move
-           (no full-screen repaint) and stays smooth. */
-        .blackout-overlay { position: fixed; inset: 0; z-index: 9000; pointer-events: none; overflow: hidden; contain: strict; --fx: 50vw; --fy: 50vh; }
-        .blackout-overlay::before { content: ''; position: absolute; top: 0; left: 0; width: 240vmax; height: 240vmax; margin: -120vmax 0 0 -120vmax; background: radial-gradient(circle 150px at center, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, .35) 110px, rgba(0, 0, 0, .95) 170px); transform: translate3d(var(--fx), var(--fy), 0); will-change: transform; }
+        /* The flashlight: a small 340px light square (the only gradient) framed by four
+           plain dark panes. Everything moves with transforms, and plain single-colour
+           panes are the cheapest thing a browser can draw, so following the cursor
+           never repaints the screen. */
+        .blackout-overlay { position: fixed; inset: 0; z-index: 9000; pointer-events: none; overflow: hidden; }
+        .blackout-overlay > div { position: absolute; top: 0; left: 0; will-change: transform; }
+        .blackout-pane { width: 100vw; height: 100vh; background: rgba(0, 0, 0, .95); }
+        .blackout-pane.is-side { height: 340px; }
+        .blackout-light { width: 340px; height: 340px; background: radial-gradient(circle 150px at center, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, .35) 110px, rgba(0, 0, 0, .95) 170px); }
         body.blackout-on .avatar, body.blackout-on .message-avatar { filter: blur(7px) brightness(.45) saturate(.6); transition: filter .4s ease; }
         /* Names turn into a glowing cipher during a blackout. Hide the real text until
            the scrambler has replaced it, so a freshly rendered name never flashes. */
         body.blackout-on .member-name:not(.name-cipher), body.blackout-on .message-author:not(.name-cipher) { color: transparent !important; }
-        .name-cipher { font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace; letter-spacing: .03em; color: #7dffa6 !important; text-shadow: 0 0 6px rgba(80, 255, 130, .5); }
-        .name-cipher.name-cipher-settled { color: #5fd389 !important; text-shadow: 0 0 5px rgba(80, 255, 130, .35); }
+        .name-cipher { font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace; letter-spacing: .03em; color: #050505 !important; text-shadow: 0 0 1px rgba(255, 255, 255, .85), 0 0 6px rgba(255, 255, 255, .45); }
+        .name-cipher.name-cipher-settled { color: #0a0a0a !important; text-shadow: 0 0 1px rgba(255, 255, 255, .7), 0 0 4px rgba(255, 255, 255, .3); }
         .world-event-banner { position: fixed; top: 10px; left: 50%; z-index: 9001; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; max-width: min(92vw, 720px); padding: 8px 14px; transform: translateX(-50%); border: 1px solid rgba(255, 255, 255, .15); border-radius: 14px; color: #fff; background: rgba(12, 14, 20, .92); font-size: 13px; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
         .world-event-banner .event-sick { color: #6dff8a; font-weight: 600; }
         .event-cure { padding: 5px 10px; border: 0; border-radius: 8px; color: #04210c; background: #6dff8a; font: inherit; font-weight: 700; cursor: pointer; }
@@ -14539,15 +14543,35 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             // Re-render the member list so any names that came and went are clean.
             if (typeof refreshUsers === 'function') { appState.usersEtag = null; refreshUsers(); }
         }
+        // The light square and the four dark panes around it, plus where it last was.
+        const FLASHLIGHT_R = 170;
+        let flashlightParts = null;
+        let flashlightAt = null;
+        function placeFlashlight(x, y) {
+            if (!flashlightParts) return;
+            x = Math.round(x);
+            y = Math.round(y);
+            flashlightAt = { x, y };
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const r = FLASHLIGHT_R;
+            const { light, top, bottom, left, right } = flashlightParts;
+            light.style.transform = `translate3d(${x - r}px, ${y - r}px, 0)`;
+            top.style.transform = `translate3d(0, ${y - r - vh}px, 0)`;
+            bottom.style.transform = `translate3d(0, ${y + r}px, 0)`;
+            left.style.transform = `translate3d(${x - r - vw}px, ${y - r}px, 0)`;
+            right.style.transform = `translate3d(${x + r}px, ${y - r}px, 0)`;
+        }
         function moveFlashlight(event) {
             const point = event.touches?.[0] || event;
             if (flashlightFrame) return;
             flashlightFrame = requestAnimationFrame(() => {
                 flashlightFrame = 0;
-                const overlay = document.getElementById('blackout-overlay');
-                overlay?.style.setProperty('--fx', `${point.clientX}px`);
-                overlay?.style.setProperty('--fy', `${point.clientY}px`);
+                placeFlashlight(point.clientX, point.clientY);
             });
+        }
+        function refitFlashlight() {
+            if (flashlightAt) placeFlashlight(flashlightAt.x, flashlightAt.y);
         }
         function applyServerEvents(view) {
             if (!view) return;
@@ -14560,13 +14584,26 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 overlay = el('div', 'blackout-overlay');
                 overlay.id = 'blackout-overlay';
                 overlay.setAttribute('aria-hidden', 'true');
+                flashlightParts = {
+                    light: el('div', 'blackout-light'),
+                    top: el('div', 'blackout-pane'),
+                    bottom: el('div', 'blackout-pane'),
+                    left: el('div', 'blackout-pane is-side'),
+                    right: el('div', 'blackout-pane is-side')
+                };
+                flashlightParts.light.id = 'blackout-light';
+                overlay.append(...Object.values(flashlightParts));
                 document.body.append(overlay);
+                placeFlashlight(flashlightAt?.x ?? window.innerWidth / 2, flashlightAt?.y ?? window.innerHeight / 2);
                 window.addEventListener('pointermove', moveFlashlight, { passive: true });
                 window.addEventListener('touchmove', moveFlashlight, { passive: true });
+                window.addEventListener('resize', refitFlashlight, { passive: true });
             } else if (!dark && overlay) {
                 overlay.remove();
+                flashlightParts = null;
                 window.removeEventListener('pointermove', moveFlashlight);
                 window.removeEventListener('touchmove', moveFlashlight);
+                window.removeEventListener('resize', refitFlashlight);
             }
             const wasDark = document.body.classList.contains('blackout-on');
             document.body.classList.toggle('blackout-on', dark);
