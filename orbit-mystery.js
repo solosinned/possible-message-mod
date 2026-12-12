@@ -21,6 +21,8 @@ const WIN_XP = 150;
 const PLAY_XP = 25;
 const DIARY_MAX = 600;
 const SPEEDS = { fast: 0.6, normal: 1, slow: 1.5 };
+// A finished game stays up for a while so people can read the replay, then clears itself.
+const OVER_MS = 3 * 60 * 1000;
 
 const FACTIONS = {
     town: { name: 'Townsfolk', color: '#46a758', goal: 'Find and vote out every member of the Hollow and the Stranger.' },
@@ -705,6 +707,7 @@ function finishGame(game, result) {
     game.phase = 'over';
     game.result = result;
     game.endsAt = null;
+    game.closesAt = Date.now() + OVER_MS;
     for (const player of game.players) {
         const faction = factionOf(player);
         if (result === 'town' && faction === 'town') player.won = true;
@@ -855,6 +858,7 @@ function view(state, account, d = null) {
             })) : null,
             day: game.day,
             endsAt: game.endsAt,
+            closesAt: game.phase === 'over' ? game.closesAt || null : null,
             host: game.host,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
@@ -947,8 +951,9 @@ function broadcast(state, d) {
 function schedule(state, d) {
     const game = store(state).game;
     clearTimeout(state.mystery.timer);
-    if (!game || !game.endsAt) return;
-    state.mystery.timer = setTimeout(() => tick(state, d), Math.max(50, game.endsAt - Date.now()));
+    const at = game?.endsAt || game?.closesAt;
+    if (!at) return;
+    state.mystery.timer = setTimeout(() => tick(state, d), Math.max(50, at - Date.now()));
     state.mystery.timer.unref?.();
 }
 
@@ -963,7 +968,15 @@ function tick(state, d, now = Date.now()) {
         }
         return;
     }
-    if (game.phase === 'over') return;
+    if (game.phase === 'over') {
+        if (game.closesAt && now >= game.closesAt) {
+            store(state).game = null;
+            broadcast(state, d);
+        } else {
+            schedule(state, d);
+        }
+        return;
+    }
     if (now >= game.endsAt) {
         advance(game, now);
         if (game.phase === 'over') reward(state, d, game);
@@ -1002,6 +1015,9 @@ function current(state) {
 
 async function overviewRoute(ctx) {
     if (ctx.request.method !== 'GET') return false;
+    // Clear a finished game whose results have been up long enough, even if its timer was lost.
+    const game = store(ctx.state).game;
+    if (game?.phase === 'over' && game.closesAt && Date.now() >= game.closesAt) store(ctx.state).game = null;
     ctx.deps.sendJson(ctx.response, 200, view(ctx.state, ctx.account, ctx.deps));
     return true;
 }
@@ -1303,5 +1319,6 @@ module.exports = {
     view,
     leaderboard,
     handle,
+    tick,
     store
 };

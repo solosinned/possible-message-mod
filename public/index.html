@@ -18766,7 +18766,10 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     }
                     if (me) actions.append(plusButton('Leave', () => mysteryAction('leave')));
                 } else if (game.phase === 'over') {
+                    // Anyone can start the next game straight from the results screen.
+                    actions.append(plusButton('🌘 Start a new game', () => mysteryAction('open', { channel: currentChatChannel() }), 'primary'));
                     if (me?.id === game.host || appState.user?.role === 'developer') actions.append(plusButton('Close the game', () => mysteryAction('end')));
+                    if (game.closesAt) actions.append(el('small', 'arena-note', `These results clear on their own at ${new Date(game.closesAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`));
                 } else {
                     if (me?.canRing) actions.append(plusButton('🔔 Ring the bell', () => mysteryAction('ring')));
                     if (me?.alive) actions.append(plusButton('Flee town', () => { if (confirm('Leave the game? You’ll count as dead.')) mysteryAction('leave'); }));
