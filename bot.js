@@ -15,6 +15,7 @@ const clubs = require('./orbit-clubs.js');
 const holiday = require('./orbit-holiday.js');
 const arena = require('./orbit-arena.js');
 const heist = require('./orbit-heist.js');
+const mystery = require('./orbit-mystery.js');
 const crime = require('./orbit-crime.js');
 const secrets = require('./orbit-secrets.js');
 const serverEvents = require('./orbit-events.js');
@@ -3317,6 +3318,9 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/calendar')) {
             if (await calendar.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
+        if (pathname.startsWith('/api/mystery')) {
+            if (await mystery.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps })) return;
         }
         if (pathname.startsWith('/api/heist')) {
             if (await heist.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps })) return;

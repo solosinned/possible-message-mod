@@ -280,6 +280,42 @@
         [data-icon="trash"] { --icon: var(--i-trash); }
         [data-icon="x"] { --icon: var(--i-x); }
         [data-icon="lock"] { --icon: var(--i-lock); }
+        .feature-dialog.mystery-dialog { width: min(1040px, calc(100% - 32px)); max-width: 1040px; max-height: min(90vh, 860px); }
+        .mystery-dialog .feature-dialog-content { max-height: min(90vh, 860px); }
+        .mystery-dialog .feature-dialog-body { overflow-y: auto; padding: 14px 16px; }
+        .mystery-phase { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; margin-bottom: 12px; background: linear-gradient(120deg, #1d2140, #2b1d3d); color: #f2f0ff; }
+        .mystery-phase.is-day { background: linear-gradient(120deg, #f6c66a, #f19a5b); color: #2b1606; }
+        .mystery-phase.is-over { background: linear-gradient(120deg, #2a2a33, #3b3b46); }
+        .mystery-phase strong { font-size: 1.15rem; }
+        .mystery-phase .mystery-clock { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+        .mystery-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; }
+        @media (max-width: 760px) { .mystery-grid { grid-template-columns: 1fr; } }
+        .mystery-card { border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 12px; padding: 12px; background: var(--panel-soft, rgba(255,255,255,.03)); }
+        .mystery-role { display: flex; gap: 12px; align-items: flex-start; }
+        .mystery-role-icon { font-size: 2rem; line-height: 1; }
+        .mystery-role h3 { margin: 0 0 2px; }
+        .mystery-role small { display: block; opacity: .75; }
+        .mystery-role p { margin: 6px 0 0; font-size: .92rem; }
+        .mystery-faction { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .75rem; font-weight: 700; color: #fff; }
+        .mystery-players { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+        .mystery-players li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; background: rgba(127,127,127,.08); }
+        .mystery-players li.is-dead { opacity: .55; text-decoration: line-through; text-decoration-color: rgba(229,72,77,.7); }
+        .mystery-players li.is-target { outline: 2px solid var(--accent, #7c5cff); }
+        .mystery-players li.is-me { background: rgba(124,92,255,.14); }
+        .mystery-players .mystery-name { font-weight: 600; }
+        .mystery-players .mystery-tag { font-size: .78rem; opacity: .8; }
+        .mystery-players .mystery-votes { font-size: .78rem; font-weight: 700; color: #e5484d; }
+        .mystery-players button { margin-left: auto; padding: 3px 10px; font-size: .8rem; }
+        .mystery-log { height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; font-size: .9rem; }
+        .mystery-log p { margin: 0; padding: 4px 8px; border-radius: 8px; }
+        .mystery-log p.is-you { background: rgba(124,92,255,.14); }
+        .mystery-log p.is-hollow { background: rgba(229,72,77,.14); }
+        .mystery-log p.is-dead { background: rgba(140,140,170,.16); font-style: italic; }
+        .mystery-chat { display: flex; gap: 8px; margin-top: 8px; }
+        .mystery-chat input { flex: 1; min-width: 0; }
+        .mystery-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 8px; }
+        .mystery-roles div { padding: 8px 10px; border-radius: 9px; background: rgba(127,127,127,.08); font-size: .85rem; }
+        .mystery-roles strong { display: block; }
         [data-icon="plus"] { --icon: var(--i-plus); }
         [data-icon="link"] { --icon: var(--i-link); }
         [data-icon="compass"] { --icon: var(--i-compass); }
@@ -3690,6 +3726,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     <button id="clubs-open" type="button" data-icon="users">Clubs</button>
                     <button id="arena-open" type="button" data-icon="shield">Arena &amp; bounties</button>
                     <button id="heist-open" type="button" data-icon="lock">The Vault</button>
+                    <button id="mystery-open" type="button" data-icon="users">Hollow Night</button>
                     <button id="crime-open" type="button" data-icon="key">Bank, jail &amp; market</button>
                     <button id="secrets-open" type="button" data-icon="search">Secret hunt</button>
                     <button id="highlights-open" type="button" data-icon="play">Fight highlights</button>
@@ -4268,6 +4305,15 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 <button class="feature-dialog-close" data-close-dialog="heist-dialog" type="button">Close</button>
             </header>
             <div class="feature-dialog-body" id="heist-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog mystery-dialog" id="mystery-dialog" aria-labelledby="mystery-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="mystery-dialog-title">Hollow Night</h2><p>A murder mystery. Find the Hollow before they find you.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="mystery-dialog" type="button">Close</button>
+            </header>
+            <div class="feature-dialog-body" id="mystery-body"></div>
         </div>
     </dialog>
     <dialog class="feature-dialog" id="highlights-dialog" aria-labelledby="highlights-dialog-title">
@@ -12122,6 +12168,13 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 }
                 return;
             }
+            if (/^\/(mystery|hollow)\s*$/i.test(content) && !appState.selectedImage && !appState.selectedAttachment) {
+                messageInput.value = '';
+                messageInput.style.height = 'auto';
+                saveDraft();
+                openMystery();
+                return;
+            }
             const snowball = /^\/snowball\s+@?(\S+)\s*$/i.exec(content);
             if (snowball && !appState.selectedImage && !appState.selectedAttachment) {
                 try {
@@ -14443,6 +14496,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             ['challenge', 'Challenge someone to a ball fight', '/challenge @name'],
             ['raid', 'Raise a party to fight General Grant’s army', '/raid'],
             ['heist', 'Plan or join a heist on the Vault', '/heist'],
+            ['mystery', 'Open or join a game of Hollow Night', '/mystery'],
             ...(inHolidaySeason() ? [['snowball', 'Throw a snowball at someone', '/snowball @name']] : [])
         ];
         const devSlashCommands = [
@@ -18272,6 +18326,199 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             openPlusDialog('heist-dialog', loadHeist);
         }
         document.getElementById('heist-open').addEventListener('click', openHeist);
+
+        // ---- Hollow Night (murder mystery) -----------------------------------------------------
+
+        const mysteryState = { data: null, tick: null, showRoles: false, lastLog: 0 };
+        function mysteryText(text) {
+            // Turn **bold** into <strong> safely.
+            const frag = document.createDocumentFragment();
+            String(text).split(/(\*\*[^*]+\*\*)/g).forEach(part => {
+                if (/^\*\*[^*]+\*\*$/.test(part)) frag.append(el('strong', '', part.slice(2, -2)));
+                else if (part) frag.append(document.createTextNode(part));
+            });
+            return frag;
+        }
+        async function loadMystery() {
+            try {
+                mysteryState.data = await request('/api/mystery');
+            } catch (error) {
+                document.getElementById('mystery-body').replaceChildren(el('p', 'court-empty', error.message));
+                return;
+            }
+            renderMystery();
+        }
+        async function mysteryAction(step, body = {}) {
+            try {
+                const data = await request(`/api/mystery/${step}`, { method: 'POST', body: JSON.stringify(body) });
+                if (data.game !== undefined) mysteryState.data = data;
+                if (step === 'chat') return loadMystery();
+                renderMystery();
+            } catch (error) {
+                showToast(error.message);
+            }
+        }
+        function mysteryRolesGuide(roles) {
+            const wrap = el('div', 'mystery-roles');
+            for (const role of roles) {
+                const card = document.createElement('div');
+                const title = el('strong', '', `${role.icon} ${role.name}`);
+                const faction = el('span', 'mystery-faction', role.factionName);
+                faction.style.background = role.faction === 'town' ? '#46a758' : role.faction === 'hollow' ? '#e5484d' : '#6f6e77';
+                card.append(title, faction, el('p', '', role.ability));
+                wrap.append(card);
+            }
+            return wrap;
+        }
+        function renderMystery() {
+            const body = document.getElementById('mystery-body');
+            const data = mysteryState.data;
+            if (!data) return;
+            const game = data.game;
+            const panel = document.createElement('div');
+            clearInterval(mysteryState.tick);
+            if (!game) {
+                const intro = el('div', 'mystery-card');
+                intro.append(
+                    el('h3', '', '🌘 No game right now'),
+                    el('p', '', 'Open a lobby and get 5 to 15 people to join. Everyone gets a secret role. Each night the Hollow strike, and each day the town talks and votes someone out. Win as a group, or chase your own goal.')
+                );
+                const actions = el('div', 'heist-actions');
+                actions.append(plusButton('Open a game', () => mysteryAction('open'), 'primary', 'users'));
+                intro.append(actions);
+                panel.append(intro);
+            } else {
+                const me = game.me;
+                const phase = el('div', `mystery-phase${game.phase === 'day' || game.phase === 'dawn' ? ' is-day' : ''}${game.phase === 'over' ? ' is-over' : ''}`);
+                const label = { lobby: '🕯️ Waiting for players', night: `🌙 Night ${game.day}`, dawn: `🌄 Dawn of day ${game.day}`, day: `☀️ Day ${game.day}`, over: '🏁 Game over' }[game.phase];
+                const clock = el('span', 'mystery-clock');
+                const detail = game.phase === 'lobby' ? `${game.players.length}/${game.maxPlayers} players · need ${game.minPlayers}`
+                    : game.phase === 'day' ? `${game.majority} votes needed` : game.phase === 'night' ? 'Choose your target' : '';
+                phase.append(el('strong', '', label), el('span', '', detail), clock);
+                const updateClock = () => {
+                    if (!game.endsAt || game.phase === 'over') { clock.textContent = ''; return; }
+                    const left = Math.max(0, Math.ceil((game.endsAt - Date.now()) / 1000));
+                    clock.textContent = left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : `${left}s`;
+                };
+                updateClock();
+                mysteryState.tick = setInterval(() => {
+                    if (!document.getElementById('mystery-dialog').open) return clearInterval(mysteryState.tick);
+                    updateClock();
+                }, 500);
+                panel.append(phase);
+
+                const grid = el('div', 'mystery-grid');
+                const left = document.createElement('div');
+                // Role card
+                if (me?.role) {
+                    const card = el('div', 'mystery-card mystery-role');
+                    const faction = el('span', 'mystery-faction', me.faction);
+                    faction.style.background = me.role.faction === 'town' ? '#46a758' : me.role.faction === 'hollow' ? '#e5484d' : '#6f6e77';
+                    const text = document.createElement('div');
+                    text.append(el('h3', '', me.role.name), faction, el('p', '', me.role.ability), el('small', '', `Goal: ${me.role.goal}`));
+                    if (me.grudgeTarget) text.append(el('small', '', `Your grudge: ${me.grudgeTarget}`));
+                    if (me.uses !== null && me.uses !== undefined) text.append(el('small', '', `Uses left: ${me.uses}`));
+                    if (!me.alive) text.append(el('small', '', '💀 You are dead. You can still talk with the other dead.'));
+                    card.append(el('span', 'mystery-role-icon', me.role.icon), text);
+                    left.append(card);
+                }
+                // Players
+                const playersCard = el('div', 'mystery-card');
+                playersCard.append(el('strong', '', 'Players'));
+                const list = el('ul', 'mystery-players');
+                for (const player of game.players) {
+                    const li = document.createElement('li');
+                    if (!player.alive) li.classList.add('is-dead');
+                    if (me && player.id === me.id) li.classList.add('is-me');
+                    if (me && (me.target === player.id || me.vote === player.id)) li.classList.add('is-target');
+                    li.append(el('span', 'mystery-name', `${player.host ? '👑 ' : ''}${player.name}`));
+                    if (player.role) li.append(el('span', 'mystery-tag', `${player.role.icon} ${player.role.name}`));
+                    else if (!player.alive) li.append(el('span', 'mystery-tag', '❓ Unknown'));
+                    if (player.votes) li.append(el('span', 'mystery-votes', `${player.votes} vote${player.votes === 1 ? '' : 's'}`));
+                    if (game.phase === 'over' && player.won) li.append(el('span', 'mystery-tag', '🏆'));
+                    // Night targets
+                    if (me?.canAct && game.phase === 'night') {
+                        const kind = me.targetKind;
+                        const ok = kind === 'self' ? player.id === me.id
+                            : kind === 'dead' ? !player.alive
+                                : player.alive && (kind === 'any' || player.id !== me.id);
+                        if (ok) {
+                            const chosen = me.target === player.id;
+                            li.append(plusButton(chosen ? 'Cancel' : 'Choose', () => mysteryAction('act', { target: chosen ? null : player.id }), chosen ? '' : 'primary'));
+                        }
+                    }
+                    // Day votes
+                    if (game.phase === 'day' && me?.alive && player.alive && player.id !== me.id) {
+                        const voted = me.vote === player.id;
+                        li.append(plusButton(voted ? 'Unvote' : 'Vote', () => mysteryAction('vote', { target: voted ? null : player.id }), voted ? '' : 'primary'));
+                    }
+                    list.append(li);
+                }
+                playersCard.append(list);
+                left.append(playersCard);
+
+                const actions = el('div', 'heist-actions');
+                if (game.phase === 'lobby') {
+                    if (!me) actions.append(plusButton('Join the game', () => mysteryAction('join'), 'primary', 'user-plus'));
+                    if (me && me.id === game.host) actions.append(plusButton('Start the game', () => mysteryAction('start'), 'primary', 'play'));
+                    if (me) actions.append(plusButton('Leave', () => mysteryAction('leave')));
+                } else if (game.phase === 'over') {
+                    if (me?.id === game.host || appState.user?.role === 'developer') actions.append(plusButton('Close the game', () => mysteryAction('end')));
+                } else {
+                    if (me?.canRing) actions.append(plusButton('🔔 Ring the bell', () => mysteryAction('ring')));
+                    if (me?.alive) actions.append(plusButton('Flee town', () => { if (confirm('Leave the game? You’ll count as dead.')) mysteryAction('leave'); }));
+                    if (appState.user?.role === 'developer') actions.append(plusButton('End game', () => mysteryAction('end')));
+                }
+                left.append(actions);
+                grid.append(left);
+
+                // Log and chat
+                const right = el('div', 'mystery-card');
+                const log = el('div', 'mystery-log');
+                for (const line of game.log) {
+                    const p = el('p', line.to === 'you' ? 'is-you' : line.to === 'hollow' ? 'is-hollow' : line.to === 'dead' ? 'is-dead' : '');
+                    p.append(mysteryText(line.text));
+                    log.append(p);
+                }
+                right.append(log);
+                const channel = me?.chat;
+                const form = el('form', 'mystery-chat');
+                const input = document.createElement('input');
+                input.maxLength = 300;
+                input.placeholder = !me ? 'Join to talk' : !channel ? 'It’s night. Nobody can hear you.' : channel === 'hollow' ? 'Whisper to the Hollow…' : channel === 'dead' ? 'Talk with the dead…' : 'Say something…';
+                input.disabled = !me || !channel;
+                const send = el('button', 'primary', 'Send');
+                send.type = 'submit';
+                send.disabled = input.disabled;
+                form.append(input, send);
+                form.addEventListener('submit', event => {
+                    event.preventDefault();
+                    const text = input.value.trim();
+                    if (!text) return;
+                    input.value = '';
+                    mysteryAction('chat', { text });
+                });
+                right.append(form);
+                grid.append(right);
+                panel.append(grid);
+                requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
+            }
+            const guide = el('details', 'mystery-card');
+            guide.style.marginTop = '12px';
+            guide.open = mysteryState.showRoles;
+            guide.addEventListener('toggle', () => { mysteryState.showRoles = guide.open; });
+            guide.append(el('summary', '', `All ${data.roles.length} roles`), mysteryRolesGuide(data.roles));
+            panel.append(guide);
+            // Keep whatever the player was typing.
+            const old = body.querySelector('.mystery-chat input');
+            const draft = old && document.activeElement === old ? old.value : '';
+            body.replaceChildren(panel);
+            if (draft) { const input = body.querySelector('.mystery-chat input'); input.value = draft; input.focus(); }
+        }
+        function openMystery() {
+            openPlusDialog('mystery-dialog', loadMystery);
+        }
+        document.getElementById('mystery-open').addEventListener('click', openMystery);
 
         // ---- Bank, jail and black market ------------------------------------------------------
 
@@ -23489,6 +23736,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 if (document.getElementById('heist-dialog').open) loadHeist();
             });
             on('heistRun', run => playHeistRun(run));
+            on('mystery', () => { if (document.getElementById('mystery-dialog').open) loadMystery(); });
             on('jailed', data => {
                 showToast(`🚔 You’ve been sent to jail until ${new Date(data.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${data.reason ? `: ${data.reason}` : ''}. You can only talk in #jail.`);
                 if (document.getElementById('crime-dialog').open) loadCrime();

@@ -1,0 +1,166 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const mystery = require('../orbit-mystery.js');
+const { createChatState, createChatServer } = require('../bot.js');
+
+// Builds a game that has already started, with exactly the roles given.
+function rigged(roles) {
+    const state = {};
+    const game = mystery.createGame(state, { username: 'P0' }, 7);
+    game.players = roles.map((role, seat) => ({
+        id: `p${seat}`, name: `P${seat}`, seat, alive: true, role, startRole: role,
+        uses: mystery.ROLES[role].uses ?? null, selfHealed: false, immunityUsed: false,
+        diedHow: null, revealedAs: null, grudgeTarget: null, won: false
+    }));
+    mystery.startNight(game);
+    return { state, game };
+}
+
+const said = (game, id) => game.log.filter(line => line.to?.player === id).map(line => line.text).join('\n');
+
+test('role lists fit every game size and always have a Hollow Lord, Constable and Physician', () => {
+    for (let count = mystery.MIN_PLAYERS; count <= mystery.MAX_PLAYERS; count++) {
+        const roles = mystery.roleList(count, () => 0.42);
+        assert.equal(roles.length, count);
+        assert.ok(roles.includes('hollowlord'));
+        assert.ok(roles.includes('constable'));
+        assert.ok(roles.includes('physician'));
+        const hollow = roles.filter(role => mystery.ROLES[role].faction === 'hollow').length;
+        assert.ok(hollow >= 1 && hollow < count / 2, `${count} players got ${hollow} Hollow`);
+        for (const role of roles) assert.ok(mystery.ROLES[role], role);
+    }
+    assert.equal(Object.keys(mystery.ROLES).length, 21);
+});
+
+test('the Hollow kills at night, and a Physician can save the target', () => {
+    const { game } = rigged(['hollowlord', 'physician', 'villager', 'villager', 'constable']);
+    game.actions = { p0: 'p2', p1: 'p2' };
+    assert.deepEqual(mystery.resolveNight(game), []);
+    assert.match(said(game, 'p2'), /Physician saved/);
+    game.actions = { p0: 'p3', p1: 'p2' };
+    const deaths = mystery.resolveNight(game);
+    assert.deepEqual(deaths.map(player => player.id), ['p3']);
+    assert.equal(game.players[3].alive, false);
+    assert.equal(game.players[3].revealedAs, 'villager');
+});
+
+test('a Sentinel dies fighting off the attacker, and the Constable sees the Lord as clear', () => {
+    const { game } = rigged(['hollowlord', 'hollowblade', 'sentinel', 'villager', 'constable', 'villager', 'villager']);
+    game.actions = { p0: 'p3', p2: 'p3', p4: 'p0' };
+    const deaths = mystery.resolveNight(game).map(player => player.id).sort();
+    assert.deepEqual(deaths, ['p1', 'p2']); // the Blade did the killing and was cut down
+    assert.equal(game.players[3].alive, true);
+    assert.match(said(game, 'p4'), /P0\*\* seems clear/);
+    // With the Blade gone, the Lord takes over the killing.
+    game.actions = { p0: 'p5', p4: 'p0' };
+    assert.deepEqual(mystery.resolveNight(game).map(player => player.id), ['p5']);
+});
+
+test('locks stop abilities and keep attackers out; forged papers hide a role', () => {
+    const { game } = rigged(['hollowlord', 'forger', 'locksmith', 'villager', 'nightwatch', 'villager', 'villager']);
+    game.actions = { p0: 'p3', p2: 'p3', p4: 'p3' };
+    assert.deepEqual(mystery.resolveNight(game), []);
+    assert.match(said(game, 'p0'), /door was locked/);
+    game.actions = { p0: 'p5', p1: 'p5', p4: 'p5' };
+    const [victim] = mystery.resolveNight(game);
+    assert.equal(victim.id, 'p5');
+    assert.equal(victim.revealedAs, null);
+    assert.match(said(game, 'p4'), /P0\*\*.*visited \*\*P5|P1\*\*.*visited \*\*P5/);
+});
+
+test('a majority vote sends someone away, and a voted-out Trickster wins', () => {
+    const { game } = rigged(['hollowlord', 'trickster', 'villager', 'villager', 'constable']);
+    game.phase = 'day';
+    game.votes = { p0: 'p1', p2: 'p1' };
+    assert.equal(mystery.tallyVotes(game), null);
+    game.votes.p3 = 'p1';
+    const out = mystery.tallyVotes(game);
+    assert.equal(out.id, 'p1');
+    mystery.executePlayer(game, out);
+    assert.equal(game.players[1].won, true);
+    assert.ok(game.haunt, 'the Trickster haunts a voter');
+});
+
+test('the town wins once the Hollow is gone, and the Hollow wins once it is even with the town', () => {
+    const town = rigged(['hollowlord', 'villager', 'villager', 'villager', 'constable']).game;
+    town.players[0].alive = false;
+    assert.equal(mystery.checkWinner(town), 'town');
+
+    const hollow = rigged(['hollowlord', 'hollowblade', 'villager', 'villager', 'constable', 'drifter']).game;
+    hollow.players[3].alive = false;
+    hollow.players[4].alive = false;
+    assert.equal(mystery.checkWinner(hollow), 'hollow');
+});
+
+test('players only see their own role, fellow Hollow, and the roles of the dead', () => {
+    const { state, game } = rigged(['hollowlord', 'hollowblade', 'villager', 'villager', 'constable', 'physician', 'villager']);
+    game.players[6].alive = false;
+    game.players[6].revealedAs = 'villager';
+    const asVillager = mystery.view(state, { username: 'p2' }).game;
+    const roles = Object.fromEntries(asVillager.players.map(player => [player.id, player.role?.id || null]));
+    assert.deepEqual(roles, { p0: null, p1: null, p2: 'villager', p3: null, p4: null, p5: null, p6: 'villager' });
+    const asLord = mystery.view(state, { username: 'p0' }).game;
+    assert.equal(asLord.players.find(player => player.id === 'p1').role.id, 'hollowblade');
+    assert.equal(asLord.players.find(player => player.id === 'p2').role, null);
+});
+
+test('a full game runs over HTTP: open, join, start, act at night and keep secrets', async t => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mystery-'));
+    const state = createChatState();
+    const server = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath: path.join(dir, 'users.json'), state, supabaseClients: null });
+    t.after(() => { clearTimeout(state.mystery?.timer); server.close(); });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const cookies = {};
+    for (const name of ['Ada', 'Ben', 'Cal', 'Dee', 'Eve']) {
+        const response = await fetch(`${base}/api/auth/register`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: name, email: `${name.toLowerCase()}@example.com`, password: 'safe-password-123' })
+        });
+        assert.equal(response.status, 201, await response.clone().text());
+        cookies[name] = response.headers.get('set-cookie').split(';')[0];
+        await new Promise(resolve => setTimeout(resolve, 1100));
+    }
+    const call = async (name, route, body) => {
+        const response = await fetch(`${base}/api/mystery${route}`, {
+            method: body === undefined ? 'GET' : 'POST',
+            headers: { 'Content-Type': 'application/json', Cookie: cookies[name] },
+            body: body === undefined ? undefined : JSON.stringify(body)
+        });
+        return { status: response.status, data: await response.json() };
+    };
+    assert.equal((await call('Ada', '/open', {})).status, 200);
+    assert.equal((await call('Ben', '/start', {})).status, 403, 'only the host can start');
+    for (const name of ['Ben', 'Cal', 'Dee']) assert.equal((await call(name, '/join', {})).status, 200);
+    assert.equal((await call('Ada', '/start', {})).status, 409, 'four is not enough');
+    assert.equal((await call('Eve', '/join', {})).status, 200);
+    const started = await call('Ada', '/start', {});
+    assert.equal(started.status, 200);
+    assert.equal(started.data.game.phase, 'night');
+
+    const game = state.mystery.game;
+    const lord = game.players.find(player => player.role === 'hollowlord');
+    const victim = game.players.find(player => player !== lord);
+    const lordName = lord.name;
+    // Nobody but the Lord knows who the Lord is.
+    for (const player of game.players) {
+        if (player === lord) continue;
+        const seen = (await call(player.name, '')).data.game.players.find(entry => entry.id === lord.id);
+        assert.equal(seen.role, null);
+    }
+    // Villagers can't talk at night, but the Hollow can.
+    const quiet = game.players.find(player => ['villager', 'physician', 'constable'].includes(player.role) && player !== victim) || victim;
+    if (!['spiritualist'].includes(quiet.role) && quiet !== lord) assert.equal((await call(quiet.name, '/chat', { text: 'hello?' })).status, 409);
+    assert.equal((await call(lordName, '/chat', { text: 'who shall it be' })).status, 200);
+    assert.equal((await call(lordName, '/act', { target: victim.id })).status, 200);
+    assert.equal((await call(lordName, '/act', { target: lord.id })).status, 400, 'cannot target yourself');
+    mystery.advance(game); // dawn
+    mystery.advance(game); // day
+    assert.equal(game.phase, 'day');
+    const villagerView = (await call(victim.name, '')).data.game;
+    assert.ok(villagerView.log.every(line => !line.text.includes('who shall it be')), 'Hollow chat stays secret');
+});
