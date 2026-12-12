@@ -3320,7 +3320,7 @@ async function createChatServer({
             if (await calendar.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
         if (pathname.startsWith('/api/mystery')) {
-            if (await mystery.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps })) return;
+            if (await mystery.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
         if (pathname.startsWith('/api/heist')) {
             if (await heist.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps })) return;

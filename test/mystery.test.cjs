@@ -164,3 +164,28 @@ test('a full game runs over HTTP: open, join, start, act at night and keep secre
     const villagerView = (await call(victim.name, '')).data.game;
     assert.ok(villagerView.log.every(line => !line.text.includes('who shall it be')), 'Hollow chat stays secret');
 });
+
+test('a diary is read out on death, forged papers tear it out, and the end shows a full timeline and stats', () => {
+    const { state, game } = rigged(['hollowlord', 'forger', 'villager', 'villager', 'constable', 'villager', 'villager']);
+    game.players[2].diary = 'P0 is sus';
+    game.players[3].diary = 'secret notes';
+    game.actions = { p0: 'p2', p4: 'p0' };
+    mystery.advance(game); // night -> dawn
+    assert.ok(game.log.some(line => line.text.includes('P2**’s diary: “P0 is sus”')));
+    assert.equal(game.lastDeaths.list[0].id, 'p2');
+    assert.equal(mystery.view(state, { username: 'p4' }).game.timeline, null, 'the timeline stays secret until the game is over');
+    mystery.advance(game); // dawn -> day
+    game.votes = { p0: 'p5', p1: 'p5' };
+    mystery.advance(game); // day -> night (P5 voted out)
+    game.actions = { p0: 'p3', p1: 'p3' };
+    mystery.advance(game);
+    assert.ok(game.log.some(line => line.text.includes('P3**’s diary were torn out')));
+    assert.ok(!game.log.some(line => line.text.includes('secret notes')));
+    // Two Hollow against two Townsfolk: the Hollow has drawn level and wins.
+    assert.equal(game.phase, 'over');
+    assert.equal(game.result, 'hollow');
+    const done = mystery.view(state, { username: 'p4' }).game;
+    assert.equal(done.timeline.length, 3);
+    assert.ok(done.timeline[0].moves.some(move => move.who === 'P0' && move.target === 'P2'));
+    assert.equal(done.timeline[1].vote.name, 'P5');
+});

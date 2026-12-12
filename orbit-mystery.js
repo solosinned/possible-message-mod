@@ -19,6 +19,8 @@ const MAX_LOG = 400;
 const CHAT_GAP_MS = 700;
 const WIN_XP = 150;
 const PLAY_XP = 25;
+const DIARY_MAX = 600;
+const SPEEDS = { fast: 0.6, normal: 1, slow: 1.5 };
 
 const FACTIONS = {
     town: { name: 'Townsfolk', color: '#46a758', goal: 'Find and vote out every member of the Hollow and the Stranger.' },
@@ -146,7 +148,10 @@ function createGame(state, host, seed = crypto.randomInt(2 ** 31)) {
         actions: {},
         votes: {},
         winners: null,
-        lastChat: {}
+        lastChat: {},
+        settings: { speed: 'normal' },
+        timeline: [],
+        lastDeaths: null
     };
     say(game, `🌘 **${host.username}** opened a game of Hollow Night. ${MIN_PLAYERS}–${MAX_PLAYERS} players can join.`);
     store(state).game = game;
@@ -168,7 +173,8 @@ function assignRoles(game) {
         diedHow: null,
         revealedAs: null,
         grudgeTarget: null,
-        won: false
+        won: false,
+        diary: player.diary || ''
     }));
     // A grudge target is always a Townsfolk.
     for (const player of game.players) {
@@ -233,10 +239,16 @@ function resolveNight(game, random = Math.random) {
         const target = playerOf(game, targetId);
         if (validTarget(game, player, target)) actions[player.id] = target;
     }
+    const night = { day: game.day, moves: [], deaths: [] };
+    game.timeline.push(night);
+    for (const player of players) {
+        if (actions[player.id]) night.moves.push({ who: player.name, role: player.role, target: actions[player.id].name });
+    }
     const lockdown = game.lockdown;
     game.lockdown = false;
     if (lockdown) {
         say(game, '🔔 The bell rang last night. Every door stayed shut, and nobody went anywhere.');
+        night.lockdown = true;
         game.actions = {};
         return [];
     }
@@ -377,6 +389,7 @@ function resolveNight(game, random = Math.random) {
         victim.alive = false;
         victim.diedHow = how;
         victim.revealedAs = forged.has(victim.id) ? null : victim.role;
+        night.deaths.push({ name: victim.name, role: victim.role, how });
         tell(game, victim.id, '💀 You died. You can talk with the other dead, and the Spiritualist can hear you at night.');
     }
     // Echo becomes the role of a dead player.
@@ -406,6 +419,13 @@ function resolveNight(game, random = Math.random) {
     }
     game.actions = {};
     return deaths.map(([victim]) => victim);
+}
+
+// A dead player's diary is read out to the town (unless the Forger tore it out).
+function readDiary(game, victim) {
+    const text = (victim.diary || '').trim();
+    if (!victim.revealedAs) { say(game, `📔 The pages of **${victim.name}**’s diary were torn out.`); return; }
+    if (text) say(game, `📔 **${victim.name}**’s diary: “${text.replace(/\*/g, '')}”`);
 }
 
 // ---- Day and voting ------------------------------------------------------------------------
@@ -443,6 +463,9 @@ function executePlayer(game, victim) {
     victim.revealedAs = victim.role;
     const voters = Object.entries(game.votes).filter(([, target]) => target === victim.id).map(([voter]) => voter);
     say(game, `⚖️ The town voted out **${victim.name}**. They were the **${ROLES[victim.role].name}** ${ROLES[victim.role].icon}.`);
+    game.timeline.push({ day: game.day, vote: { name: victim.name, role: victim.role, votes: voters.length } });
+    readDiary(game, victim);
+    game.lastDeaths = { key: `vote-${game.day}`, list: [{ id: victim.id, name: victim.name, role: victim.role, how: 'was voted out by the town' }] };
     tell(game, victim.id, '💀 You were voted out. You can talk with the other dead.');
     if (victim.role === 'trickster') {
         victim.won = true;
@@ -514,25 +537,27 @@ function startNight(game, now = Date.now()) {
     game.day += 1;
     game.actions = {};
     game.votes = {};
-    game.endsAt = now + NIGHT_MS;
+    game.endsAt = now + NIGHT_MS * (SPEEDS[game.settings?.speed] || 1);
     say(game, `🌙 Night ${game.day} falls. Everyone with an ability, choose your target.`);
 }
 
 function startDawn(game, now = Date.now()) {
     const deaths = resolveNight(game);
     game.phase = 'dawn';
-    game.endsAt = now + DAWN_MS;
+    game.endsAt = now + DAWN_MS * (SPEEDS[game.settings?.speed] || 1);
     if (!deaths.length) say(game, '🌄 Dawn breaks. Nobody died last night.');
     for (const victim of deaths) {
         const role = victim.revealedAs ? `They were the **${ROLES[victim.revealedAs].name}** ${ROLES[victim.revealedAs].icon}.` : 'Their papers were forged, so nobody knows what they were.';
         say(game, `💀 **${victim.name}** ${victim.diedHow}. ${role}`);
+        readDiary(game, victim);
     }
+    game.lastDeaths = { key: `night-${game.day}`, list: deaths.map(victim => ({ id: victim.id, name: victim.name, role: victim.revealedAs, how: victim.diedHow })) };
 }
 
 function startDay(game, now = Date.now()) {
     game.phase = 'day';
     game.votes = {};
-    game.endsAt = now + DAY_MS;
+    game.endsAt = now + DAY_MS * (SPEEDS[game.settings?.speed] || 1);
     say(game, `☀️ Day ${game.day}. Talk it over and vote. ${majority(game)} votes sends someone away right away.`);
 }
 
@@ -574,9 +599,10 @@ function canSeeLine(game, line, viewer) {
     return false;
 }
 
-function view(state, account) {
+function view(state, account, d = null) {
     const game = store(state).game;
-    if (!game) return { game: null, roles: rolesGuide() };
+    const avatar = id => { const owner = state.accounts?.get(id); try { return owner && d?.mediaUrl ? d.mediaUrl(owner, 'avatar') : null; } catch { return null; } };
+    if (!game) return { game: null, roles: rolesGuide(), leaderboard: leaderboard(state) };
     const me = account ? playerOf(game, userId(account)) : null;
     const over = game.phase === 'over';
     const players = game.players.map(player => {
@@ -594,15 +620,25 @@ function view(state, account) {
             votes: game.phase === 'day' ? Object.values(game.votes).filter(target => target === player.id && playerOf(game, target)?.alive).length : 0,
             votedFor: game.phase === 'day' && player.alive ? game.votes[player.id] || null : null,
             won: over ? player.won : undefined,
-            host: player.id === game.host
+            host: player.id === game.host,
+            avatar: avatar(player.id)
         };
     });
     const myRole = me?.role ? ROLES[me.role] : null;
     return {
         roles: rolesGuide(),
+        leaderboard: over || game.phase === 'lobby' ? leaderboard(state) : [],
         game: {
             id: game.id,
             phase: game.phase,
+            settings: game.settings,
+            lastDeaths: game.lastDeaths,
+            timeline: over ? game.timeline.map(entry => ({
+                ...entry,
+                moves: entry.moves?.map(move => ({ ...move, role: { name: ROLES[move.role].name, icon: ROLES[move.role].icon } })),
+                deaths: entry.deaths?.map(death => ({ ...death, role: { name: ROLES[death.role].name, icon: ROLES[death.role].icon } })),
+                vote: entry.vote ? { ...entry.vote, role: { name: ROLES[entry.vote.role].name, icon: ROLES[entry.vote.role].icon } } : undefined
+            })) : null,
             day: game.day,
             endsAt: game.endsAt,
             host: game.host,
@@ -623,6 +659,7 @@ function view(state, account) {
                 targetKind: myRole?.target || null,
                 vote: game.votes[me.id] || null,
                 canRing: game.phase === 'day' && me.alive && me.role === 'bellringer' && me.uses > 0,
+                diary: me.diary || '',
                 chat: chatChannel(game, me)
             } : null,
             log: game.log.filter(line => canSeeLine(game, line, me)).slice(-150).map(line => ({
@@ -630,6 +667,20 @@ function view(state, account) {
             }))
         }
     };
+}
+
+function statsStore(state) {
+    state.extras ||= {};
+    state.extras.plus ||= {};
+    state.extras.plus.mysteryStats ||= {};
+    return state.extras.plus.mysteryStats;
+}
+
+function leaderboard(state) {
+    return Object.entries(statsStore(state))
+        .map(([id, entry]) => ({ name: state.accounts?.get(id)?.username || id, ...entry }))
+        .sort((a, b) => b.wins - a.wins || b.games - a.games)
+        .slice(0, 10);
 }
 
 function rolesGuide() {
@@ -687,6 +738,14 @@ function tick(state, d, now = Date.now()) {
 function reward(state, d, game) {
     if (game.rewarded) return;
     game.rewarded = true;
+    const stats = statsStore(state);
+    for (const player of game.players) {
+        const entry = stats[player.id] ||= { games: 0, wins: 0, town: 0, hollow: 0, wanderer: 0 };
+        entry.games += 1;
+        if (player.won) { entry.wins += 1; entry[ROLES[player.startRole].faction] += 1; }
+    }
+    state.extrasDirty = true;
+    d.saveExtras?.(state)?.catch?.(() => {});
     for (const player of game.players) {
         const account = state.accounts.get(player.id);
         if (!account) continue;
@@ -706,7 +765,7 @@ function current(state) {
 
 async function overviewRoute(ctx) {
     if (ctx.request.method !== 'GET') return false;
-    ctx.deps.sendJson(ctx.response, 200, view(ctx.state, ctx.account));
+    ctx.deps.sendJson(ctx.response, 200, view(ctx.state, ctx.account, ctx.deps));
     return true;
 }
 
@@ -716,10 +775,16 @@ async function openRoute(ctx) {
     const existing = store(state).game;
     if (existing && existing.phase !== 'over') throw httpError(409, 'A game is already running. Join that one, or wait for it to finish.');
     if (d.accountIsMuted?.(account)) throw httpError(403, 'You can’t start a game while muted.');
-    createGame(state, account);
+    const game = createGame(state, account);
+    const body = await d.readJson(ctx.request).catch(() => ({}));
+    const channel = typeof body.channel === 'string' && d.getChannel?.(state, body.channel) && d.canAccessChannel?.(state, body.channel, userId(account)) ? body.channel : '';
+    if (channel) {
+        game.channel = channel;
+        d.postChannelMessage?.(state, channel, 'System', `🌘 **${account.username}** opened a game of **Hollow Night**, a murder mystery for ${MIN_PLAYERS}–${MAX_PLAYERS} players. Who can you trust?`, 'system', { mysteryId: game.id })?.catch?.(() => {});
+    }
     schedule(state, d);
     broadcast(state, d);
-    d.sendJson(ctx.response, 200, view(state, account));
+    d.sendJson(ctx.response, 200, view(state, account, d));
     return true;
 }
 
@@ -733,7 +798,7 @@ async function joinRoute(ctx) {
     game.players.push({ id: userId(account), name: account.username, alive: true });
     say(game, `👋 **${account.username}** joined (${game.players.length}/${MAX_PLAYERS}).`);
     broadcast(state, d);
-    d.sendJson(ctx.response, 200, view(state, account));
+    d.sendJson(ctx.response, 200, view(state, account, d));
     return true;
 }
 
@@ -759,7 +824,7 @@ async function leaveRoute(ctx) {
         if (result) { finishGame(game, result); reward(state, d, game); }
     }
     broadcast(state, d);
-    d.sendJson(ctx.response, 200, view(state, account));
+    d.sendJson(ctx.response, 200, view(state, account, d));
     return true;
 }
 
@@ -775,7 +840,7 @@ async function startRoute(ctx) {
     startNight(game);
     schedule(state, d);
     broadcast(state, d);
-    d.sendJson(ctx.response, 200, view(state, account));
+    d.sendJson(ctx.response, 200, view(state, account, d));
     return true;
 }
 
@@ -803,7 +868,7 @@ async function actRoute(ctx) {
     }
     if (nightReady(game)) { game.endsAt = Math.min(game.endsAt, Date.now() + 1500); schedule(state, d); }
     broadcast(state, d);
-    d.sendJson(ctx.response, 200, view(state, account));
+    d.sendJson(ctx.response, 200, view(state, account, d));
     return true;
 }
 
@@ -831,7 +896,7 @@ async function voteRoute(ctx) {
         schedule(state, d);
     }
     broadcast(state, d);
-    d.sendJson(ctx.response, 200, view(state, account));
+    d.sendJson(ctx.response, 200, view(state, account, d));
     return true;
 }
 
@@ -845,7 +910,7 @@ async function ringRoute(ctx) {
     game.lockdown = true;
     say(game, `🔔 **${me.name}** rang the town bell! Tonight every door stays shut.`);
     broadcast(state, d);
-    d.sendJson(ctx.response, 200, view(state, account));
+    d.sendJson(ctx.response, 200, view(state, account, d));
     return true;
 }
 
@@ -871,6 +936,36 @@ async function chatRoute(ctx) {
     return true;
 }
 
+async function settingsRoute(ctx) {
+    const { state, account, deps: d } = ctx;
+    if (ctx.request.method !== 'POST') return false;
+    const game = current(state);
+    if (game.phase !== 'lobby') throw httpError(409, 'Settings can only change before the game starts.');
+    if (game.host !== userId(account)) throw httpError(403, 'Only the host can change the settings.');
+    const body = await d.readJson(ctx.request);
+    if (body.speed !== undefined) {
+        if (!SPEEDS[body.speed]) throw httpError(400, 'Pick fast, normal or slow.');
+        game.settings.speed = body.speed;
+        say(game, `⚙️ The host set the game speed to **${body.speed}**.`);
+    }
+    broadcast(state, d);
+    d.sendJson(ctx.response, 200, view(state, account, d));
+    return true;
+}
+
+async function diaryRoute(ctx) {
+    const { state, account, deps: d } = ctx;
+    if (ctx.request.method !== 'POST') return false;
+    const game = current(state);
+    const me = playerOf(game, userId(account));
+    if (!me) throw httpError(403, 'Join the game first.');
+    if (!me.alive && game.phase !== 'lobby') throw httpError(409, 'The dead can’t write any more.');
+    const body = await d.readJson(ctx.request);
+    me.diary = String(body.text || '').replace(/\r/g, '').slice(0, DIARY_MAX);
+    d.sendJson(ctx.response, 200, { ok: true, diary: me.diary });
+    return true;
+}
+
 async function endRoute(ctx) {
     const { state, account, deps: d } = ctx;
     if (ctx.request.method !== 'POST') return false;
@@ -881,7 +976,7 @@ async function endRoute(ctx) {
     clearTimeout(state.mystery.timer);
     store(state).game = null;
     broadcast(state, d);
-    d.sendJson(ctx.response, 200, view(state, account));
+    d.sendJson(ctx.response, 200, view(state, account, d));
     return true;
 }
 
@@ -898,7 +993,9 @@ async function handle(ctx) {
         [/^\/api\/mystery\/vote$/, voteRoute],
         [/^\/api\/mystery\/ring$/, ringRoute],
         [/^\/api\/mystery\/chat$/, chatRoute],
-        [/^\/api\/mystery\/end$/, endRoute]
+        [/^\/api\/mystery\/end$/, endRoute],
+        [/^\/api\/mystery\/settings$/, settingsRoute],
+        [/^\/api\/mystery\/diary$/, diaryRoute]
     ];
     for (const [pattern, route] of routes) {
         if (!pattern.test(pathname)) continue;
@@ -930,6 +1027,7 @@ module.exports = {
     advance,
     startNight,
     view,
+    leaderboard,
     handle,
     store
 };
