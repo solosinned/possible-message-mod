@@ -2149,6 +2149,7 @@
         .fun-progress { position: relative; height: 8px; overflow: hidden; border-radius: 999px; background: var(--sunken); }
         .fun-progress span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #8fd08a)); transition: width .4s var(--ease); }
         .fun-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--fg-3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+        .fun-section-label { margin: 2px 0 -2px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
         .fun-actions { display: flex; flex-wrap: wrap; gap: 8px; }
         .fun-actions button, .fun-form button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised); font-size: var(--t-md); }
         .fun-actions button.primary, .fun-form button.primary { border-color: transparent; color: var(--accent-fg); background: var(--accent); }
@@ -4906,7 +4907,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
     <dialog class="feature-dialog" id="events-dialog" aria-labelledby="events-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
-                <div><h2 id="events-title">Events</h2><p>XP boosts, server quests, giveaways and mystery boxes.</p></div>
+                <div><h2 id="events-title">Events</h2><p>Daily &amp; weekly community events, XP boosts, quests, giveaways and mystery boxes.</p></div>
                 <button class="feature-dialog-close" data-close-dialog="events-dialog" type="button">Close</button>
             </header>
             <div class="plus-body" id="events-body"></div>
@@ -5114,7 +5115,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         const SC_ORIGIN = 'https://w.soundcloud.com';
         const SOUNDCLOUD_LINK = /^https:\/\/(?:www\.|m\.|on\.)?soundcloud\.com\/\S+$/i;
         // Listening party state (see loadParty).
-        const funState = { data: null, timer: null, shownUpdate: null };
+        const funState = { data: null, timer: null, shownUpdate: null, calendar: null, calTimer: null };
         // Staff applications (see loadStaffApps).
         const staffAppsState = { data: null, filter: 'pending', timer: null };
         const partyState = { channelId: null, data: null, fetchedAt: 0, joined: false, syncing: false, timer: null, loadSeq: 0 };
@@ -18842,6 +18843,67 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             }
         }
 
+        // The auto-rotating daily and weekly community events.
+        async function loadCalendar() {
+            if (!appState.user) return;
+            try {
+                funState.calendar = await request('/api/calendar');
+                renderEventBanner();
+                if (document.getElementById('events-dialog').open) renderEvents();
+            } catch (error) {
+                if (!/Please sign in/.test(error.message)) console.warn(`Could not load the events calendar: ${error.message}`);
+            }
+        }
+
+        function calendarMetric(event) {
+            if (event.type === 'members') return `${event.progress.toLocaleString()} / ${event.goal.toLocaleString()} members`;
+            return `${event.progress.toLocaleString()} / ${event.goal.toLocaleString()} messages`;
+        }
+
+        function calendarCard(event) {
+            if (!event) return null;
+            const live = event.status === 'active';
+            const card = el('section', `fun-card${live ? ' is-live' : ''}`);
+            const title = el('h3', '', `${event.emoji} ${event.title}`);
+            title.append(el('span', 'fun-tag', event.slot === 'weekly' ? 'Weekly' : 'Daily'));
+            if (live) title.append(el('span', 'fun-tag', 'Live'));
+            card.append(title, el('p', '', event.blurb));
+
+            if (event.type === 'xp') {
+                card.append(el('p', 'fun-meta', `⚡ ${event.multiplier}× XP on every message you send.`));
+            } else {
+                card.append(funProgress(event.progress, event.goal), el('div', 'fun-meta', calendarMetric(event)));
+            }
+
+            if (event.status === 'complete') {
+                card.append(el('div', 'fun-meta', `✅ Goal reached — ${event.reward} XP paid out to ${event.participants} member${event.participants === 1 ? '' : 's'}.`));
+            } else if (event.status === 'expired') {
+                card.append(el('div', 'fun-meta', `This event has ended.`));
+            } else {
+                card.append(el('div', 'fun-meta', `⏳ ${funTimeLeft(event.endsAt)} · reward ${event.reward} XP each`));
+                card.append(el('div', 'fun-meta', event.joined
+                    ? (event.type === 'members' ? 'You’re counted — thanks for joining in!' : `You’ve sent ${event.yourContribution} message${event.yourContribution === 1 ? '' : 's'} toward this.`)
+                    : 'Send a message in any channel to take part.'));
+            }
+
+            if (event.top && event.top.length) {
+                card.append(el('div', 'fun-meta', `Top: ${event.top.map(entry => `${entry.username} (${entry.count})`).join(', ')}`));
+            }
+
+            if (event.slot === 'daily' && appState.profile?.role === 'developer' && event.status === 'active') {
+                const actions = el('div', 'fun-actions');
+                actions.append(plusButton('Skip to next event', async () => {
+                    try {
+                        funState.calendar = await request('/api/calendar/skip', { method: 'POST', body: '{}' });
+                        renderEventBanner();
+                        renderEvents();
+                    } catch (error) { showToast(error.message); }
+                }));
+                card.append(actions);
+            }
+            return card;
+        }
+
         // The "Join giveaway" button on a giveaway's announcement in chat.
         function giveawayById(id) {
             return funState.data?.giveaways?.find(item => item.id === id) || null;
@@ -18933,6 +18995,14 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 part.append(el('span', '', '🎁'), el('strong', '', open.length === 1 ? `Giveaway: ${open[0].title}` : `${open.length} giveaways`));
                 parts.push(part);
             }
+            for (const event of [funState.calendar?.daily, funState.calendar?.weekly]) {
+                if (!event || event.status !== 'active') continue;
+                const part = el('span', 'event-banner-part');
+                part.append(el('span', '', event.emoji), el('strong', '', event.title));
+                if (event.type === 'xp') part.append(el('small', '', `${event.multiplier}× XP`));
+                else { part.append(funProgress(event.progress, event.goal)); part.append(el('small', '', `${event.progress.toLocaleString()} / ${event.goal.toLocaleString()}`)); }
+                parts.push(part);
+            }
             banner.hidden = !parts.length;
             if (!parts.length) return banner.replaceChildren();
             const button = el('button', '', 'View');
@@ -18944,7 +19014,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function openEvents() {
             openPlusDialog('events-dialog', async () => {
                 if (!funState.data) document.getElementById('events-body').replaceChildren(el('p', 'plus-empty', 'Loading…'));
-                await loadFun();
+                await Promise.all([loadFun(), loadCalendar()]);
                 renderEvents();
             });
         }
@@ -18972,6 +19042,17 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             const ownerTools = OWNER_TOOL_ROLES.includes(appState.profile?.role);
             const developer = appState.profile?.role === 'developer';
             body.replaceChildren();
+
+            // Daily and weekly community events run themselves — show them first.
+            const calendar = funState.calendar;
+            if (calendar && (calendar.daily || calendar.weekly)) {
+                const heading = el('div', 'fun-section-label', 'Community events');
+                body.append(heading);
+                const daily = calendarCard(calendar.daily);
+                const weekly = calendarCard(calendar.weekly);
+                if (daily) body.append(daily);
+                if (weekly) body.append(weekly);
+            }
 
             // XP event
             const xpCard = el('section', `fun-card${data.xpEvent ? ' is-live' : ''}`);
@@ -23337,6 +23418,19 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 clearTimeout(funState.timer);
                 funState.timer = setTimeout(loadFun, 300 + Math.random() * 700);
             });
+            on('calendar', data => {
+                // The push is the same for everyone, so it has no per-viewer fields
+                // (your messages, whether you joined). Use it only for the banner;
+                // when the panel is open, refetch so those personal numbers are right.
+                const panelOpen = document.getElementById('events-dialog').open;
+                if (data && (data.daily !== undefined || data.weekly !== undefined) && !panelOpen) {
+                    funState.calendar = data;
+                    renderEventBanner();
+                    return;
+                }
+                clearTimeout(funState.calTimer);
+                funState.calTimer = setTimeout(loadCalendar, 250 + Math.random() * 500);
+            });
             on('guestbook', data => showToast(`${data.from} signed your guestbook.`));
             on('party', data => { if (typeof onPartyEvent === 'function') onPartyEvent(data); });
             on('watch', data => {
@@ -23372,6 +23466,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function plusSignedIn() {
             loadPlus();
             loadFun();
+            loadCalendar();
             startLive();
             refreshFriends();
             refreshBroadcast();

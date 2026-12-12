@@ -18,6 +18,7 @@ const heist = require('./orbit-heist.js');
 const crime = require('./orbit-crime.js');
 const secrets = require('./orbit-secrets.js');
 const serverEvents = require('./orbit-events.js');
+const calendar = require('./orbit-dailies.js');
 const devtools = require('./orbit-devtools.js');
 const rename = require('./orbit-rename.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
@@ -1718,6 +1719,11 @@ async function runScheduledWork(state, now = Date.now()) {
         }
 
         await fun.tick(state, now);
+        try {
+            if (calendar.tick(state, now)) extrasChanged = true;
+        } catch (error) {
+            console.error(`Events calendar tick failed: ${error.message}`);
+        }
         await holiday.tick(state, now).catch(error => console.error(`Holiday tick failed: ${error.message}`));
 
         const qotd = state.extras.settings.qotd;
@@ -2542,6 +2548,9 @@ async function createChatServer({
     };
     state.arenaDeps = { ...state.funDeps, mediaUrl };
     serverEvents.resume(state, state.funDeps);
+    calendar.attach(state, state.funDeps);
+    // Make sure today's events exist from the first request, not 20s later.
+    try { calendar.tick(state); } catch (error) { console.error(`Events calendar init failed: ${error.message}`); }
     state.clubDeps = {
         ...state.funDeps,
         profileAchievements: account => plus.profileFields(account, state.extras).achievements,
@@ -3305,6 +3314,9 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/server-events')) {
             if (await serverEvents.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
+        if (pathname.startsWith('/api/calendar')) {
+            if (await calendar.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
         if (pathname.startsWith('/api/heist')) {
             if (await heist.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.funDeps })) return;
@@ -6519,8 +6531,8 @@ async function createChatServer({
                     }
                 }
                 const progress = features.awardMessageXp(currentAccount, now);
-                // XP events multiply message XP.
-                const multiplier = fun.messageXpMultiplier(state, now);
+                // XP events (manual + the auto Double XP calendar events) multiply message XP.
+                const multiplier = Math.min(fun.messageXpMultiplier(state, now) * calendar.messageXpMultiplier(state, now), 6);
                 if (progress.gained && multiplier > 1) {
                     const bonus = features.addXp(currentAccount, progress.gained * (multiplier - 1), now);
                     progress.gained *= multiplier;
@@ -6553,7 +6565,10 @@ async function createChatServer({
                 } else if (message.blackout || serverEvents.eventStore(state).outbreak.active) {
                     state.extrasDirty = true;
                 }
-                if (!message.recipientUserId) fun.afterChannelMessage(state, currentAccount, message, channel);
+                if (!message.recipientUserId) {
+                    fun.afterChannelMessage(state, currentAccount, message, channel);
+                    calendar.recordMessage(state, currentAccount, now);
+                }
                 sendJson(response, 201, {
                     message,
                     progress: { gained: progress.gained, levelUp: progress.levelUp },
