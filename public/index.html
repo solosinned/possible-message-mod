@@ -17624,7 +17624,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
 
             // Objects: 1 arrow, 2 bomb, 3 explosion, 4 mini ball, 5 spark,
             // 6 lightning, 7 fire, 8 fire nova, 10 teleport puff, 15 black hole, 16 meteor,
-            // 17 acid glob, 18 echo, 19 laser, 20 time stop, 21 regrow.
+            // 17 acid glob, 18 echo, 19 laser, 20 time stop, 21 regrow, 25 mine, 26 boomerang, 27 jackpot, 28 hook, 29 tar.
             const now = performance.now();
             for (const [kind, x, y, extra, extra2] of from.o) {
                 if (kind === 15) {
@@ -17735,6 +17735,57 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                         ctx.lineTo(x + Math.cos(a) * reach, y + Math.sin(a) * reach);
                     }
                     ctx.closePath(); ctx.fill();
+                    continue;
+                }
+                if (kind === 29) {
+                    // Tar puddle: a dark glossy blob that fades as it dries.
+                    const left = Math.min(1, Math.max(0, extra / 100) / 1.2);
+                    ctx.fillStyle = `rgba(20,18,24,${0.75 * left})`;
+                    ctx.beginPath(); ctx.ellipse(x, y, 19, 14, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = `rgba(160,160,190,${0.25 * left})`;
+                    ctx.beginPath(); ctx.ellipse(x - 5, y - 4, 6, 3, -0.4, 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
+                if (kind === 25) {
+                    // Mine: dim while arming, then a blinking red light.
+                    const armed = extra / 100 < 9.4;
+                    ctx.fillStyle = '#3a3a42';
+                    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = '#6b6b78'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke();
+                    const blink = armed && (now / 300) % 2 < 1;
+                    ctx.fillStyle = blink ? '#ff3b3b' : armed ? '#7a1f1f' : '#555';
+                    ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
+                if (kind === 26) {
+                    // Boomerang: a spinning bent stick.
+                    const spin = now / 60;
+                    ctx.save(); ctx.translate(x, y); ctx.rotate(spin);
+                    ctx.strokeStyle = '#e8a24a'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+                    ctx.beginPath(); ctx.moveTo(-11, 6); ctx.lineTo(0, -6); ctx.lineTo(11, 6); ctx.stroke();
+                    ctx.restore(); ctx.lineCap = 'butt';
+                    continue;
+                }
+                if (kind === 27) {
+                    // Jackpot: a burst of gold coins.
+                    const fade = Math.max(0, extra / 100) / 0.6;
+                    ctx.fillStyle = `rgba(255,210,60,${fade})`;
+                    for (let coin = 0; coin < 6; coin++) {
+                        const angle = (coin / 6) * Math.PI * 2;
+                        const reach = 18 + (1 - fade) * 34;
+                        ctx.beginPath(); ctx.arc(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, 4, 0, Math.PI * 2); ctx.fill();
+                    }
+                    ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText('JACKPOT', x, y - 34 - (1 - fade) * 10);
+                    continue;
+                }
+                if (kind === 28) {
+                    // Grappling hook: a taut rope with a hook at the end.
+                    ctx.strokeStyle = '#c9b48a'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2); ctx.stroke();
+                    ctx.strokeStyle = '#d0d4dc'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(extra, extra2, 7, 0.3, Math.PI * 1.4); ctx.stroke();
                     continue;
                 }
                 if (kind === 21) {
@@ -17983,6 +18034,24 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     ctx.strokeStyle = 'rgba(90,230,120,.55)';
                     ctx.lineWidth = 2;
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 2, 0, Math.PI * 2); ctx.stroke();
+                }
+                if (ball.flags & 8192) {
+                    // Turtle in its shell: a hard green dome ring.
+                    ctx.strokeStyle = 'rgba(90,170,90,.95)'; ctx.lineWidth = 6;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 5, 0, Math.PI * 2); ctx.stroke();
+                    ctx.strokeStyle = 'rgba(30,70,30,.8)'; ctx.lineWidth = 2;
+                    for (let plate = 0; plate < 6; plate++) {
+                        const angle = (plate / 6) * Math.PI * 2;
+                        ctx.beginPath(); ctx.moveTo(ball.x + Math.cos(angle) * (r + 2), ball.y + Math.sin(angle) * (r + 2));
+                        ctx.lineTo(ball.x + Math.cos(angle) * (r + 8), ball.y + Math.sin(angle) * (r + 8)); ctx.stroke();
+                    }
+                }
+                if (ball.flags & 16384) {
+                    // Stuck in tar: dark drips hanging off the bottom.
+                    ctx.fillStyle = 'rgba(20,18,24,.8)';
+                    for (let drip = -1; drip <= 1; drip++) {
+                        ctx.beginPath(); ctx.ellipse(ball.x + drip * r * 0.45, ball.y + r * 0.85, 4, 7, 0, 0, Math.PI * 2); ctx.fill();
+                    }
                 }
                 if (ball.flags & 2048) {
                     // Overshield: a hexagon of light around it.
