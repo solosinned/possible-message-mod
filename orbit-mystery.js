@@ -42,23 +42,34 @@ const ROLES = {
     gossip: { name: 'Gossip', icon: '🗣️', faction: 'town', target: 'other', ability: 'Each night, pick a person. You learn how many members of the Hollow sit among them and their two neighbours.' },
     bellringer: { name: 'Bellringer', icon: '🔔', faction: 'town', target: null, uses: 1, ability: 'Once per game, during the day, ring the bell. That night every door in town stays shut: no one can visit or attack anyone.' },
     villager: { name: 'Villager', icon: '🧺', faction: 'town', target: null, ability: 'No special power, but your vote and your voice matter. Watch closely and help find the Hollow.' },
+    coroner: { name: 'Coroner', icon: '🥀', faction: 'town', target: 'dead', ability: 'Each night, examine one body. You learn their true role, even if their papers were forged, and how they died.' },
+    lamplighter: { name: 'Lamplighter', icon: '🪔', faction: 'town', target: 'other', ability: 'Each night, light a lamp outside one house. At dawn the whole town learns who was seen visiting it.' },
+    twin: { name: 'Twin', icon: '👯', faction: 'town', target: null, ability: 'You have a twin, and you know who they are. At night the two of you can talk in secret.' },
+    avenger: { name: 'Avenger', icon: '⚔️', faction: 'town', target: null, ability: 'If someone kills you at night, you drag your killer down with you.' },
+    magistrate: { name: 'Magistrate', icon: '📯', faction: 'town', target: null, uses: 1, ability: 'Once per game, during the day, pardon one person. Nobody can vote them out today.' },
     // The Hollow
     hollowlord: { name: 'Hollow Lord', icon: '👁️', faction: 'hollow', target: 'other', killer: true, ability: 'You choose who the Hollow kills each night. Constables see you as clear.' },
     hollowblade: { name: 'Hollow Blade', icon: '🔪', faction: 'hollow', target: 'other', killer: true, ability: 'You carry out the Hollow’s kill. If the Lord falls, you take their place.' },
     smokeweaver: { name: 'Smoke Weaver', icon: '🌫️', faction: 'hollow', target: 'other', ability: 'Each night, wrap one person in smoke. Their ability fails tonight.' },
     forger: { name: 'Forger', icon: '🖋️', faction: 'hollow', target: 'any', ability: 'Each night, forge papers for one person. Tonight they look clear to Constables, and if they die, their role stays hidden.' },
     whisperer: { name: 'Whisperer', icon: '🐍', faction: 'hollow', target: 'other', ability: 'Each night, listen at one door. You learn that person’s exact role.' },
+    hushkeeper: { name: 'Hushkeeper', icon: '🤐', faction: 'hollow', target: 'other', ability: 'Each night, steal one person’s voice. Tomorrow they can’t talk or vote.' },
+    recruiter: { name: 'Recruiter', icon: '🕸️', faction: 'hollow', target: 'other', uses: 1, ability: 'Once per game, whisper to one of the Townsfolk at night and turn them. They join the Hollow as a Blade.' },
     // Wanderers
     trickster: { name: 'Trickster', icon: '🃏', faction: 'wanderer', target: null, ability: 'Get the town to vote you out. If they do, you win, and that night you can haunt one person who voted for you.', goal: 'Get yourself voted out during the day.' },
     grudge: { name: 'Grudge-bearer', icon: '🗡️', faction: 'wanderer', target: null, ability: 'You hold a grudge against one person. Get the town to vote them out. If they die another way, you become a Trickster.', goal: 'Get your grudge target voted out.' },
     drifter: { name: 'Drifter', icon: '🎒', faction: 'wanderer', target: 'self', uses: 2, ability: 'You just want to make it to the end. Twice per game, wear your cloak at night to survive any attack.', goal: 'Still be alive when the game ends.' },
     stranger: { name: 'The Stranger', icon: '🌑', faction: 'wanderer', target: 'other', killer: true, ability: 'You kill one person every night, alone. You shrug off the first attack against you.', goal: 'Be the last one standing.' },
-    echo: { name: 'Echo', icon: '🪞', faction: 'wanderer', target: 'dead', ability: 'From the second night, pick a dead player. You become their role and join their side.', goal: 'Become someone, then win with their side.' }
+    echo: { name: 'Echo', icon: '🪞', faction: 'wanderer', target: 'dead', ability: 'From the second night, pick a dead player. You become their role and join their side.', goal: 'Become someone, then win with their side.' },
+    collector: { name: 'Collector', icon: '🏺', faction: 'wanderer', target: 'other', ability: 'Each night, sneak into a house and take a trinket. Take one from 4 different people and you win.', goal: 'Collect trinkets from 4 different people.' },
+    doomsayer: { name: 'Doomsayer', icon: '☄️', faction: 'wanderer', target: null, ability: 'Each day, secretly predict who the town will vote out. Get it right twice and you win.', goal: 'Correctly predict 2 vote-outs.' },
+    mercenary: { name: 'Mercenary', icon: '💰', faction: 'wanderer', target: null, ability: 'You were secretly hired by one side at the start. Help them win any way you can.', goal: 'Make sure the side that hired you wins.' }
 };
 
-const TOWN_EXTRAS = ['archivist', 'nightwatch', 'sentinel', 'locksmith', 'hunter', 'spiritualist', 'gossip', 'bellringer'];
-const HOLLOW_EXTRAS = ['smokeweaver', 'forger', 'whisperer'];
-const WANDERERS = ['trickster', 'grudge', 'drifter', 'echo'];
+const TOWN_EXTRAS = ['archivist', 'nightwatch', 'sentinel', 'locksmith', 'hunter', 'spiritualist', 'gossip', 'bellringer', 'coroner', 'lamplighter', 'avenger', 'magistrate'];
+const HOLLOW_EXTRAS = ['smokeweaver', 'forger', 'whisperer', 'hushkeeper', 'recruiter'];
+const WANDERERS = ['trickster', 'grudge', 'drifter', 'echo', 'collector', 'doomsayer', 'mercenary'];
+const PASSIVE = ['trickster', 'grudge', 'drifter', 'echo', 'collector', 'doomsayer', 'mercenary'];
 
 function httpError(status, message) {
     return Object.assign(new Error(message), { statusCode: status });
@@ -97,6 +108,8 @@ function roleList(count, random = Math.random) {
     const wanderers = count >= 11 ? 2 : count >= 6 ? 1 : 0;
     roles.push(...shuffle(WANDERERS, random).slice(0, wanderers));
     roles.push('constable', 'physician');
+    // From 8 players, half the time a pair of Twins joins the town.
+    if (count >= 8 && random() < 0.5 && roles.length + 2 <= count) roles.push('twin', 'twin');
     const extras = shuffle(TOWN_EXTRAS, random);
     while (roles.length < count) roles.push(extras.shift() || 'villager');
     return roles.slice(0, count);
@@ -188,6 +201,19 @@ function assignRoles(game) {
         if (player.grudgeTarget) note += ` Your grudge is against **${playerOf(game, player.grudgeTarget).name}**.`;
         tell(game, player.id, note);
     }
+    for (const player of game.players) {
+        if (player.role === 'mercenary') {
+            player.hiredBy = random() < 0.5 ? 'town' : 'hollow';
+            tell(game, player.id, `💰 You were hired by **${FACTIONS[player.hiredBy].name}**. You win if they win.`);
+        }
+        player.collected = [];
+        player.predictions = 0;
+    }
+    const twins = game.players.filter(player => player.role === 'twin');
+    for (const twin of twins) {
+        const other = twins.find(entry => entry !== twin);
+        if (other) tell(game, twin.id, `👯 Your twin is **${other.name}**. You can trust them, and you can talk at night.`);
+    }
     const hollow = game.players.filter(isHollow);
     for (const member of hollow) {
         tell(game, member.id, `🩸 The Hollow: ${hollow.map(other => `**${other.name}** (${ROLES[other.role].name})`).join(', ')}.`);
@@ -240,6 +266,7 @@ function resolveNight(game, random = Math.random) {
         if (validTarget(game, player, target)) actions[player.id] = target;
     }
     const night = { day: game.day, moves: [], deaths: [] };
+    game.hushedNext = new Set();
     game.timeline.push(night);
     for (const player of players) {
         if (actions[player.id]) night.moves.push({ who: player.name, role: player.role, target: actions[player.id].name });
@@ -333,6 +360,7 @@ function resolveNight(game, random = Math.random) {
             return;
         }
         killed(target, how);
+        if (target.role === 'avenger' && attacker !== target) killed(attacker, 'was dragged down by the Avenger');
     };
     if (killer && actions[killer.id]) attack(killer, actions[killer.id], 'was killed by the Hollow');
     for (const player of players) {
@@ -384,6 +412,42 @@ function resolveNight(game, random = Math.random) {
         if (player.role === 'whisperer') tell(game, player.id, `🐍 **${target.name}** is the **${ROLES[target.role].name}**.`);
     }
 
+    // Coroner, Lamplighter, Hushkeeper, Recruiter and Collector.
+    for (const player of players) {
+        const target = actions[player.id];
+        if (!target) continue;
+        if (player.role === 'coroner') tell(game, player.id, `🥀 **${target.name}** was truly the **${ROLES[target.role].name}** ${ROLES[target.role].icon}. They ${target.diedHow || 'died'}.`);
+        if (player.role === 'lamplighter') {
+            const seen = visits.filter(([visitor, place]) => place === target && visitor !== player).map(([visitor]) => `**${visitor.name}**`);
+            say(game, seen.length ? `🪔 By lamplight, ${seen.join(' and ')} ${seen.length === 1 ? 'was' : 'were'} seen at **${target.name}**’s house last night.` : `🪔 A lamp burned all night outside **${target.name}**’s house. Nobody came.`);
+        }
+        if (player.role === 'hushkeeper') game.hushedNext.add(target.id);
+        if (player.role === 'collector' && !player.won) {
+            player.collected ||= [];
+            if (!player.collected.includes(target.id)) player.collected.push(target.id);
+            tell(game, player.id, `🏺 You took a trinket from **${target.name}** (${player.collected.length}/4).`);
+            if (player.collected.length >= 4) {
+                player.won = true;
+                tell(game, player.id, '🏺 Your collection is complete. You win!');
+                say(game, '🏺 Somewhere in town, a Collector admires a full shelf of stolen trinkets.');
+            }
+        }
+        if (player.role === 'recruiter') {
+            player.uses = 0;
+            if (factionOf(target) === 'town' && target.role !== 'twin') {
+                target.role = 'hollowblade';
+                tell(game, target.id, '🕸️ A voice in the dark turned you. You are now a **Hollow Blade** 🔪 and you win with the Hollow.');
+                for (const member of game.players.filter(other => other.alive && isHollow(other) && other !== target)) {
+                    tell(game, member.id, `🕸️ **${target.name}** has been turned and joins the Hollow as a Blade.`);
+                }
+                const hollow = game.players.filter(other => other.alive && isHollow(other));
+                tell(game, target.id, `🩸 The Hollow: ${hollow.map(other => `**${other.name}** (${ROLES[other.role].name})`).join(', ')}.`);
+            } else {
+                tell(game, player.id, `🕸️ **${target.name}** wouldn’t be swayed.`);
+            }
+        }
+    }
+
     // 5. Deaths happen. Forged papers hide a role.
     for (const [victim, how] of deaths) {
         victim.alive = false;
@@ -396,7 +460,7 @@ function resolveNight(game, random = Math.random) {
     for (const player of players) {
         if (player.role !== 'echo' || !actions[player.id] || !player.alive) continue;
         const source = actions[player.id];
-        player.role = source.role === 'grudge' || source.role === 'echo' ? 'villager' : source.role;
+        player.role = ['grudge', 'echo', 'twin', 'mercenary', 'collector', 'doomsayer'].includes(source.role) ? 'villager' : source.role;
         player.uses = ROLES[player.role].uses ?? null;
         tell(game, player.id, `🪞 You took on the role of **${ROLES[player.role].name}** ${ROLES[player.role].icon}. ${ROLES[player.role].ability}`);
         if (isHollow(player)) {
@@ -434,6 +498,7 @@ function voteCounts(game) {
     const counts = {};
     for (const [voter, target] of Object.entries(game.votes)) {
         if (!playerOf(game, voter)?.alive || !playerOf(game, target)?.alive) continue;
+        if (game.hushed?.has(voter) || game.pardoned === target) continue;
         counts[target] = (counts[target] || 0) + 1;
     }
     return counts;
@@ -467,6 +532,16 @@ function executePlayer(game, victim) {
     readDiary(game, victim);
     game.lastDeaths = { key: `vote-${game.day}`, list: [{ id: victim.id, name: victim.name, role: victim.role, how: 'was voted out by the town' }] };
     tell(game, victim.id, '💀 You were voted out. You can talk with the other dead.');
+    for (const player of alivePlayers(game)) {
+        if (player.role !== 'doomsayer' || player.won || player.prediction !== victim.id) continue;
+        player.predictions = (player.predictions || 0) + 1;
+        tell(game, player.id, `☄️ You foresaw it. That’s ${player.predictions}/2 predictions right.`);
+        if (player.predictions >= 2) {
+            player.won = true;
+            tell(game, player.id, '☄️ Your prophecies came true. You win!');
+            say(game, '☄️ A Doomsayer’s second prophecy has come true.');
+        }
+    }
     if (victim.role === 'trickster') {
         victim.won = true;
         say(game, '🃏 The Trickster wanted that. They win, and their ghost will haunt one of the people who voted for them tonight.');
@@ -499,7 +574,7 @@ function checkWinner(game) {
     const hollow = alive.filter(isHollow).length;
     const stranger = alive.some(player => player.role === 'stranger');
     const town = alive.filter(player => factionOf(player) === 'town').length;
-    const passive = alive.filter(player => ['trickster', 'grudge', 'drifter', 'echo'].includes(player.role)).length;
+    const passive = alive.filter(player => PASSIVE.includes(player.role)).length;
     if (!hollow && !stranger) return 'town';
     if (stranger && !hollow && town <= 1 && alive.length - passive <= 2) return 'stranger';
     if (hollow && !stranger && hollow >= alive.length - hollow - passive) return 'hollow';
@@ -518,6 +593,7 @@ function finishGame(game, result) {
         if (result === 'hollow' && faction === 'hollow') player.won = true;
         if (result === 'stranger' && player.role === 'stranger') player.won = true;
         if (player.role === 'drifter' && player.alive) player.won = true;
+        if (player.role === 'mercenary' && player.hiredBy === result) player.won = true;
     }
     const headline = {
         town: '🌅 The Townsfolk win! The Hollow has been rooted out.',
@@ -533,6 +609,9 @@ function finishGame(game, result) {
 // ---- Phases --------------------------------------------------------------------------------
 
 function startNight(game, now = Date.now()) {
+    game.hushed = new Set();
+    game.pardoned = null;
+    for (const player of game.players) player.prediction = null;
     game.phase = 'night';
     game.day += 1;
     game.actions = {};
@@ -557,6 +636,10 @@ function startDawn(game, now = Date.now()) {
 function startDay(game, now = Date.now()) {
     game.phase = 'day';
     game.votes = {};
+    game.pardoned = null;
+    game.hushed = new Set([...(game.hushedNext || [])].filter(id => playerOf(game, id)?.alive));
+    game.hushedNext = new Set();
+    for (const id of game.hushed) say(game, `🤐 **${playerOf(game, id).name}** woke up unable to speak. They can’t talk or vote today.`);
     game.endsAt = now + DAY_MS * (SPEEDS[game.settings?.speed] || 1);
     say(game, `☀️ Day ${game.day}. Talk it over and vote. ${majority(game)} votes sends someone away right away.`);
 }
@@ -596,6 +679,7 @@ function canSeeLine(game, line, viewer) {
     if (line.to?.player) return line.to.player === viewer.id;
     if (line.to === 'hollow') return isHollow(viewer) || game.phase === 'over';
     if (line.to === 'dead') return !viewer.alive || viewer.role === 'spiritualist' || game.phase === 'over';
+    if (line.to === 'twins') return viewer.startRole === 'twin' || game.phase === 'over';
     return false;
 }
 
@@ -609,7 +693,8 @@ function view(state, account, d = null) {
         const shown = over ? player.startRole
             : player === me ? player.role
                 : !player.alive ? player.revealedAs
-                    : me?.role && player.role && isHollow(me) && isHollow(player) ? player.role : null;
+                    : me?.role && player.role && isHollow(me) && isHollow(player) ? player.role
+                        : me?.startRole === 'twin' && player.startRole === 'twin' ? player.startRole : null;
         return {
             id: player.id,
             name: player.name,
@@ -621,7 +706,9 @@ function view(state, account, d = null) {
             votedFor: game.phase === 'day' && player.alive ? game.votes[player.id] || null : null,
             won: over ? player.won : undefined,
             host: player.id === game.host,
-            avatar: avatar(player.id)
+            avatar: avatar(player.id),
+            hushed: Boolean(game.hushed?.has(player.id)),
+            pardoned: game.pardoned === player.id
         };
     });
     const myRole = me?.role ? ROLES[me.role] : null;
@@ -660,6 +747,13 @@ function view(state, account, d = null) {
                 vote: game.votes[me.id] || null,
                 canRing: game.phase === 'day' && me.alive && me.role === 'bellringer' && me.uses > 0,
                 diary: me.diary || '',
+                hushed: Boolean(game.hushed?.has(me.id)),
+                canPardon: game.phase === 'day' && me.alive && me.role === 'magistrate' && me.uses > 0 && !game.pardoned,
+                canPredict: game.phase === 'day' && me.alive && me.role === 'doomsayer' && !me.won,
+                prediction: me.prediction || null,
+                predictions: me.role === 'doomsayer' ? me.predictions || 0 : null,
+                collected: me.role === 'collector' ? (me.collected || []).length : null,
+                hiredBy: me.hiredBy ? FACTIONS[me.hiredBy].name : null,
                 chat: chatChannel(game, me)
             } : null,
             log: game.log.filter(line => canSeeLine(game, line, me)).slice(-150).map(line => ({
@@ -694,8 +788,10 @@ function chatChannel(game, player) {
     if (game.phase === 'night') {
         if (isHollow(player)) return 'hollow';
         if (player.role === 'spiritualist') return 'dead';
+        if (player.role === 'twin') return 'twins';
         return null;
     }
+    if (game.hushed?.has(player.id)) return null;
     return 'all';
 }
 
@@ -885,6 +981,8 @@ async function voteRoute(ctx) {
     } else {
         const target = playerOf(game, String(body.target || '').toLowerCase());
         if (!target?.alive || target === me) throw httpError(400, 'You can’t vote for that person.');
+        if (game.hushed?.has(me.id)) throw httpError(403, 'Your voice was stolen. You can’t vote today.');
+        if (game.pardoned === target.id) throw httpError(409, `${target.name} was pardoned today.`);
         game.votes[me.id] = target.id;
         say(game, `🗳️ **${me.name}** votes for **${target.name}**.`);
     }
@@ -896,6 +994,39 @@ async function voteRoute(ctx) {
         schedule(state, d);
     }
     broadcast(state, d);
+    d.sendJson(ctx.response, 200, view(state, account, d));
+    return true;
+}
+
+async function pardonRoute(ctx) {
+    const { state, account, deps: d } = ctx;
+    if (ctx.request.method !== 'POST') return false;
+    const game = current(state);
+    const me = playerOf(game, userId(account));
+    if (!me?.alive || me.role !== 'magistrate' || game.phase !== 'day' || !(me.uses > 0) || game.pardoned) throw httpError(409, 'You can’t pardon anyone right now.');
+    const body = await d.readJson(ctx.request);
+    const target = playerOf(game, String(body.target || '').toLowerCase());
+    if (!target?.alive) throw httpError(400, 'Pick someone who’s alive.');
+    me.uses -= 1;
+    game.pardoned = target.id;
+    for (const [voter, choice] of Object.entries(game.votes)) if (choice === target.id) delete game.votes[voter];
+    say(game, `📯 By order of the court, **${target.name}** is pardoned. Nobody can vote them out today.`);
+    broadcast(state, d);
+    d.sendJson(ctx.response, 200, view(state, account, d));
+    return true;
+}
+
+async function predictRoute(ctx) {
+    const { state, account, deps: d } = ctx;
+    if (ctx.request.method !== 'POST') return false;
+    const game = current(state);
+    const me = playerOf(game, userId(account));
+    if (!me?.alive || me.role !== 'doomsayer' || game.phase !== 'day') throw httpError(409, 'You can’t make a prediction right now.');
+    const body = await d.readJson(ctx.request);
+    const target = body.target === null ? null : playerOf(game, String(body.target || '').toLowerCase());
+    if (body.target !== null && (!target?.alive || target === me)) throw httpError(400, 'Pick someone else who’s alive.');
+    me.prediction = target?.id || null;
+    if (target) tell(game, me.id, `☄️ You foresee that **${target.name}** will be voted out today.`);
     d.sendJson(ctx.response, 200, view(state, account, d));
     return true;
 }
@@ -922,14 +1053,14 @@ async function chatRoute(ctx) {
     if (!me) throw httpError(403, 'Join the game to talk in it.');
     if (d.accountIsMuted?.(account)) throw httpError(403, 'You’re muted.');
     const channel = chatChannel(game, me);
-    if (!channel) throw httpError(409, 'It’s night. You can’t talk to anyone right now.');
+    if (!channel) throw httpError(409, game.hushed?.has(me.id) ? 'Your voice was stolen. You can’t talk today.' : 'It’s night. You can’t talk to anyone right now.');
     const body = await d.readJson(ctx.request);
     const text = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (!text) throw httpError(400, 'Type something first.');
     const now = Date.now();
     if (now - (game.lastChat[me.id] || 0) < CHAT_GAP_MS) throw httpError(429, 'Slow down a little.');
     game.lastChat[me.id] = now;
-    const prefix = channel === 'hollow' ? '🩸 ' : channel === 'dead' ? '👻 ' : '';
+    const prefix = channel === 'hollow' ? '🩸 ' : channel === 'dead' ? '👻 ' : channel === 'twins' ? '👯 ' : '';
     say(game, `${prefix}**${me.name}:** ${text.replace(/\*/g, '')}`, channel, me.id);
     broadcast(state, d);
     d.sendJson(ctx.response, 200, { ok: true });
@@ -992,6 +1123,8 @@ async function handle(ctx) {
         [/^\/api\/mystery\/act$/, actRoute],
         [/^\/api\/mystery\/vote$/, voteRoute],
         [/^\/api\/mystery\/ring$/, ringRoute],
+        [/^\/api\/mystery\/pardon$/, pardonRoute],
+        [/^\/api\/mystery\/predict$/, predictRoute],
         [/^\/api\/mystery\/chat$/, chatRoute],
         [/^\/api\/mystery\/end$/, endRoute],
         [/^\/api\/mystery\/settings$/, settingsRoute],

@@ -34,7 +34,7 @@ test('role lists fit every game size and always have a Hollow Lord, Constable an
         assert.ok(hollow >= 1 && hollow < count / 2, `${count} players got ${hollow} Hollow`);
         for (const role of roles) assert.ok(mystery.ROLES[role], role);
     }
-    assert.equal(Object.keys(mystery.ROLES).length, 21);
+    assert.equal(Object.keys(mystery.ROLES).length, 31);
 });
 
 test('the Hollow kills at night, and a Physician can save the target', () => {
@@ -188,4 +188,58 @@ test('a diary is read out on death, forged papers tear it out, and the end shows
     assert.equal(done.timeline.length, 3);
     assert.ok(done.timeline[0].moves.some(move => move.who === 'P0' && move.target === 'P2'));
     assert.equal(done.timeline[1].vote.name, 'P5');
+});
+
+test('Avenger drags its killer down, Lamplighter exposes visitors, Coroner sees through forgeries', () => {
+    const { game } = rigged(['hollowlord', 'forger', 'avenger', 'lamplighter', 'coroner', 'villager', 'villager']);
+    game.actions = { p0: 'p2', p3: 'p2' };
+    const dead = mystery.resolveNight(game).map(player => player.id).sort();
+    assert.deepEqual(dead, ['p0', 'p2']);
+    assert.ok(game.log.some(line => line.to === 'all' && line.text.includes('By lamplight, **P0** was seen at **P2**')));
+    const forged = rigged(['hollowlord', 'forger', 'villager', 'coroner', 'villager', 'villager', 'villager']).game;
+    forged.actions = { p0: 'p2', p1: 'p2' };
+    mystery.resolveNight(forged);
+    assert.equal(forged.players[2].revealedAs, null);
+    forged.actions = { p3: 'p2' };
+    mystery.resolveNight(forged);
+    assert.match(said(forged, 'p3'), /truly the \*\*Villager\*\*/);
+});
+
+test('Hushkeeper silences a vote, Magistrate pardons, Recruiter turns a townsperson', () => {
+    const { game } = rigged(['hollowlord', 'hushkeeper', 'recruiter', 'magistrate', 'villager', 'villager', 'villager', 'villager', 'constable']);
+    game.actions = { p1: 'p4', p2: 'p5' };
+    mystery.advance(game); // dawn
+    mystery.advance(game); // day
+    assert.ok(game.hushed.has('p4'));
+    assert.equal(game.players[5].role, 'hollowblade', 'the Recruiter turned P5');
+    game.votes = { p4: 'p6', p0: 'p6', p1: 'p6', p2: 'p6', p5: 'p6' };
+    // P4's vote doesn't count: 4 of 9 is short of a majority (5).
+    assert.equal(mystery.tallyVotes(game), null);
+    game.pardoned = 'p6';
+    game.votes.p7 = 'p6';
+    assert.equal(mystery.tallyVotes(game), null, 'a pardoned player can’t be voted out');
+});
+
+test('a Doomsayer wins after two right predictions, and a Collector after four trinkets', () => {
+    const { game } = rigged(['hollowlord', 'doomsayer', 'collector', 'villager', 'villager', 'villager', 'villager', 'villager', 'constable']);
+    for (const [day, target] of [[1, 'p3'], [2, 'p4']]) {
+        game.phase = 'day';
+        game.players[1].prediction = target;
+        mystery.executePlayer(game, game.players.find(player => player.id === target));
+    }
+    assert.equal(game.players[1].won, true);
+    for (const target of ['p5', 'p6', 'p7', 'p8']) {
+        game.phase = 'night';
+        game.actions = { p2: target };
+        mystery.resolveNight(game);
+    }
+    assert.equal(game.players[2].won, true);
+});
+
+test('Twins see each other and share a secret night chat', () => {
+    const { state, game } = rigged(['hollowlord', 'twin', 'twin', 'villager', 'villager', 'villager', 'constable', 'physician']);
+    const view = mystery.view(state, { username: 'p1' }).game;
+    assert.equal(view.players.find(player => player.id === 'p2').role.id, 'twin');
+    assert.equal(view.players.find(player => player.id === 'p3').role, null);
+    assert.equal(view.me.chat, 'twins');
 });

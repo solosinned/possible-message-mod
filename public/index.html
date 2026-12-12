@@ -350,6 +350,11 @@
         .mystery-log p.is-you { background: rgba(124,92,255,.16); border-left: 3px solid #7c5cff; }
         .mystery-log p.is-hollow { background: rgba(229,72,77,.15); border-left: 3px solid #e5484d; }
         .mystery-log p.is-dead { background: rgba(140,140,170,.16); font-style: italic; }
+        .mystery-log p.is-twins { background: rgba(62,180,200,.15); border-left: 3px solid #3eb4c8; }
+        .mystery-badge { display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 999px; font-size: .7rem !important; font-weight: 700; }
+        .mystery-badge.is-hushed { background: rgba(229,72,77,.18); color: #ff8a8a; }
+        .mystery-badge.is-pardoned { background: rgba(245,197,66,.2); color: #f5c542; }
+        .mystery-badge.is-doom { background: rgba(255,120,60,.18); color: #ff9a5c; }
         .mystery-chat { display: flex; gap: 8px; margin-top: 8px; }
         .mystery-chat input { flex: 1; min-width: 0; }
         /* Result, timeline and leaders */
@@ -18606,6 +18611,9 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 else if (!player.alive) info.append(el('small', '', '❓ Unknown'));
                 else info.append(el('small', 'is-faint', game.phase === 'lobby' ? 'Ready' : 'Role hidden'));
                 if (!player.alive && player.diedHow) info.append(el('small', 'is-faint', player.diedHow));
+                if (player.hushed) info.append(el('small', 'mystery-badge is-hushed', '🤐 Voice stolen'));
+                if (player.pardoned) info.append(el('small', 'mystery-badge is-pardoned', '📯 Pardoned today'));
+                if (me && me.prediction === player.id) info.append(el('small', 'mystery-badge is-doom', '☄️ Your prophecy'));
                 house.append(info);
                 if (player.votes) {
                     const bar = el('span', 'mystery-vote-bar');
@@ -18624,9 +18632,16 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                         house.append(plusButton(chosen ? 'Cancel' : (me.role?.killer ? 'Kill' : 'Choose'), () => mysteryAction('act', { target: chosen ? null : player.id }), chosen ? '' : 'primary'));
                     }
                 }
-                if (game.phase === 'day' && me?.alive && player.alive && player.id !== me.id) {
+                if (game.phase === 'day' && me?.alive && !me.hushed && player.alive && player.id !== me.id && !player.pardoned) {
                     const voted = me.vote === player.id;
                     house.append(plusButton(voted ? 'Unvote' : 'Vote', () => mysteryAction('vote', { target: voted ? null : player.id }), voted ? '' : 'primary'));
+                }
+                if (me?.canPardon && player.alive) {
+                    house.append(plusButton('📯 Pardon', () => { if (confirm(`Pardon ${player.name} for today? You can only do this once.`)) mysteryAction('pardon', { target: player.id }); }));
+                }
+                if (me?.canPredict && player.alive && player.id !== me.id) {
+                    const picked = me.prediction === player.id;
+                    house.append(plusButton(picked ? 'Unpredict' : '☄️ Predict', () => mysteryAction('predict', { target: picked ? null : player.id })));
                 }
                 grid.append(house);
             }
@@ -18672,7 +18687,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 hero.append(el('span', 'mystery-orb'), el('span', 'mystery-hills'), text);
                 panel.append(hero);
                 const how = el('div', 'mystery-card mystery-how');
-                [['🎭', 'Get a secret role', '21 roles across three sides, each with its own power.'],
+                [['🎭', 'Get a secret role', `${data.roles.length} roles across three sides, each with its own power.`],
                     ['🌙', 'Act at night', 'Investigate, protect, block or kill, all in secret.'],
                     ['☀️', 'Vote by day', 'Argue, accuse and vote someone out of town.'],
                     ['📔', 'Keep a diary', 'Write notes. When you die, the town reads them.']].forEach(([icon, title, text]) => {
@@ -18716,6 +18731,10 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     text.append(el('small', 'mystery-eyebrow', 'Your role'), el('h3', '', me.role.name), mysteryFaction(me.role.faction, me.faction), el('p', '', me.role.ability), el('small', '', `Goal: ${me.role.goal}`));
                     if (me.grudgeTarget) text.append(el('small', '', `🗡️ Your grudge: ${me.grudgeTarget}`));
                     if (me.uses !== null && me.uses !== undefined) text.append(el('small', '', `Uses left: ${me.uses}`));
+                    if (me.hiredBy) text.append(el('small', '', `💰 Hired by: ${me.hiredBy}`));
+                    if (me.collected !== null && me.collected !== undefined) text.append(el('small', '', `🏺 Trinkets: ${me.collected}/4`));
+                    if (me.predictions !== null && me.predictions !== undefined) text.append(el('small', '', `☄️ Prophecies fulfilled: ${me.predictions}/2`));
+                    if (me.hushed) text.append(el('small', '', '🤐 Your voice was stolen. You can’t talk or vote today.'));
                     if (!me.alive) text.append(el('small', '', '💀 You are dead. You can still talk with the other dead.'));
                     card.append(el('span', 'mystery-role-icon', me.role.icon), text);
                     left.append(card);
@@ -18773,7 +18792,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 const right = el('div', 'mystery-card mystery-chatbox');
                 const log = el('div', 'mystery-log');
                 for (const line of game.log) {
-                    const p = el('p', line.to === 'you' ? 'is-you' : line.to === 'hollow' ? 'is-hollow' : line.to === 'dead' ? 'is-dead' : line.from ? 'is-talk' : 'is-event');
+                    const p = el('p', line.to === 'you' ? 'is-you' : line.to === 'hollow' ? 'is-hollow' : line.to === 'dead' ? 'is-dead' : line.to === 'twins' ? 'is-twins' : line.from ? 'is-talk' : 'is-event');
                     p.append(mysteryText(line.text));
                     log.append(p);
                 }
@@ -18782,7 +18801,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 const form = el('form', 'mystery-chat');
                 const input = document.createElement('input');
                 input.maxLength = 300;
-                input.placeholder = !me ? 'Join to talk' : !channel ? 'It’s night. Nobody can hear you.' : channel === 'hollow' ? '🩸 Whisper to the Hollow…' : channel === 'dead' ? '👻 Talk with the dead…' : 'Say something to the town…';
+                input.placeholder = !me ? 'Join to talk' : !channel ? (me.hushed ? '🤐 Your voice was stolen today.' : 'It’s night. Nobody can hear you.') : channel === 'hollow' ? '🩸 Whisper to the Hollow…' : channel === 'dead' ? '👻 Talk with the dead…' : channel === 'twins' ? '👯 Whisper to your twin…' : 'Say something to the town…';
                 input.disabled = !me || !channel;
                 const send = el('button', 'primary', 'Send');
                 send.type = 'submit';
