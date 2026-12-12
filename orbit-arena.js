@@ -59,6 +59,12 @@ const BALLS = {
     guardian: { name: 'Guardian', icon: '🛡️', color: '#e2a336', contact: 9, blurb: 'A bubble shield blocks everything for a moment every few seconds.' },
     archer: { name: 'Archer', icon: '🏹', color: '#12a594', contact: 4, blurb: 'Shoots arrows at the enemy.' },
     frost: { name: 'Frost', icon: '❄️', color: '#5eb1ef', contact: 9, blurb: 'Its hits freeze the enemy, and frozen enemies take extra damage.' },
+    sapper: { name: 'Sapper', icon: '⛏️', color: '#b5651d', contact: 6, blurb: 'Buries mines as it rolls. They arm after a moment and blow up when an enemy rolls over them.' },
+    boomerang: { name: 'Boomerang', icon: '🪃', color: '#d9822b', contact: 5, blurb: 'Throws a boomerang that hits on the way out and again on the way back.' },
+    gambler: { name: 'Gambler', icon: '🎲', color: '#c2298a', contact: 8, blurb: 'Every bump rolls the dice: weak, normal or huge. Sometimes it hits the jackpot for triple damage.' },
+    turtle: { name: 'Turtle', icon: '🐢', color: '#3d9a50', contact: 8, blurb: 'Hides in its shell every few seconds, taking far less damage and bouncing some back.' },
+    grappler: { name: 'Grappler', icon: '🪝', color: '#6e56cf', contact: 7, blurb: 'Fires a hook that yanks the enemy in, then hits extra hard on the catch.' },
+    tar: { name: 'Tar', icon: '🛢️', color: '#2b2b30', contact: 7, blurb: 'Leaves sticky tar puddles behind. Enemies stuck in tar crawl and take a little damage.' },
     // Developer-only balls: lots of health and several abilities at once.
     overlord: { name: 'Overlord', icon: '👑', color: '#f5b301', contact: 10, hp: 180, devOnly: true, abilities: ['blade', 'guardian', 'medic', 'leech'], blurb: 'Developer only. 180 health, a spinning sword, a bubble shield, healing and lifesteal.' },
     doomsday: { name: 'Doomsday', icon: '☢️', color: '#9be22d', contact: 10, hp: 370, devOnly: true, abilities: ['bomber', 'archer', 'magnet', 'thorn'], blurb: 'Developer only. 370 health, bombs, arrows, a magnet pull and spikes.' },
@@ -163,6 +169,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 shardReady: {}, poisonStacks: 0, poisonUntil: 0, poisonBy: null, laserUntil: 0, laserAngle: 0,
                 overshield: has.has('overshield') ? OVERSHIELD : 0, overshieldReady: 0, regrowLeft: has.has('regrow') ? [0.6, 0.35, 0.15] : [],
                 phaseUntil: 0, phaseHit: new Set(), moonAngle: 0, moonReady: {},
+                shellUntil: 0, hookedBoostUntil: 0, tarredUntil: 0, tarReady: 0,
                 // Raid enemies wait off the field and come in one at a time.
                 waiting: Boolean(member.reserve)
             });
@@ -204,6 +211,19 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         amount *= (['bullet', 'bayonet'].includes(kind) ? 1 : 1.3) * (source ? source.power : 1);
         if (source?.has.has('timestop') && source.timeStopUntil > time) amount *= 1.5;
         if (target.has.has('plating')) amount *= 0.66;
+        // Gambler: every bump is a roll of the dice.
+        if (source?.has.has('gambler') && kind === 'body') {
+            const roll = random();
+            amount *= roll < 1 / 6 ? 3 : roll < 0.4 ? 0.5 : roll < 0.75 ? 1.15 : 1.8;
+            if (roll < 1 / 6) objects.push({ kind: 27, x: target.x, y: target.y, life: 0.6 });
+        }
+        // Grappler hits extra hard right after reeling an enemy in.
+        if (source?.hookedBoostUntil > time && kind === 'body') amount *= 1.25;
+        // Turtle in its shell takes a lot less and bounces some back.
+        if (target.shellUntil > time) {
+            amount *= 0.3;
+            if (source && source !== target && kind === 'body') damage(source, amount * 1.2, target, 'reflect');
+        }
         // Solosinned: phased bodies can't be bumped, wrath builds over the fight, aegis caps every hit.
         if (target.phaseUntil > time && kind === 'body') return 0;
         if (source?.has.has('wrath')) amount *= 1 + Math.min(0.6, Math.floor(time / 5) * 0.04);
@@ -241,7 +261,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             target.power += 0.12;
             objects.push({ kind: 21, x: target.x, y: target.y, life: 0.6 });
         }
-        if (source && source !== target && !['reflect', 'burn', 'poison', 'sands'].includes(kind)) {
+        if (source && source !== target && !['reflect', 'burn', 'poison', 'sands', 'tar'].includes(kind)) {
             if (source.has.has('venom')) {
                 target.poisonStacks = Math.min(5, target.poisonStacks + 1);
                 target.poisonUntil = time + 4;
@@ -273,8 +293,9 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     | (ball.reflexUntil > time ? 64 : 0) | (ball.has.has('redline') && ball.hp < ball.maxHp * 0.4 ? 128 : 0)
                     | (ball.stunnedUntil > time ? 256 : 0) | (ball.waiting ? 512 : 0)
                     | (ball.poisonUntil > time ? 1024 : 0) | (ball.overshield > 0 ? 2048 : 0) | (ball.phaseUntil > time ? 4096 : 0)
+                    | (ball.shellUntil > time ? 8192 : 0) | (ball.tarredUntil > time ? 16384 : 0)
             ]),
-            o: objects.map(object => object.kind === 6 || object.kind === 11 || object.kind === 19
+            o: objects.map(object => object.kind === 6 || object.kind === 11 || object.kind === 19 || object.kind === 28
                 ? [object.kind, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
                 : [
                     object.kind, Math.round(object.x), Math.round(object.y),
@@ -310,7 +331,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (!alive(ball)) continue;
             const enemy = nearestEnemy(ball);
             if (!enemy) break;
-            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
+            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
@@ -520,6 +541,44 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     objects.push({ kind: 24, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(angle) * 360, vy: Math.sin(angle) * 360, life: 2.4, bounces: 1 });
                 }
             }
+            // Sapper buries a mine; it arms after a moment (at most 4 down at once).
+            if (has.has('sapper') && ball.timers.mines >= 2.6) {
+                ball.timers.mines = 0;
+                const mine = objects.filter(object => object.kind === 25 && object.owner === ball.index);
+                if (mine.length >= 3) mine[0].life = 0;
+                objects.push({ kind: 25, owner: ball.index, x: ball.x, y: ball.y, life: 10, arm: 0.6 });
+            }
+            // Boomerang: one in the air at a time.
+            if (has.has('boomerang') && ball.timers.boomerang >= 1.7 && !objects.some(object => object.kind === 26 && object.owner === ball.index)) {
+                ball.timers.boomerang = 0;
+                const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x) + (random() - 0.5) * 0.3;
+                objects.push({ kind: 26, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim) * 520, vy: Math.sin(aim) * 520, life: 3, back: false, struck: new Set() });
+            }
+            // Turtle pulls into its shell.
+            if (has.has('turtle') && ball.timers.shell >= 4.5) {
+                ball.timers.shell = 0;
+                ball.shellUntil = time + 1.6;
+            }
+            // Grappler hooks the nearest enemy in range and reels it in.
+            if (has.has('grappler') && ball.timers.hook >= 3.6 && Math.hypot(enemy.x - ball.x, enemy.y - ball.y) < 280 + enemy.r) {
+                ball.timers.hook = 0;
+                objects.push({ kind: 28, x: ball.x, y: ball.y, x2: enemy.x, y2: enemy.y, life: 0.3 });
+                damage(enemy, 5, ball, 'hook');
+                const reach = Math.hypot(ball.x - enemy.x, ball.y - enemy.y) || 1;
+                if (!enemy.has.has('plating')) {
+                    enemy.vx = (ball.x - enemy.x) / reach;
+                    enemy.vy = (ball.y - enemy.y) / reach;
+                    enemy.yankUntil = time + 0.35;
+                }
+                ball.hookedBoostUntil = time + 1.2;
+            }
+            // Tar drips puddles as it rolls (old ones dry up first).
+            if (has.has('tar') && ball.timers.tar >= 0.45) {
+                ball.timers.tar = 0;
+                const puddles = objects.filter(object => object.kind === 29 && object.owner === ball.index);
+                if (puddles.length >= 9) puddles[0].life = 0;
+                objects.push({ kind: 29, owner: ball.index, x: ball.x, y: ball.y, life: 3.5 });
+            }
             // Eclipse: blinks behind its target.
             if (has.has('blink') && ball.timers.blink >= 2.8) {
                 ball.timers.blink = 0;
@@ -562,7 +621,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             const dragged = balls.some(other => other.team !== ball.team && other.has.has('horizon') && alive(other) && Math.hypot(other.x - ball.x, other.y - ball.y) < 90 + ball.r);
             if (ball.stunnedUntil > time) continue;
             const speed = ball.speed * (ball.frozenUntil > time ? 0.45 : 1) * (ball.dashUntil > time ? 2.3 : 1)
-                * (ball.reflexUntil > time ? 1.9 : 1) * (slowed ? 0.35 : 1) * (dragged ? 0.55 : 1);
+                * (ball.reflexUntil > time ? 1.9 : 1) * (slowed ? 0.35 : 1) * (dragged ? 0.55 : 1)
+                * (ball.shellUntil > time ? 0.25 : 1) * (ball.yankUntil > time ? 2.6 : 1) * (ball.tarredUntil > time ? 0.5 : 1);
             const current = Math.hypot(ball.vx, ball.vy) || 1;
             ball.vx = (ball.vx / current) * speed;
             ball.vy = (ball.vy / current) * speed;
@@ -852,6 +912,54 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < object.r * 0.85 + enemy.r) {
                         object.struck.add(enemy.index);
                         damage(enemy, 9, owner, 'echo');
+                    }
+                }
+            } else if (object.kind === 25) {
+                // A mine arms, then blows up when an enemy rolls over it.
+                object.life -= STEP;
+                object.arm -= STEP;
+                if (object.arm > 0 || !owner) continue;
+                const struck = enemiesOf(owner).find(enemy => Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r + 10);
+                if (struck) {
+                    for (const enemy of enemiesOf(owner)) {
+                        if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < 50 + enemy.r) damage(enemy, enemy === struck ? 8 : 4, owner, 'mine');
+                    }
+                    objects.push({ kind: 3, x: object.x, y: object.y, life: 0.4 });
+                    object.life = 0;
+                }
+            } else if (object.kind === 26) {
+                // The boomerang slows, turns and flies home, hitting each enemy once per leg.
+                object.life -= STEP;
+                if (!owner || !alive(owner)) { object.life = 0; continue; }
+                const hx = owner.x - object.x;
+                const hy = owner.y - object.y;
+                const home = Math.hypot(hx, hy) || 1;
+                object.vx += (hx / home) * 1100 * STEP;
+                object.vy += (hy / home) * 1100 * STEP;
+                const speed = Math.hypot(object.vx, object.vy) || 1;
+                if (speed > 560) { object.vx = (object.vx / speed) * 560; object.vy = (object.vy / speed) * 560; }
+                if (!object.back && (object.vx * hx + object.vy * hy) > 0) { object.back = true; object.struck = new Set(); }
+                object.x = Math.max(4, Math.min(SIZE - 4, object.x + object.vx * STEP));
+                object.y = Math.max(4, Math.min(SIZE - 4, object.y + object.vy * STEP));
+                for (const enemy of enemiesOf(owner)) {
+                    if (object.struck.has(enemy.index)) continue;
+                    if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r + 10) {
+                        object.struck.add(enemy.index);
+                        damage(enemy, 9, owner, 'boomerang');
+                        spark(object.x, object.y);
+                    }
+                }
+                if (object.back && home < owner.r) object.life = 0;
+            } else if (object.kind === 29) {
+                // Tar sticks to enemies and slowly eats at them.
+                object.life -= STEP;
+                if (!owner) continue;
+                for (const enemy of enemiesOf(owner)) {
+                    if (Math.hypot(object.x - enemy.x, object.y - enemy.y) >= enemy.r + 14) continue;
+                    enemy.tarredUntil = time + 0.6;
+                    if (time >= enemy.tarReady) {
+                        enemy.tarReady = time + 0.5;
+                        damage(enemy, 1.5, owner, 'tar');
                     }
                 }
             } else if (object.kind === 7) {

@@ -280,6 +280,137 @@
         [data-icon="trash"] { --icon: var(--i-trash); }
         [data-icon="x"] { --icon: var(--i-x); }
         [data-icon="lock"] { --icon: var(--i-lock); }
+        .feature-dialog.mystery-dialog { width: min(1100px, calc(100% - 32px)); max-width: 1100px; max-height: min(92vh, 900px); }
+        .mystery-dialog .feature-dialog-content { max-height: min(92vh, 900px); }
+        .mystery-dialog .feature-dialog-body { overflow-y: auto; padding: 14px 16px 18px; }
+        /* Sky banner */
+        .mystery-sky { position: relative; overflow: hidden; display: flex; align-items: flex-end; gap: 12px; min-height: 108px; padding: 14px 18px; border-radius: 16px; margin-bottom: 14px; color: #f3f0ff; background: linear-gradient(180deg, #0b0f2a 0%, #1f1847 60%, #3a2459 100%); transition: background 1.2s ease; isolation: isolate; }
+        .mystery-sky.is-hero { min-height: 170px; }
+        .mystery-sky.is-dawn { background: linear-gradient(180deg, #3b2a5c 0%, #c0627a 55%, #f4a261 100%); }
+        .mystery-sky.is-day { background: linear-gradient(180deg, #5bb4f0 0%, #9fd6f7 60%, #f6e3b0 100%); color: #10243a; }
+        .mystery-sky.is-over { background: linear-gradient(180deg, #16161c 0%, #2a2633 100%); }
+        .mystery-star { position: absolute; z-index: -1; width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: .7; animation: mystery-twinkle 2.4s ease-in-out infinite; }
+        @keyframes mystery-twinkle { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.2); } }
+        .mystery-orb { position: absolute; z-index: -1; right: 9%; top: 14px; width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fffbe6, #e9e1c2 60%, #c9bd95); box-shadow: 0 0 40px 8px rgba(255,248,214,.35); }
+        .mystery-sky.is-night .mystery-orb, .mystery-sky.is-over .mystery-orb { box-shadow: inset -14px -6px 0 0 rgba(20,16,50,.75), 0 0 34px 6px rgba(255,248,214,.25); }
+        .mystery-sky.is-day .mystery-orb { background: radial-gradient(circle, #fff6b0, #ffd23f 60%, #f6a609); box-shadow: 0 0 50px 18px rgba(255,214,64,.55); animation: mystery-sun 8s linear infinite; }
+        .mystery-sky.is-dawn .mystery-orb { top: 62px; background: radial-gradient(circle, #ffe5a1, #ff9d5c); box-shadow: 0 0 50px 16px rgba(255,140,80,.5); }
+        @keyframes mystery-sun { to { filter: hue-rotate(10deg) brightness(1.05); } }
+        .mystery-hills { position: absolute; z-index: -1; left: -5%; right: -5%; bottom: -30px; height: 60px; border-radius: 50% 50% 0 0; background: rgba(8,10,24,.55); }
+        .mystery-sky.is-day .mystery-hills { background: rgba(70,140,70,.45); }
+        .mystery-sky-text { display: flex; flex-direction: column; gap: 2px; }
+        .mystery-sky-text strong { font-size: 1.35rem; letter-spacing: .01em; }
+        .mystery-sky-text span { opacity: .85; font-size: .92rem; }
+        .mystery-clock { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.5rem; padding: 2px 12px; border-radius: 10px; background: rgba(0,0,0,.25); }
+        .mystery-sky.is-day .mystery-clock { background: rgba(255,255,255,.45); }
+        .mystery-clock.is-low { color: #ff5c5c; animation: mystery-pulse 1s ease-in-out infinite; }
+        @keyframes mystery-pulse { 50% { transform: scale(1.08); } }
+        .mystery-alive { position: absolute; top: 10px; left: 18px; font-size: .78rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: rgba(0,0,0,.28); }
+        .mystery-sky.is-day .mystery-alive { background: rgba(255,255,255,.5); }
+        .mystery-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+        @media (max-width: 800px) { .mystery-grid { grid-template-columns: 1fr; } }
+        .mystery-card { border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 14px; padding: 12px; background: var(--panel-soft, rgba(255,255,255,.03)); }
+        .mystery-card-title { margin: 0 0 6px; font-size: 1rem; }
+        .mystery-eyebrow { display: block; text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; opacity: .7; }
+        .mystery-role { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 12px; border-left: 4px solid var(--faction, #888); }
+        .mystery-role-icon { font-size: 2.6rem; line-height: 1; filter: drop-shadow(0 4px 10px rgba(0,0,0,.35)); }
+        .mystery-role h3 { margin: 0 0 4px; font-size: 1.2rem; }
+        .mystery-role small { display: block; opacity: .78; margin-top: 3px; }
+        .mystery-role p { margin: 8px 0 0; font-size: .93rem; }
+        .mystery-faction { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .74rem; font-weight: 700; color: #fff; }
+        /* Houses */
+        .mystery-houses { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+        .mystery-house { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px 10px; border-radius: 14px; text-align: center; background: rgba(127,127,127,.08); border: 1px solid transparent; transition: transform .15s ease, border-color .2s ease, background .2s ease; }
+        .mystery-house:hover { transform: translateY(-2px); }
+        .mystery-house.is-me { background: rgba(124,92,255,.14); border-color: rgba(124,92,255,.4); }
+        .mystery-house.is-target { border-color: var(--accent, #e5484d); box-shadow: 0 0 0 2px var(--accent, #e5484d) inset, 0 0 18px rgba(229,72,77,.25); }
+        .mystery-house.is-dead { opacity: .55; filter: grayscale(.85); }
+        .mystery-house .plus-button, .mystery-house button { margin-top: 2px; padding: 3px 14px; font-size: .8rem; }
+        .mystery-avatar { position: relative; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; overflow: visible; font-weight: 800; font-size: 1.2rem; color: #fff; background: linear-gradient(135deg, #5b4bb7, #a24bb7); box-shadow: 0 0 0 3px var(--faction, rgba(255,255,255,.12)); }
+        .mystery-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+        .mystery-grave { position: absolute; right: -8px; bottom: -6px; font-size: 1.3rem; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+        .mystery-house-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; max-width: 100%; }
+        .mystery-house-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .mystery-house-info small { font-size: .76rem; }
+        .mystery-house-info .is-faint, .mystery-card .is-faint { opacity: .6; }
+        .mystery-trophy { position: absolute; top: 6px; right: 8px; font-size: 1.1rem; }
+        .mystery-vote-bar { position: relative; width: 100%; height: 16px; border-radius: 999px; background: rgba(229,72,77,.15); overflow: hidden; }
+        .mystery-vote-bar::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--fill); background: linear-gradient(90deg, #ff8a5c, #e5484d); transition: width .4s ease; }
+        .mystery-vote-bar span { position: relative; font-size: .7rem; font-weight: 800; color: #fff; }
+        .mystery-speed { padding: 6px 10px; border-radius: 9px; }
+        .mystery-diary { margin-top: 12px; }
+        .mystery-diary textarea { width: 100%; margin-top: 8px; resize: vertical; font: inherit; border-radius: 10px; padding: 8px 10px; }
+        /* Log and chat */
+        .mystery-chatbox { display: flex; flex-direction: column; min-height: 420px; }
+        .mystery-log { flex: 1; min-height: 300px; max-height: 470px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; font-size: .9rem; }
+        .mystery-log p { margin: 0; padding: 5px 9px; border-radius: 9px; line-height: 1.4; animation: mystery-line .25s ease both; }
+        @keyframes mystery-line { from { opacity: 0; transform: translateY(4px); } }
+        .mystery-log p.is-event { opacity: .9; }
+        .mystery-log p.is-talk { background: rgba(127,127,127,.08); }
+        .mystery-log p.is-you { background: rgba(124,92,255,.16); border-left: 3px solid #7c5cff; }
+        .mystery-log p.is-hollow { background: rgba(229,72,77,.15); border-left: 3px solid #e5484d; }
+        .mystery-log p.is-dead { background: rgba(140,140,170,.16); font-style: italic; }
+        .mystery-log p.is-twins { background: rgba(62,180,200,.15); border-left: 3px solid #3eb4c8; }
+        .mystery-badge { display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 999px; font-size: .7rem !important; font-weight: 700; }
+        .mystery-badge.is-hushed { background: rgba(229,72,77,.18); color: #ff8a8a; }
+        .mystery-badge.is-pardoned { background: rgba(245,197,66,.2); color: #f5c542; }
+        .mystery-badge.is-doom { background: rgba(255,120,60,.18); color: #ff9a5c; }
+        .mystery-chat { display: flex; gap: 8px; margin-top: 8px; }
+        .mystery-chat input { flex: 1; min-width: 0; }
+        /* Result, timeline and leaders */
+        .mystery-result { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px; border-radius: 14px; margin-bottom: 14px; text-align: center; color: #fff; background: linear-gradient(120deg, #2e7d32, #46a758); animation: mystery-pop .5s cubic-bezier(.2,1.4,.4,1) both; }
+        .mystery-result.is-hollow { background: linear-gradient(120deg, #7f1d1d, #e5484d); }
+        .mystery-result.is-stranger { background: linear-gradient(120deg, #1b1b2f, #4b3b75); }
+        .mystery-result.is-draw { background: linear-gradient(120deg, #3a3a44, #6f6e77); }
+        .mystery-result strong { font-size: 1.5rem; }
+        @keyframes mystery-pop { from { opacity: 0; transform: scale(.9); } }
+        .mystery-timeline { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: .88rem; }
+        .mystery-timeline ul { margin: 4px 0 0; padding-left: 16px; }
+        .mystery-timeline .is-death { color: #e5484d; font-weight: 600; }
+        .mystery-leaders { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+        .mystery-leaders li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; }
+        .mystery-leaders small { grid-column: 1 / -1; opacity: .7; }
+        .mystery-how { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+        .mystery-how-step { display: flex; flex-direction: column; gap: 2px; }
+        .mystery-how-step span { font-size: 1.6rem; }
+        .mystery-how-step small { opacity: .75; }
+        .mystery-guide { margin-top: 2px; }
+        .mystery-guide summary { cursor: pointer; font-weight: 700; }
+        .mystery-roles-head { margin: 12px 0 6px; }
+        .mystery-roles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+        .mystery-role-tile { padding: 9px 11px; border-radius: 11px; background: rgba(127,127,127,.08); border-top: 3px solid var(--faction); font-size: .85rem; }
+        .mystery-role-tile-icon { float: right; font-size: 1.3rem; }
+        .mystery-role-tile p { margin: 4px 0 0; opacity: .85; }
+        .mystery-role-tile small { display: block; margin-top: 4px; opacity: .7; }
+        /* Card reveals */
+        dialog.mystery-reveal { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; border: 0; color: inherit; }
+        dialog.mystery-reveal::backdrop { background: transparent; }
+        .mystery-reveal { position: fixed; inset: 0; z-index: 10050; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 16px; background: radial-gradient(circle at center, rgba(30,20,60,.82), rgba(0,0,0,.92)); animation: mystery-fade .35s ease both; perspective: 1200px; cursor: pointer; }
+        .mystery-reveal.is-dawn { background: radial-gradient(circle at center, rgba(80,40,50,.82), rgba(0,0,0,.92)); }
+        .mystery-reveal.is-leaving { animation: mystery-fade .35s ease reverse both; }
+        @keyframes mystery-fade { from { opacity: 0; } }
+        .mystery-reveal-card { position: relative; width: min(300px, 80vw); height: min(420px, 62vh); transform-style: preserve-3d; transition: transform 1s cubic-bezier(.3,1.3,.5,1) .35s; }
+        .mystery-reveal-card.is-small { width: 160px; height: 230px; }
+        .mystery-reveal-card.is-flipped { transform: rotateY(180deg); }
+        .mystery-reveal-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px; border-radius: 20px; text-align: center; color: #fff; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+        .mystery-reveal-face.is-front { background: repeating-linear-gradient(45deg, #2a1f4f 0 12px, #241a44 12px 24px); border: 3px solid #b39ddb; }
+        .mystery-reveal-face.is-back { transform: rotateY(180deg); background: linear-gradient(160deg, #1d1b2b, #2c2840); border: 3px solid var(--faction, #888); box-shadow: 0 0 50px color-mix(in srgb, var(--faction, #888) 55%, transparent), 0 20px 60px rgba(0,0,0,.6); }
+        .mystery-reveal-face h2 { margin: 0; font-size: 1.7rem; }
+        .mystery-reveal-face p { margin: 0; font-size: .92rem; opacity: .9; }
+        .mystery-reveal-card.is-small .mystery-reveal-face { gap: 6px; padding: 10px; }
+        .mystery-reveal-sigil { font-size: 4rem; }
+        .mystery-reveal-card.is-small .mystery-reveal-sigil { font-size: 2.6rem; }
+        .mystery-reveal-icon { font-size: 4.4rem; filter: drop-shadow(0 6px 16px rgba(0,0,0,.5)); }
+        .mystery-reveal-card.is-small .mystery-reveal-icon { font-size: 2.8rem; }
+        .mystery-reveal-eyebrow { text-transform: uppercase; letter-spacing: .14em; opacity: .7; }
+        .mystery-reveal-hint { color: rgba(255,255,255,.55); }
+        .mystery-death-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+        .mystery-death-title { margin: 0; color: #fff; text-align: center; }
+        .mystery-death-sub { margin: 0; color: rgba(255,255,255,.75); }
+        @media (prefers-reduced-motion: reduce) {
+            .mystery-star, .mystery-clock.is-low, .mystery-sky.is-day .mystery-orb { animation: none; }
+            .mystery-reveal-card { transition-duration: .01s; }
+        }
         [data-icon="plus"] { --icon: var(--i-plus); }
         [data-icon="link"] { --icon: var(--i-link); }
         [data-icon="compass"] { --icon: var(--i-compass); }
@@ -2149,6 +2280,7 @@
         .fun-progress { position: relative; height: 8px; overflow: hidden; border-radius: 999px; background: var(--sunken); }
         .fun-progress span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #8fd08a)); transition: width .4s var(--ease); }
         .fun-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--fg-3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+        .fun-section-label { margin: 2px 0 -2px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
         .fun-actions { display: flex; flex-wrap: wrap; gap: 8px; }
         .fun-actions button, .fun-form button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised); font-size: var(--t-md); }
         .fun-actions button.primary, .fun-form button.primary { border-color: transparent; color: var(--accent-fg); background: var(--accent); }
@@ -2940,8 +3072,21 @@
         .ball-access-chip { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(245,179,1,.45); background: rgba(245,179,1,.1); color: inherit; cursor: pointer; }
         .ball-access-chip:hover { background: rgba(229,72,77,.2); border-color: rgba(229,72,77,.6); }
         .ball-card.dev-ball { border-color: rgba(245,179,1,.55); background: radial-gradient(circle at 50% 0%, rgba(245,179,1,.16), transparent 70%), var(--panel); }
-        .blackout-overlay { position: fixed; inset: 0; z-index: 9000; pointer-events: none; --fx: 50vw; --fy: 50vh; background: radial-gradient(circle 150px at var(--fx) var(--fy), rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, .35) 110px, rgba(0, 0, 0, .95) 170px); }
-        body.blackout-on .message-avatar { filter: brightness(0); }
+        /* The flashlight: a small 340px light square (the only gradient) framed by four
+           plain dark panes. Everything moves with transforms, and plain single-colour
+           panes are the cheapest thing a browser can draw, so following the cursor
+           never repaints the screen. */
+        .blackout-overlay { position: fixed; inset: 0; z-index: 9000; pointer-events: none; overflow: hidden; }
+        .blackout-overlay > div { position: absolute; top: 0; left: 0; will-change: transform; }
+        .blackout-pane { width: 100vw; height: 100vh; background: rgba(0, 0, 0, .95); }
+        .blackout-pane.is-side { height: 340px; }
+        .blackout-light { width: 340px; height: 340px; background: radial-gradient(circle 150px at center, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, .35) 110px, rgba(0, 0, 0, .95) 170px); }
+        body.blackout-on .avatar, body.blackout-on .message-avatar { filter: blur(7px) brightness(.45) saturate(.6); transition: filter .4s ease; }
+        /* Names turn into a glowing cipher during a blackout. Hide the real text until
+           the scrambler has replaced it, so a freshly rendered name never flashes. */
+        body.blackout-on .member-name:not(.name-cipher), body.blackout-on .message-author:not(.name-cipher) { color: transparent !important; }
+        .name-cipher { font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace; letter-spacing: .03em; color: #050505 !important; text-shadow: 0 0 1px rgba(255, 255, 255, .85), 0 0 6px rgba(255, 255, 255, .45); }
+        .name-cipher.name-cipher-settled { color: #0a0a0a !important; text-shadow: 0 0 1px rgba(255, 255, 255, .7), 0 0 4px rgba(255, 255, 255, .3); }
         .world-event-banner { position: fixed; top: 10px; left: 50%; z-index: 9001; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; max-width: min(92vw, 720px); padding: 8px 14px; transform: translateX(-50%); border: 1px solid rgba(255, 255, 255, .15); border-radius: 14px; color: #fff; background: rgba(12, 14, 20, .92); font-size: 13px; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
         .world-event-banner .event-sick { color: #6dff8a; font-weight: 600; }
         .event-cure { padding: 5px 10px; border: 0; border-radius: 8px; color: #04210c; background: #6dff8a; font: inherit; font-weight: 700; cursor: pointer; }
@@ -3676,6 +3821,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     <button id="clubs-open" type="button" data-icon="users">Clubs</button>
                     <button id="arena-open" type="button" data-icon="shield">Arena &amp; bounties</button>
                     <button id="heist-open" type="button" data-icon="lock">The Vault</button>
+                    <button id="mystery-open" type="button" data-icon="users">Hollow Night</button>
                     <button id="crime-open" type="button" data-icon="key">Bank, jail &amp; market</button>
                     <button id="secrets-open" type="button" data-icon="search">Secret hunt</button>
                     <button id="highlights-open" type="button" data-icon="play">Fight highlights</button>
@@ -4254,6 +4400,15 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 <button class="feature-dialog-close" data-close-dialog="heist-dialog" type="button">Close</button>
             </header>
             <div class="feature-dialog-body" id="heist-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog mystery-dialog" id="mystery-dialog" aria-labelledby="mystery-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="mystery-dialog-title">Hollow Night</h2><p>A murder mystery. Find the Hollow before they find you.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="mystery-dialog" type="button">Close</button>
+            </header>
+            <div class="feature-dialog-body" id="mystery-body"></div>
         </div>
     </dialog>
     <dialog class="feature-dialog" id="highlights-dialog" aria-labelledby="highlights-dialog-title">
@@ -4906,7 +5061,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
     <dialog class="feature-dialog" id="events-dialog" aria-labelledby="events-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
-                <div><h2 id="events-title">Events</h2><p>XP boosts, server quests, giveaways and mystery boxes.</p></div>
+                <div><h2 id="events-title">Events</h2><p>Daily &amp; weekly community events, XP boosts, quests, giveaways and mystery boxes.</p></div>
                 <button class="feature-dialog-close" data-close-dialog="events-dialog" type="button">Close</button>
             </header>
             <div class="plus-body" id="events-body"></div>
@@ -5114,7 +5269,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         const SC_ORIGIN = 'https://w.soundcloud.com';
         const SOUNDCLOUD_LINK = /^https:\/\/(?:www\.|m\.|on\.)?soundcloud\.com\/\S+$/i;
         // Listening party state (see loadParty).
-        const funState = { data: null, timer: null, shownUpdate: null };
+        const funState = { data: null, timer: null, shownUpdate: null, calendar: null, calTimer: null };
         // Staff applications (see loadStaffApps).
         const staffAppsState = { data: null, filter: 'pending', timer: null };
         const partyState = { channelId: null, data: null, fetchedAt: 0, joined: false, syncing: false, timer: null, loadSeq: 0 };
@@ -6173,6 +6328,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             if (message.betId && message.channelId && !message.deleted) content.append(renderBetBox(message.betId));
             if (message.raidId && message.channelId && !message.deleted) content.append(renderRaidJoin(message.raidId));
             if (message.heistId && message.channelId && !message.deleted) content.append(renderHeistJoin(message.heistId));
+            if (message.mysteryId && message.channelId && !message.deleted) content.append(renderMysteryJoin(message.mysteryId));
             if (message.channelId && !message.deleted) {
                 const reactions = document.createElement('div');
                 reactions.className = 'message-reactions';
@@ -12108,6 +12264,13 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 }
                 return;
             }
+            if (/^\/(mystery|hollow)\s*$/i.test(content) && !appState.selectedImage && !appState.selectedAttachment) {
+                messageInput.value = '';
+                messageInput.style.height = 'auto';
+                saveDraft();
+                openMystery();
+                return;
+            }
             const snowball = /^\/snowball\s+@?(\S+)\s*$/i.exec(content);
             if (snowball && !appState.selectedImage && !appState.selectedAttachment) {
                 try {
@@ -14429,6 +14592,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             ['challenge', 'Challenge someone to a ball fight', '/challenge @name'],
             ['raid', 'Raise a party to fight General Grant’s army', '/raid'],
             ['heist', 'Plan or join a heist on the Vault', '/heist'],
+            ['mystery', 'Open or join a game of Hollow Night', '/mystery'],
             ...(inHolidaySeason() ? [['snowball', 'Throw a snowball at someone', '/snowball @name']] : [])
         ];
         const devSlashCommands = [
@@ -14451,15 +14615,113 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         const serverEventState = { blackout: null, outbreak: null };
         let blackoutTimer = null;
         let flashlightFrame = 0;
+
+        // ---- Blackout name cipher ----
+        // During a blackout every name "decrypts" into glowing gibberish: a quick
+        // scramble that settles to a stable cipher (same each time for a given name,
+        // so it doesn't flicker and stays cheap to paint).
+        const CIPHER_GLYPHS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&$@!?/\\<>*+=';
+        const cipherCache = new Map();
+        let cipherScanTimer = null;
+        function randomGlyph() {
+            return CIPHER_GLYPHS[Math.floor(Math.random() * CIPHER_GLYPHS.length)];
+        }
+        function stableCipher(text) {
+            if (cipherCache.has(text)) return cipherCache.get(text);
+            // A tiny seeded PRNG so each name always maps to the same cipher.
+            let seed = 0;
+            for (let i = 0; i < text.length; i += 1) seed = (seed * 31 + text.charCodeAt(i)) >>> 0;
+            const next = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 0xffffffff; };
+            let out = '';
+            for (const ch of text) out += /\s/.test(ch) ? ' ' : CIPHER_GLYPHS[Math.floor(next() * CIPHER_GLYPHS.length)];
+            cipherCache.set(text, out);
+            return out;
+        }
+        function decryptName(el) {
+            if (el.dataset.ciphered) return;
+            const real = el.textContent;
+            if (!real || !real.trim()) return;
+            el.dataset.ciphered = '1';
+            el.dataset.realname = real;
+            el.classList.add('name-cipher');
+            const target = stableCipher(real);
+            let frame = 0;
+            const frames = 7;
+            const step = () => {
+                if (!el.isConnected || !document.body.classList.contains('blackout-on')) return;
+                frame += 1;
+                if (frame >= frames) {
+                    el.textContent = target;
+                    el._cipherTarget = target;
+                    el.classList.add('name-cipher-settled');
+                    return;
+                }
+                // Lock in characters left-to-right while the rest keep scrambling.
+                const locked = Math.floor(target.length * (frame / frames));
+                let text = '';
+                for (let i = 0; i < target.length; i += 1) {
+                    text += target[i] === ' ' ? ' ' : i < locked ? target[i] : randomGlyph();
+                }
+                el.textContent = text;
+                el._cipherFrame = setTimeout(step, 45);
+            };
+            step();
+        }
+        function scanCipherNames() {
+            for (const el of document.querySelectorAll('.member-name, .message-author')) {
+                if (!el.dataset.ciphered) {
+                    decryptName(el);
+                } else if (el.classList.contains('name-cipher-settled') && el._cipherTarget && el.textContent !== el._cipherTarget) {
+                    // A re-render reset this name in place — put the cipher straight back.
+                    const real = el.textContent;
+                    el.dataset.realname = real;
+                    el._cipherTarget = stableCipher(real);
+                    el.textContent = el._cipherTarget;
+                }
+            }
+        }
+        function stopNameCipher() {
+            clearInterval(cipherScanTimer);
+            cipherScanTimer = null;
+            for (const el of document.querySelectorAll('.name-cipher')) {
+                clearTimeout(el._cipherFrame);
+                if (el.dataset.realname !== undefined) el.textContent = el.dataset.realname;
+                el.classList.remove('name-cipher', 'name-cipher-settled');
+                delete el.dataset.ciphered;
+                delete el.dataset.realname;
+            }
+            // Re-render the member list so any names that came and went are clean.
+            if (typeof refreshUsers === 'function') { appState.usersEtag = null; refreshUsers(); }
+        }
+        // The light square and the four dark panes around it, plus where it last was.
+        const FLASHLIGHT_R = 170;
+        let flashlightParts = null;
+        let flashlightAt = null;
+        function placeFlashlight(x, y) {
+            if (!flashlightParts) return;
+            x = Math.round(x);
+            y = Math.round(y);
+            flashlightAt = { x, y };
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const r = FLASHLIGHT_R;
+            const { light, top, bottom, left, right } = flashlightParts;
+            light.style.transform = `translate3d(${x - r}px, ${y - r}px, 0)`;
+            top.style.transform = `translate3d(0, ${y - r - vh}px, 0)`;
+            bottom.style.transform = `translate3d(0, ${y + r}px, 0)`;
+            left.style.transform = `translate3d(${x - r - vw}px, ${y - r}px, 0)`;
+            right.style.transform = `translate3d(${x + r}px, ${y - r}px, 0)`;
+        }
         function moveFlashlight(event) {
             const point = event.touches?.[0] || event;
             if (flashlightFrame) return;
             flashlightFrame = requestAnimationFrame(() => {
                 flashlightFrame = 0;
-                const overlay = document.getElementById('blackout-overlay');
-                overlay?.style.setProperty('--fx', `${point.clientX}px`);
-                overlay?.style.setProperty('--fy', `${point.clientY}px`);
+                placeFlashlight(point.clientX, point.clientY);
             });
+        }
+        function refitFlashlight() {
+            if (flashlightAt) placeFlashlight(flashlightAt.x, flashlightAt.y);
         }
         function applyServerEvents(view) {
             if (!view) return;
@@ -14472,15 +14734,36 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 overlay = el('div', 'blackout-overlay');
                 overlay.id = 'blackout-overlay';
                 overlay.setAttribute('aria-hidden', 'true');
+                flashlightParts = {
+                    light: el('div', 'blackout-light'),
+                    top: el('div', 'blackout-pane'),
+                    bottom: el('div', 'blackout-pane'),
+                    left: el('div', 'blackout-pane is-side'),
+                    right: el('div', 'blackout-pane is-side')
+                };
+                flashlightParts.light.id = 'blackout-light';
+                overlay.append(...Object.values(flashlightParts));
                 document.body.append(overlay);
+                placeFlashlight(flashlightAt?.x ?? window.innerWidth / 2, flashlightAt?.y ?? window.innerHeight / 2);
                 window.addEventListener('pointermove', moveFlashlight, { passive: true });
                 window.addEventListener('touchmove', moveFlashlight, { passive: true });
+                window.addEventListener('resize', refitFlashlight, { passive: true });
             } else if (!dark && overlay) {
                 overlay.remove();
+                flashlightParts = null;
                 window.removeEventListener('pointermove', moveFlashlight);
                 window.removeEventListener('touchmove', moveFlashlight);
+                window.removeEventListener('resize', refitFlashlight);
             }
+            const wasDark = document.body.classList.contains('blackout-on');
             document.body.classList.toggle('blackout-on', dark);
+            if (dark && !cipherScanTimer) {
+                scanCipherNames();
+                // Re-scan so names that render mid-blackout (new messages, presence) get ciphered.
+                cipherScanTimer = setInterval(scanCipherNames, 400);
+            } else if (!dark && (wasDark || cipherScanTimer)) {
+                stopNameCipher();
+            }
             clearTimeout(blackoutTimer);
             if (dark) blackoutTimer = setTimeout(() => applyServerEvents({ ...serverEventState, blackout: null }), view.blackout.until - Date.now() + 200);
             renderWorldEventBanner();
@@ -17491,7 +17774,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
 
             // Objects: 1 arrow, 2 bomb, 3 explosion, 4 mini ball, 5 spark,
             // 6 lightning, 7 fire, 8 fire nova, 10 teleport puff, 15 black hole, 16 meteor,
-            // 17 acid glob, 18 echo, 19 laser, 20 time stop, 21 regrow.
+            // 17 acid glob, 18 echo, 19 laser, 20 time stop, 21 regrow, 25 mine, 26 boomerang, 27 jackpot, 28 hook, 29 tar.
             const now = performance.now();
             for (const [kind, x, y, extra, extra2] of from.o) {
                 if (kind === 15) {
@@ -17602,6 +17885,57 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                         ctx.lineTo(x + Math.cos(a) * reach, y + Math.sin(a) * reach);
                     }
                     ctx.closePath(); ctx.fill();
+                    continue;
+                }
+                if (kind === 29) {
+                    // Tar puddle: a dark glossy blob that fades as it dries.
+                    const left = Math.min(1, Math.max(0, extra / 100) / 1.2);
+                    ctx.fillStyle = `rgba(20,18,24,${0.75 * left})`;
+                    ctx.beginPath(); ctx.ellipse(x, y, 19, 14, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = `rgba(160,160,190,${0.25 * left})`;
+                    ctx.beginPath(); ctx.ellipse(x - 5, y - 4, 6, 3, -0.4, 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
+                if (kind === 25) {
+                    // Mine: dim while arming, then a blinking red light.
+                    const armed = extra / 100 < 9.4;
+                    ctx.fillStyle = '#3a3a42';
+                    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = '#6b6b78'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke();
+                    const blink = armed && (now / 300) % 2 < 1;
+                    ctx.fillStyle = blink ? '#ff3b3b' : armed ? '#7a1f1f' : '#555';
+                    ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
+                if (kind === 26) {
+                    // Boomerang: a spinning bent stick.
+                    const spin = now / 60;
+                    ctx.save(); ctx.translate(x, y); ctx.rotate(spin);
+                    ctx.strokeStyle = '#e8a24a'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+                    ctx.beginPath(); ctx.moveTo(-11, 6); ctx.lineTo(0, -6); ctx.lineTo(11, 6); ctx.stroke();
+                    ctx.restore(); ctx.lineCap = 'butt';
+                    continue;
+                }
+                if (kind === 27) {
+                    // Jackpot: a burst of gold coins.
+                    const fade = Math.max(0, extra / 100) / 0.6;
+                    ctx.fillStyle = `rgba(255,210,60,${fade})`;
+                    for (let coin = 0; coin < 6; coin++) {
+                        const angle = (coin / 6) * Math.PI * 2;
+                        const reach = 18 + (1 - fade) * 34;
+                        ctx.beginPath(); ctx.arc(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, 4, 0, Math.PI * 2); ctx.fill();
+                    }
+                    ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText('JACKPOT', x, y - 34 - (1 - fade) * 10);
+                    continue;
+                }
+                if (kind === 28) {
+                    // Grappling hook: a taut rope with a hook at the end.
+                    ctx.strokeStyle = '#c9b48a'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2); ctx.stroke();
+                    ctx.strokeStyle = '#d0d4dc'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(extra, extra2, 7, 0.3, Math.PI * 1.4); ctx.stroke();
                     continue;
                 }
                 if (kind === 21) {
@@ -17851,6 +18185,24 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     ctx.lineWidth = 2;
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 2, 0, Math.PI * 2); ctx.stroke();
                 }
+                if (ball.flags & 8192) {
+                    // Turtle in its shell: a hard green dome ring.
+                    ctx.strokeStyle = 'rgba(90,170,90,.95)'; ctx.lineWidth = 6;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 5, 0, Math.PI * 2); ctx.stroke();
+                    ctx.strokeStyle = 'rgba(30,70,30,.8)'; ctx.lineWidth = 2;
+                    for (let plate = 0; plate < 6; plate++) {
+                        const angle = (plate / 6) * Math.PI * 2;
+                        ctx.beginPath(); ctx.moveTo(ball.x + Math.cos(angle) * (r + 2), ball.y + Math.sin(angle) * (r + 2));
+                        ctx.lineTo(ball.x + Math.cos(angle) * (r + 8), ball.y + Math.sin(angle) * (r + 8)); ctx.stroke();
+                    }
+                }
+                if (ball.flags & 16384) {
+                    // Stuck in tar: dark drips hanging off the bottom.
+                    ctx.fillStyle = 'rgba(20,18,24,.8)';
+                    for (let drip = -1; drip <= 1; drip++) {
+                        ctx.beginPath(); ctx.ellipse(ball.x + drip * r * 0.45, ball.y + r * 0.85, 4, 7, 0, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
                 if (ball.flags & 2048) {
                     // Overshield: a hexagon of light around it.
                     ctx.strokeStyle = 'rgba(255,120,170,.7)';
@@ -18070,6 +18422,447 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             openPlusDialog('heist-dialog', loadHeist);
         }
         document.getElementById('heist-open').addEventListener('click', openHeist);
+
+        // ---- Hollow Night (murder mystery) -----------------------------------------------------
+
+        const mysteryState = { data: null, tick: null, showRoles: false, seenReveal: '', seenDeaths: '', diaryTimer: null };
+        const MYSTERY_FACTION_COLORS = { town: '#46a758', hollow: '#e5484d', wanderer: '#8e8c99' };
+        function mysteryText(text) {
+            // Turn **bold** into <strong> safely.
+            const frag = document.createDocumentFragment();
+            String(text).split(/(\*\*[^*]+\*\*)/g).forEach(part => {
+                if (/^\*\*[^*]+\*\*$/.test(part)) frag.append(el('strong', '', part.slice(2, -2)));
+                else if (part) frag.append(document.createTextNode(part));
+            });
+            return frag;
+        }
+        async function loadMystery() {
+            try {
+                mysteryState.data = await request('/api/mystery');
+            } catch (error) {
+                document.getElementById('mystery-body').replaceChildren(el('p', 'court-empty', error.message));
+                return;
+            }
+            renderMystery();
+        }
+        async function mysteryAction(step, body = {}) {
+            try {
+                const data = await request(`/api/mystery/${step}`, { method: 'POST', body: JSON.stringify(body) });
+                if (data.game !== undefined) mysteryState.data = data;
+                if (step === 'chat') return loadMystery();
+                renderMystery();
+            } catch (error) {
+                showToast(error.message);
+            }
+        }
+        function mysteryFaction(faction, label) {
+            const tag = el('span', 'mystery-faction', label);
+            tag.style.background = MYSTERY_FACTION_COLORS[faction] || '#6f6e77';
+            return tag;
+        }
+        function mysteryAvatar(player) {
+            const wrap = el('span', 'mystery-avatar');
+            if (player.avatar) {
+                const img = document.createElement('img');
+                img.src = player.avatar; img.alt = ''; img.loading = 'lazy';
+                img.onerror = () => { img.remove(); wrap.textContent = player.name.slice(0, 1).toUpperCase(); };
+                wrap.append(img);
+            } else wrap.textContent = player.name.slice(0, 1).toUpperCase();
+            return wrap;
+        }
+        function mysteryRolesGuide(roles) {
+            const wrap = el('div', 'mystery-roles');
+            for (const faction of ['town', 'hollow', 'wanderer']) {
+                const group = roles.filter(role => role.faction === faction);
+                if (!group.length) continue;
+                const head = el('h4', 'mystery-roles-head', group[0].factionName);
+                head.style.color = MYSTERY_FACTION_COLORS[faction];
+                wrap.append(head);
+                const grid = el('div', 'mystery-roles-grid');
+                for (const role of group) {
+                    const card = el('div', 'mystery-role-tile');
+                    card.style.setProperty('--faction', MYSTERY_FACTION_COLORS[faction]);
+                    card.append(el('span', 'mystery-role-tile-icon', role.icon), el('strong', '', role.name), el('p', '', role.ability));
+                    if (role.goal && faction === 'wanderer') card.append(el('small', '', `Goal: ${role.goal}`));
+                    grid.append(card);
+                }
+                wrap.append(grid);
+            }
+            return wrap;
+        }
+        function mysteryLeaderboard(list) {
+            const card = el('div', 'mystery-card');
+            card.append(el('h3', 'mystery-card-title', '🏆 Hall of fame'));
+            if (!list?.length) { card.append(el('p', 'arena-note', 'No games finished yet. Be the first legend of Hollow Night.')); return card; }
+            const table = el('ol', 'mystery-leaders');
+            list.forEach(entry => {
+                const li = document.createElement('li');
+                li.append(el('strong', '', entry.name), el('span', '', `${entry.wins} win${entry.wins === 1 ? '' : 's'} · ${entry.games} played`),
+                    el('small', '', `🌾 ${entry.town} · 🩸 ${entry.hollow} · 🎒 ${entry.wanderer}`));
+                table.append(li);
+            });
+            card.append(table);
+            return card;
+        }
+        // Reveals open as their own modal so they sit above the game window (which is in the top layer).
+        function mysteryOverlay(className) {
+            const overlay = document.createElement('dialog');
+            overlay.className = className;
+            const close = () => {
+                if (!overlay.isConnected || overlay.classList.contains('is-leaving')) return;
+                overlay.classList.add('is-leaving');
+                setTimeout(() => { try { overlay.close(); } catch {} overlay.remove(); }, 350);
+            };
+            overlay.addEventListener('click', close);
+            overlay.addEventListener('cancel', event => { event.preventDefault(); close(); });
+            document.body.append(overlay);
+            return { overlay, close, show: () => { try { overlay.showModal(); } catch { overlay.setAttribute('open', ''); } } };
+        }
+        // A full-screen card that flips over to show a role.
+        function mysteryReveal({ eyebrow, title, role, faction, factionLabel, lines = [], tone = 'night' }) {
+            const { overlay, close, show } = mysteryOverlay(`mystery-reveal is-${tone}`);
+            const card = el('div', 'mystery-reveal-card');
+            const front = el('div', 'mystery-reveal-face is-front');
+            front.append(el('span', 'mystery-reveal-sigil', '🌘'), el('small', '', 'Hollow Night'));
+            const back = el('div', 'mystery-reveal-face is-back');
+            if (faction) back.style.setProperty('--faction', MYSTERY_FACTION_COLORS[faction] || '#6f6e77');
+            back.append(el('small', 'mystery-reveal-eyebrow', eyebrow), el('span', 'mystery-reveal-icon', role?.icon || '❓'), el('h2', '', title));
+            if (factionLabel) back.append(mysteryFaction(faction, factionLabel));
+            for (const line of lines) back.append(el('p', '', line));
+            card.append(front, back);
+            overlay.append(card, el('small', 'mystery-reveal-hint', 'Click anywhere to close'));
+            show();
+            requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('is-flipped')));
+            setTimeout(close, 6500);
+        }
+        function mysteryDeathReveal(deaths) {
+            const { overlay, close, show } = mysteryOverlay('mystery-reveal is-dawn');
+            const row = el('div', 'mystery-death-row');
+            overlay.append(el('h2', 'mystery-death-title', deaths.key.startsWith('vote') ? '⚖️ The town has spoken' : deaths.list.length ? '🌄 The town wakes to grim news' : '🌄 A quiet night'));
+            if (!deaths.list.length) overlay.append(el('p', 'mystery-death-sub', 'Nobody died last night.'));
+            deaths.list.forEach((death, index) => {
+                const card = el('div', 'mystery-reveal-card is-small');
+                card.style.transitionDelay = `${0.5 + index * 0.4}s`;
+                const front = el('div', 'mystery-reveal-face is-front');
+                front.append(el('span', 'mystery-reveal-sigil', '🪦'), el('strong', '', death.name));
+                const back = el('div', 'mystery-reveal-face is-back');
+                const role = death.role ? (mysteryState.data?.roles || []).find(entry => entry.id === death.role) : null;
+                if (role) back.style.setProperty('--faction', MYSTERY_FACTION_COLORS[role.faction]);
+                back.append(el('strong', '', death.name), el('span', 'mystery-reveal-icon', role?.icon || '❓'), el('span', '', role ? role.name : 'Papers forged'), el('small', '', death.how));
+                card.append(front, back);
+                row.append(card);
+                requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('is-flipped')));
+            });
+            overlay.append(row, el('small', 'mystery-reveal-hint', 'Click anywhere to close'));
+            show();
+            setTimeout(close, 6000 + deaths.list.length * 400);
+        }
+        function mysterySky(game) {
+            const tone = game.phase === 'day' ? 'day' : game.phase === 'dawn' ? 'dawn' : game.phase === 'over' ? 'over' : 'night';
+            const sky = el('div', `mystery-sky is-${tone}`);
+            if (tone === 'night' || tone === 'over') for (let index = 0; index < 18; index++) {
+                const star = el('span', 'mystery-star');
+                star.style.left = `${(index * 53) % 100}%`;
+                star.style.top = `${(index * 37) % 70}%`;
+                star.style.animationDelay = `${(index % 6) * 0.4}s`;
+                sky.append(star);
+            }
+            sky.append(el('span', 'mystery-orb'), el('span', 'mystery-hills'));
+            const label = { lobby: '🕯️ Gathering in the square', night: `🌙 Night ${game.day}`, dawn: `🌄 Dawn of day ${game.day}`, day: `☀️ Day ${game.day}`, over: '🏁 The story is over' }[game.phase];
+            const detail = game.phase === 'lobby' ? `${game.players.length}/${game.maxPlayers} players · need ${game.minPlayers} · ${game.settings?.speed || 'normal'} speed`
+                : game.phase === 'day' ? `Talk, then vote · ${game.majority} votes sends someone away`
+                    : game.phase === 'night' ? (game.me?.canAct ? 'Choose your target in secret' : game.me?.alive ? 'Stay inside and hope for the best' : 'The dead watch on')
+                        : game.phase === 'over' ? ({ town: 'The Townsfolk won', hollow: 'The Hollow won', stranger: 'The Stranger won', draw: 'Nobody won' }[game.result] || '') : 'Counting the fallen…';
+            const text = el('div', 'mystery-sky-text');
+            const clock = el('span', 'mystery-clock');
+            text.append(el('strong', '', label), el('span', '', detail));
+            sky.append(text, clock);
+            const alive = game.players.filter(player => player.alive).length;
+            if (game.phase !== 'lobby') sky.append(el('span', 'mystery-alive', `${alive} alive · ${game.players.length - alive} dead`));
+            const update = () => {
+                if (!game.endsAt || game.phase === 'over') { clock.textContent = ''; return; }
+                const left = Math.max(0, Math.ceil((game.endsAt - Date.now()) / 1000));
+                clock.textContent = left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : `${left}s`;
+                clock.classList.toggle('is-low', left <= 10);
+            };
+            update();
+            clearInterval(mysteryState.tick);
+            mysteryState.tick = setInterval(() => {
+                if (!document.getElementById('mystery-dialog').open) return clearInterval(mysteryState.tick);
+                update();
+            }, 500);
+            return sky;
+        }
+        function mysteryHouses(game) {
+            const me = game.me;
+            const grid = el('div', 'mystery-houses');
+            for (const player of game.players) {
+                const house = el('div', 'mystery-house');
+                if (!player.alive) house.classList.add('is-dead');
+                if (me && player.id === me.id) house.classList.add('is-me');
+                if (me && (me.target === player.id || me.vote === player.id)) house.classList.add('is-target');
+                if (player.role && player.role.faction) house.style.setProperty('--faction', MYSTERY_FACTION_COLORS[player.role.faction]);
+                const face = mysteryAvatar(player);
+                if (!player.alive) face.append(el('span', 'mystery-grave', '🪦'));
+                house.append(face);
+                const info = el('div', 'mystery-house-info');
+                info.append(el('strong', '', `${player.host ? '👑 ' : ''}${player.name}${me && player.id === me.id ? ' (you)' : ''}`));
+                if (player.role) info.append(el('small', '', `${player.role.icon} ${player.role.name}`));
+                else if (!player.alive) info.append(el('small', '', '❓ Unknown'));
+                else info.append(el('small', 'is-faint', game.phase === 'lobby' ? 'Ready' : 'Role hidden'));
+                if (!player.alive && player.diedHow) info.append(el('small', 'is-faint', player.diedHow));
+                if (player.hushed) info.append(el('small', 'mystery-badge is-hushed', '🤐 Voice stolen'));
+                if (player.pardoned) info.append(el('small', 'mystery-badge is-pardoned', '📯 Pardoned today'));
+                if (me && me.prediction === player.id) info.append(el('small', 'mystery-badge is-doom', '☄️ Your prophecy'));
+                house.append(info);
+                if (player.votes) {
+                    const bar = el('span', 'mystery-vote-bar');
+                    bar.style.setProperty('--fill', `${Math.min(100, (player.votes / (game.majority || 1)) * 100)}%`);
+                    bar.append(el('span', '', `${player.votes}/${game.majority}`));
+                    house.append(bar);
+                }
+                if (game.phase === 'over' && player.won) house.append(el('span', 'mystery-trophy', '🏆'));
+                if (me?.canAct && game.phase === 'night') {
+                    const kind = me.targetKind;
+                    const ok = kind === 'self' ? player.id === me.id
+                        : kind === 'dead' ? !player.alive
+                            : player.alive && (kind === 'any' || player.id !== me.id);
+                    if (ok) {
+                        const chosen = me.target === player.id;
+                        house.append(plusButton(chosen ? 'Cancel' : (me.role?.killer ? 'Kill' : 'Choose'), () => mysteryAction('act', { target: chosen ? null : player.id }), chosen ? '' : 'primary'));
+                    }
+                }
+                if (game.phase === 'day' && me?.alive && !me.hushed && player.alive && player.id !== me.id && !player.pardoned) {
+                    const voted = me.vote === player.id;
+                    house.append(plusButton(voted ? 'Unvote' : 'Vote', () => mysteryAction('vote', { target: voted ? null : player.id }), voted ? '' : 'primary'));
+                }
+                if (me?.canPardon && player.alive) {
+                    house.append(plusButton('📯 Pardon', () => { if (confirm(`Pardon ${player.name} for today? You can only do this once.`)) mysteryAction('pardon', { target: player.id }); }));
+                }
+                if (me?.canPredict && player.alive && player.id !== me.id) {
+                    const picked = me.prediction === player.id;
+                    house.append(plusButton(picked ? 'Unpredict' : '☄️ Predict', () => mysteryAction('predict', { target: picked ? null : player.id })));
+                }
+                grid.append(house);
+            }
+            return grid;
+        }
+        function mysteryTimeline(game) {
+            const card = el('div', 'mystery-card');
+            card.append(el('h3', 'mystery-card-title', '📖 What really happened'));
+            const list = el('ol', 'mystery-timeline');
+            for (const entry of game.timeline || []) {
+                const li = document.createElement('li');
+                if (entry.vote) {
+                    li.append(el('strong', '', `☀️ Day ${entry.day}: `), el('span', '', `${entry.vote.name} (${entry.vote.role.icon} ${entry.vote.role.name}) was voted out with ${entry.vote.votes} votes.`));
+                } else {
+                    li.append(el('strong', '', `🌙 Night ${entry.day}${entry.lockdown ? ' · bell rung, nobody moved' : ''}`));
+                    const moves = el('ul', '');
+                    for (const move of entry.moves || []) moves.append(el('li', '', `${move.role.icon} ${move.who} (${move.role.name}) → ${move.target}`));
+                    if (!entry.moves?.length) moves.append(el('li', 'is-faint', 'Nobody did anything.'));
+                    for (const death of entry.deaths || []) moves.append(el('li', 'is-death', `💀 ${death.name} (${death.role.icon} ${death.role.name}) ${death.how}`));
+                    li.append(moves);
+                }
+                list.append(li);
+            }
+            card.append(list);
+            return card;
+        }
+        function renderMystery() {
+            const body = document.getElementById('mystery-body');
+            const data = mysteryState.data;
+            if (!data) return;
+            const game = data.game;
+            const panel = document.createElement('div');
+            if (!game) {
+                clearInterval(mysteryState.tick);
+                const hero = el('div', 'mystery-sky is-night is-hero');
+                for (let index = 0; index < 24; index++) {
+                    const star = el('span', 'mystery-star');
+                    star.style.left = `${(index * 41) % 100}%`; star.style.top = `${(index * 29) % 70}%`; star.style.animationDelay = `${(index % 6) * 0.35}s`;
+                    hero.append(star);
+                }
+                const text = el('div', 'mystery-sky-text');
+                text.append(el('strong', '', '🌘 Hollow Night'), el('span', '', 'Something lurks in town. Each night the Hollow strike. Each day the town must decide who to trust.'));
+                hero.append(el('span', 'mystery-orb'), el('span', 'mystery-hills'), text);
+                panel.append(hero);
+                const how = el('div', 'mystery-card mystery-how');
+                [['🎭', 'Get a secret role', `${data.roles.length} roles across three sides, each with its own power.`],
+                    ['🌙', 'Act at night', 'Investigate, protect, block or kill, all in secret.'],
+                    ['☀️', 'Vote by day', 'Argue, accuse and vote someone out of town.'],
+                    ['📔', 'Keep a diary', 'Write notes. When you die, the town reads them.']].forEach(([icon, title, text]) => {
+                    const step = el('div', 'mystery-how-step');
+                    step.append(el('span', '', icon), el('strong', '', title), el('small', '', text));
+                    how.append(step);
+                });
+                panel.append(how);
+                const actions = el('div', 'heist-actions');
+                actions.append(plusButton('Open a game', () => mysteryAction('open', { channel: currentChatChannel() }), 'primary', 'users'));
+                panel.append(actions, el('p', 'arena-note', 'Opening a game posts a join button in the channel you’re in. You can also type /mystery.'));
+                panel.append(mysteryLeaderboard(data.leaderboard));
+            } else {
+                const me = game.me;
+                // One-time reveals.
+                if (me?.role && game.phase !== 'lobby' && game.phase !== 'over' && mysteryState.seenReveal !== game.id) {
+                    mysteryState.seenReveal = game.id;
+                    mysteryReveal({ eyebrow: 'Your secret role', title: me.role.name, role: me.role, faction: me.role.faction, factionLabel: me.faction, lines: [me.role.ability, `Goal: ${me.role.goal}`].concat(me.grudgeTarget ? [`Your grudge: ${me.grudgeTarget}`] : []) });
+                } else if (game.lastDeaths && mysteryState.seenDeaths !== `${game.id}:${game.lastDeaths.key}` && (game.phase === 'dawn' || game.phase === 'night' || game.phase === 'over')) {
+                    const first = !mysteryState.seenDeaths.startsWith(game.id);
+                    mysteryState.seenDeaths = `${game.id}:${game.lastDeaths.key}`;
+                    if (!first || game.phase === 'dawn') mysteryDeathReveal(game.lastDeaths);
+                }
+                if (!game.lastDeaths) mysteryState.seenDeaths = `${game.id}:`;
+                panel.append(mysterySky(game));
+                if (game.phase === 'over') {
+                    const banner = el('div', `mystery-result is-${game.result}`);
+                    const winners = game.players.filter(player => player.won).map(player => player.name);
+                    banner.append(el('strong', '', { town: '🌅 The Townsfolk win!', hollow: '🩸 The Hollow wins!', stranger: '🌑 The Stranger wins!', draw: '🌫️ Nobody wins' }[game.result] || 'Game over'),
+                        el('span', '', winners.length ? `Winners: ${winners.join(', ')}` : 'Nobody won this time.'));
+                    if (me) banner.append(el('small', '', me.alive !== undefined && game.players.find(player => player.id === me.id)?.won ? '🎉 You won! +150 XP' : 'Thanks for playing! +25 XP'));
+                    panel.append(banner);
+                }
+
+                const grid = el('div', 'mystery-grid');
+                const left = document.createElement('div');
+                if (me?.role) {
+                    const card = el('div', 'mystery-card mystery-role');
+                    card.style.setProperty('--faction', MYSTERY_FACTION_COLORS[me.role.faction]);
+                    const text = document.createElement('div');
+                    text.append(el('small', 'mystery-eyebrow', 'Your role'), el('h3', '', me.role.name), mysteryFaction(me.role.faction, me.faction), el('p', '', me.role.ability), el('small', '', `Goal: ${me.role.goal}`));
+                    if (me.grudgeTarget) text.append(el('small', '', `🗡️ Your grudge: ${me.grudgeTarget}`));
+                    if (me.uses !== null && me.uses !== undefined) text.append(el('small', '', `Uses left: ${me.uses}`));
+                    if (me.hiredBy) text.append(el('small', '', `💰 Hired by: ${me.hiredBy}`));
+                    if (me.collected !== null && me.collected !== undefined) text.append(el('small', '', `🏺 Trinkets: ${me.collected}/4`));
+                    if (me.predictions !== null && me.predictions !== undefined) text.append(el('small', '', `☄️ Prophecies fulfilled: ${me.predictions}/2`));
+                    if (me.cover) text.append(el('small', '', `🎭 Your mask: ${me.cover}`));
+                    if (me.role.id === 'devotee') text.append(el('small', '', me.devotedTo ? `💞 Devoted to: ${me.devotedTo}` : '💞 You haven’t chosen anyone yet.'));
+                    if (me.marks) text.append(el('small', '', `🐦‍⬛ Marked: ${me.marks.total} · fallen: ${me.marks.fallen}/3`));
+                    if (me.voteWeight > 1) text.append(el('small', '', `🧓 Your vote counts ${me.voteWeight}×.`));
+                    if (me.bitten) text.append(el('small', '', '🐕 A hound bit you. You’re too hurt to use your ability tonight.'));
+                    if (me.mesmerized) text.append(el('small', '', '🌘 You’re entranced. Your vote follows someone else’s today.'));
+                    if (me.hushed) text.append(el('small', '', '🤐 Your voice was stolen. You can’t talk or vote today.'));
+                    if (!me.alive) text.append(el('small', '', '💀 You are dead. You can still talk with the other dead.'));
+                    card.append(el('span', 'mystery-role-icon', me.role.icon), text);
+                    left.append(card);
+                } else if (!me && game.phase !== 'lobby') {
+                    left.append(el('p', 'arena-note', '👀 You’re watching this game. You only see what the whole town sees.'));
+                }
+                left.append(mysteryHouses(game));
+
+                const actions = el('div', 'heist-actions');
+                if (game.phase === 'lobby') {
+                    if (!me) actions.append(plusButton('Join the game', () => mysteryAction('join'), 'primary', 'user-plus'));
+                    if (me && me.id === game.host) {
+                        actions.append(plusButton(`Start with ${game.players.length}`, () => mysteryAction('start'), 'primary', 'play'));
+                        const speed = document.createElement('select');
+                        speed.className = 'mystery-speed';
+                        [['fast', '⚡ Fast'], ['normal', '🕰️ Normal'], ['slow', '🐢 Slow']].forEach(([value, label]) => {
+                            const option = new Option(label, value);
+                            option.selected = (game.settings?.speed || 'normal') === value;
+                            speed.append(option);
+                        });
+                        speed.addEventListener('change', () => mysteryAction('settings', { speed: speed.value }));
+                        actions.append(speed);
+                    }
+                    if (me) actions.append(plusButton('Leave', () => mysteryAction('leave')));
+                } else if (game.phase === 'over') {
+                    if (me?.id === game.host || appState.user?.role === 'developer') actions.append(plusButton('Close the game', () => mysteryAction('end')));
+                } else {
+                    if (me?.canRing) actions.append(plusButton('🔔 Ring the bell', () => mysteryAction('ring')));
+                    if (me?.alive) actions.append(plusButton('Flee town', () => { if (confirm('Leave the game? You’ll count as dead.')) mysteryAction('leave'); }));
+                    if (appState.user?.role === 'developer') actions.append(plusButton('End game', () => mysteryAction('end')));
+                }
+                left.append(actions);
+                // Diary
+                if (me && (me.alive || game.phase === 'lobby') && game.phase !== 'over') {
+                    const diary = el('div', 'mystery-card mystery-diary');
+                    diary.append(el('h3', 'mystery-card-title', '📔 Your diary'), el('small', 'arena-note', 'Only you can read this. If you die, the town reads it aloud, so leave clues.'));
+                    const area = document.createElement('textarea');
+                    area.maxLength = 600;
+                    area.rows = 3;
+                    area.placeholder = 'Night 1: I checked Mia. Clear…';
+                    area.value = me.diary || '';
+                    const status = el('small', 'is-faint', '');
+                    area.addEventListener('input', () => {
+                        status.textContent = 'Saving…';
+                        clearTimeout(mysteryState.diaryTimer);
+                        mysteryState.diaryTimer = setTimeout(() => request('/api/mystery/diary', { method: 'POST', body: JSON.stringify({ text: area.value }) })
+                            .then(() => { status.textContent = 'Saved'; if (mysteryState.data?.game?.me) mysteryState.data.game.me.diary = area.value; })
+                            .catch(error => { status.textContent = error.message; }), 600);
+                    });
+                    diary.append(area, status);
+                    left.append(diary);
+                }
+                grid.append(left);
+
+                const right = el('div', 'mystery-card mystery-chatbox');
+                const log = el('div', 'mystery-log');
+                for (const line of game.log) {
+                    const p = el('p', line.to === 'you' ? 'is-you' : line.to === 'hollow' ? 'is-hollow' : line.to === 'dead' ? 'is-dead' : line.to === 'twins' ? 'is-twins' : line.from ? 'is-talk' : 'is-event');
+                    p.append(mysteryText(line.text));
+                    log.append(p);
+                }
+                right.append(log);
+                const channel = me?.chat;
+                const form = el('form', 'mystery-chat');
+                const input = document.createElement('input');
+                input.maxLength = 300;
+                input.placeholder = !me ? 'Join to talk' : !channel ? (me.hushed ? '🤐 Your voice was stolen today.' : 'It’s night. Nobody can hear you.') : channel === 'hollow' ? '🩸 Whisper to the Hollow…' : channel === 'dead' ? '👻 Talk with the dead…' : channel === 'twins' ? '👯 Whisper to your twin…' : 'Say something to the town…';
+                input.disabled = !me || !channel;
+                const send = el('button', 'primary', 'Send');
+                send.type = 'submit';
+                send.disabled = input.disabled;
+                form.append(input, send);
+                form.addEventListener('submit', event => {
+                    event.preventDefault();
+                    const text = input.value.trim();
+                    if (!text) return;
+                    input.value = '';
+                    mysteryAction('chat', { text });
+                });
+                right.append(form);
+                grid.append(right);
+                panel.append(grid);
+                if (game.phase === 'over') {
+                    const after = el('div', 'mystery-grid');
+                    after.append(mysteryTimeline(game), mysteryLeaderboard(data.leaderboard));
+                    panel.append(after);
+                }
+                requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
+            }
+            const guide = el('details', 'mystery-card mystery-guide');
+            guide.open = mysteryState.showRoles;
+            guide.addEventListener('toggle', () => { mysteryState.showRoles = guide.open; });
+            guide.append(el('summary', '', `📚 All ${data.roles.length} roles`), mysteryRolesGuide(data.roles));
+            panel.append(guide);
+            // Keep whatever the player was typing and where they were scrolled.
+            const oldInput = body.querySelector('.mystery-chat input');
+            const draft = oldInput && document.activeElement === oldInput ? oldInput.value : '';
+            const oldDiary = body.querySelector('.mystery-diary textarea');
+            const diaryFocused = oldDiary && document.activeElement === oldDiary ? oldDiary.value : null;
+            const scroll = body.scrollTop;
+            body.replaceChildren(panel);
+            body.scrollTop = scroll;
+            if (draft) { const input = body.querySelector('.mystery-chat input'); input.value = draft; input.focus(); }
+            if (diaryFocused !== null) { const area = body.querySelector('.mystery-diary textarea'); if (area) { area.value = diaryFocused; area.focus(); } }
+        }
+        function renderMysteryJoin(mysteryId) {
+            const button = el('button', 'chat-game-button', '🌘 Join Hollow Night');
+            button.type = 'button';
+            button.dataset.mysteryId = mysteryId;
+            button.addEventListener('click', async () => {
+                try {
+                    const data = await request('/api/mystery');
+                    if (data.game?.id === mysteryId && data.game.phase === 'lobby' && !data.game.me) await request('/api/mystery/join', { method: 'POST', body: '{}' });
+                } catch (error) { showToast(error.message); }
+                openMystery();
+            });
+            return button;
+        }
+        function openMystery() {
+            openPlusDialog('mystery-dialog', loadMystery);
+        }
+        document.getElementById('mystery-open').addEventListener('click', openMystery);
 
         // ---- Bank, jail and black market ------------------------------------------------------
 
@@ -18842,6 +19635,67 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             }
         }
 
+        // The auto-rotating daily and weekly community events.
+        async function loadCalendar() {
+            if (!appState.user) return;
+            try {
+                funState.calendar = await request('/api/calendar');
+                renderEventBanner();
+                if (document.getElementById('events-dialog').open) renderEvents();
+            } catch (error) {
+                if (!/Please sign in/.test(error.message)) console.warn(`Could not load the events calendar: ${error.message}`);
+            }
+        }
+
+        function calendarMetric(event) {
+            if (event.type === 'members') return `${event.progress.toLocaleString()} / ${event.goal.toLocaleString()} members`;
+            return `${event.progress.toLocaleString()} / ${event.goal.toLocaleString()} messages`;
+        }
+
+        function calendarCard(event) {
+            if (!event) return null;
+            const live = event.status === 'active';
+            const card = el('section', `fun-card${live ? ' is-live' : ''}`);
+            const title = el('h3', '', `${event.emoji} ${event.title}`);
+            title.append(el('span', 'fun-tag', event.slot === 'weekly' ? 'Weekly' : 'Daily'));
+            if (live) title.append(el('span', 'fun-tag', 'Live'));
+            card.append(title, el('p', '', event.blurb));
+
+            if (event.type === 'xp') {
+                card.append(el('p', 'fun-meta', `⚡ ${event.multiplier}× XP on every message you send.`));
+            } else {
+                card.append(funProgress(event.progress, event.goal), el('div', 'fun-meta', calendarMetric(event)));
+            }
+
+            if (event.status === 'complete') {
+                card.append(el('div', 'fun-meta', `✅ Goal reached — ${event.reward} XP paid out to ${event.participants} member${event.participants === 1 ? '' : 's'}.`));
+            } else if (event.status === 'expired') {
+                card.append(el('div', 'fun-meta', `This event has ended.`));
+            } else {
+                card.append(el('div', 'fun-meta', `⏳ ${funTimeLeft(event.endsAt)} · reward ${event.reward} XP each`));
+                card.append(el('div', 'fun-meta', event.joined
+                    ? (event.type === 'members' ? 'You’re counted — thanks for joining in!' : `You’ve sent ${event.yourContribution} message${event.yourContribution === 1 ? '' : 's'} toward this.`)
+                    : 'Send a message in any channel to take part.'));
+            }
+
+            if (event.top && event.top.length) {
+                card.append(el('div', 'fun-meta', `Top: ${event.top.map(entry => `${entry.username} (${entry.count})`).join(', ')}`));
+            }
+
+            if (event.slot === 'daily' && appState.profile?.role === 'developer' && event.status === 'active') {
+                const actions = el('div', 'fun-actions');
+                actions.append(plusButton('Skip to next event', async () => {
+                    try {
+                        funState.calendar = await request('/api/calendar/skip', { method: 'POST', body: '{}' });
+                        renderEventBanner();
+                        renderEvents();
+                    } catch (error) { showToast(error.message); }
+                }));
+                card.append(actions);
+            }
+            return card;
+        }
+
         // The "Join giveaway" button on a giveaway's announcement in chat.
         function giveawayById(id) {
             return funState.data?.giveaways?.find(item => item.id === id) || null;
@@ -18933,6 +19787,14 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 part.append(el('span', '', '🎁'), el('strong', '', open.length === 1 ? `Giveaway: ${open[0].title}` : `${open.length} giveaways`));
                 parts.push(part);
             }
+            for (const event of [funState.calendar?.daily, funState.calendar?.weekly]) {
+                if (!event || event.status !== 'active') continue;
+                const part = el('span', 'event-banner-part');
+                part.append(el('span', '', event.emoji), el('strong', '', event.title));
+                if (event.type === 'xp') part.append(el('small', '', `${event.multiplier}× XP`));
+                else { part.append(funProgress(event.progress, event.goal)); part.append(el('small', '', `${event.progress.toLocaleString()} / ${event.goal.toLocaleString()}`)); }
+                parts.push(part);
+            }
             banner.hidden = !parts.length;
             if (!parts.length) return banner.replaceChildren();
             const button = el('button', '', 'View');
@@ -18944,7 +19806,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function openEvents() {
             openPlusDialog('events-dialog', async () => {
                 if (!funState.data) document.getElementById('events-body').replaceChildren(el('p', 'plus-empty', 'Loading…'));
-                await loadFun();
+                await Promise.all([loadFun(), loadCalendar()]);
                 renderEvents();
             });
         }
@@ -18972,6 +19834,17 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             const ownerTools = OWNER_TOOL_ROLES.includes(appState.profile?.role);
             const developer = appState.profile?.role === 'developer';
             body.replaceChildren();
+
+            // Daily and weekly community events run themselves — show them first.
+            const calendar = funState.calendar;
+            if (calendar && (calendar.daily || calendar.weekly)) {
+                const heading = el('div', 'fun-section-label', 'Community events');
+                body.append(heading);
+                const daily = calendarCard(calendar.daily);
+                const weekly = calendarCard(calendar.weekly);
+                if (daily) body.append(daily);
+                if (weekly) body.append(weekly);
+            }
 
             // XP event
             const xpCard = el('section', `fun-card${data.xpEvent ? ' is-live' : ''}`);
@@ -23207,6 +24080,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 if (document.getElementById('heist-dialog').open) loadHeist();
             });
             on('heistRun', run => playHeistRun(run));
+            on('mystery', () => { if (document.getElementById('mystery-dialog').open) loadMystery(); });
             on('jailed', data => {
                 showToast(`🚔 You’ve been sent to jail until ${new Date(data.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${data.reason ? `: ${data.reason}` : ''}. You can only talk in #jail.`);
                 if (document.getElementById('crime-dialog').open) loadCrime();
@@ -23337,6 +24211,19 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 clearTimeout(funState.timer);
                 funState.timer = setTimeout(loadFun, 300 + Math.random() * 700);
             });
+            on('calendar', data => {
+                // The push is the same for everyone, so it has no per-viewer fields
+                // (your messages, whether you joined). Use it only for the banner;
+                // when the panel is open, refetch so those personal numbers are right.
+                const panelOpen = document.getElementById('events-dialog').open;
+                if (data && (data.daily !== undefined || data.weekly !== undefined) && !panelOpen) {
+                    funState.calendar = data;
+                    renderEventBanner();
+                    return;
+                }
+                clearTimeout(funState.calTimer);
+                funState.calTimer = setTimeout(loadCalendar, 250 + Math.random() * 500);
+            });
             on('guestbook', data => showToast(`${data.from} signed your guestbook.`));
             on('party', data => { if (typeof onPartyEvent === 'function') onPartyEvent(data); });
             on('watch', data => {
@@ -23372,6 +24259,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function plusSignedIn() {
             loadPlus();
             loadFun();
+            loadCalendar();
             startLive();
             refreshFriends();
             refreshBroadcast();
