@@ -2149,6 +2149,7 @@
         .fun-progress { position: relative; height: 8px; overflow: hidden; border-radius: 999px; background: var(--sunken); }
         .fun-progress span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #8fd08a)); transition: width .4s var(--ease); }
         .fun-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--fg-3); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+        .fun-section-label { margin: 2px 0 -2px; color: var(--fg-3); font-size: var(--t-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
         .fun-actions { display: flex; flex-wrap: wrap; gap: 8px; }
         .fun-actions button, .fun-form button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--raised); font-size: var(--t-md); }
         .fun-actions button.primary, .fun-form button.primary { border-color: transparent; color: var(--accent-fg); background: var(--accent); }
@@ -2940,8 +2941,21 @@
         .ball-access-chip { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(245,179,1,.45); background: rgba(245,179,1,.1); color: inherit; cursor: pointer; }
         .ball-access-chip:hover { background: rgba(229,72,77,.2); border-color: rgba(229,72,77,.6); }
         .ball-card.dev-ball { border-color: rgba(245,179,1,.55); background: radial-gradient(circle at 50% 0%, rgba(245,179,1,.16), transparent 70%), var(--panel); }
-        .blackout-overlay { position: fixed; inset: 0; z-index: 9000; pointer-events: none; --fx: 50vw; --fy: 50vh; background: radial-gradient(circle 150px at var(--fx) var(--fy), rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, .35) 110px, rgba(0, 0, 0, .95) 170px); }
-        body.blackout-on .message-avatar { filter: brightness(0); }
+        /* The flashlight: a small 340px light square (the only gradient) framed by four
+           plain dark panes. Everything moves with transforms, and plain single-colour
+           panes are the cheapest thing a browser can draw, so following the cursor
+           never repaints the screen. */
+        .blackout-overlay { position: fixed; inset: 0; z-index: 9000; pointer-events: none; overflow: hidden; }
+        .blackout-overlay > div { position: absolute; top: 0; left: 0; will-change: transform; }
+        .blackout-pane { width: 100vw; height: 100vh; background: rgba(0, 0, 0, .95); }
+        .blackout-pane.is-side { height: 340px; }
+        .blackout-light { width: 340px; height: 340px; background: radial-gradient(circle 150px at center, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, .35) 110px, rgba(0, 0, 0, .95) 170px); }
+        body.blackout-on .avatar, body.blackout-on .message-avatar { filter: blur(7px) brightness(.45) saturate(.6); transition: filter .4s ease; }
+        /* Names turn into a glowing cipher during a blackout. Hide the real text until
+           the scrambler has replaced it, so a freshly rendered name never flashes. */
+        body.blackout-on .member-name:not(.name-cipher), body.blackout-on .message-author:not(.name-cipher) { color: transparent !important; }
+        .name-cipher { font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace; letter-spacing: .03em; color: #050505 !important; text-shadow: 0 0 1px rgba(255, 255, 255, .85), 0 0 6px rgba(255, 255, 255, .45); }
+        .name-cipher.name-cipher-settled { color: #0a0a0a !important; text-shadow: 0 0 1px rgba(255, 255, 255, .7), 0 0 4px rgba(255, 255, 255, .3); }
         .world-event-banner { position: fixed; top: 10px; left: 50%; z-index: 9001; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; max-width: min(92vw, 720px); padding: 8px 14px; transform: translateX(-50%); border: 1px solid rgba(255, 255, 255, .15); border-radius: 14px; color: #fff; background: rgba(12, 14, 20, .92); font-size: 13px; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
         .world-event-banner .event-sick { color: #6dff8a; font-weight: 600; }
         .event-cure { padding: 5px 10px; border: 0; border-radius: 8px; color: #04210c; background: #6dff8a; font: inherit; font-weight: 700; cursor: pointer; }
@@ -4906,7 +4920,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
     <dialog class="feature-dialog" id="events-dialog" aria-labelledby="events-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
-                <div><h2 id="events-title">Events</h2><p>XP boosts, server quests, giveaways and mystery boxes.</p></div>
+                <div><h2 id="events-title">Events</h2><p>Daily &amp; weekly community events, XP boosts, quests, giveaways and mystery boxes.</p></div>
                 <button class="feature-dialog-close" data-close-dialog="events-dialog" type="button">Close</button>
             </header>
             <div class="plus-body" id="events-body"></div>
@@ -5114,7 +5128,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         const SC_ORIGIN = 'https://w.soundcloud.com';
         const SOUNDCLOUD_LINK = /^https:\/\/(?:www\.|m\.|on\.)?soundcloud\.com\/\S+$/i;
         // Listening party state (see loadParty).
-        const funState = { data: null, timer: null, shownUpdate: null };
+        const funState = { data: null, timer: null, shownUpdate: null, calendar: null, calTimer: null };
         // Staff applications (see loadStaffApps).
         const staffAppsState = { data: null, filter: 'pending', timer: null };
         const partyState = { channelId: null, data: null, fetchedAt: 0, joined: false, syncing: false, timer: null, loadSeq: 0 };
@@ -14451,15 +14465,113 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         const serverEventState = { blackout: null, outbreak: null };
         let blackoutTimer = null;
         let flashlightFrame = 0;
+
+        // ---- Blackout name cipher ----
+        // During a blackout every name "decrypts" into glowing gibberish: a quick
+        // scramble that settles to a stable cipher (same each time for a given name,
+        // so it doesn't flicker and stays cheap to paint).
+        const CIPHER_GLYPHS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&$@!?/\\<>*+=';
+        const cipherCache = new Map();
+        let cipherScanTimer = null;
+        function randomGlyph() {
+            return CIPHER_GLYPHS[Math.floor(Math.random() * CIPHER_GLYPHS.length)];
+        }
+        function stableCipher(text) {
+            if (cipherCache.has(text)) return cipherCache.get(text);
+            // A tiny seeded PRNG so each name always maps to the same cipher.
+            let seed = 0;
+            for (let i = 0; i < text.length; i += 1) seed = (seed * 31 + text.charCodeAt(i)) >>> 0;
+            const next = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 0xffffffff; };
+            let out = '';
+            for (const ch of text) out += /\s/.test(ch) ? ' ' : CIPHER_GLYPHS[Math.floor(next() * CIPHER_GLYPHS.length)];
+            cipherCache.set(text, out);
+            return out;
+        }
+        function decryptName(el) {
+            if (el.dataset.ciphered) return;
+            const real = el.textContent;
+            if (!real || !real.trim()) return;
+            el.dataset.ciphered = '1';
+            el.dataset.realname = real;
+            el.classList.add('name-cipher');
+            const target = stableCipher(real);
+            let frame = 0;
+            const frames = 7;
+            const step = () => {
+                if (!el.isConnected || !document.body.classList.contains('blackout-on')) return;
+                frame += 1;
+                if (frame >= frames) {
+                    el.textContent = target;
+                    el._cipherTarget = target;
+                    el.classList.add('name-cipher-settled');
+                    return;
+                }
+                // Lock in characters left-to-right while the rest keep scrambling.
+                const locked = Math.floor(target.length * (frame / frames));
+                let text = '';
+                for (let i = 0; i < target.length; i += 1) {
+                    text += target[i] === ' ' ? ' ' : i < locked ? target[i] : randomGlyph();
+                }
+                el.textContent = text;
+                el._cipherFrame = setTimeout(step, 45);
+            };
+            step();
+        }
+        function scanCipherNames() {
+            for (const el of document.querySelectorAll('.member-name, .message-author')) {
+                if (!el.dataset.ciphered) {
+                    decryptName(el);
+                } else if (el.classList.contains('name-cipher-settled') && el._cipherTarget && el.textContent !== el._cipherTarget) {
+                    // A re-render reset this name in place — put the cipher straight back.
+                    const real = el.textContent;
+                    el.dataset.realname = real;
+                    el._cipherTarget = stableCipher(real);
+                    el.textContent = el._cipherTarget;
+                }
+            }
+        }
+        function stopNameCipher() {
+            clearInterval(cipherScanTimer);
+            cipherScanTimer = null;
+            for (const el of document.querySelectorAll('.name-cipher')) {
+                clearTimeout(el._cipherFrame);
+                if (el.dataset.realname !== undefined) el.textContent = el.dataset.realname;
+                el.classList.remove('name-cipher', 'name-cipher-settled');
+                delete el.dataset.ciphered;
+                delete el.dataset.realname;
+            }
+            // Re-render the member list so any names that came and went are clean.
+            if (typeof refreshUsers === 'function') { appState.usersEtag = null; refreshUsers(); }
+        }
+        // The light square and the four dark panes around it, plus where it last was.
+        const FLASHLIGHT_R = 170;
+        let flashlightParts = null;
+        let flashlightAt = null;
+        function placeFlashlight(x, y) {
+            if (!flashlightParts) return;
+            x = Math.round(x);
+            y = Math.round(y);
+            flashlightAt = { x, y };
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const r = FLASHLIGHT_R;
+            const { light, top, bottom, left, right } = flashlightParts;
+            light.style.transform = `translate3d(${x - r}px, ${y - r}px, 0)`;
+            top.style.transform = `translate3d(0, ${y - r - vh}px, 0)`;
+            bottom.style.transform = `translate3d(0, ${y + r}px, 0)`;
+            left.style.transform = `translate3d(${x - r - vw}px, ${y - r}px, 0)`;
+            right.style.transform = `translate3d(${x + r}px, ${y - r}px, 0)`;
+        }
         function moveFlashlight(event) {
             const point = event.touches?.[0] || event;
             if (flashlightFrame) return;
             flashlightFrame = requestAnimationFrame(() => {
                 flashlightFrame = 0;
-                const overlay = document.getElementById('blackout-overlay');
-                overlay?.style.setProperty('--fx', `${point.clientX}px`);
-                overlay?.style.setProperty('--fy', `${point.clientY}px`);
+                placeFlashlight(point.clientX, point.clientY);
             });
+        }
+        function refitFlashlight() {
+            if (flashlightAt) placeFlashlight(flashlightAt.x, flashlightAt.y);
         }
         function applyServerEvents(view) {
             if (!view) return;
@@ -14472,15 +14584,36 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 overlay = el('div', 'blackout-overlay');
                 overlay.id = 'blackout-overlay';
                 overlay.setAttribute('aria-hidden', 'true');
+                flashlightParts = {
+                    light: el('div', 'blackout-light'),
+                    top: el('div', 'blackout-pane'),
+                    bottom: el('div', 'blackout-pane'),
+                    left: el('div', 'blackout-pane is-side'),
+                    right: el('div', 'blackout-pane is-side')
+                };
+                flashlightParts.light.id = 'blackout-light';
+                overlay.append(...Object.values(flashlightParts));
                 document.body.append(overlay);
+                placeFlashlight(flashlightAt?.x ?? window.innerWidth / 2, flashlightAt?.y ?? window.innerHeight / 2);
                 window.addEventListener('pointermove', moveFlashlight, { passive: true });
                 window.addEventListener('touchmove', moveFlashlight, { passive: true });
+                window.addEventListener('resize', refitFlashlight, { passive: true });
             } else if (!dark && overlay) {
                 overlay.remove();
+                flashlightParts = null;
                 window.removeEventListener('pointermove', moveFlashlight);
                 window.removeEventListener('touchmove', moveFlashlight);
+                window.removeEventListener('resize', refitFlashlight);
             }
+            const wasDark = document.body.classList.contains('blackout-on');
             document.body.classList.toggle('blackout-on', dark);
+            if (dark && !cipherScanTimer) {
+                scanCipherNames();
+                // Re-scan so names that render mid-blackout (new messages, presence) get ciphered.
+                cipherScanTimer = setInterval(scanCipherNames, 400);
+            } else if (!dark && (wasDark || cipherScanTimer)) {
+                stopNameCipher();
+            }
             clearTimeout(blackoutTimer);
             if (dark) blackoutTimer = setTimeout(() => applyServerEvents({ ...serverEventState, blackout: null }), view.blackout.until - Date.now() + 200);
             renderWorldEventBanner();
@@ -18842,6 +18975,67 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             }
         }
 
+        // The auto-rotating daily and weekly community events.
+        async function loadCalendar() {
+            if (!appState.user) return;
+            try {
+                funState.calendar = await request('/api/calendar');
+                renderEventBanner();
+                if (document.getElementById('events-dialog').open) renderEvents();
+            } catch (error) {
+                if (!/Please sign in/.test(error.message)) console.warn(`Could not load the events calendar: ${error.message}`);
+            }
+        }
+
+        function calendarMetric(event) {
+            if (event.type === 'members') return `${event.progress.toLocaleString()} / ${event.goal.toLocaleString()} members`;
+            return `${event.progress.toLocaleString()} / ${event.goal.toLocaleString()} messages`;
+        }
+
+        function calendarCard(event) {
+            if (!event) return null;
+            const live = event.status === 'active';
+            const card = el('section', `fun-card${live ? ' is-live' : ''}`);
+            const title = el('h3', '', `${event.emoji} ${event.title}`);
+            title.append(el('span', 'fun-tag', event.slot === 'weekly' ? 'Weekly' : 'Daily'));
+            if (live) title.append(el('span', 'fun-tag', 'Live'));
+            card.append(title, el('p', '', event.blurb));
+
+            if (event.type === 'xp') {
+                card.append(el('p', 'fun-meta', `⚡ ${event.multiplier}× XP on every message you send.`));
+            } else {
+                card.append(funProgress(event.progress, event.goal), el('div', 'fun-meta', calendarMetric(event)));
+            }
+
+            if (event.status === 'complete') {
+                card.append(el('div', 'fun-meta', `✅ Goal reached — ${event.reward} XP paid out to ${event.participants} member${event.participants === 1 ? '' : 's'}.`));
+            } else if (event.status === 'expired') {
+                card.append(el('div', 'fun-meta', `This event has ended.`));
+            } else {
+                card.append(el('div', 'fun-meta', `⏳ ${funTimeLeft(event.endsAt)} · reward ${event.reward} XP each`));
+                card.append(el('div', 'fun-meta', event.joined
+                    ? (event.type === 'members' ? 'You’re counted — thanks for joining in!' : `You’ve sent ${event.yourContribution} message${event.yourContribution === 1 ? '' : 's'} toward this.`)
+                    : 'Send a message in any channel to take part.'));
+            }
+
+            if (event.top && event.top.length) {
+                card.append(el('div', 'fun-meta', `Top: ${event.top.map(entry => `${entry.username} (${entry.count})`).join(', ')}`));
+            }
+
+            if (event.slot === 'daily' && appState.profile?.role === 'developer' && event.status === 'active') {
+                const actions = el('div', 'fun-actions');
+                actions.append(plusButton('Skip to next event', async () => {
+                    try {
+                        funState.calendar = await request('/api/calendar/skip', { method: 'POST', body: '{}' });
+                        renderEventBanner();
+                        renderEvents();
+                    } catch (error) { showToast(error.message); }
+                }));
+                card.append(actions);
+            }
+            return card;
+        }
+
         // The "Join giveaway" button on a giveaway's announcement in chat.
         function giveawayById(id) {
             return funState.data?.giveaways?.find(item => item.id === id) || null;
@@ -18933,6 +19127,14 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 part.append(el('span', '', '🎁'), el('strong', '', open.length === 1 ? `Giveaway: ${open[0].title}` : `${open.length} giveaways`));
                 parts.push(part);
             }
+            for (const event of [funState.calendar?.daily, funState.calendar?.weekly]) {
+                if (!event || event.status !== 'active') continue;
+                const part = el('span', 'event-banner-part');
+                part.append(el('span', '', event.emoji), el('strong', '', event.title));
+                if (event.type === 'xp') part.append(el('small', '', `${event.multiplier}× XP`));
+                else { part.append(funProgress(event.progress, event.goal)); part.append(el('small', '', `${event.progress.toLocaleString()} / ${event.goal.toLocaleString()}`)); }
+                parts.push(part);
+            }
             banner.hidden = !parts.length;
             if (!parts.length) return banner.replaceChildren();
             const button = el('button', '', 'View');
@@ -18944,7 +19146,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function openEvents() {
             openPlusDialog('events-dialog', async () => {
                 if (!funState.data) document.getElementById('events-body').replaceChildren(el('p', 'plus-empty', 'Loading…'));
-                await loadFun();
+                await Promise.all([loadFun(), loadCalendar()]);
                 renderEvents();
             });
         }
@@ -18972,6 +19174,17 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             const ownerTools = OWNER_TOOL_ROLES.includes(appState.profile?.role);
             const developer = appState.profile?.role === 'developer';
             body.replaceChildren();
+
+            // Daily and weekly community events run themselves — show them first.
+            const calendar = funState.calendar;
+            if (calendar && (calendar.daily || calendar.weekly)) {
+                const heading = el('div', 'fun-section-label', 'Community events');
+                body.append(heading);
+                const daily = calendarCard(calendar.daily);
+                const weekly = calendarCard(calendar.weekly);
+                if (daily) body.append(daily);
+                if (weekly) body.append(weekly);
+            }
 
             // XP event
             const xpCard = el('section', `fun-card${data.xpEvent ? ' is-live' : ''}`);
@@ -23337,6 +23550,19 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 clearTimeout(funState.timer);
                 funState.timer = setTimeout(loadFun, 300 + Math.random() * 700);
             });
+            on('calendar', data => {
+                // The push is the same for everyone, so it has no per-viewer fields
+                // (your messages, whether you joined). Use it only for the banner;
+                // when the panel is open, refetch so those personal numbers are right.
+                const panelOpen = document.getElementById('events-dialog').open;
+                if (data && (data.daily !== undefined || data.weekly !== undefined) && !panelOpen) {
+                    funState.calendar = data;
+                    renderEventBanner();
+                    return;
+                }
+                clearTimeout(funState.calTimer);
+                funState.calTimer = setTimeout(loadCalendar, 250 + Math.random() * 500);
+            });
             on('guestbook', data => showToast(`${data.from} signed your guestbook.`));
             on('party', data => { if (typeof onPartyEvent === 'function') onPartyEvent(data); });
             on('watch', data => {
@@ -23372,6 +23598,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function plusSignedIn() {
             loadPlus();
             loadFun();
+            loadCalendar();
             startLive();
             refreshFriends();
             refreshBroadcast();
