@@ -316,3 +316,15 @@ test('Devotee dies of a broken heart, Scholar counts the living, Eavesdropper he
     assert.equal(game.players[2].diedHow, 'died of a broken heart');
     assert.equal(game.lastDeaths.list.length, 2);
 });
+
+test('a finished game clears itself so a new one can be opened', () => {
+    const { state, game } = rigged(['hollowlord', 'constable', 'physician', 'villager', 'villager']);
+    game.votes = { p1: 'p0', p2: 'p0', p3: 'p0', p4: 'p0' };
+    game.phase = 'day';
+    mystery.advance(game);
+    assert.equal(game.phase, 'over');
+    assert.ok(game.closesAt > Date.now());
+    assert.ok(mystery.view(state, { username: 'P1' }).game.closesAt);
+    mystery.tick(state, { liveSend() {} }, game.closesAt + 1);
+    assert.equal(mystery.store(state).game, null);
+});
