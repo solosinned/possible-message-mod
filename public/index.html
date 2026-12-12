@@ -18734,6 +18734,12 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     if (me.hiredBy) text.append(el('small', '', `💰 Hired by: ${me.hiredBy}`));
                     if (me.collected !== null && me.collected !== undefined) text.append(el('small', '', `🏺 Trinkets: ${me.collected}/4`));
                     if (me.predictions !== null && me.predictions !== undefined) text.append(el('small', '', `☄️ Prophecies fulfilled: ${me.predictions}/2`));
+                    if (me.cover) text.append(el('small', '', `🎭 Your mask: ${me.cover}`));
+                    if (me.role.id === 'devotee') text.append(el('small', '', me.devotedTo ? `💞 Devoted to: ${me.devotedTo}` : '💞 You haven’t chosen anyone yet.'));
+                    if (me.marks) text.append(el('small', '', `🐦‍⬛ Marked: ${me.marks.total} · fallen: ${me.marks.fallen}/3`));
+                    if (me.voteWeight > 1) text.append(el('small', '', `🧓 Your vote counts ${me.voteWeight}×.`));
+                    if (me.bitten) text.append(el('small', '', '🐕 A hound bit you. You’re too hurt to use your ability tonight.'));
+                    if (me.mesmerized) text.append(el('small', '', '🌘 You’re entranced. Your vote follows someone else’s today.'));
                     if (me.hushed) text.append(el('small', '', '🤐 Your voice was stolen. You can’t talk or vote today.'));
                     if (!me.alive) text.append(el('small', '', '💀 You are dead. You can still talk with the other dead.'));
                     card.append(el('span', 'mystery-role-icon', me.role.icon), text);

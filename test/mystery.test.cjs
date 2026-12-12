@@ -34,7 +34,7 @@ test('role lists fit every game size and always have a Hollow Lord, Constable an
         assert.ok(hollow >= 1 && hollow < count / 2, `${count} players got ${hollow} Hollow`);
         for (const role of roles) assert.ok(mystery.ROLES[role], role);
     }
-    assert.equal(Object.keys(mystery.ROLES).length, 31);
+    assert.equal(Object.keys(mystery.ROLES).length, 41);
 });
 
 test('the Hollow kills at night, and a Physician can save the target', () => {
@@ -242,4 +242,77 @@ test('Twins see each other and share a secret night chat', () => {
     assert.equal(view.players.find(player => player.id === 'p2').role.id, 'twin');
     assert.equal(view.players.find(player => player.id === 'p3').role, null);
     assert.equal(view.me.chat, 'twins');
+});
+
+test('Impostor wears a mask: Constables see clear, Fortune Tellers and the town see the mask', () => {
+    const { state, game } = rigged(['hollowlord', 'impostor', 'constable', 'fortuneteller', 'physician', 'villager']);
+    game.players[1].cover = 'locksmith';
+    game.actions = { p2: 'p1', p3: 'p1', p0: 'p5' };
+    mystery.advance(game);
+    assert.match(said(game, 'p2'), /P1\*\* seems clear/);
+    assert.match(said(game, 'p3'), /Locksmith/);
+    assert.doesNotMatch(said(game, 'p3'), /Impostor/);
+    mystery.advance(game);
+    mystery.executePlayer(game, game.players[1]);
+    assert.equal(game.players[1].revealedAs, 'locksmith');
+    assert.equal(mystery.view(state, { username: 'P2' }).game.players[1].role.id, 'locksmith');
+});
+
+test('Houndmaster bites visitors so they cannot act, and a Shade kills through a cure', () => {
+    const { state, game } = rigged(['hollowlord', 'shade', 'houndmaster', 'physician', 'elder', 'villager', 'villager']);
+    game.actions = { p2: 'p5', p0: 'p5', p1: 'p3', p3: 'p3' };
+    mystery.advance(game);
+    assert.equal(game.players[3].alive, false, 'the Shade ignores the Physician');
+    assert.equal(game.players[5].alive, false);
+    assert.match(said(game, 'p2'), /bit \*\*P0\*\*/);
+    assert.equal(game.players[1].uses, 0);
+    mystery.advance(game);
+    mystery.advance(game);
+    const view = mystery.view(state, { username: 'P0' }).game.me;
+    assert.equal(view.bitten, true);
+    assert.equal(view.canAct, false);
+    game.actions = { p0: 'p4' };
+    mystery.advance(game);
+    assert.equal(game.players[4].alive, true, 'a bitten Lord cannot kill');
+});
+
+test('Elder survives one attack and votes twice, Mesmer steers a vote, Raven wins on 3 fallen marks', () => {
+    const { state, game } = rigged(['hollowlord', 'mesmer', 'elder', 'villager', 'villager', 'villager', 'raven']);
+    game.actions = { p0: 'p2', p1: 'p3', p6: 'p4' };
+    mystery.advance(game);
+    assert.equal(game.players[2].alive, true);
+    assert.match(said(game, 'p2'), /fought them off/);
+    mystery.advance(game);
+    assert.equal(mystery.view(state, { username: 'P3' }).game.me.mesmerized, true);
+    game.votes = { p1: 'p4', p3: 'p5', p2: 'p4' };
+    const players = mystery.view(state, { username: 'P5' }).game.players;
+    assert.equal(players[4].votes, 4, 'Mesmer 1 + entranced 1 + Elder 2');
+    assert.equal(players[3].votedFor, 'p4');
+    const out = mystery.tallyVotes(game);
+    assert.equal(out?.id, 'p4');
+    game.players[6].marks = ['p3', 'p5', 'p4'];
+    game.players[3].alive = false;
+    game.players[5].alive = false;
+    mystery.executePlayer(game, out);
+    assert.equal(game.players[6].won, true);
+});
+
+test('Devotee dies of a broken heart, Scholar counts the living, Eavesdropper hears the Hollow without names', () => {
+    const { state, game } = rigged(['hollowlord', 'hollowblade', 'devotee', 'eavesdropper', 'scholar', 'villager', 'villager']);
+    game.log.push({ id: ++game.logSeq, at: Date.now(), text: '🩸 **P0:** go for P6', to: 'hollow', from: 'p0', day: 1, phase: 'night' });
+    const overheard = mystery.view(state, { username: 'P3' }).game.log.map(line => line.text).join('\n');
+    assert.match(overheard, /A voice in the dark:\*\* go for P6/);
+    assert.doesNotMatch(overheard, /P0:/);
+    assert.doesNotMatch(mystery.view(state, { username: 'P5' }).game.log.map(line => line.text).join('\n'), /go for P6/);
+    game.actions = { p2: 'p5', p4: 'p4', p0: 'p6' };
+    mystery.advance(game);
+    assert.match(said(game, 'p4'), /3 Townsfolk, 2 of the Hollow and 1 Wanderers/);
+    mystery.advance(game);
+    game.votes = { p0: 'p5', p1: 'p5', p3: 'p5', p4: 'p5' };
+    const out = mystery.tallyVotes(game);
+    assert.equal(out?.id, 'p5');
+    mystery.executePlayer(game, out);
+    assert.equal(game.players[2].alive, false);
+    assert.equal(game.players[2].diedHow, 'died of a broken heart');
+    assert.equal(game.lastDeaths.list.length, 2);
 });

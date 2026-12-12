@@ -47,6 +47,11 @@ const ROLES = {
     twin: { name: 'Twin', icon: '👯', faction: 'town', target: null, ability: 'You have a twin, and you know who they are. At night the two of you can talk in secret.' },
     avenger: { name: 'Avenger', icon: '⚔️', faction: 'town', target: null, ability: 'If someone kills you at night, you drag your killer down with you.' },
     magistrate: { name: 'Magistrate', icon: '📯', faction: 'town', target: null, uses: 1, ability: 'Once per game, during the day, pardon one person. Nobody can vote them out today.' },
+    fortuneteller: { name: 'Fortune Teller', icon: '🔮', faction: 'town', target: 'other', ability: 'Each night, read one person’s fortune. The cards show two roles, and one of them is really theirs.' },
+    houndmaster: { name: 'Houndmaster', icon: '🐕', faction: 'town', target: 'other', ability: 'Each night, set your hound outside one house. Anyone who visits gets bitten: you learn who, and they’re too hurt to use their ability the next night.' },
+    scholar: { name: 'Scholar', icon: '📚', faction: 'town', target: 'self', uses: 1, ability: 'Once per game, at night, study the town records. You learn how many Townsfolk, Hollow and Wanderers are still alive.' },
+    eavesdropper: { name: 'Eavesdropper', icon: '👂', faction: 'town', target: null, ability: 'At night you can overhear the Hollow’s secret chat, but you can’t tell who is speaking.' },
+    elder: { name: 'Elder', icon: '🧓', faction: 'town', target: null, ability: 'You’re tougher than you look: you survive the first attack against you. Your vote counts twice.' },
     // The Hollow
     hollowlord: { name: 'Hollow Lord', icon: '👁️', faction: 'hollow', target: 'other', killer: true, ability: 'You choose who the Hollow kills each night. Constables see you as clear.' },
     hollowblade: { name: 'Hollow Blade', icon: '🔪', faction: 'hollow', target: 'other', killer: true, ability: 'You carry out the Hollow’s kill. If the Lord falls, you take their place.' },
@@ -55,6 +60,9 @@ const ROLES = {
     whisperer: { name: 'Whisperer', icon: '🐍', faction: 'hollow', target: 'other', ability: 'Each night, listen at one door. You learn that person’s exact role.' },
     hushkeeper: { name: 'Hushkeeper', icon: '🤐', faction: 'hollow', target: 'other', ability: 'Each night, steal one person’s voice. Tomorrow they can’t talk or vote.' },
     recruiter: { name: 'Recruiter', icon: '🕸️', faction: 'hollow', target: 'other', uses: 1, ability: 'Once per game, whisper to one of the Townsfolk at night and turn them. They join the Hollow as a Blade.' },
+    shade: { name: 'Shade', icon: '🥷', faction: 'hollow', target: 'other', uses: 1, ability: 'Once per game, strike a second victim at night. No lock, guard, cure or cloak can save them.' },
+    impostor: { name: 'Impostor', icon: '🎭', faction: 'hollow', target: null, ability: 'You wear the mask of a Townsfolk role. Constables see you as clear, Fortune Tellers and Coroners see your mask, and if you die the town sees your mask too.' },
+    mesmer: { name: 'Mesmer', icon: '🌘', faction: 'hollow', target: 'other', ability: 'Each night, entrance one person. The next day their vote follows yours.' },
     // Wanderers
     trickster: { name: 'Trickster', icon: '🃏', faction: 'wanderer', target: null, ability: 'Get the town to vote you out. If they do, you win, and that night you can haunt one person who voted for you.', goal: 'Get yourself voted out during the day.' },
     grudge: { name: 'Grudge-bearer', icon: '🗡️', faction: 'wanderer', target: null, ability: 'You hold a grudge against one person. Get the town to vote them out. If they die another way, you become a Trickster.', goal: 'Get your grudge target voted out.' },
@@ -63,13 +71,17 @@ const ROLES = {
     echo: { name: 'Echo', icon: '🪞', faction: 'wanderer', target: 'dead', ability: 'From the second night, pick a dead player. You become their role and join their side.', goal: 'Become someone, then win with their side.' },
     collector: { name: 'Collector', icon: '🏺', faction: 'wanderer', target: 'other', ability: 'Each night, sneak into a house and take a trinket. Take one from 4 different people and you win.', goal: 'Collect trinkets from 4 different people.' },
     doomsayer: { name: 'Doomsayer', icon: '☄️', faction: 'wanderer', target: null, ability: 'Each day, secretly predict who the town will vote out. Get it right twice and you win.', goal: 'Correctly predict 2 vote-outs.' },
-    mercenary: { name: 'Mercenary', icon: '💰', faction: 'wanderer', target: null, ability: 'You were secretly hired by one side at the start. Help them win any way you can.', goal: 'Make sure the side that hired you wins.' }
+    mercenary: { name: 'Mercenary', icon: '💰', faction: 'wanderer', target: null, ability: 'You were secretly hired by one side at the start. Help them win any way you can.', goal: 'Make sure the side that hired you wins.' },
+    devotee: { name: 'Devotee', icon: '💞', faction: 'wanderer', target: 'other', uses: 1, ability: 'Once, at night, choose someone to devote yourself to. If they die, you die of a broken heart.', goal: 'Keep the one you chose alive until the game ends.' },
+    raven: { name: 'Raven', icon: '🐦‍⬛', faction: 'wanderer', target: 'other', ability: 'Each night, mark one person. Once 3 people you marked are dead, you win.', goal: 'See 3 of the people you marked die.' }
 };
 
-const TOWN_EXTRAS = ['archivist', 'nightwatch', 'sentinel', 'locksmith', 'hunter', 'spiritualist', 'gossip', 'bellringer', 'coroner', 'lamplighter', 'avenger', 'magistrate'];
-const HOLLOW_EXTRAS = ['smokeweaver', 'forger', 'whisperer', 'hushkeeper', 'recruiter'];
-const WANDERERS = ['trickster', 'grudge', 'drifter', 'echo', 'collector', 'doomsayer', 'mercenary'];
-const PASSIVE = ['trickster', 'grudge', 'drifter', 'echo', 'collector', 'doomsayer', 'mercenary'];
+const TOWN_EXTRAS = ['archivist', 'nightwatch', 'sentinel', 'locksmith', 'hunter', 'spiritualist', 'gossip', 'bellringer', 'coroner', 'lamplighter', 'avenger', 'magistrate', 'fortuneteller', 'houndmaster', 'scholar', 'eavesdropper', 'elder'];
+const HOLLOW_EXTRAS = ['smokeweaver', 'forger', 'whisperer', 'hushkeeper', 'recruiter', 'shade', 'impostor', 'mesmer'];
+const WANDERERS = ['trickster', 'grudge', 'drifter', 'echo', 'collector', 'doomsayer', 'mercenary', 'devotee', 'raven'];
+const PASSIVE = ['trickster', 'grudge', 'drifter', 'echo', 'collector', 'doomsayer', 'mercenary', 'devotee', 'raven'];
+// Roles an Impostor can pretend to be.
+const COVERS = ['constable', 'physician', 'villager', ...TOWN_EXTRAS];
 
 function httpError(status, message) {
     return Object.assign(new Error(message), { statusCode: status });
@@ -145,6 +157,28 @@ function tell(game, id, text) {
     say(game, text, { player: id });
 }
 
+// The role the town sees: an Impostor shows its mask.
+function appearsAs(player) {
+    return player.role === 'impostor' ? player.cover || 'villager' : player.role;
+}
+
+function voteWeight(player) {
+    return player?.role === 'elder' ? 2 : 1;
+}
+
+// A Raven wins once 3 of the people it marked are dead.
+function checkRavens(game) {
+    for (const player of game.players) {
+        if (player.role !== 'raven' || player.won) continue;
+        const fallen = (player.marks || []).filter(id => !playerOf(game, id)?.alive).length;
+        if (fallen >= 3) {
+            player.won = true;
+            tell(game, player.id, '🐦‍⬛ Three of the people you marked have fallen. You win!');
+            say(game, '🐦‍⬛ A Raven caws three times over the rooftops. Its omens have come true.');
+        }
+    }
+}
+
 // ---- Setting up ------------------------------------------------------------------------------
 
 function createGame(state, host, seed = crypto.randomInt(2 ** 31)) {
@@ -208,6 +242,11 @@ function assignRoles(game) {
         }
         player.collected = [];
         player.predictions = 0;
+        player.marks = [];
+        if (player.role === 'impostor') {
+            player.cover = COVERS[Math.floor(random() * COVERS.length)];
+            tell(game, player.id, `🎭 Your mask is the **${ROLES[player.cover].name}** ${ROLES[player.cover].icon}. That’s what the town will see if they look too closely.`);
+        }
     }
     const twins = game.players.filter(player => player.role === 'twin');
     for (const twin of twins) {
@@ -228,6 +267,7 @@ function canAct(game, player) {
     if (!role.target) return false;
     if (player.uses === 0) return false;
     if (player.role === 'echo' && game.day < 2) return false;
+    if (game.phase === 'night' && game.bitten?.has(player.id)) return false;
     if (player.role === 'hollowlord' || player.role === 'hollowblade') return true;
     return true;
 }
@@ -240,7 +280,7 @@ function validTarget(game, player, target) {
     if (!target.alive) return false;
     if (kind === 'other' && target === player) return false;
     if (player.role === 'physician' && target === player && player.selfHealed) return false;
-    if (isHollow(player) && ROLES[player.role].killer && isHollow(target)) return false;
+    if (isHollow(player) && (ROLES[player.role].killer || player.role === 'shade') && isHollow(target)) return false;
     return true;
 }
 
@@ -267,6 +307,8 @@ function resolveNight(game, random = Math.random) {
     }
     const night = { day: game.day, moves: [], deaths: [] };
     game.hushedNext = new Set();
+    game.bittenNext = new Set();
+    game.mesmerNext = new Map();
     game.timeline.push(night);
     for (const player of players) {
         if (actions[player.id]) night.moves.push({ who: player.name, role: player.role, target: actions[player.id].name });
@@ -292,6 +334,8 @@ function resolveNight(game, random = Math.random) {
     for (const player of players) {
         if (player.role === 'smokeweaver' && actions[player.id] && !locked.has(player.id)) blocked.add(actions[player.id].id);
     }
+    // Players a hound bit last night are too hurt to act.
+    for (const id of game.bitten || []) blocked.add(id);
     for (const id of [...locked, ...blocked]) {
         if (actions[id]) {
             delete actions[id];
@@ -312,7 +356,7 @@ function resolveNight(game, random = Math.random) {
     for (const player of players) {
         const target = actions[player.id];
         if (!target || target === player) continue;
-        if (locked.has(target.id) && player.role !== 'locksmith') { tell(game, player.id, '🚪 Their door was locked. You couldn’t get in.'); delete actions[player.id]; continue; }
+        if (locked.has(target.id) && player.role !== 'locksmith' && player.role !== 'shade') { tell(game, player.id, '🚪 Their door was locked. You couldn’t get in.'); delete actions[player.id]; continue; }
         visits.push([player, target]);
     }
 
@@ -359,6 +403,11 @@ function resolveNight(game, random = Math.random) {
             tell(game, target.id, '🌑 Someone attacked you. You shrugged it off, but you won’t be so lucky next time.');
             return;
         }
+        if (target.role === 'elder' && !target.immunityUsed) {
+            target.immunityUsed = true;
+            tell(game, target.id, '🧓 Someone attacked you in the night. You fought them off, but you won’t survive another.');
+            return;
+        }
         killed(target, how);
         if (target.role === 'avenger' && attacker !== target) killed(attacker, 'was dragged down by the Avenger');
     };
@@ -367,6 +416,13 @@ function resolveNight(game, random = Math.random) {
         const target = actions[player.id];
         if (!target) continue;
         if (player.role === 'stranger') attack(player, target, 'was killed by the Stranger');
+        if (player.role === 'shade') {
+            // Nothing stops the Shade's blade: not guards, cures, cloaks or a tough hide.
+            player.uses = 0;
+            killed(target, 'was slain by a Shade');
+            if (target.role === 'avenger') killed(player, 'was dragged down by the Avenger');
+            tell(game, player.id, `🥷 You struck **${target.name}** from the shadows.`);
+        }
         if (player.role === 'hunter') {
             player.uses -= 1;
             attack(player, target, 'was shot by a Hunter');
@@ -391,7 +447,7 @@ function resolveNight(game, random = Math.random) {
         const target = actions[player.id];
         if (!target) continue;
         if (player.role === 'constable') {
-            const suspicious = !forged.has(target.id) && target.role !== 'hollowlord' && (isHollow(target) || target.role === 'stranger');
+            const suspicious = !forged.has(target.id) && target.role !== 'hollowlord' && target.role !== 'impostor' && (isHollow(target) || target.role === 'stranger');
             tell(game, player.id, suspicious ? `🔦 **${target.name}** seems suspicious.` : `🔦 **${target.name}** seems clear.`);
         }
         if (player.role === 'archivist') {
@@ -410,13 +466,45 @@ function resolveNight(game, random = Math.random) {
             tell(game, player.id, `🗣️ Among **${target.name}** and their neighbours, ${count === 0 ? 'none are' : count === 1 ? '1 is' : `${count} are`} of the Hollow.`);
         }
         if (player.role === 'whisperer') tell(game, player.id, `🐍 **${target.name}** is the **${ROLES[target.role].name}**.`);
+        if (player.role === 'fortuneteller') {
+            const truth = appearsAs(target);
+            const pool = [...new Set(game.players.map(other => other.startRole))].filter(id => id !== truth && id !== 'impostor');
+            const decoy = pool.length ? pool[Math.floor(random() * pool.length)] : truth === 'villager' ? 'constable' : 'villager';
+            const pair = random() < 0.5 ? [truth, decoy] : [decoy, truth];
+            tell(game, player.id, `🔮 The cards show **${target.name}** as either the **${ROLES[pair[0]].name}** ${ROLES[pair[0]].icon} or the **${ROLES[pair[1]].name}** ${ROLES[pair[1]].icon}.`);
+        }
+        if (player.role === 'houndmaster') {
+            const bitten = visits.filter(([visitor, place]) => place === target && visitor !== player).map(([visitor]) => visitor);
+            for (const visitor of bitten) {
+                game.bittenNext.add(visitor.id);
+                tell(game, visitor.id, `🐕 A hound bit you outside **${target.name}**’s house. You’ll be too hurt to use your ability tomorrow night.`);
+            }
+            tell(game, player.id, bitten.length ? `🐕 Your hound bit ${bitten.map(visitor => `**${visitor.name}**`).join(' and ')} outside **${target.name}**’s house.` : `🐕 Your hound waited outside **${target.name}**’s house all night. Nobody came.`);
+        }
+        if (player.role === 'scholar') {
+            player.uses = 0;
+            const living = game.players.filter(other => other.alive && !deaths.some(([dead]) => dead === other));
+            const count = faction => living.filter(other => factionOf(other) === faction).length;
+            tell(game, player.id, `📚 The town records show ${count('town')} Townsfolk, ${count('hollow')} of the Hollow and ${count('wanderer')} Wanderers still alive.`);
+        }
     }
 
     // Coroner, Lamplighter, Hushkeeper, Recruiter and Collector.
     for (const player of players) {
         const target = actions[player.id];
         if (!target) continue;
-        if (player.role === 'coroner') tell(game, player.id, `🥀 **${target.name}** was truly the **${ROLES[target.role].name}** ${ROLES[target.role].icon}. They ${target.diedHow || 'died'}.`);
+        if (player.role === 'coroner') tell(game, player.id, `🥀 **${target.name}** was truly the **${ROLES[appearsAs(target)].name}** ${ROLES[appearsAs(target)].icon}. They ${target.diedHow || 'died'}.`);
+        if (player.role === 'mesmer') game.mesmerNext.set(target.id, player.id);
+        if (player.role === 'devotee') {
+            player.uses = 0;
+            player.devotedTo = target.id;
+            tell(game, player.id, `💞 You devoted yourself to **${target.name}**. Keep them alive, because if they die, so do you.`);
+        }
+        if (player.role === 'raven') {
+            player.marks ||= [];
+            if (!player.marks.includes(target.id)) player.marks.push(target.id);
+            tell(game, player.id, `🐦‍⬛ You marked **${target.name}**.`);
+        }
         if (player.role === 'lamplighter') {
             const seen = visits.filter(([visitor, place]) => place === target && visitor !== player).map(([visitor]) => `**${visitor.name}**`);
             say(game, seen.length ? `🪔 By lamplight, ${seen.join(' and ')} ${seen.length === 1 ? 'was' : 'were'} seen at **${target.name}**’s house last night.` : `🪔 A lamp burned all night outside **${target.name}**’s house. Nobody came.`);
@@ -448,11 +536,16 @@ function resolveNight(game, random = Math.random) {
         }
     }
 
-    // 5. Deaths happen. Forged papers hide a role.
+    // A Devotee dies of a broken heart when the one they chose dies.
+    for (const player of players) {
+        if (player.role === 'devotee' && player.devotedTo && deaths.some(([dead]) => dead.id === player.devotedTo)) killed(player, 'died of a broken heart');
+    }
+
+    // 5. Deaths happen. Forged papers hide a role, and an Impostor shows its mask.
     for (const [victim, how] of deaths) {
         victim.alive = false;
         victim.diedHow = how;
-        victim.revealedAs = forged.has(victim.id) ? null : victim.role;
+        victim.revealedAs = forged.has(victim.id) ? null : appearsAs(victim);
         night.deaths.push({ name: victim.name, role: victim.role, how });
         tell(game, victim.id, '💀 You died. You can talk with the other dead, and the Spiritualist can hear you at night.');
     }
@@ -462,6 +555,8 @@ function resolveNight(game, random = Math.random) {
         const source = actions[player.id];
         player.role = ['grudge', 'echo', 'twin', 'mercenary', 'collector', 'doomsayer'].includes(source.role) ? 'villager' : source.role;
         player.uses = ROLES[player.role].uses ?? null;
+        if (player.role === 'impostor' && !player.cover) player.cover = COVERS[Math.floor(random() * COVERS.length)];
+        if (player.role === 'raven') player.marks = [];
         tell(game, player.id, `🪞 You took on the role of **${ROLES[player.role].name}** ${ROLES[player.role].icon}. ${ROLES[player.role].ability}`);
         if (isHollow(player)) {
             const hollow = game.players.filter(other => other.alive && isHollow(other));
@@ -469,6 +564,7 @@ function resolveNight(game, random = Math.random) {
         }
     }
     for (const player of players) player.cloaked = false;
+    checkRavens(game);
     // The Blade inherits the Lord's mantle.
     if (!game.players.some(player => player.alive && player.role === 'hollowlord')) {
         const heir = alivePlayers(game).find(player => player.role === 'hollowblade');
@@ -494,12 +590,24 @@ function readDiary(game, victim) {
 
 // ---- Day and voting ------------------------------------------------------------------------
 
+// Who each living player's vote really goes to: an entranced player's vote follows their Mesmer's.
+function effectiveVotes(game) {
+    const votes = {};
+    for (const player of alivePlayers(game)) {
+        let target = game.votes[player.id] || null;
+        const mesmer = game.mesmerized?.get(player.id);
+        if (mesmer && playerOf(game, mesmer)?.alive && game.votes[mesmer]) target = game.votes[mesmer];
+        if (target) votes[player.id] = target;
+    }
+    return votes;
+}
+
 function voteCounts(game) {
     const counts = {};
-    for (const [voter, target] of Object.entries(game.votes)) {
+    for (const [voter, target] of Object.entries(effectiveVotes(game))) {
         if (!playerOf(game, voter)?.alive || !playerOf(game, target)?.alive) continue;
         if (game.hushed?.has(voter) || game.pardoned === target) continue;
-        counts[target] = (counts[target] || 0) + 1;
+        counts[target] = (counts[target] || 0) + voteWeight(playerOf(game, voter));
     }
     return counts;
 }
@@ -525,13 +633,23 @@ function tallyVotes(game, { final = false } = {}) {
 function executePlayer(game, victim) {
     victim.alive = false;
     victim.diedHow = 'was voted out by the town';
-    victim.revealedAs = victim.role;
-    const voters = Object.entries(game.votes).filter(([, target]) => target === victim.id).map(([voter]) => voter);
-    say(game, `⚖️ The town voted out **${victim.name}**. They were the **${ROLES[victim.role].name}** ${ROLES[victim.role].icon}.`);
+    victim.revealedAs = appearsAs(victim);
+    const voters = Object.entries(effectiveVotes(game)).filter(([, target]) => target === victim.id).map(([voter]) => voter);
+    say(game, `⚖️ The town voted out **${victim.name}**. They were the **${ROLES[victim.revealedAs].name}** ${ROLES[victim.revealedAs].icon}.`);
     game.timeline.push({ day: game.day, vote: { name: victim.name, role: victim.role, votes: voters.length } });
     readDiary(game, victim);
-    game.lastDeaths = { key: `vote-${game.day}`, list: [{ id: victim.id, name: victim.name, role: victim.role, how: 'was voted out by the town' }] };
+    game.lastDeaths = { key: `vote-${game.day}`, list: [{ id: victim.id, name: victim.name, role: victim.revealedAs, how: 'was voted out by the town' }] };
     tell(game, victim.id, '💀 You were voted out. You can talk with the other dead.');
+    for (const player of alivePlayers(game)) {
+        if (player.role !== 'devotee' || player.devotedTo !== victim.id) continue;
+        player.alive = false;
+        player.diedHow = 'died of a broken heart';
+        player.revealedAs = player.role;
+        say(game, `💔 **${player.name}** died of a broken heart. They were the **Devotee** 💞.`);
+        game.lastDeaths.list.push({ id: player.id, name: player.name, role: player.role, how: player.diedHow });
+        tell(game, player.id, '💔 The one you devoted yourself to is gone, and so are you.');
+    }
+    checkRavens(game);
     for (const player of alivePlayers(game)) {
         if (player.role !== 'doomsayer' || player.won || player.prediction !== victim.id) continue;
         player.predictions = (player.predictions || 0) + 1;
@@ -594,6 +712,7 @@ function finishGame(game, result) {
         if (result === 'stranger' && player.role === 'stranger') player.won = true;
         if (player.role === 'drifter' && player.alive) player.won = true;
         if (player.role === 'mercenary' && player.hiredBy === result) player.won = true;
+        if (player.role === 'devotee' && player.alive && player.devotedTo && playerOf(game, player.devotedTo)?.alive) player.won = true;
     }
     const headline = {
         town: '🌅 The Townsfolk win! The Hollow has been rooted out.',
@@ -610,6 +729,9 @@ function finishGame(game, result) {
 
 function startNight(game, now = Date.now()) {
     game.hushed = new Set();
+    game.mesmerized = new Map();
+    game.bitten = new Set([...(game.bittenNext || [])].filter(id => playerOf(game, id)?.alive));
+    game.bittenNext = new Set();
     game.pardoned = null;
     for (const player of game.players) player.prediction = null;
     game.phase = 'night';
@@ -640,6 +762,9 @@ function startDay(game, now = Date.now()) {
     game.hushed = new Set([...(game.hushedNext || [])].filter(id => playerOf(game, id)?.alive));
     game.hushedNext = new Set();
     for (const id of game.hushed) say(game, `🤐 **${playerOf(game, id).name}** woke up unable to speak. They can’t talk or vote today.`);
+    game.mesmerized = new Map([...(game.mesmerNext || [])].filter(([id]) => playerOf(game, id)?.alive));
+    game.mesmerNext = new Map();
+    for (const id of game.mesmerized.keys()) tell(game, id, '🌘 Your thoughts feel borrowed today. Your vote will follow someone else’s.');
     game.endsAt = now + DAY_MS * (SPEEDS[game.settings?.speed] || 1);
     say(game, `☀️ Day ${game.day}. Talk it over and vote. ${majority(game)} votes sends someone away right away.`);
 }
@@ -677,7 +802,7 @@ function canSeeLine(game, line, viewer) {
     if (line.to === 'all') return true;
     if (!viewer) return false;
     if (line.to?.player) return line.to.player === viewer.id;
-    if (line.to === 'hollow') return isHollow(viewer) || game.phase === 'over';
+    if (line.to === 'hollow') return isHollow(viewer) || game.phase === 'over' || (viewer.role === 'eavesdropper' && viewer.alive);
     if (line.to === 'dead') return !viewer.alive || viewer.role === 'spiritualist' || game.phase === 'over';
     if (line.to === 'twins') return viewer.startRole === 'twin' || game.phase === 'over';
     return false;
@@ -689,6 +814,8 @@ function view(state, account, d = null) {
     if (!game) return { game: null, roles: rolesGuide(), leaderboard: leaderboard(state) };
     const me = account ? playerOf(game, userId(account)) : null;
     const over = game.phase === 'over';
+    const counts = game.phase === 'day' ? voteCounts(game) : {};
+    const cast = game.phase === 'day' ? effectiveVotes(game) : {};
     const players = game.players.map(player => {
         const shown = over ? player.startRole
             : player === me ? player.role
@@ -702,8 +829,8 @@ function view(state, account, d = null) {
             alive: player.alive,
             role: shown ? { id: shown, ...ROLES[shown], faction: ROLES[shown].faction } : null,
             diedHow: player.alive ? null : player.diedHow,
-            votes: game.phase === 'day' ? Object.values(game.votes).filter(target => target === player.id && playerOf(game, target)?.alive).length : 0,
-            votedFor: game.phase === 'day' && player.alive ? game.votes[player.id] || null : null,
+            votes: counts[player.id] || 0,
+            votedFor: game.phase === 'day' && player.alive ? cast[player.id] || null : null,
             won: over ? player.won : undefined,
             host: player.id === game.host,
             avatar: avatar(player.id),
@@ -754,11 +881,25 @@ function view(state, account, d = null) {
                 predictions: me.role === 'doomsayer' ? me.predictions || 0 : null,
                 collected: me.role === 'collector' ? (me.collected || []).length : null,
                 hiredBy: me.hiredBy ? FACTIONS[me.hiredBy].name : null,
+                cover: me.role === 'impostor' && me.cover ? `${ROLES[me.cover].icon} ${ROLES[me.cover].name}` : null,
+                devotedTo: me.role === 'devotee' && me.devotedTo ? playerOf(game, me.devotedTo)?.name || null : null,
+                marks: me.role === 'raven' ? { total: (me.marks || []).length, fallen: (me.marks || []).filter(id => !playerOf(game, id)?.alive).length } : null,
+                bitten: game.phase === 'night' && Boolean(game.bitten?.has(me.id)),
+                mesmerized: game.phase === 'day' && Boolean(game.mesmerized?.has(me.id)),
+                voteWeight: voteWeight(me),
                 chat: chatChannel(game, me)
             } : null,
-            log: game.log.filter(line => canSeeLine(game, line, me)).slice(-150).map(line => ({
-                id: line.id, text: line.text, from: line.from, to: typeof line.to === 'string' ? line.to : 'you', phase: line.phase, day: line.day
-            }))
+            log: game.log.filter(line => canSeeLine(game, line, me)).slice(-150).map(line => {
+                const overheard = line.to === 'hollow' && me && !isHollow(me) && !over;
+                return {
+                    id: line.id,
+                    text: overheard ? line.text.replace(/^🩸 \*\*[^*]+:\*\*/, '👂 **A voice in the dark:**') : line.text,
+                    from: overheard ? null : line.from,
+                    to: typeof line.to === 'string' ? line.to : 'you',
+                    phase: line.phase,
+                    day: line.day
+                };
+            })
         }
     };
 }
