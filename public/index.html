@@ -3405,6 +3405,59 @@
         .hk-hacked { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 2147482500; padding: 14px 22px; border: 1px solid #39f6ff; border-radius: 6px; background: rgba(0,10,14,.9); color: #39f6ff; font: 700 15px ui-monospace, monospace; letter-spacing: .18em; text-transform: uppercase; text-shadow: 0 0 12px rgba(0,230,255,.8); animation: hk-hacked .9s ease forwards; }
         @keyframes hk-hacked { 0% { opacity: 0; transform: translate(-50%,-50%) scale(1.3); } 15% { opacity: 1; transform: translate(-50%,-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
         @media (prefers-reduced-motion: reduce) { body.hk-spin, body.hk-shrink, body.hk-drunk, body.hk-glitch, body.hk-overheat { animation-duration: .01s; animation-iteration-count: 1; } }
+
+        /* Menu tags for heavy / trap hacks. */
+        .netrun-tag { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 3px; font-size: 9px; letter-spacing: .1em; vertical-align: middle; }
+        .netrun-tag.is-big { background: rgba(255,84,112,.2); color: #ff8aa0; border: 1px solid rgba(255,84,112,.5); }
+        .netrun-tag.is-task { background: rgba(255,194,75,.18); color: #ffce6b; border: 1px solid rgba(255,194,75,.5); }
+        .netrun-hack.is-big { border-left-color: #ff5470; }
+        .netrun-hack.is-task { border-left-color: #ffc24b; }
+
+        /* Meltdown: the UI stretches and drips, then snaps back. */
+        html.hk-meltdown :is(.message, #channel-list li, #member-list li, #offline-list li, .servers > *, .topbar, .composer-wrap) { animation: hk-melt 6s ease-in both; transform-origin: top center; will-change: transform, filter; }
+        html.hk-meltdown :is(.message, #member-list li):nth-child(2n) { animation-delay: .25s; }
+        html.hk-meltdown :is(.message, #member-list li):nth-child(3n) { animation-delay: .5s; }
+        @keyframes hk-melt { 0% { transform: none; filter: none; } 55% { transform: translateY(78vh) scaleY(2.6) skewX(2deg); filter: blur(2px) saturate(1.3); } 70% { transform: translateY(78vh) scaleY(2.6); } 100% { transform: none; filter: none; } }
+
+        /* Singularity: everything gets sucked into the middle. */
+        body.hk-blackhole { animation: hk-blackhole 6.2s cubic-bezier(.6,0,.9,.4) both; transform-origin: center; }
+        @keyframes hk-blackhole { 0% { transform: none; } 55% { transform: scale(.02) rotate(540deg); opacity: .25; } 72% { transform: scale(.02) rotate(620deg); opacity: .15; } 100% { transform: none; opacity: 1; } }
+        .hk-blackhole-layer { background: radial-gradient(circle at 50% 50%, #000 6%, rgba(40,0,60,.55) 22%, transparent 60%); }
+        .hk-blackhole-layer::after { content: ""; position: absolute; left: 50%; top: 50%; width: 40vmax; height: 40vmax; margin: -20vmax 0 0 -20vmax; border-radius: 50%; background: conic-gradient(from 0deg, transparent, rgba(150,80,255,.5), transparent, rgba(80,180,255,.5), transparent); animation: hk-swirl 1.1s linear infinite; }
+        @keyframes hk-swirl { to { transform: rotate(360deg); } }
+
+        /* Blackout: CRT power-off and back on. */
+        body.hk-shutdown { animation: hk-crt 4.2s ease both; transform-origin: center; }
+        @keyframes hk-crt { 0% { transform: none; filter: none; } 12% { transform: scale(1.12,.008); filter: brightness(2.4); } 20% { transform: scale(.0012,.0012); filter: brightness(3.4); } 22%, 72% { transform: scale(0,0); } 84% { transform: scale(1.12,.008); filter: brightness(2.2); } 100% { transform: none; filter: none; } }
+        .hk-shutdown-layer { background: #000; opacity: 0; animation: hk-crt-black 4.2s ease both; }
+        @keyframes hk-crt-black { 0%, 10% { opacity: 0; } 22%, 72% { opacity: 1; } 86%, 100% { opacity: 0; } }
+
+        /* Red alert: flashing breach siren. */
+        .hk-siren-layer { animation: hk-siren 0.7s steps(1) infinite; }
+        @keyframes hk-siren { 0% { background: radial-gradient(circle at 20% 30%, rgba(255,40,40,.55), transparent 55%); box-shadow: inset 0 0 160px rgba(255,0,0,.6); } 50% { background: radial-gradient(circle at 80% 70%, rgba(40,80,255,.55), transparent 55%); box-shadow: inset 0 0 160px rgba(0,60,255,.6); } 100% { background: radial-gradient(circle at 20% 30%, rgba(255,40,40,.55), transparent 55%); box-shadow: inset 0 0 160px rgba(255,0,0,.6); } }
+        .hk-siren-text { position: absolute; top: 40%; left: 0; right: 0; text-align: center; color: #fff; font: 800 clamp(22px,5vw,46px)/1 ui-monospace, monospace; letter-spacing: .14em; text-shadow: 0 0 18px rgba(255,0,0,.9); animation: hk-blink .5s steps(2) infinite; }
+        body.hk-siren-shake { animation: troll-quake 5s linear both; }
+
+        /* Interactive "you have to clear it" hacks. */
+        .hk-task { position: fixed; inset: 0; z-index: 2147482800; display: flex; align-items: center; justify-content: center; background: rgba(2,6,10,.82); backdrop-filter: blur(3px); font-family: ui-monospace, Menlo, Consolas, monospace; animation: netrun-in .25s ease; }
+        .hk-task.is-clearing { animation: netrun-out .3s ease forwards; }
+        .hk-task-label { position: absolute; top: 20px; left: 0; right: 0; text-align: center; color: #39f6ff; font: 700 16px ui-monospace, monospace; letter-spacing: .1em; text-shadow: 0 0 10px rgba(0,230,255,.7); }
+        .hk-captcha-box, .hk-reboot-box { width: min(420px, 86vw); padding: 28px; border: 1px solid #ff5470; border-radius: 10px; background: rgba(10,0,6,.92); box-shadow: 0 0 40px rgba(255,84,112,.35); text-align: center; color: #ffd7df; }
+        .hk-captcha-ic { font-size: 40px; }
+        .hk-captcha-title { margin: 10px 0 6px; font-size: 20px; letter-spacing: .16em; color: #ff5470; }
+        .hk-captcha-text { margin: 0 0 16px; font-size: 13px; line-height: 1.5; color: #e6b9c2; }
+        .hk-captcha-input { width: 100%; padding: 12px; text-align: center; letter-spacing: .4em; text-transform: uppercase; border: 1px solid rgba(255,255,255,.3); border-radius: 6px; background: #000; color: #39f6ff; font: 700 18px ui-monospace, monospace; }
+        .hk-captcha-input:focus { outline: none; border-color: #39f6ff; box-shadow: 0 0 0 3px rgba(0,230,255,.3); }
+        .hk-bug { position: absolute; width: 44px; height: 44px; border: 0; background: transparent; font-size: 32px; cursor: pointer; padding: 0; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+        .hk-bug.is-squished { transform: scale(1.5); transition: transform .2s; }
+        .hk-popup { position: absolute; width: min(300px, 80vw); border: 1px solid #888; border-radius: 6px; overflow: hidden; background: #e9eef5; color: #111; box-shadow: 0 10px 30px rgba(0,0,0,.5); font-family: system-ui, sans-serif; }
+        .hk-popup-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; background: #2b57a5; color: #fff; }
+        .hk-popup-title { font-size: 13px; font-weight: 700; }
+        .hk-popup-x { width: 22px; height: 20px; border: 1px solid rgba(255,255,255,.5); border-radius: 3px; background: #c0392b; color: #fff; cursor: pointer; font-size: 11px; line-height: 1; }
+        .hk-popup-body { padding: 14px; font-size: 13px; line-height: 1.4; }
+        .hk-reboot-btn { position: relative; overflow: hidden; margin-top: 8px; width: 100%; padding: 16px; border: 1px solid #ff5470; border-radius: 8px; background: rgba(255,84,112,.15); color: #fff; font: 700 15px ui-monospace, monospace; letter-spacing: .14em; cursor: pointer; touch-action: none; user-select: none; }
+        .hk-reboot-fill { position: absolute; inset: 0; transform: scaleX(0); transform-origin: left; background: rgba(255,84,112,.55); pointer-events: none; }
+        @media (prefers-reduced-motion: reduce) { html.hk-meltdown :is(.message, #member-list li), body.hk-blackhole, body.hk-shutdown, body.hk-siren-shake { animation-duration: .4s; } }
         .possess-chip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; padding: 6px 10px; border-radius: 10px; background: linear-gradient(90deg, rgba(88,101,242,.22), rgba(88,101,242,.08)); border: 1px solid rgba(88,101,242,.5); font-size: 13px; }
         .possess-chip button { padding: 3px 10px; border-radius: 8px; }
         .possess-chip[hidden], .secret-pop[hidden] { display: none; }
@@ -22357,7 +22410,15 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             { id: 'frost',    icon: '❄️', name: 'Coolant Leak',  cost: 2, desc: 'Frost creeps in from the edges of the screen.' },
             { id: 'lag',      icon: '📶', name: 'Ping Flood',    cost: 2, desc: 'Fake lag spikes make their screen stutter.' },
             { id: 'tremor',   icon: '🌋', name: 'Tremor',        cost: 3, desc: 'Their screen rumbles and shakes.' },
-            { id: 'gravity',  icon: '🍎', name: 'Gravity Well',  cost: 3, desc: 'Everything on their screen falls to the floor.' }
+            { id: 'gravity',  icon: '🍎', name: 'Gravity Well',  cost: 3, desc: 'Everything on their screen falls to the floor.' },
+            { id: 'meltdown', icon: '🫠', name: 'Meltdown',      cost: 4, desc: 'Their whole screen melts and drips, then reforms.', big: true },
+            { id: 'blackhole',icon: '🌌', name: 'Singularity',   cost: 5, desc: 'A black hole sucks their whole screen into the middle.', big: true },
+            { id: 'shutdown', icon: '⚡', name: 'Blackout',      cost: 4, desc: 'Their screen powers off like an old TV, then back on.', big: true },
+            { id: 'siren',    icon: '🚨', name: 'Red Alert',     cost: 4, desc: 'Blaring red-and-blue breach alarm takes over their screen.', big: true },
+            { id: 'captcha',  icon: '🔒', name: 'Lockout',       cost: 5, desc: 'Locks their screen — they must type UNLOCK to get back in.', task: true },
+            { id: 'bugs',     icon: '🪳', name: 'Infestation',   cost: 4, desc: 'Bugs crawl all over — they must squash every one.', task: true },
+            { id: 'popups',   icon: '🪟', name: 'Popup Storm',   cost: 4, desc: 'Fake virus popups they have to close one by one.', task: true },
+            { id: 'reboot',   icon: '🔁', name: 'Forced Reboot', cost: 5, desc: 'They must press and hold a REBOOT button to escape.', task: true }
         ];
         const netrunState = { open: false, armed: null, overlay: null, hud: null, cleanups: [] };
 
@@ -22392,14 +22453,19 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     el('div', 'netrun-hack-ic', hack.icon),
                     (() => {
                         const body = el('div');
+                        const name = el('div', 'netrun-hack-name', hack.name);
+                        if (hack.big) name.append(el('span', 'netrun-tag is-big', 'HEAVY'));
+                        if (hack.task) name.append(el('span', 'netrun-tag is-task', 'TRAP'));
                         body.append(
-                            el('div', 'netrun-hack-name', hack.name),
+                            name,
                             el('div', 'netrun-hack-desc', hack.desc),
                             el('div', 'netrun-hack-cost', `${'▮'.repeat(hack.cost)} ${hack.cost} RAM`)
                         );
                         return body;
                     })()
                 );
+                if (hack.big) button.classList.add('is-big');
+                if (hack.task) button.classList.add('is-task');
                 button.addEventListener('click', () => { closeNetrun(); armHack(hack.id); });
                 grid.append(button);
             });
@@ -22529,8 +22595,17 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             else if (kind === 'static') hkStatic();
             else if (kind === 'matrix') hkMatrix();
             else if (kind === 'ghosts') hkGhosts();
+            else if (kind === 'meltdown') hkRootClass('hk-meltdown', 6200);
+            else if (kind === 'blackhole') hkBlackhole();
+            else if (kind === 'shutdown') hkShutdown();
+            else if (kind === 'siren') hkSiren();
+            else if (kind === 'captcha') { hkCaptcha(); return; }
+            else if (kind === 'bugs') { hkBugs(); return; }
+            else if (kind === 'popups') { hkPopups(); return; }
+            else if (kind === 'reboot') { hkReboot(); return; }
             else return;
-            setTimeout(hkBanner, kind === 'bsod' ? 5200 : 400);
+            const bannerAt = { bsod: 5200, meltdown: 6200, blackhole: 6200, shutdown: 4200, siren: 5000 };
+            setTimeout(hkBanner, bannerAt[kind] || 400);
         }
 
         function hkRedacted() {
@@ -22635,6 +22710,155 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 requestAnimationFrame(move);
                 const timer = setInterval(move, 1100);
                 setTimeout(() => clearInterval(timer), 6000);
+            });
+        }
+
+        // ---- Big dramatic quickhacks ----
+        function hkBlackhole() {
+            hkBodyClass('hk-blackhole', 6200);
+            hkLayer('hk-blackhole-layer', 6200);
+        }
+        function hkShutdown() {
+            const layer = hkLayer('hk-shutdown-layer', 4200);
+            hkBodyClass('hk-shutdown', 4200);
+        }
+        function hkSiren() {
+            hkLayer('hk-siren-layer', 5000, l => {
+                l.append(el('div', 'hk-siren-text', '🚨 BREACH DETECTED 🚨'));
+            });
+            hkBodyClass('hk-siren-shake', 5000);
+        }
+
+        // ---- Quickhacks the target has to clear themselves ----
+        // All of these have a long failsafe so no one is ever stuck for good.
+        function hkTaskLayer(className, build) {
+            const layer = el('div', `hk-task ${className}`);
+            const done = () => { if (!layer.isConnected) return; layer.classList.add('is-clearing'); setTimeout(() => layer.remove(), 300); hkBanner(); };
+            build(layer, done);
+            document.body.append(layer);
+            // Failsafe: clear after 2 minutes even if they never finish.
+            setTimeout(() => { if (layer.isConnected) { layer.remove(); } }, 120000);
+            return layer;
+        }
+
+        function hkCaptcha() {
+            hkTaskLayer('hk-captcha', (layer, done) => {
+                const box = el('div', 'hk-captcha-box');
+                box.append(
+                    el('div', 'hk-captcha-ic', '🔒'),
+                    el('h2', 'hk-captcha-title', 'SYSTEM LOCKED'),
+                    el('p', 'hk-captcha-text', 'Unauthorised access detected. Type UNLOCK to restore your session.')
+                );
+                const input = document.createElement('input');
+                input.className = 'hk-captcha-input';
+                input.setAttribute('aria-label', 'Type UNLOCK');
+                input.autocomplete = 'off';
+                input.spellcheck = false;
+                input.placeholder = 'UNLOCK';
+                input.addEventListener('input', () => {
+                    if (input.value.trim().toUpperCase() === 'UNLOCK') done();
+                });
+                box.append(input);
+                layer.append(box);
+                setTimeout(() => input.focus(), 60);
+            });
+        }
+
+        function hkBugs() {
+            hkTaskLayer('hk-bugs', (layer, done) => {
+                const label = el('div', 'hk-task-label', 'Squash the bugs!');
+                layer.append(label);
+                const kinds = ['🪳', '🐛', '🕷️', '🐜'];
+                let left = 16;
+                label.textContent = `Squash the bugs! · ${left} left`;
+                for (let i = 0; i < 16; i++) {
+                    const bug = el('button', 'hk-bug', kinds[i % kinds.length]);
+                    bug.type = 'button';
+                    const place = () => { bug.style.left = `${Math.random() * 92}vw`; bug.style.top = `${8 + Math.random() * 84}vh`; };
+                    place();
+                    bug.style.transition = 'left 1.2s ease, top 1.2s ease';
+                    const crawl = setInterval(place, 1300);
+                    bug.addEventListener('click', () => {
+                        clearInterval(crawl);
+                        bug.classList.add('is-squished');
+                        bug.textContent = '💥';
+                        bug.disabled = true;
+                        left--;
+                        label.textContent = left > 0 ? `Squash the bugs! · ${left} left` : 'Clear!';
+                        setTimeout(() => bug.remove(), 350);
+                        if (left <= 0) done();
+                    });
+                    layer.append(bug);
+                }
+            });
+        }
+
+        function hkPopups() {
+            hkTaskLayer('hk-popups', (layer, done) => {
+                const label = el('div', 'hk-task-label', 'Close all the popups!');
+                layer.append(label);
+                const msgs = [
+                    ['⚠️ VIRUS DETECTED', 'Your device may be infected with 3 viruses. Act now!'],
+                    ['🎉 YOU WON!', 'You are the 1,000,000th visitor! Claim your prize now.'],
+                    ['💾 Disk almost full', 'Windoors needs to clean 4.2GB of junk files.'],
+                    ['🔔 1 new message', 'Someone is trying to reach you. Click to view.'],
+                    ['🛡️ Update required', 'Your antivirus is out of date. Update immediately.'],
+                    ['📷 Camera access', 'An app would like to use your camera. Allow?'],
+                    ['💸 Free Robucks', 'Generator ready. Enter your username to continue.'],
+                    ['⬇️ Download ready', 'FREE_MUSIC_totally_not_a_virus.exe is ready.']
+                ];
+                let open = msgs.length;
+                label.textContent = `Close all the popups! · ${open} left`;
+                msgs.forEach(([title, body], i) => {
+                    const win = el('div', 'hk-popup');
+                    win.style.left = `${8 + Math.random() * 60}vw`;
+                    win.style.top = `${10 + Math.random() * 60}vh`;
+                    win.style.zIndex = String(10 + i);
+                    const bar = el('div', 'hk-popup-bar');
+                    bar.append(el('span', 'hk-popup-title', title));
+                    const x = el('button', 'hk-popup-x', '✕');
+                    x.type = 'button';
+                    x.addEventListener('click', () => {
+                        win.remove();
+                        open--;
+                        label.textContent = open > 0 ? `Close all the popups! · ${open} left` : 'Clear!';
+                        if (open <= 0) done();
+                    });
+                    bar.append(x);
+                    win.append(bar, el('div', 'hk-popup-body', body));
+                    layer.append(win);
+                });
+            });
+        }
+
+        function hkReboot() {
+            hkTaskLayer('hk-reboot', (layer, done) => {
+                const box = el('div', 'hk-reboot-box');
+                box.append(
+                    el('div', 'hk-captcha-ic', '⚠️'),
+                    el('h2', 'hk-captcha-title', 'SYSTEM COMPROMISED'),
+                    el('p', 'hk-captcha-text', 'Press and hold REBOOT for 3 seconds to purge the intrusion.')
+                );
+                const btn = el('button', 'hk-reboot-btn', 'HOLD TO REBOOT');
+                btn.type = 'button';
+                const fill = el('span', 'hk-reboot-fill');
+                btn.append(fill);
+                let raf = 0, start = 0, holding = false;
+                const tick = now => {
+                    if (!holding) return;
+                    const pct = Math.min(1, (now - start) / 3000);
+                    fill.style.transform = `scaleX(${pct})`;
+                    if (pct >= 1) { holding = false; done(); return; }
+                    raf = requestAnimationFrame(tick);
+                };
+                const begin = event => { event.preventDefault(); holding = true; start = performance.now(); raf = requestAnimationFrame(tick); };
+                const end = () => { holding = false; cancelAnimationFrame(raf); fill.style.transform = 'scaleX(0)'; };
+                btn.addEventListener('pointerdown', begin);
+                btn.addEventListener('pointerup', end);
+                btn.addEventListener('pointerleave', end);
+                btn.addEventListener('pointercancel', end);
+                box.append(btn);
+                layer.append(box);
             });
         }
 

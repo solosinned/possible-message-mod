@@ -1291,6 +1291,12 @@ test('netrunner quickhacks: dev/co-dev only, validated, broadcast to the target'
     hacks = sent.filter(item => item.event === 'hack');
     assert.equal(hacks.at(-1).data.by, 'Cody');
 
+    // The newer heavy + interactive hacks are accepted too.
+    await sleep(5200);
+    assert.equal((await dev.post('/api/fun/hack', { username: 'mia', hack: 'blackhole' })).status, 200);
+    await sleep(5200);
+    assert.equal((await dev.post('/api/fun/hack', { username: 'mia', hack: 'captcha' })).status, 200);
+
     // Unknown hack and offline/unknown target are refused.
     await sleep(5200);
     assert.equal((await dev.post('/api/fun/hack', { username: 'mia', hack: 'nuke' })).status, 400);

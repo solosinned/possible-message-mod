@@ -1362,7 +1362,11 @@ async function trollPrankRoute(ctx) {
 const QUICKHACKS = new Set([
     'glitch', 'overheat', 'static', 'invert', 'flip', 'blur', 'spin', 'shrink',
     'rainbow', 'matrix', 'ghosts', 'drunk', 'bsod', 'redacted', 'frost',
-    'lag', 'tremor', 'gravity'
+    'lag', 'tremor', 'gravity',
+    // Big dramatic effects.
+    'meltdown', 'blackhole', 'shutdown', 'siren',
+    // The target has to do something to clear these.
+    'captcha', 'bugs', 'popups', 'reboot'
 ]);
 
 async function hackRoute(ctx) {
