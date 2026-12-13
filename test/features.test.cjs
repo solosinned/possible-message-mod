@@ -541,3 +541,44 @@ test('community data survives a restart', async t => {
     assert.equal((await again.get('/api/scheduled')).json.scheduled.length, 1);
     assert.equal(second.state.accounts.get('alice').xp, xp);
 });
+
+test('developers can read who is in calls and peek at DMs (read-only), others cannot', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    state.accounts.get('devon').role = 'developer';
+
+    // Alice and Bob exchange DMs.
+    await alice.post('/api/dms', { recipient: 'Bobby', content: 'secret hello' });
+    await bob.post('/api/dms', { recipient: 'Alice', content: 'secret reply' });
+
+    // Non-developers are refused.
+    assert.equal((await alice.get('/api/admin/dms')).status, 403);
+    assert.equal((await alice.get('/api/admin/calls')).status, 403);
+
+    // The developer sees the conversation and can read it.
+    const convos = await dev.get('/api/admin/dms');
+    assert.equal(convos.status, 200);
+    const convo = convos.json.conversations.find(entry => entry.users.includes('Alice') && entry.users.includes('Bobby'));
+    assert.ok(convo, 'conversation listed');
+    assert.equal(convo.count, 2);
+    // The client encodes the key, turning the colon into %3A — the route must still match.
+    const thread = await dev.get(`/api/admin/dms/${encodeURIComponent(convo.key)}`);
+    assert.equal(thread.status, 200);
+    assert.deepEqual(thread.json.messages.map(message => message.text), ['secret hello', 'secret reply']);
+
+    // There is no write endpoint: posting to the peek route is not allowed.
+    assert.equal((await dev.post(`/api/admin/dms/${convo.key}`, { text: 'hi' })).status, 404);
+
+    // A live call shows up for the developer.
+    state.voiceRooms.set('general-voice', new Map([
+        ['alice', { username: 'Alice', muted: true, joinedAt: Date.now() }],
+        ['bobby', { username: 'Bobby', joinedAt: Date.now() }]
+    ]));
+    const calls = await dev.get('/api/admin/calls');
+    assert.equal(calls.status, 200);
+    const call = calls.json.calls.find(entry => entry.id === 'general-voice');
+    assert.ok(call, 'call listed');
+    assert.equal(call.members.length, 2);
+});

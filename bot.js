@@ -4162,6 +4162,90 @@ async function createChatServer({
                 sendJson(response, 200, { alts: alts.findAlts(state), busyNetworkAccounts: alts.BUSY_NETWORK_ACCOUNTS });
                 return;
             }
+            // Developer-only: who is in which call right now (voice channels and private calls).
+            if (request.method === 'GET' && pathname === '/api/admin/calls') {
+                if (signedInAccount.role !== 'developer') {
+                    sendJson(response, 403, { error: 'Only developers can see who is in calls.' });
+                    return;
+                }
+                const now = Date.now();
+                const calls = [];
+                for (const [roomId, room] of state.voiceRooms) {
+                    pruneVoiceRoom(room, now);
+                    if (!room.size) { state.voiceRooms.delete(roomId); continue; }
+                    const channel = VOICE_CHANNELS.find(item => item.id === roomId);
+                    const dmUsers = dmRoomUsers(roomId);
+                    calls.push({
+                        id: roomId,
+                        kind: channel ? 'channel' : dmUsers ? 'call' : 'group',
+                        name: channel ? channel.name : dmUsers ? 'Private call' : 'Group call',
+                        members: voiceMembers(state, room)
+                    });
+                }
+                calls.sort((a, b) => b.members.length - a.members.length);
+                sendJson(response, 200, { calls });
+                return;
+            }
+            // Developer-only: read-only look at direct messages between members.
+            if (request.method === 'GET' && pathname === '/api/admin/dms') {
+                if (signedInAccount.role !== 'developer') {
+                    sendJson(response, 403, { error: 'Only developers can read direct messages.' });
+                    return;
+                }
+                const conversations = [];
+                for (const [key, messages] of state.directMessages) {
+                    const real = messages.filter(message => !message.deleted);
+                    if (!real.length) continue;
+                    const [a, b] = key.split(':');
+                    const last = real.at(-1);
+                    conversations.push({
+                        key,
+                        users: [state.accounts.get(a)?.username || a, state.accounts.get(b)?.username || b],
+                        count: real.length,
+                        lastAt: Date.parse(last.createdAt) || 0,
+                        preview: String(last.content || (last.image ? '📷 Photo' : last.attachment ? '📎 File' : '')).slice(0, 80)
+                    });
+                }
+                conversations.sort((a, b) => b.lastAt - a.lastAt);
+                sendJson(response, 200, { conversations });
+                return;
+            }
+            const dmPeekMatch = pathname.match(/^\/api\/admin\/dms\/([^/]{1,90})$/);
+            if (request.method === 'GET' && dmPeekMatch) {
+                if (signedInAccount.role !== 'developer') {
+                    sendJson(response, 403, { error: 'Only developers can read direct messages.' });
+                    return;
+                }
+                let key;
+                try {
+                    key = decodeURIComponent(dmPeekMatch[1]).toLowerCase();
+                } catch {
+                    sendJson(response, 400, { error: 'Invalid conversation.' });
+                    return;
+                }
+                const [a, b] = key.split(':');
+                if (!a || !b || a >= b) {
+                    sendJson(response, 400, { error: 'Invalid conversation.' });
+                    return;
+                }
+                const messages = (state.directMessages.get(key) || [])
+                    .filter(message => !message.deleted)
+                    .slice(-200)
+                    .map(message => ({
+                        id: message.id,
+                        from: state.accounts.get(message.senderId)?.username || message.senderId,
+                        text: String(message.content || ''),
+                        image: message.image ? directMessageView({ ...message }).image : null,
+                        attachment: message.attachment ? (message.attachment.name || 'file') : null,
+                        at: Date.parse(message.createdAt) || 0
+                    }));
+                sendJson(response, 200, {
+                    key,
+                    users: [state.accounts.get(a)?.username || a, state.accounts.get(b)?.username || b],
+                    messages
+                });
+                return;
+            }
             // IP bans: owner tools can list and lift them.
             if (!isStaffRoute && pathname === '/api/admin/ip-bans' && request.method === 'GET') {
                 sendJson(response, 200, { bans: alts.ipBans(state).map(alts.banView).reverse() });

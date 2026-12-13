@@ -2045,6 +2045,29 @@
         .admin-powers-links button:hover { background: var(--hover); }
         .admin-powers-links button[data-icon]::before { width: 15px; height: 15px; }
         .admin-powers h3 + ul + h3 { margin-top: 6px; }
+        .dev-calls, .dev-dms, .dev-dm-thread { display: grid; gap: 10px; padding: 12px 16px; overflow-y: auto; }
+        .dev-call-card { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
+        .dev-call-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+        .dev-call-tag { color: var(--muted); font-size: var(--t-sm); }
+        .dev-call-members { display: flex; flex-wrap: wrap; gap: 6px; }
+        .dev-call-member { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 4px; border-radius: 999px; background: var(--hover); font-size: var(--t-sm); }
+        .dev-call-avatar { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft, var(--selected)) center/cover no-repeat; font-size: 11px; font-weight: 700; }
+        .dev-call-icon { font-size: 12px; }
+        .dev-dm-search, .dev-dm-list, .dev-dm-row { width: 100%; }
+        .dev-dm-search { min-height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); }
+        .dev-dm-list { display: grid; gap: 4px; }
+        .dev-dm-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); text-align: left; }
+        .dev-dm-row:hover { background: var(--hover); }
+        .dev-dm-row strong { grid-column: 1; font-size: var(--t-md); }
+        .dev-dm-preview { grid-column: 1; color: var(--muted); font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dev-dm-count { grid-row: 1 / span 2; align-self: center; color: var(--fg-3); font-size: var(--t-sm); }
+        .dev-dm-thread-head { display: flex; align-items: center; gap: 10px; }
+        .dev-dm-log { display: grid; gap: 8px; max-height: 52vh; overflow-y: auto; padding: 4px; }
+        .dev-dm-msg { display: grid; gap: 2px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--panel); }
+        .dev-dm-from { color: var(--accent); font-size: var(--t-sm); font-weight: 600; }
+        .dev-dm-text { font-size: var(--t-md); overflow-wrap: anywhere; }
+        .dev-dm-image { max-width: 220px; max-height: 220px; border-radius: var(--r-sm); }
+        .dev-dm-when { color: var(--fg-3); font-size: 11px; }
         .admin-members { display: flex; flex: 1; min-height: 0; flex-direction: column; }
         .admin-dialog[data-tab]:not([data-tab="members"]) .admin-members { display: none; }
         .admin-toolbar { padding: 12px 16px 8px; border-bottom: 0; }
@@ -4602,6 +4625,8 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                         <button type="button" role="tab" data-admin-tab="community" data-icon="sliders" aria-selected="false">Community</button>
                         <button type="button" role="tab" data-admin-tab="safety" data-icon="shield" aria-selected="false">Safety</button>
                         <div class="admin-nav-label" data-dev-only>Developer</div>
+                        <button type="button" role="tab" data-admin-tab="calls" data-icon="phone" aria-selected="false" data-dev-only>Live calls <span class="admin-tab-count" id="calls-count" hidden></span></button>
+                        <button type="button" role="tab" data-admin-tab="dms" data-icon="chat" aria-selected="false" data-dev-only>Messages</button>
                         <button type="button" role="tab" data-admin-tab="announcements" data-icon="bell" aria-selected="false" data-dev-only>Announcements</button>
                         <button type="button" role="tab" data-admin-tab="backup" data-icon="download" aria-selected="false" data-dev-only>Backup</button>
                     </nav>
@@ -4615,6 +4640,8 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     <div class="admin-panel-view" id="admin-view-audit" role="tabpanel" hidden></div>
                     <div class="admin-panel-view" id="admin-view-announcements" role="tabpanel" hidden></div>
                     <div class="admin-panel-view" id="admin-view-backup" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-calls" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-dms" role="tabpanel" hidden></div>
                     <div class="admin-members" id="admin-members">
                         <div class="admin-toolbar">
                             <div class="admin-search">
@@ -15546,7 +15573,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             for (const view of document.querySelectorAll('.admin-panel-view')) {
                 view.hidden = view.id !== `admin-view-${tab}`;
             }
-            const loaders = { analytics: loadAnalytics, appeals: loadAppeals, community: loadCommunitySettings, safety: loadSafetySettings, audit: loadAuditLog, announcements: loadScheduledAnnouncements, backup: renderBackup };
+            const loaders = { analytics: loadAnalytics, appeals: loadAppeals, community: loadCommunitySettings, safety: loadSafetySettings, audit: loadAuditLog, announcements: loadScheduledAnnouncements, backup: renderBackup, calls: loadDevCalls, dms: loadDevDms };
             loaders[tab]?.();
         }
         document.getElementById('admin-tabs').addEventListener('click', event => {
@@ -15589,6 +15616,132 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             });
             links.append(guide, court);
             box.replaceChildren(el('h3', '', 'What you can do'), list, el('h3', '', 'Shortcuts'), links);
+        }
+
+        // Developer: who is in which call right now (read-only).
+        async function loadDevCalls() {
+            const view = document.getElementById('admin-view-calls');
+            view.replaceChildren(el('div', 'admin-empty', 'Loading calls…'));
+            let data;
+            try {
+                data = await request('/api/admin/calls');
+            } catch (error) {
+                view.replaceChildren(el('div', 'admin-empty', error.message || 'Could not load calls.'));
+                return;
+            }
+            const badge = document.getElementById('calls-count');
+            if (badge) { badge.hidden = !data.calls.length; badge.textContent = String(data.calls.length); }
+            if (!data.calls.length) {
+                view.replaceChildren(el('div', 'admin-empty', 'Nobody is in a call right now.'));
+                return;
+            }
+            const wrap = el('div', 'dev-calls');
+            wrap.append(el('p', 'arena-note', 'Everyone who is in a voice channel or a call right now. Updates when you reopen this tab.'));
+            for (const call of data.calls) {
+                const card = el('div', 'dev-call-card');
+                const head = el('div', 'dev-call-head');
+                head.append(el('strong', '', call.name), el('span', 'dev-call-tag', `${call.members.length} in ${call.kind === 'channel' ? 'channel' : 'call'}`));
+                card.append(head);
+                const row = el('div', 'dev-call-members');
+                for (const member of call.members) {
+                    const chip = el('span', 'dev-call-member');
+                    const avatar = el('span', 'dev-call-avatar');
+                    if (member.avatar) avatar.style.backgroundImage = `url("${member.avatar}")`;
+                    else avatar.textContent = (member.username[0] || '?').toUpperCase();
+                    chip.append(avatar, el('span', '', member.username));
+                    if (member.muted || member.serverMuted) chip.append(el('span', 'dev-call-icon', '🔇'));
+                    if (member.sharing) chip.append(el('span', 'dev-call-icon', '🖥️'));
+                    if (member.camera) chip.append(el('span', 'dev-call-icon', '📹'));
+                    row.append(chip);
+                }
+                card.append(row);
+                wrap.append(card);
+            }
+            view.replaceChildren(wrap);
+        }
+
+        // Developer: read-only look at direct messages between members.
+        const devDmState = { conversations: [], query: '' };
+        async function loadDevDms() {
+            const view = document.getElementById('admin-view-dms');
+            view.replaceChildren(el('div', 'admin-empty', 'Loading conversations…'));
+            let data;
+            try {
+                data = await request('/api/admin/dms');
+            } catch (error) {
+                view.replaceChildren(el('div', 'admin-empty', error.message || 'Could not load messages.'));
+                return;
+            }
+            devDmState.conversations = data.conversations;
+            renderDevDmList();
+        }
+
+        function renderDevDmList() {
+            const view = document.getElementById('admin-view-dms');
+            const wrap = el('div', 'dev-dms');
+            wrap.append(el('p', 'arena-note', 'A read-only look at members’ direct messages. You can’t send, edit or delete anything here.'));
+            const search = document.createElement('input');
+            search.type = 'search';
+            search.className = 'dev-dm-search';
+            search.placeholder = 'Search by username';
+            search.value = devDmState.query;
+            search.addEventListener('input', () => { devDmState.query = search.value; renderDevDmList(); document.querySelector('.dev-dm-search')?.focus(); });
+            wrap.append(search);
+            const query = devDmState.query.trim().toLowerCase();
+            const list = el('div', 'dev-dm-list');
+            const matches = devDmState.conversations.filter(convo => !query || convo.users.some(name => name.toLowerCase().includes(query)));
+            if (!matches.length) list.append(el('div', 'admin-empty', query ? 'No conversations match.' : 'No direct messages yet.'));
+            for (const convo of matches) {
+                const row = el('button', 'dev-dm-row');
+                row.type = 'button';
+                row.append(el('strong', '', convo.users.join('  ·  ')));
+                row.append(el('span', 'dev-dm-preview', convo.preview || '—'));
+                row.append(el('span', 'dev-dm-count', `${convo.count}`));
+                row.addEventListener('click', () => openDevDm(convo));
+                list.append(row);
+            }
+            wrap.append(list);
+            view.replaceChildren(wrap);
+        }
+
+        async function openDevDm(convo) {
+            const view = document.getElementById('admin-view-dms');
+            view.replaceChildren(el('div', 'admin-empty', 'Loading…'));
+            let data;
+            try {
+                data = await request(`/api/admin/dms/${encodeURIComponent(convo.key)}`);
+            } catch (error) {
+                view.replaceChildren(el('div', 'admin-empty', error.message || 'Could not open this conversation.'));
+                return;
+            }
+            const wrap = el('div', 'dev-dm-thread');
+            const back = el('button', 'btn dev-dm-back', '← Back');
+            back.type = 'button';
+            back.addEventListener('click', renderDevDmList);
+            const head = el('div', 'dev-dm-thread-head');
+            head.append(back, el('strong', '', data.users.join('  ·  ')));
+            wrap.append(head, el('p', 'arena-note', 'Read-only. Showing up to the last 200 messages.'));
+            const log = el('div', 'dev-dm-log');
+            if (!data.messages.length) log.append(el('div', 'admin-empty', 'No messages.'));
+            for (const message of data.messages) {
+                const line = el('div', 'dev-dm-msg');
+                const when = message.at ? new Date(message.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+                line.append(el('span', 'dev-dm-from', message.from));
+                if (message.text) line.append(el('span', 'dev-dm-text', message.text));
+                if (message.image) {
+                    const img = document.createElement('img');
+                    img.className = 'dev-dm-image';
+                    img.src = message.image;
+                    img.alt = 'Shared photo';
+                    line.append(img);
+                }
+                if (message.attachment) line.append(el('span', 'dev-dm-text', `📎 ${message.attachment}`));
+                if (when) line.append(el('span', 'dev-dm-when', when));
+                log.append(line);
+            }
+            wrap.append(log);
+            view.replaceChildren(wrap);
+            requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
         }
 
         function configureAdminTabs() {
