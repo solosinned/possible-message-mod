@@ -2045,6 +2045,29 @@
         .admin-powers-links button:hover { background: var(--hover); }
         .admin-powers-links button[data-icon]::before { width: 15px; height: 15px; }
         .admin-powers h3 + ul + h3 { margin-top: 6px; }
+        .dev-calls, .dev-dms, .dev-dm-thread { display: grid; gap: 10px; padding: 12px 16px; overflow-y: auto; }
+        .dev-call-card { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
+        .dev-call-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+        .dev-call-tag { color: var(--muted); font-size: var(--t-sm); }
+        .dev-call-members { display: flex; flex-wrap: wrap; gap: 6px; }
+        .dev-call-member { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 4px; border-radius: 999px; background: var(--hover); font-size: var(--t-sm); }
+        .dev-call-avatar { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft, var(--selected)) center/cover no-repeat; font-size: 11px; font-weight: 700; }
+        .dev-call-icon { font-size: 12px; }
+        .dev-dm-search, .dev-dm-list, .dev-dm-row { width: 100%; }
+        .dev-dm-search { min-height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); }
+        .dev-dm-list { display: grid; gap: 4px; }
+        .dev-dm-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); text-align: left; }
+        .dev-dm-row:hover { background: var(--hover); }
+        .dev-dm-row strong { grid-column: 1; font-size: var(--t-md); }
+        .dev-dm-preview { grid-column: 1; color: var(--muted); font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dev-dm-count { grid-row: 1 / span 2; align-self: center; color: var(--fg-3); font-size: var(--t-sm); }
+        .dev-dm-thread-head { display: flex; align-items: center; gap: 10px; }
+        .dev-dm-log { display: grid; gap: 8px; max-height: 52vh; overflow-y: auto; padding: 4px; }
+        .dev-dm-msg { display: grid; gap: 2px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--panel); }
+        .dev-dm-from { color: var(--accent); font-size: var(--t-sm); font-weight: 600; }
+        .dev-dm-text { font-size: var(--t-md); overflow-wrap: anywhere; }
+        .dev-dm-image { max-width: 220px; max-height: 220px; border-radius: var(--r-sm); }
+        .dev-dm-when { color: var(--fg-3); font-size: 11px; }
         .admin-members { display: flex; flex: 1; min-height: 0; flex-direction: column; }
         .admin-dialog[data-tab]:not([data-tab="members"]) .admin-members { display: none; }
         .admin-toolbar { padding: 12px 16px 8px; border-bottom: 0; }
@@ -4602,6 +4625,8 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                         <button type="button" role="tab" data-admin-tab="community" data-icon="sliders" aria-selected="false">Community</button>
                         <button type="button" role="tab" data-admin-tab="safety" data-icon="shield" aria-selected="false">Safety</button>
                         <div class="admin-nav-label" data-dev-only>Developer</div>
+                        <button type="button" role="tab" data-admin-tab="calls" data-icon="phone" aria-selected="false" data-dev-only>Live calls <span class="admin-tab-count" id="calls-count" hidden></span></button>
+                        <button type="button" role="tab" data-admin-tab="dms" data-icon="chat" aria-selected="false" data-dev-only>Messages</button>
                         <button type="button" role="tab" data-admin-tab="announcements" data-icon="bell" aria-selected="false" data-dev-only>Announcements</button>
                         <button type="button" role="tab" data-admin-tab="backup" data-icon="download" aria-selected="false" data-dev-only>Backup</button>
                     </nav>
@@ -4615,6 +4640,8 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     <div class="admin-panel-view" id="admin-view-audit" role="tabpanel" hidden></div>
                     <div class="admin-panel-view" id="admin-view-announcements" role="tabpanel" hidden></div>
                     <div class="admin-panel-view" id="admin-view-backup" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-calls" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-dms" role="tabpanel" hidden></div>
                     <div class="admin-members" id="admin-members">
                         <div class="admin-toolbar">
                             <div class="admin-search">
@@ -15546,7 +15573,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             for (const view of document.querySelectorAll('.admin-panel-view')) {
                 view.hidden = view.id !== `admin-view-${tab}`;
             }
-            const loaders = { analytics: loadAnalytics, appeals: loadAppeals, community: loadCommunitySettings, safety: loadSafetySettings, audit: loadAuditLog, announcements: loadScheduledAnnouncements, backup: renderBackup };
+            const loaders = { analytics: loadAnalytics, appeals: loadAppeals, community: loadCommunitySettings, safety: loadSafetySettings, audit: loadAuditLog, announcements: loadScheduledAnnouncements, backup: renderBackup, calls: loadDevCalls, dms: loadDevDms };
             loaders[tab]?.();
         }
         document.getElementById('admin-tabs').addEventListener('click', event => {
@@ -15589,6 +15616,132 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             });
             links.append(guide, court);
             box.replaceChildren(el('h3', '', 'What you can do'), list, el('h3', '', 'Shortcuts'), links);
+        }
+
+        // Developer: who is in which call right now (read-only).
+        async function loadDevCalls() {
+            const view = document.getElementById('admin-view-calls');
+            view.replaceChildren(el('div', 'admin-empty', 'Loading calls…'));
+            let data;
+            try {
+                data = await request('/api/admin/calls');
+            } catch (error) {
+                view.replaceChildren(el('div', 'admin-empty', error.message || 'Could not load calls.'));
+                return;
+            }
+            const badge = document.getElementById('calls-count');
+            if (badge) { badge.hidden = !data.calls.length; badge.textContent = String(data.calls.length); }
+            if (!data.calls.length) {
+                view.replaceChildren(el('div', 'admin-empty', 'Nobody is in a call right now.'));
+                return;
+            }
+            const wrap = el('div', 'dev-calls');
+            wrap.append(el('p', 'arena-note', 'Everyone who is in a voice channel or a call right now. Updates when you reopen this tab.'));
+            for (const call of data.calls) {
+                const card = el('div', 'dev-call-card');
+                const head = el('div', 'dev-call-head');
+                head.append(el('strong', '', call.name), el('span', 'dev-call-tag', `${call.members.length} in ${call.kind === 'channel' ? 'channel' : 'call'}`));
+                card.append(head);
+                const row = el('div', 'dev-call-members');
+                for (const member of call.members) {
+                    const chip = el('span', 'dev-call-member');
+                    const avatar = el('span', 'dev-call-avatar');
+                    if (member.avatar) avatar.style.backgroundImage = `url("${member.avatar}")`;
+                    else avatar.textContent = (member.username[0] || '?').toUpperCase();
+                    chip.append(avatar, el('span', '', member.username));
+                    if (member.muted || member.serverMuted) chip.append(el('span', 'dev-call-icon', '🔇'));
+                    if (member.sharing) chip.append(el('span', 'dev-call-icon', '🖥️'));
+                    if (member.camera) chip.append(el('span', 'dev-call-icon', '📹'));
+                    row.append(chip);
+                }
+                card.append(row);
+                wrap.append(card);
+            }
+            view.replaceChildren(wrap);
+        }
+
+        // Developer: read-only look at direct messages between members.
+        const devDmState = { conversations: [], query: '' };
+        async function loadDevDms() {
+            const view = document.getElementById('admin-view-dms');
+            view.replaceChildren(el('div', 'admin-empty', 'Loading conversations…'));
+            let data;
+            try {
+                data = await request('/api/admin/dms');
+            } catch (error) {
+                view.replaceChildren(el('div', 'admin-empty', error.message || 'Could not load messages.'));
+                return;
+            }
+            devDmState.conversations = data.conversations;
+            renderDevDmList();
+        }
+
+        function renderDevDmList() {
+            const view = document.getElementById('admin-view-dms');
+            const wrap = el('div', 'dev-dms');
+            wrap.append(el('p', 'arena-note', 'A read-only look at members’ direct messages. You can’t send, edit or delete anything here.'));
+            const search = document.createElement('input');
+            search.type = 'search';
+            search.className = 'dev-dm-search';
+            search.placeholder = 'Search by username';
+            search.value = devDmState.query;
+            search.addEventListener('input', () => { devDmState.query = search.value; renderDevDmList(); document.querySelector('.dev-dm-search')?.focus(); });
+            wrap.append(search);
+            const query = devDmState.query.trim().toLowerCase();
+            const list = el('div', 'dev-dm-list');
+            const matches = devDmState.conversations.filter(convo => !query || convo.users.some(name => name.toLowerCase().includes(query)));
+            if (!matches.length) list.append(el('div', 'admin-empty', query ? 'No conversations match.' : 'No direct messages yet.'));
+            for (const convo of matches) {
+                const row = el('button', 'dev-dm-row');
+                row.type = 'button';
+                row.append(el('strong', '', convo.users.join('  ·  ')));
+                row.append(el('span', 'dev-dm-preview', convo.preview || '—'));
+                row.append(el('span', 'dev-dm-count', `${convo.count}`));
+                row.addEventListener('click', () => openDevDm(convo));
+                list.append(row);
+            }
+            wrap.append(list);
+            view.replaceChildren(wrap);
+        }
+
+        async function openDevDm(convo) {
+            const view = document.getElementById('admin-view-dms');
+            view.replaceChildren(el('div', 'admin-empty', 'Loading…'));
+            let data;
+            try {
+                data = await request(`/api/admin/dms/${encodeURIComponent(convo.key)}`);
+            } catch (error) {
+                view.replaceChildren(el('div', 'admin-empty', error.message || 'Could not open this conversation.'));
+                return;
+            }
+            const wrap = el('div', 'dev-dm-thread');
+            const back = el('button', 'btn dev-dm-back', '← Back');
+            back.type = 'button';
+            back.addEventListener('click', renderDevDmList);
+            const head = el('div', 'dev-dm-thread-head');
+            head.append(back, el('strong', '', data.users.join('  ·  ')));
+            wrap.append(head, el('p', 'arena-note', 'Read-only. Showing up to the last 200 messages.'));
+            const log = el('div', 'dev-dm-log');
+            if (!data.messages.length) log.append(el('div', 'admin-empty', 'No messages.'));
+            for (const message of data.messages) {
+                const line = el('div', 'dev-dm-msg');
+                const when = message.at ? new Date(message.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+                line.append(el('span', 'dev-dm-from', message.from));
+                if (message.text) line.append(el('span', 'dev-dm-text', message.text));
+                if (message.image) {
+                    const img = document.createElement('img');
+                    img.className = 'dev-dm-image';
+                    img.src = message.image;
+                    img.alt = 'Shared photo';
+                    line.append(img);
+                }
+                if (message.attachment) line.append(el('span', 'dev-dm-text', `📎 ${message.attachment}`));
+                if (when) line.append(el('span', 'dev-dm-when', when));
+                log.append(line);
+            }
+            wrap.append(log);
+            view.replaceChildren(wrap);
+            requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
         }
 
         function configureAdminTabs() {
@@ -17774,7 +17927,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
 
             // Objects: 1 arrow, 2 bomb, 3 explosion, 4 mini ball, 5 spark,
             // 6 lightning, 7 fire, 8 fire nova, 10 teleport puff, 15 black hole, 16 meteor,
-            // 17 acid glob, 18 echo, 19 laser, 20 time stop, 21 regrow, 25 mine, 26 boomerang, 27 jackpot, 28 hook, 29 tar.
+            // 17 acid glob, 18 echo, 19 laser, 20 time stop, 21 regrow, 25 mine, 26 boomerang, 27 jackpot, 28 hook, 29 tar, 30 katana, 31 wind slash.
             const now = performance.now();
             for (const [kind, x, y, extra, extra2] of from.o) {
                 if (kind === 15) {
@@ -17853,6 +18006,93 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     }
                     continue;
                 }
+                if (kind === 32) {
+                    // Brand burst: a crimson rune that flares and fades.
+                    const fade = Math.max(0, extra / 100) / 0.5;
+                    ctx.strokeStyle = `rgba(220,30,50,${fade})`; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(x, y, 34 - fade * 12, 0, Math.PI * 2); ctx.stroke();
+                    ctx.beginPath();
+                    for (let point = 0; point <= 5; point++) {
+                        const a = -Math.PI / 2 + point * (Math.PI * 4 / 5);
+                        ctx.lineTo(x + Math.cos(a) * (26 - fade * 8), y + Math.sin(a) * (26 - fade * 8));
+                    }
+                    ctx.stroke();
+                    continue;
+                }
+                if (kind === 35) {
+                    // Crimson scythe: a wide half-moon sweep.
+                    const angle = extra / 100;
+                    ctx.strokeStyle = 'rgba(170,10,30,.45)'; ctx.lineWidth = 26;
+                    ctx.beginPath(); ctx.arc(x, y, 78, angle - Math.PI / 2, angle + Math.PI / 2); ctx.stroke();
+                    ctx.strokeStyle = '#ff5a6a'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(x, y, 90, angle - Math.PI / 2, angle + Math.PI / 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 36) {
+                    // Blood rain: a warning ring, then a splash.
+                    const life = extra / 100;
+                    if (life > 0.3) {
+                        ctx.strokeStyle = `rgba(200,20,40,${0.35 + (1 - life) * 0.6})`; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.arc(x, y, 38, 0, Math.PI * 2); ctx.stroke();
+                        ctx.fillStyle = 'rgba(150,0,20,.9)';
+                        ctx.beginPath(); ctx.arc(x, y - (life - 0.3) * 160, 4, 0, Math.PI * 2); ctx.fill();
+                    } else {
+                        ctx.fillStyle = `rgba(150,0,20,${life / 0.3 * 0.7})`;
+                        ctx.beginPath(); ctx.arc(x, y, 38 * (1.3 - life), 0, Math.PI * 2); ctx.fill();
+                    }
+                    continue;
+                }
+                if (kind === 37) {
+                    // Penance: a dark red shockwave ring.
+                    ctx.strokeStyle = 'rgba(180,0,30,.85)'; ctx.lineWidth = 7;
+                    ctx.beginPath(); ctx.arc(x, y, extra, 0, Math.PI * 2); ctx.stroke();
+                    ctx.strokeStyle = 'rgba(255,120,120,.6)'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(x, y, Math.max(0, extra - 6), 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 38) {
+                    // Hellcross: four burning beams spinning around Solo.
+                    const angle = extra / 100;
+                    for (let beam = 0; beam < 4; beam++) {
+                        const a = angle + beam * Math.PI / 2;
+                        const x2 = x + Math.cos(a) * 250, y2 = y + Math.sin(a) * 250;
+                        ctx.strokeStyle = 'rgba(160,0,25,.4)'; ctx.lineWidth = 12;
+                        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke();
+                        ctx.strokeStyle = 'rgba(255,90,90,.9)'; ctx.lineWidth = 3;
+                        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke();
+                    }
+                    continue;
+                }
+                if (kind === 39) {
+                    // Phase shift: a dark burst rolling out from Solo.
+                    const fade = Math.max(0, extra / 100) / 1.2;
+                    ctx.strokeStyle = `rgba(120,0,20,${fade})`; ctx.lineWidth = 10;
+                    ctx.beginPath(); ctx.arc(x, y, 40 + (1 - fade) * 280, 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 30) {
+                    // Zyl's katana: a slim steel blade pointing outward, with a guard and a wrapped grip.
+                    const angle = extra / 100;
+                    const dx = Math.cos(angle), dy = Math.sin(angle);
+                    ctx.lineCap = 'round';
+                    ctx.strokeStyle = '#2a2f45'; ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 12, y - dy * 12); ctx.lineTo(x - dx * 4, y - dy * 4); ctx.stroke();
+                    ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 4 - dy * 5, y - dy * 4 + dx * 5); ctx.lineTo(x - dx * 4 + dy * 5, y - dy * 4 - dx * 5); ctx.stroke();
+                    ctx.strokeStyle = '#dfe8ff'; ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 4, y - dy * 4); ctx.quadraticCurveTo(x + dx * 8 + dy * 2, y + dy * 8 - dx * 2, x + dx * 18, y + dy * 18); ctx.stroke();
+                    ctx.lineCap = 'butt';
+                    continue;
+                }
+                if (kind === 31) {
+                    // Zyl's wind slash: a pale blue crescent flying outward.
+                    const angle = extra / 100;
+                    ctx.strokeStyle = 'rgba(160,200,255,.35)'; ctx.lineWidth = 9;
+                    ctx.beginPath(); ctx.arc(x - Math.cos(angle) * 10, y - Math.sin(angle) * 10, 18, angle - 1.1, angle + 1.1); ctx.stroke();
+                    ctx.strokeStyle = '#eaf2ff'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(x - Math.cos(angle) * 10, y - Math.sin(angle) * 10, 18, angle - 1, angle + 1); ctx.stroke();
+                    continue;
+                }
                 if (kind === 22) {
                     // Solosinned's moons: small gold orbs with a soft halo.
                     ctx.fillStyle = 'rgba(245,197,66,.25)';
@@ -17928,6 +18168,26 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     }
                     ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center';
                     ctx.fillText('JACKPOT', x, y - 34 - (1 - fade) * 10);
+                    continue;
+                }
+                if (kind === 33) {
+                    // Shackle: a dark iron chain dragging an enemy in.
+                    const length = Math.hypot(extra - x, extra2 - y) || 1;
+                    ctx.strokeStyle = '#3a2a2e'; ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2); ctx.stroke();
+                    ctx.strokeStyle = '#b02030'; ctx.lineWidth = 2;
+                    for (let link = 0; link < length; link += 14) {
+                        const t = link / length;
+                        ctx.beginPath(); ctx.arc(x + (extra - x) * t, y + (extra2 - y) * t, 3.5, 0, Math.PI * 2); ctx.stroke();
+                    }
+                    continue;
+                }
+                if (kind === 34) {
+                    // Tithe: a thin red streak of stolen health flowing back to Solo.
+                    ctx.strokeStyle = 'rgba(230,40,60,.75)'; ctx.lineWidth = 2;
+                    ctx.setLineDash([6, 5]);
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2); ctx.stroke();
+                    ctx.setLineDash([]);
                     continue;
                 }
                 if (kind === 28) {
@@ -18184,6 +18444,47 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     ctx.strokeStyle = 'rgba(90,230,120,.55)';
                     ctx.lineWidth = 2;
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 2, 0, Math.PI * 2); ctx.stroke();
+                }
+                if (ball.flags & (524288 | 1048576)) {
+                    // Solo the Sinner's phase aura: dark red flames in Wrath, a black-red pulse in Judgment.
+                    const judgment = ball.flags & 1048576;
+                    ctx.strokeStyle = judgment ? `rgba(20,0,5,${0.7 + 0.2 * Math.sin(now / 80)})` : 'rgba(150,10,25,.7)';
+                    ctx.lineWidth = judgment ? 7 : 4;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 8, 0, Math.PI * 2); ctx.stroke();
+                    if (judgment) {
+                        ctx.strokeStyle = 'rgba(255,60,70,.8)'; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 8, 0, Math.PI * 2); ctx.stroke();
+                    }
+                }
+                if (ball.flags & 262144) {
+                    // Phase shift: Solo can't be hurt, and the next phase is named above it.
+                    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 14, 0, Math.PI * 2); ctx.stroke();
+                    ctx.fillStyle = '#ff4d5e';
+                    ctx.font = 'bold 15px system-ui, sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText(ball.flags & 1048576 ? 'PHASE III · JUDGMENT' : 'PHASE II · WRATH', ball.x, ball.y - r - 22);
+                }
+                if (ball.flags & 131072) {
+                    // Branded: small crimson marks around an enemy Solo has hit.
+                    ctx.fillStyle = 'rgba(220,30,50,.9)';
+                    for (let mark = 0; mark < 3; mark++) {
+                        const a = now / 400 + mark * (Math.PI * 2 / 3);
+                        ctx.beginPath(); ctx.arc(ball.x + Math.cos(a) * (r + 6), ball.y + Math.sin(a) * (r + 6), 2.5, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+                if (ball.flags & 65536) {
+                    // Zyl below a quarter health: a blue battle aura.
+                    ctx.strokeStyle = `rgba(110,160,255,${0.45 + 0.25 * Math.sin(now / 90)})`; ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 9, 0, Math.PI * 2); ctx.stroke();
+                }
+                if (ball.flags & 32768) {
+                    // Zyl parrying: a bright crossed-steel ring.
+                    ctx.strokeStyle = 'rgba(235,242,255,.95)'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 4, 0, Math.PI * 2); ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(ball.x - r * 0.9, ball.y - r * 0.9); ctx.lineTo(ball.x + r * 0.9, ball.y + r * 0.9);
+                    ctx.moveTo(ball.x + r * 0.9, ball.y - r * 0.9); ctx.lineTo(ball.x - r * 0.9, ball.y + r * 0.9);
+                    ctx.stroke();
                 }
                 if (ball.flags & 8192) {
                     // Turtle in its shell: a hard green dome ring.

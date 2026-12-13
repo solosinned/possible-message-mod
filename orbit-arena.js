@@ -29,10 +29,10 @@ const SQUAD_POWER = 1.15;
 const SQUAD_ARENA = 480; // squad fights get a bigger arena
 const SQUAD_DEV_POWER = 1.5; // the dev ball hits 1.5x harder against a squad
 const AEGIS_CAP = 18;
-// The Solosinned ball gets a bigger, stronger squad to make it a fair fight.
+// Solo the Sinner (the developer's ball) gets a bigger, stronger squad to make it a fair fight.
 const SQUAD_RULES = {
     default: { size: SQUAD_SIZE, hp: SQUAD_HP, power: SQUAD_POWER, devPower: SQUAD_DEV_POWER, arena: SQUAD_ARENA },
-    solosinned: { size: 6, hp: 200, power: 2, devPower: 0.55, arena: 560, maxSeconds: 90 }
+    solosinned: { size: 6, hp: 200, power: 2, devPower: 0.75, arena: 560, maxSeconds: 90 }
 };
 function squadRules(ball) {
     return SQUAD_RULES[ball] || SQUAD_RULES.default;
@@ -83,7 +83,8 @@ const BALLS = {
     singularity: { name: 'Singularity', icon: '🕳️', color: '#6e56cf', contact: 10, hp: 520, devOnly: true, abilities: ['well', 'meteor', 'horizon'], blurb: 'Developer only. 520 health. Opens black holes that drag enemies in and crush them, calls down meteors where enemies are heading, and slows anyone who gets close.' },
     hydra: { name: 'Hydra', icon: '🐉', color: '#2fbf71', contact: 11, hp: 440, devOnly: true, abilities: ['venom', 'spit', 'regrow'], blurb: 'Developer only. 480 health. Every hit stacks poison, it spits three acid globs at a time, and three times a fight it regrows: healing, growing bigger and hitting harder.' },
     chronos: { name: 'Chronos', icon: '⏳', color: '#d4a72c', contact: 10, hp: 540, devOnly: true, abilities: ['timestop', 'afterimage', 'deflect', 'sands'], blurb: 'Developer only. 500 health. Stops time for every enemy, leaves echoes of itself that hurt to touch, sends arrows, bullets and rockets back where they came from, and drains health from anyone nearby.' },
-    solosinned: { name: 'Solosinned', icon: '⚜️', color: '#f5c542', contact: 12, hp: 1000, devOnly: true, abilities: ['moons', 'decree', 'phase', 'wrath', 'barrage', 'aegis'], blurb: 'The developer’s own ball. 1000 health. Two moons orbit it, a royal decree strikes every enemy on the field at once, it phases through enemies, hits harder the longer the fight goes, fires star barrages, and no single hit can take more than 18 health off it.' },
+    solosinned: { name: 'Solo the Sinner', icon: '😈', color: '#8b0a1a', contact: 12, hp: 1000, devOnly: true, abilities: ['sinshift', 'brand', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellcross', 'unbound'], blurb: 'The developer’s own ball. 1000 health, three phases. Phase I, Temptation: brands enemies until they burst, shackles them with chains and takes a tithe of everyone’s health. Phase II, Wrath: swings a crimson scythe and calls down blood rain. Phase III, Judgment: four burning beams spin around it, it hurls the pain it takes back as a shockwave, and it breaks loose, faster and harder-hitting. Each phase shift knocks everyone back.' },
+    zyl: { name: 'Zyl the Sword Master', icon: '⚔️', color: '#5b8def', contact: 10, hp: 440, devOnly: true, abilities: ['katanas', 'airslash', 'parry', 'resolve', 'frenzy'], blurb: 'Developer only. 440 health. Three katanas circle it and cut anything they touch, it throws crescent wind slashes, and every few seconds it parries: a perfect block that cuts back at the attacker. Below half health it steels itself (takes less, hits harder). Below a quarter it unleashes six katanas and slashes twice as fast.' },
     omega: { name: 'Omega', icon: '✴️', color: '#ff2e63', contact: 11, hp: 560, devOnly: true, abilities: ['laser', 'overshield', 'execute'], blurb: 'Developer only. 560 health. Sweeps a tracking laser beam, carries an overshield that soaks damage and recharges, and finishes off any enemy below 15% health in one hit.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' }
 };
@@ -168,7 +169,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 burnUntil: 0, burnBy: null, fireReady: 0, dashUntil: 0, rewound: false, rewindAt: -9, reflexUntil: 0, stunnedUntil: 0,
                 shardReady: {}, poisonStacks: 0, poisonUntil: 0, poisonBy: null, laserUntil: 0, laserAngle: 0,
                 overshield: has.has('overshield') ? OVERSHIELD : 0, overshieldReady: 0, regrowLeft: has.has('regrow') ? [0.6, 0.35, 0.15] : [],
-                phaseUntil: 0, phaseHit: new Set(), moonAngle: 0, moonReady: {},
+                phaseUntil: 0, phaseHit: new Set(), moonAngle: 0, moonReady: {}, katanaAngle: 0, katanaReady: {}, parryUntil: 0,
+                sinPhase: 1, shiftUntil: 0, brands: 0, shackled: null, shackleUntil: 0, shackleTick: 0, shackleLine: null, penanceStore: 0, crossAngle: 0, crossReady: {}, crossLine: null,
                 shellUntil: 0, hookedBoostUntil: 0, tarredUntil: 0, tarReady: 0,
                 // Raid enemies wait off the field and come in one at a time.
                 waiting: Boolean(member.reserve)
@@ -183,6 +185,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
     let winner = null;
 
     const alive = ball => ball.hp > 0 && !ball.waiting;
+    // Solo the Sinner fights in three phases: above 66% health, 66-33%, and below 33%.
+    const sinPhase = ball => !ball.has.has('sinshift') ? 0 : ball.hp > ball.maxHp * 0.66 ? 1 : ball.hp > ball.maxHp * 0.33 ? 2 : 3;
     const between = (low, high) => low + random() * (high - low);
     for (const ball of balls) if (ball.has.has('musket') || ball.has.has('revolver')) ball.timers.gun = between(3, 5.5);
     const enemiesOf = ball => balls.filter(other => other.team !== ball.team && alive(other));
@@ -207,6 +211,17 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             spark(target.x, target.y - target.r);
             return 0;
         }
+        // Solo the Sinner can't be hurt while it shifts phase.
+        if (target.shiftUntil > time) {
+            spark(target.x, target.y - target.r);
+            return 0;
+        }
+        // Zyl's parry: a perfect block that cuts back at whoever swung.
+        if (target.parryUntil > time) {
+            spark(target.x, target.y - target.r);
+            if (source && source !== target && (kind === 'body' || kind === 'sword')) damage(source, 7, target, 'reflect');
+            return 0;
+        }
         // Raid weapons deal exactly the damage they roll.
         amount *= (['bullet', 'bayonet'].includes(kind) ? 1 : 1.3) * (source ? source.power : 1);
         if (source?.has.has('timestop') && source.timeStopUntil > time) amount *= 1.5;
@@ -224,10 +239,15 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             amount *= 0.3;
             if (source && source !== target && kind === 'body') damage(source, amount * 1.2, target, 'reflect');
         }
-        // Solosinned: phased bodies can't be bumped, wrath builds over the fight, aegis caps every hit.
+        // Retired abilities (no ball uses these right now): phased bodies can't be bumped, wrath builds over the fight, aegis caps every hit.
         if (target.phaseUntil > time && kind === 'body') return 0;
         if (source?.has.has('wrath')) amount *= 1 + Math.min(0.6, Math.floor(time / 5) * 0.04);
         if (target.has.has('aegis')) amount = Math.min(amount, AEGIS_CAP);
+        // Solo the Sinner, phase III: unbound, its body hits land 50% harder.
+        if (source?.has.has('unbound') && sinPhase(source) === 3 && kind === 'body') amount *= 1.5;
+        // Zyl below half health: steeled resolve, takes less and hits harder.
+        if (target.has.has('resolve') && target.hp < target.maxHp * 0.5) amount *= 0.75;
+        if (source?.has.has('resolve') && source.hp < source.maxHp * 0.5) amount *= 1.3;
         if (source?.has.has('redline') && source.hp < source.maxHp * 0.4) amount *= 1.4;
         // Omega's overshield soaks hits first and recharges after a few quiet seconds.
         if (target.has.has('overshield')) {
@@ -245,6 +265,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         }
         target.hp = Math.max(0, target.hp - amount);
         target.flash = true;
+        // Penance (phase III): half of every hit Solo takes is stored up to throw back.
+        if (target.has.has('penance') && sinPhase(target) === 3) target.penanceStore += amount * 0.5;
         addHit(target, amount);
         // Eclipse cheats death once: dropping low rewinds it to 60% health.
         if (target.has.has('rewind') && !target.rewound && target.hp < target.maxHp * 0.3) {
@@ -268,6 +290,15 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 target.poisonBy = source;
             }
             if (target.has.has('thorn')) damage(source, amount * 0.25, target, 'reflect');
+            // Brand (phase I): every hit from Solo marks the target. The fourth mark bursts.
+            if (source.has.has('brand') && sinPhase(source) === 1 && kind !== 'brand') {
+                target.brands = (target.brands || 0) + 1;
+                if (target.brands >= 4) {
+                    target.brands = 0;
+                    objects.push({ kind: 32, x: target.x, y: target.y, life: 0.5 });
+                    damage(target, 18, source, 'brand');
+                }
+            }
             // Dev balls carry several abilities, so their lifesteal is weaker.
             if (source.has.has('leech')) source.hp = Math.min(source.maxHp, source.hp + amount * (BALLS[source.type].devOnly ? 0.12 : 0.4));
             if (source.has.has('frost') && !target.has.has('plating')) target.frozenUntil = time + 1.8;
@@ -293,16 +324,20 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     | (ball.reflexUntil > time ? 64 : 0) | (ball.has.has('redline') && ball.hp < ball.maxHp * 0.4 ? 128 : 0)
                     | (ball.stunnedUntil > time ? 256 : 0) | (ball.waiting ? 512 : 0)
                     | (ball.poisonUntil > time ? 1024 : 0) | (ball.overshield > 0 ? 2048 : 0) | (ball.phaseUntil > time ? 4096 : 0)
-                    | (ball.shellUntil > time ? 8192 : 0) | (ball.tarredUntil > time ? 16384 : 0)
+                    | (ball.shellUntil > time ? 8192 : 0) | (ball.tarredUntil > time ? 16384 : 0) | (ball.parryUntil > time ? 32768 : 0)
+                    | (ball.has.has('frenzy') && ball.hp < ball.maxHp * 0.25 ? 65536 : 0)
+                    | (ball.brands > 0 ? 131072 : 0) | (ball.shiftUntil > time ? 262144 : 0)
+                    | (sinPhase(ball) === 2 ? 524288 : sinPhase(ball) === 3 ? 1048576 : 0)
             ]),
-            o: objects.map(object => object.kind === 6 || object.kind === 11 || object.kind === 19 || object.kind === 28
+            o: objects.map(object => object.kind === 6 || object.kind === 11 || object.kind === 19 || object.kind === 28 || object.kind === 33 || object.kind === 34
                 ? [object.kind, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
                 : [
                     object.kind, Math.round(object.x), Math.round(object.y),
-                    object.kind === 1 || object.kind === 12 || object.kind === 14 || object.kind === 17 || object.kind === 24 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
+                    object.kind === 1 || object.kind === 12 || object.kind === 14 || object.kind === 17 || object.kind === 24 || object.kind === 31 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
+                        : object.kind === 30 || object.kind === 35 || object.kind === 38 ? Math.round(object.angle * 100)
                         : object.kind === 2 ? Math.round(object.fuse * 100)
                             : object.kind === 4 || object.kind === 18 ? object.owner
-                                : object.kind === 8 ? Math.round(object.radius)
+                                : object.kind === 8 || object.kind === 37 ? Math.round(object.radius)
                                     : Math.round((object.life || 0) * 100)
                 ]),
             h: hits
@@ -331,7 +366,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (!alive(ball)) continue;
             const enemy = nearestEnemy(ball);
             if (!enemy) break;
-            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
+            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
@@ -517,7 +552,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (has.has('overshield') && time >= ball.overshieldReady && ball.overshield < OVERSHIELD) {
                 ball.overshield = Math.min(OVERSHIELD, ball.overshield + 30 * STEP);
             }
-            // Solosinned: a royal decree strikes every enemy on the field at once.
+            // Retired: a royal decree strikes every enemy on the field at once.
             if (has.has('decree') && ball.timers.decree >= 7) {
                 ball.timers.decree = 0;
                 for (const other of enemiesOf(ball)) {
@@ -526,13 +561,110 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     if (!other.has.has('plating')) other.stunnedUntil = Math.max(other.stunnedUntil, time + 0.6);
                 }
             }
-            // Solosinned: phases out and passes straight through enemies, hurting each one once.
+            // Retired: phases out and passes straight through enemies, hurting each one once.
             if (has.has('phase') && ball.timers.phase >= 6) {
                 ball.timers.phase = 0;
                 ball.phaseUntil = time + 1.3;
                 ball.phaseHit = new Set();
             }
-            // Solosinned: a fan of five star bolts that bounce off a wall once.
+            // Solo the Sinner: a new set of abilities in each phase, and a shockwave between them.
+            if (has.has('sinshift')) {
+                const phase = sinPhase(ball);
+                if (phase !== ball.sinPhase) {
+                    ball.sinPhase = phase;
+                    ball.shiftUntil = time + 1.4;
+                    ball.brands = 0;
+                    objects.push({ kind: 39, x: ball.x, y: ball.y, life: 1.2 });
+                    for (const other of enemiesOf(ball)) {
+                        const distance = Math.hypot(other.x - ball.x, other.y - ball.y) || 1;
+                        if (distance > 320) continue;
+                        other.vx = (other.x - ball.x) / distance;
+                        other.vy = (other.y - ball.y) / distance;
+                        other.yankUntil = time + 0.35;
+                    }
+                }
+                // Phase I, Temptation: shackles and a tithe (brands are in damage).
+                if (phase === 1 && has.has('shackle') && ball.timers.shackle >= 3.2 && Math.hypot(enemy.x - ball.x, enemy.y - ball.y) < 340) {
+                    ball.timers.shackle = 0;
+                    ball.shackled = enemy;
+                    ball.shackleUntil = time + 1.6;
+                    ball.shackleTick = 0;
+                }
+                if (ball.shackled && (ball.shackleUntil <= time || !alive(ball.shackled) || phase !== 1)) ball.shackled = null;
+                if (ball.shackled) {
+                    const held = ball.shackled;
+                    const dx = ball.x - held.x;
+                    const dy = ball.y - held.y;
+                    const distance = Math.hypot(dx, dy) || 1;
+                    held.vx += (dx / distance) * 520 * STEP;
+                    held.vy += (dy / distance) * 520 * STEP;
+                    ball.shackleTick += STEP;
+                    if (ball.shackleTick >= 0.4) { ball.shackleTick = 0; damage(held, 2.5, ball, 'shackle'); }
+                    if (!ball.shackleLine) { ball.shackleLine = { kind: 33, x: 0, y: 0, x2: 0, y2: 0, life: 1 }; objects.push(ball.shackleLine); }
+                    Object.assign(ball.shackleLine, { x: ball.x, y: ball.y, x2: held.x, y2: held.y, life: 1 });
+                } else if (ball.shackleLine) {
+                    ball.shackleLine.life = 0;
+                    ball.shackleLine = null;
+                }
+                if (phase === 1 && has.has('tithe') && ball.timers.tithe >= 5) {
+                    ball.timers.tithe = 0;
+                    for (const other of enemiesOf(ball)) {
+                        const taken = damage(other, Math.max(2, other.hp * 0.05), ball, 'tithe');
+                        if (taken > 0) {
+                            ball.hp = Math.min(ball.maxHp * 0.999, ball.hp + Math.min(taken, 6));
+                            objects.push({ kind: 34, x: other.x, y: other.y, x2: ball.x, y2: ball.y, life: 0.35 });
+                        }
+                    }
+                }
+                // Phase II, Wrath: a crimson scythe and blood rain.
+                if (phase === 2 && has.has('scythe') && ball.timers.scythe >= 2.4) {
+                    ball.timers.scythe = 0;
+                    const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
+                    objects.push({ kind: 35, x: ball.x, y: ball.y, angle: aim, life: 0.35 });
+                    for (const other of enemiesOf(ball)) {
+                        const distance = Math.hypot(other.x - ball.x, other.y - ball.y) || 1;
+                        let off = Math.atan2(other.y - ball.y, other.x - ball.x) - aim;
+                        off = Math.atan2(Math.sin(off), Math.cos(off));
+                        if (distance < ball.r + 85 + other.r && Math.abs(off) < Math.PI / 2) {
+                            damage(other, 13, ball, 'scythe');
+                            other.vx = (other.x - ball.x) / distance;
+                            other.vy = (other.y - ball.y) / distance;
+                            other.yankUntil = time + 0.25;
+                        }
+                    }
+                }
+                if (phase === 2 && has.has('bloodrain') && ball.timers.bloodrain >= 3.5) {
+                    ball.timers.bloodrain = 0;
+                    const targets = enemiesOf(ball);
+                    for (let drop = 0; targets.length && drop < 6; drop++) {
+                        const near = targets[drop % targets.length];
+                        objects.push({ kind: 36, owner: ball.index, x: Math.max(10, Math.min(SIZE - 10, near.x + between(-90, 90))), y: Math.max(10, Math.min(SIZE - 10, near.y + between(-90, 90))), life: 1, landed: false });
+                    }
+                }
+                // Phase III, Judgment: penance throws stored pain back (the beams are drawn with the katanas).
+                if (phase === 3 && has.has('penance') && ball.timers.penance >= 3) {
+                    ball.timers.penance = 0;
+                    if (ball.penanceStore >= 4) {
+                        objects.push({ kind: 37, owner: ball.index, x: ball.x, y: ball.y, radius: ball.r, life: 1, struck: new Set(), hurt: Math.min(40, ball.penanceStore) });
+                        ball.penanceStore = 0;
+                    }
+                }
+            }
+            // Zyl: crescent wind slashes, twice as fast and doubled below a quarter health.
+            const frenzy = has.has('frenzy') && ball.hp < ball.maxHp * 0.25;
+            if (has.has('airslash') && ball.timers.airslash >= (frenzy ? 0.75 : 1.5)) {
+                ball.timers.airslash = 0;
+                const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
+                for (const spread of frenzy ? [-0.2, 0.2] : [0]) {
+                    const angle = aim + spread;
+                    objects.push({ kind: 31, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(angle) * 430, vy: Math.sin(angle) * 430, life: 1.6, struck: new Set() });
+                }
+            }
+            if (has.has('parry') && ball.timers.parry >= 3.8) {
+                ball.timers.parry = 0;
+                ball.parryUntil = time + 0.8;
+            }
+            // Retired: a fan of five star bolts that bounce off a wall once.
             if (has.has('barrage') && ball.timers.barrage >= 3) {
                 ball.timers.barrage = 0;
                 const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
@@ -622,7 +754,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (ball.stunnedUntil > time) continue;
             const speed = ball.speed * (ball.frozenUntil > time ? 0.45 : 1) * (ball.dashUntil > time ? 2.3 : 1)
                 * (ball.reflexUntil > time ? 1.9 : 1) * (slowed ? 0.35 : 1) * (dragged ? 0.55 : 1)
-                * (ball.shellUntil > time ? 0.25 : 1) * (ball.yankUntil > time ? 2.6 : 1) * (ball.tarredUntil > time ? 0.5 : 1);
+                * (ball.shellUntil > time ? 0.25 : 1) * (ball.yankUntil > time ? 2.6 : 1) * (ball.tarredUntil > time ? 0.5 : 1)
+                * (sinPhase(ball) === 3 ? 1.45 : sinPhase(ball) === 2 ? 1.2 : 1);
             const current = Math.hypot(ball.vx, ball.vy) || 1;
             ball.vx = (ball.vx / current) * speed;
             ball.vy = (ball.vy / current) * speed;
@@ -740,7 +873,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             }
         }
 
-        // Solosinned's two moons circle far out and clip anything they pass.
+        // Retired: two moons circle far out and clip anything they pass.
         for (const ball of balls) {
             if (!alive(ball) || !ball.has.has('moons')) continue;
             ball.moonAngle += 2.4 * STEP;
@@ -763,6 +896,63 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         }
         for (const ball of balls) {
             if (ball.moons && !alive(ball)) { ball.moons.forEach(moon => { moon.life = 0; }); ball.moons = null; }
+        }
+
+        // Solo the Sinner, phase III: four burning beams spin around it.
+        for (const ball of balls) {
+            if (!ball.has.has('hellcross')) continue;
+            if (!alive(ball) || sinPhase(ball) !== 3) {
+                if (ball.crossLine) { ball.crossLine.life = 0; ball.crossLine = null; }
+                continue;
+            }
+            ball.crossAngle += 0.9 * STEP;
+            if (!ball.crossLine) { ball.crossLine = { kind: 38, x: ball.x, y: ball.y, angle: 0, life: 1 }; objects.push(ball.crossLine); }
+            Object.assign(ball.crossLine, { x: ball.x, y: ball.y, angle: ball.crossAngle, life: 1 });
+            for (let beam = 0; beam < 4; beam++) {
+                const angle = ball.crossAngle + beam * Math.PI / 2;
+                const x2 = ball.x + Math.cos(angle) * 250;
+                const y2 = ball.y + Math.sin(angle) * 250;
+                for (const enemy of enemiesOf(ball)) {
+                    if (time < (ball.crossReady[enemy.index] || 0)) continue;
+                    if (segmentDistance(enemy.x, enemy.y, ball.x, ball.y, x2, y2) < enemy.r + 4) {
+                        ball.crossReady[enemy.index] = time + 0.3;
+                        damage(enemy, 3.5, ball, 'hellcross');
+                    }
+                }
+            }
+        }
+
+        // Zyl's katanas: three circle it, six once it's below a quarter health.
+        for (const ball of balls) {
+            if (!ball.has.has('katanas')) continue;
+            if (!alive(ball)) {
+                if (ball.katanas) { ball.katanas.forEach(katana => { katana.life = 0; }); ball.katanas = null; }
+                continue;
+            }
+            const count = ball.has.has('frenzy') && ball.hp < ball.maxHp * 0.25 ? 6 : 3;
+            ball.katanas ||= [];
+            while (ball.katanas.length < count) {
+                const katana = { kind: 30, owner: ball.index, x: ball.x, y: ball.y, life: 1, angle: 0 };
+                objects.push(katana);
+                ball.katanas.push(katana);
+            }
+            ball.katanaAngle += (count === 6 ? 4.4 : 3.3) * STEP;
+            ball.katanas.forEach((katana, index) => {
+                const angle = ball.katanaAngle + (index / count) * Math.PI * 2;
+                katana.angle = angle;
+                katana.x = ball.x + Math.cos(angle) * (ball.r + 24);
+                katana.y = ball.y + Math.sin(angle) * (ball.r + 24);
+                katana.life = 1;
+                for (const enemy of enemiesOf(ball)) {
+                    const key = `${index}:${enemy.index}`;
+                    if (time < (ball.katanaReady[key] || 0)) continue;
+                    if (Math.hypot(enemy.x - katana.x, enemy.y - katana.y) < enemy.r + 10) {
+                        ball.katanaReady[key] = time + 0.35;
+                        damage(enemy, 5, ball, 'katana');
+                        spark(katana.x, katana.y);
+                    }
+                }
+            });
         }
 
         // Chronos turns incoming arrows, bullets, rockets, minis and acid back around.
@@ -793,6 +983,41 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 } else {
                     object.life = 1;
                 }
+            } else if (object.kind === 36) {
+                // Blood rain: a warning circle, then the drop lands.
+                object.life -= STEP;
+                if (!object.landed && object.life <= 0.3) {
+                    object.landed = true;
+                    for (const enemy of owner ? enemiesOf(owner) : []) {
+                        if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r + 38) damage(enemy, 7, owner, 'bloodrain');
+                    }
+                }
+            } else if (object.kind === 37) {
+                // Penance: a crimson shockwave carrying the pain Solo stored up.
+                object.life -= STEP;
+                object.radius = Math.min(220, object.radius + 340 * STEP);
+                for (const enemy of owner ? enemiesOf(owner) : []) {
+                    if (object.struck.has(enemy.index)) continue;
+                    const distance = Math.hypot(enemy.x - object.x, enemy.y - object.y) || 1;
+                    if (Math.abs(distance - object.radius) < enemy.r + 6) {
+                        object.struck.add(enemy.index);
+                        damage(enemy, object.hurt, owner, 'penance');
+                    }
+                }
+                if (object.radius >= 220) object.life = 0;
+            } else if (object.kind === 31) {
+                // Zyl's wind slash cuts through everything in its path once.
+                object.x += object.vx * STEP;
+                object.y += object.vy * STEP;
+                object.life -= STEP;
+                for (const enemy of owner ? enemiesOf(owner) : []) {
+                    if (object.struck.has(enemy.index)) continue;
+                    if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r + 14) {
+                        object.struck.add(enemy.index);
+                        damage(enemy, 8, owner, 'slash');
+                    }
+                }
+                if (object.x < -30 || object.y < -30 || object.x > SIZE + 30 || object.y > SIZE + 30) object.life = 0;
             } else if (object.kind === 24) {
                 object.x += object.vx * STEP;
                 object.y += object.vy * STEP;
