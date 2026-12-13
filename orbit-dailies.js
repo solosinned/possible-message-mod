@@ -257,6 +257,8 @@ function closeExpired(state, event) {
 // calendar period changes and settles the event that just ended.
 function tick(state, now = Date.now()) {
     const calendar = calendarState(state);
+    // A paused calendar starts no events and gives no XP boosts (tests use this to keep XP exact).
+    if (calendar.paused) return false;
     let changed = false;
 
     const daily = calendar.daily;
@@ -299,6 +301,7 @@ function tick(state, now = Date.now()) {
 // capped so it never runs away).
 function messageXpMultiplier(state, now = Date.now()) {
     const calendar = calendarState(state);
+    if (calendar.paused) return 1;
     let multiplier = 1;
     for (const event of [calendar.daily, calendar.weekly]) {
         if (event && event.type === 'xp' && event.status === 'active'

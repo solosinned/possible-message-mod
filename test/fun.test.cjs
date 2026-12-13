@@ -19,6 +19,10 @@ async function startServer(t, setup = () => {}, options = {}) {
         host: '127.0.0.1', port: 0, userStorePath: path.join(directory, 'users.json'), state, supabaseClients: null, ...options
     });
     t.after(() => new Promise(resolve => server.close(() => resolve())));
+    // Keep message XP exact: no automatic daily/weekly events (like Double XP Day) in these tests.
+    state.extras ||= {};
+    state.extras.plus ||= {};
+    state.extras.plus.calendar = { ...(state.extras.plus.calendar || {}), paused: true };
     return { baseUrl: `http://127.0.0.1:${server.address().port}`, state };
 }
 

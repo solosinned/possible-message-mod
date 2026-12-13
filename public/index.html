@@ -17774,7 +17774,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
 
             // Objects: 1 arrow, 2 bomb, 3 explosion, 4 mini ball, 5 spark,
             // 6 lightning, 7 fire, 8 fire nova, 10 teleport puff, 15 black hole, 16 meteor,
-            // 17 acid glob, 18 echo, 19 laser, 20 time stop, 21 regrow, 25 mine, 26 boomerang, 27 jackpot, 28 hook, 29 tar.
+            // 17 acid glob, 18 echo, 19 laser, 20 time stop, 21 regrow, 25 mine, 26 boomerang, 27 jackpot, 28 hook, 29 tar, 30 katana, 31 wind slash.
             const now = performance.now();
             for (const [kind, x, y, extra, extra2] of from.o) {
                 if (kind === 15) {
@@ -17851,6 +17851,29 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                         ctx.lineTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
                         ctx.stroke();
                     }
+                    continue;
+                }
+                if (kind === 30) {
+                    // Zyl's katana: a slim steel blade pointing outward, with a guard and a wrapped grip.
+                    const angle = extra / 100;
+                    const dx = Math.cos(angle), dy = Math.sin(angle);
+                    ctx.lineCap = 'round';
+                    ctx.strokeStyle = '#2a2f45'; ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 12, y - dy * 12); ctx.lineTo(x - dx * 4, y - dy * 4); ctx.stroke();
+                    ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 4 - dy * 5, y - dy * 4 + dx * 5); ctx.lineTo(x - dx * 4 + dy * 5, y - dy * 4 - dx * 5); ctx.stroke();
+                    ctx.strokeStyle = '#dfe8ff'; ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 4, y - dy * 4); ctx.quadraticCurveTo(x + dx * 8 + dy * 2, y + dy * 8 - dx * 2, x + dx * 18, y + dy * 18); ctx.stroke();
+                    ctx.lineCap = 'butt';
+                    continue;
+                }
+                if (kind === 31) {
+                    // Zyl's wind slash: a pale blue crescent flying outward.
+                    const angle = extra / 100;
+                    ctx.strokeStyle = 'rgba(160,200,255,.35)'; ctx.lineWidth = 9;
+                    ctx.beginPath(); ctx.arc(x - Math.cos(angle) * 10, y - Math.sin(angle) * 10, 18, angle - 1.1, angle + 1.1); ctx.stroke();
+                    ctx.strokeStyle = '#eaf2ff'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(x - Math.cos(angle) * 10, y - Math.sin(angle) * 10, 18, angle - 1, angle + 1); ctx.stroke();
                     continue;
                 }
                 if (kind === 22) {
@@ -18184,6 +18207,20 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     ctx.strokeStyle = 'rgba(90,230,120,.55)';
                     ctx.lineWidth = 2;
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 2, 0, Math.PI * 2); ctx.stroke();
+                }
+                if (ball.flags & 65536) {
+                    // Zyl below a quarter health: a blue battle aura.
+                    ctx.strokeStyle = `rgba(110,160,255,${0.45 + 0.25 * Math.sin(now / 90)})`; ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 9, 0, Math.PI * 2); ctx.stroke();
+                }
+                if (ball.flags & 32768) {
+                    // Zyl parrying: a bright crossed-steel ring.
+                    ctx.strokeStyle = 'rgba(235,242,255,.95)'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 4, 0, Math.PI * 2); ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(ball.x - r * 0.9, ball.y - r * 0.9); ctx.lineTo(ball.x + r * 0.9, ball.y + r * 0.9);
+                    ctx.moveTo(ball.x + r * 0.9, ball.y - r * 0.9); ctx.lineTo(ball.x - r * 0.9, ball.y + r * 0.9);
+                    ctx.stroke();
                 }
                 if (ball.flags & 8192) {
                     // Turtle in its shell: a hard green dome ring.
