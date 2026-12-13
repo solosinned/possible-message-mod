@@ -399,6 +399,7 @@ async function handle(ctx) {
         [/^\/api\/fun\/gift-online$/, giftOnlineRoute],
         [/^\/api\/fun\/dev\/(sudo|effect|rain|spotlight)$/, devCommandRoute],
         [/^\/api\/fun\/sounds(?:\/([a-f0-9]{24}|builtin-[a-z]+)(?:\/(play))?)?$/, soundboardRoute],
+        [/^\/api\/fun\/song\/(play|stop)$/, songBlastRoute],
         [/^\/api\/fun\/troll\/access(?:\/([^/]{1,64}))?$/, trollAccessRoute],
         [/^\/api\/fun\/invisible\/access(?:\/([^/]{1,64}))?$/, invisibleAccessRoute],
         [/^\/api\/fun\/friends(?:\/(request|accept|decline|cancel|remove))?$/, friendsRoute],
@@ -407,6 +408,7 @@ async function handle(ctx) {
         [/^\/api\/fun\/instants\/audio\/([A-Za-z0-9_.%-]{1,160}\.mp3)$/, instantAudioRoute],
         [/^\/api\/fun\/troll\/gift$/, trollGiftRoute],
         [/^\/api\/fun\/troll\/prank$/, trollPrankRoute],
+        [/^\/api\/fun\/hack$/, hackRoute],
         [/^\/api\/fun\/update-log(?:\/(seen))?$/, updateLogRoute],
         [/^\/api\/fun\/guestbook\/([^/]{1,64})(?:\/([a-f0-9]{12}))?$/, guestbookRoute],
         [/^\/api\/fun\/anthem$/, anthemRoute],
@@ -1236,6 +1238,59 @@ async function soundboardRoute(ctx, match) {
     return false;
 }
 
+// Play a song for everyone who is online. Anyone with the troll menu can do it;
+// the song opens and autoplays in each person's music player.
+const SONG_BLAST_COOLDOWN_MS = 1500;
+const AUDIUS_ID = /^[A-Za-z0-9]{1,24}$/;
+const AUDIUS_STREAM_URL = /^https:\/\/api\.audius\.co\/v1\/tracks\/[A-Za-z0-9]{1,24}\/stream\?app_name=Orbit$/;
+const SOUNDCLOUD_BLAST = /^https:\/\/(?:(?:www\.|m\.|on\.)?soundcloud\.com)\/[^\s"'<>]{1,400}$/;
+const HTTPS_IMAGE = /^https:\/\/[^\s"'<>]{1,400}$/;
+
+async function songBlastRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    requireTroll(ctx);
+    const fun = funState(state);
+    const [, action] = match;
+
+    if (action === 'stop' && request.method === 'POST') {
+        fun.songBlast = null;
+        d.liveSend(state, null, 'forceSong', { stop: true, by: account.username });
+        d.sendJson(ctx.response, 200, { ok: true });
+        return true;
+    }
+
+    if (action === 'play' && request.method === 'POST') {
+        const now = Date.now();
+        if (now - (fun.lastSongBlastAt || 0) < SONG_BLAST_COOLDOWN_MS) throw httpError(429, 'Give the last song a moment.');
+        const body = await d.readJson(request).catch(() => ({}));
+        const title = cleanLine(typeof body.title === 'string' ? body.title : '', 120) || 'A song';
+        const artist = cleanLine(typeof body.artist === 'string' ? body.artist : '', 80);
+        const artwork = HTTPS_IMAGE.test(String(body.artwork || '')) ? body.artwork : null;
+        let payload;
+        if (body.source === 'audius') {
+            if (!AUDIUS_ID.test(String(body.id || '')) || !AUDIUS_STREAM_URL.test(String(body.stream || ''))) {
+                throw httpError(400, 'That song can’t be played.');
+            }
+            payload = {
+                source: 'audius', id: body.id, stream: body.stream, title, artist, artwork,
+                url: SOUNDCLOUD_BLAST.test(String(body.url || '')) || /^https:\/\/audius\.co\//.test(String(body.url || '')) ? body.url : null,
+                duration: Number.isFinite(body.duration) ? Math.round(body.duration) : null
+            };
+        } else if (body.source === 'soundcloud') {
+            if (!SOUNDCLOUD_BLAST.test(String(body.url || ''))) throw httpError(400, 'Paste a soundcloud.com track link.');
+            payload = { source: 'soundcloud', url: body.url, title, artist, artwork };
+        } else {
+            throw httpError(400, 'Pick a song first.');
+        }
+        fun.lastSongBlastAt = now;
+        fun.songBlast = { ...payload, by: account.username, at: now };
+        d.liveSend(state, null, 'forceSong', { ...payload, by: account.username });
+        d.sendJson(ctx.response, 200, { ok: true, listeners: state.live?.clients?.size || 0 });
+        return true;
+    }
+    return false;
+}
+
 // ---- Troll menu --------------------------------------------------------------------
 // Developers choose who else gets the troll menu (soundboard and troll gifts).
 
@@ -1297,6 +1352,36 @@ async function trollPrankRoute(ctx) {
     trollCooldown(ctx);
     d.recordAudit?.(state, { actor: account.username, action: `troll.${kind}`, target: target.username, details: payload.reason || payload.rank || '' });
     d.liveSend(state, [userId(target)], 'troll', { ...payload, by: account.username });
+    d.sendJson(ctx.response, 200, { ok: true, username: target.username });
+    return true;
+}
+
+// Netrunner "quickhacks": stealth screen trolls aimed at one person from the
+// Alt hack menu. Developers and co-devs only. Each one is a harmless, self-
+// reverting effect on the target's screen — nothing on the account changes.
+const QUICKHACKS = new Set([
+    'glitch', 'overheat', 'static', 'invert', 'flip', 'blur', 'spin', 'shrink',
+    'rainbow', 'matrix', 'ghosts', 'drunk', 'bsod', 'redacted', 'frost',
+    'lag', 'tremor', 'gravity',
+    // Big dramatic effects.
+    'meltdown', 'blackhole', 'shutdown', 'siren',
+    // The target has to do something to clear these.
+    'captcha', 'bugs', 'popups', 'reboot'
+]);
+
+async function hackRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    requireTroll(ctx);
+    // Quickhacks are a developer / co-dev tool, even if troll access is wider.
+    if (!['developer', 'codev'].includes(account.role)) throw httpError(403, 'Only developers and co-devs can run quickhacks.');
+    const body = await d.readJson(request);
+    const kind = String(body.hack || '');
+    if (!QUICKHACKS.has(kind)) throw httpError(400, 'Unknown quickhack.');
+    const target = trollTarget(ctx, body.username);
+    trollCooldown(ctx);
+    d.recordAudit?.(state, { actor: account.username, action: `hack.${kind}`, target: target.username, details: '' });
+    d.liveSend(state, [userId(target)], 'hack', { kind, by: account.username });
     d.sendJson(ctx.response, 200, { ok: true, username: target.username });
     return true;
 }

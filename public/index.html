@@ -677,6 +677,15 @@
         .soundboard-upload button[type=submit] { height: 36px; border: 0; border-radius: var(--r-sm, 8px); background: var(--accent, #8b7cf6); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
         .soundboard-upload button[type=submit]:disabled { opacity: .6; cursor: default; }
         .soundboard-hint { margin: 0; color: var(--fg-3); font-size: var(--t-xs); }
+        .song-blast-input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--fg-1); background: var(--sunken); font: inherit; }
+        .song-blast-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+        .song-blast-results { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; margin-top: 6px; }
+        .song-blast-or { margin: 10px 0 6px; color: var(--fg-3); font-size: var(--t-xs); text-align: center; text-transform: uppercase; letter-spacing: .06em; }
+        .song-blast-link { display: flex; gap: 8px; }
+        .song-blast-link .song-blast-input { flex: 1; }
+        .song-blast-stop { align-self: flex-start; margin-top: 10px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--fg-2); background: transparent; cursor: pointer; font: inherit; }
+        .song-blast-stop:hover { border-color: var(--danger, #e5484d); color: var(--danger, #e5484d); }
+        .song-blast-error { color: var(--danger, #e5484d); }
         .soundboard-upload .soundboard-file, .soundboard-upload button { grid-column: 1 / -1; }
         .soundboard-preview { display: flex; align-items: center; gap: 8px; color: var(--fg-2); font-size: var(--t-sm); }
         .apps-mark-count { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 5px; border: 2px solid var(--sunken); border-radius: 9px; color: #fff; background: var(--danger, #e5484d); font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
@@ -3324,6 +3333,131 @@
         html.troll-quake .app { animation: troll-quake 4.8s linear both; }
         @keyframes troll-quake { 0%, 100% { transform: none; } 5%, 25%, 45% { transform: translate(-14px, 8px) rotate(-1.2deg); } 10%, 30%, 50% { transform: translate(12px, -10px) rotate(1deg); } 15%, 35%, 55% { transform: translate(-9px, -6px) rotate(.6deg); } 20%, 40%, 60% { transform: translate(10px, 9px) rotate(-.8deg); } 70% { transform: translate(-5px, 3px); } 80% { transform: translate(4px, -3px); } 90% { transform: translate(-2px, 1px); } }
         @media (prefers-reduced-motion: reduce) { html.troll-gravity :is(.message, #channel-list li, #member-list li, #offline-list li, .servers > *, .topbar, .composer-wrap) { animation-duration: 2s; } }
+
+        /* ---- Netrunner quickhacks ---------------------------------------------------- */
+        .netrun { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; padding: clamp(16px, 5vw, 60px); color: #e6fbff; background: radial-gradient(120% 120% at 70% 20%, rgba(0,32,40,.82), rgba(0,6,10,.94)); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; overflow: hidden; animation: netrun-in .32s ease; }
+        .netrun::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, rgba(0,255,230,.05) 0 1px, transparent 1px 3px); pointer-events: none; mix-blend-mode: screen; animation: netrun-scan 6s linear infinite; }
+        .netrun::after { content: ""; position: absolute; inset: 0; background: radial-gradient(130% 90% at 50% 0%, transparent 55%, rgba(0,0,0,.6)); pointer-events: none; }
+        @keyframes netrun-in { from { opacity: 0; filter: blur(14px); transform: scale(1.03); } to { opacity: 1; filter: none; transform: none; } }
+        @keyframes netrun-out { to { opacity: 0; filter: blur(12px); } }
+        @keyframes netrun-scan { to { background-position: 0 240px; } }
+        .netrun.is-closing { animation: netrun-out .22s ease forwards; }
+        .netrun-head { position: relative; z-index: 1; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; border-bottom: 1px solid rgba(0,255,230,.3); padding-bottom: 12px; }
+        .netrun-title { margin: 0; font-size: clamp(18px, 3vw, 30px); letter-spacing: .32em; text-transform: uppercase; color: #39f6ff; text-shadow: 0 0 12px rgba(0,230,255,.7); }
+        .netrun-sub { margin: 0; font-size: 12px; letter-spacing: .14em; color: #7fd6e4; text-transform: uppercase; opacity: .8; }
+        .netrun-sub b { color: #ff5470; }
+        .netrun-ram { margin-left: auto; font-size: 12px; letter-spacing: .14em; color: #9effd9; }
+        .netrun-ram i { display: inline-block; width: 10px; height: 14px; margin-left: 3px; background: #19ffc3; box-shadow: 0 0 6px #19ffc3; vertical-align: middle; }
+        .netrun-grid { position: relative; z-index: 1; flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-content: start; margin-top: 16px; overflow-y: auto; padding-right: 6px; }
+        .netrun-hack { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; padding: 12px 14px; border: 1px solid rgba(0,230,255,.28); border-left: 3px solid #19ffc3; border-radius: 4px; background: linear-gradient(100deg, rgba(0,40,52,.55), rgba(0,18,26,.35)); color: inherit; text-align: left; cursor: pointer; opacity: 0; transform: translateX(-12px); animation: netrun-row .4s ease forwards; transition: background .12s, border-color .12s, transform .12s; }
+        .netrun-hack:hover, .netrun-hack:focus-visible { outline: none; background: linear-gradient(100deg, rgba(0,80,96,.7), rgba(0,30,40,.5)); border-left-color: #ff5470; transform: translateX(2px); }
+        @keyframes netrun-row { to { opacity: 1; transform: none; } }
+        .netrun-hack-ic { font-size: 22px; text-align: center; filter: drop-shadow(0 0 6px rgba(0,230,255,.6)); }
+        .netrun-hack-name { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #c9fff4; }
+        .netrun-hack-desc { font-size: 11px; line-height: 1.35; color: #86c7d4; margin-top: 2px; }
+        .netrun-hack-cost { font-size: 10px; letter-spacing: .1em; color: #ffc24b; margin-top: 3px; }
+        .netrun-foot { position: relative; z-index: 1; margin-top: 10px; font-size: 11px; letter-spacing: .1em; color: #6fb6c4; text-transform: uppercase; }
+        @media (prefers-reduced-motion: reduce) { .netrun, .netrun-hack { animation: none; opacity: 1; transform: none; } .netrun::before { animation: none; } }
+
+        /* Armed HUD while picking a target. */
+        .netrun-armed { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 2147482000; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border: 1px solid #ff5470; border-radius: 6px; background: rgba(8,0,6,.9); color: #ffd7df; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 0 22px rgba(255,84,112,.5); animation: netrun-in .2s ease; }
+        .netrun-armed b { color: #39f6ff; }
+        .netrun-armed .netrun-armed-ic { font-size: 18px; }
+        .netrun-armed button { border: 1px solid rgba(255,255,255,.3); background: transparent; color: inherit; font: inherit; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+        .netrun-armed button:hover { border-color: #ff5470; color: #fff; }
+        html.netrun-targeting, html.netrun-targeting * { cursor: crosshair !important; }
+        html.netrun-targeting [data-profile]:hover, html.netrun-targeting [data-username]:hover { outline: 2px solid #ff5470; outline-offset: 2px; }
+
+        /* Quickhack effects applied to the target's own screen. */
+        .hk-layer { position: fixed; inset: 0; z-index: 2147481000; pointer-events: none; }
+        body.hk-invert { filter: invert(1) hue-rotate(180deg); transition: filter .3s; }
+        body.hk-blur { filter: blur(7px) saturate(1.2); transition: filter .4s; }
+        body.hk-rainbow { animation: hk-rainbow 2.2s linear infinite; }
+        @keyframes hk-rainbow { to { filter: hue-rotate(360deg); } }
+        body.hk-flip { transform: rotate(180deg); transition: transform 1.1s cubic-bezier(.6,0,.2,1); }
+        body.hk-spin { animation: hk-spin 3.4s ease-in-out; }
+        @keyframes hk-spin { 0% { transform: none; } 50% { transform: rotate(180deg) scale(.55); } 100% { transform: rotate(360deg); } }
+        body.hk-shrink { animation: hk-shrink 5s ease-in-out; transform-origin: center; }
+        @keyframes hk-shrink { 0%, 100% { transform: none; } 18%, 82% { transform: scale(.12); } }
+        body.hk-drunk { animation: hk-drunk 1.7s ease-in-out infinite; transform-origin: center; }
+        @keyframes hk-drunk { 0%, 100% { transform: translate(0,0) rotate(0) skew(0); } 25% { transform: translate(-2%, 1%) rotate(-2.2deg) skewX(3deg); } 50% { transform: translate(2%, -1%) rotate(2deg) skewX(-3deg); } 75% { transform: translate(-1%, 2%) rotate(-1.4deg) skewY(2deg); } }
+        body.hk-glitch { animation: hk-glitch .26s steps(2) infinite; }
+        @keyframes hk-glitch { 0% { transform: translate(0,0); } 20% { transform: translate(-4px, 2px); } 40% { transform: translate(5px, -2px); filter: hue-rotate(40deg); } 60% { transform: translate(-3px, -1px); } 80% { transform: translate(3px, 2px); filter: hue-rotate(-30deg); } 100% { transform: translate(0,0); } }
+        body.hk-overheat { animation: hk-overheat 1.9s ease-in-out infinite; }
+        @keyframes hk-overheat { 0%, 100% { filter: none; } 50% { filter: sepia(.5) saturate(2.4) hue-rotate(-18deg) contrast(1.15); } }
+        .hk-glitch-layer { background: repeating-linear-gradient(to bottom, rgba(255,255,255,.04) 0 2px, transparent 2px 4px); mix-blend-mode: screen; animation: hk-glitch-flick .2s steps(2) infinite; }
+        @keyframes hk-glitch-flick { 0%, 100% { opacity: .5; } 50% { opacity: .9; } }
+        .hk-overheat-layer { background: radial-gradient(120% 100% at 50% 120%, rgba(255,60,40,.55), transparent 60%); }
+        .hk-overheat-warn { position: absolute; top: 18%; left: 0; right: 0; text-align: center; color: #ff5436; font: 700 clamp(18px,4vw,34px)/1 ui-monospace, monospace; letter-spacing: .2em; text-shadow: 0 0 16px rgba(255,60,40,.9); animation: hk-blink .5s steps(2) infinite; }
+        @keyframes hk-blink { 50% { opacity: .25; } }
+        .hk-bsod { position: fixed; inset: 0; z-index: 2147481500; background: #0b4fd6; color: #fff; display: flex; flex-direction: column; justify-content: center; padding: 8vw; font-family: ui-monospace, Consolas, monospace; }
+        .hk-bsod h2 { font-size: clamp(40px, 12vw, 120px); margin: 0 0 18px; }
+        .hk-bsod p { font-size: clamp(14px, 2.4vw, 20px); line-height: 1.5; max-width: 760px; }
+        .hk-bsod .hk-bsod-pct { margin-top: 18px; font-size: clamp(14px,2.4vw,20px); }
+        .hk-redacted-bar { position: absolute; left: 0; height: 18px; background: #000; transform: scaleX(0); transform-origin: left; animation: hk-redact .5s ease forwards; }
+        @keyframes hk-redact { to { transform: scaleX(1); } }
+        .hk-frost { background: radial-gradient(120% 120% at 50% 50%, transparent 30%, rgba(214,240,255,.85) 90%); opacity: 0; animation: hk-frost-in 1.4s ease forwards; backdrop-filter: blur(2px); }
+        @keyframes hk-frost-in { to { opacity: 1; } }
+        .hk-ghost { position: absolute; width: 22px; height: 28px; margin: -2px 0 0 -2px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); will-change: transform; }
+        .hk-lag { position: fixed; top: 14px; right: 14px; z-index: 2147481600; padding: 6px 10px; border-radius: 4px; background: rgba(0,0,0,.8); color: #ff5470; font: 700 13px ui-monospace, monospace; letter-spacing: .08em; }
+        body.hk-lag-stut { animation: hk-lag-stut .9s steps(3) 1; }
+        @keyframes hk-lag-stut { 0% { transform: none; } 30% { transform: translateY(-3px); } 31% { transform: translate(2px, 4px); } 60% { transform: none; } 61% { transform: translateX(-4px); } 100% { transform: none; } }
+        .hk-hacked { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 2147482500; padding: 14px 22px; border: 1px solid #39f6ff; border-radius: 6px; background: rgba(0,10,14,.9); color: #39f6ff; font: 700 15px ui-monospace, monospace; letter-spacing: .18em; text-transform: uppercase; text-shadow: 0 0 12px rgba(0,230,255,.8); animation: hk-hacked .9s ease forwards; }
+        @keyframes hk-hacked { 0% { opacity: 0; transform: translate(-50%,-50%) scale(1.3); } 15% { opacity: 1; transform: translate(-50%,-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { body.hk-spin, body.hk-shrink, body.hk-drunk, body.hk-glitch, body.hk-overheat { animation-duration: .01s; animation-iteration-count: 1; } }
+
+        /* Menu tags for heavy / trap hacks. */
+        .netrun-tag { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 3px; font-size: 9px; letter-spacing: .1em; vertical-align: middle; }
+        .netrun-tag.is-big { background: rgba(255,84,112,.2); color: #ff8aa0; border: 1px solid rgba(255,84,112,.5); }
+        .netrun-tag.is-task { background: rgba(255,194,75,.18); color: #ffce6b; border: 1px solid rgba(255,194,75,.5); }
+        .netrun-hack.is-big { border-left-color: #ff5470; }
+        .netrun-hack.is-task { border-left-color: #ffc24b; }
+
+        /* Meltdown: the UI stretches and drips, then snaps back. */
+        html.hk-meltdown :is(.message, #channel-list li, #member-list li, #offline-list li, .servers > *, .topbar, .composer-wrap) { animation: hk-melt 6s ease-in both; transform-origin: top center; will-change: transform, filter; }
+        html.hk-meltdown :is(.message, #member-list li):nth-child(2n) { animation-delay: .25s; }
+        html.hk-meltdown :is(.message, #member-list li):nth-child(3n) { animation-delay: .5s; }
+        @keyframes hk-melt { 0% { transform: none; filter: none; } 55% { transform: translateY(78vh) scaleY(2.6) skewX(2deg); filter: blur(2px) saturate(1.3); } 70% { transform: translateY(78vh) scaleY(2.6); } 100% { transform: none; filter: none; } }
+
+        /* Singularity: everything gets sucked into the middle. */
+        body.hk-blackhole { animation: hk-blackhole 6.2s cubic-bezier(.6,0,.9,.4) both; transform-origin: center; }
+        @keyframes hk-blackhole { 0% { transform: none; } 55% { transform: scale(.02) rotate(540deg); opacity: .25; } 72% { transform: scale(.02) rotate(620deg); opacity: .15; } 100% { transform: none; opacity: 1; } }
+        .hk-blackhole-layer { background: radial-gradient(circle at 50% 50%, #000 6%, rgba(40,0,60,.55) 22%, transparent 60%); }
+        .hk-blackhole-layer::after { content: ""; position: absolute; left: 50%; top: 50%; width: 40vmax; height: 40vmax; margin: -20vmax 0 0 -20vmax; border-radius: 50%; background: conic-gradient(from 0deg, transparent, rgba(150,80,255,.5), transparent, rgba(80,180,255,.5), transparent); animation: hk-swirl 1.1s linear infinite; }
+        @keyframes hk-swirl { to { transform: rotate(360deg); } }
+
+        /* Blackout: CRT power-off and back on. */
+        body.hk-shutdown { animation: hk-crt 4.2s ease both; transform-origin: center; }
+        @keyframes hk-crt { 0% { transform: none; filter: none; } 12% { transform: scale(1.12,.008); filter: brightness(2.4); } 20% { transform: scale(.0012,.0012); filter: brightness(3.4); } 22%, 72% { transform: scale(0,0); } 84% { transform: scale(1.12,.008); filter: brightness(2.2); } 100% { transform: none; filter: none; } }
+        .hk-shutdown-layer { background: #000; opacity: 0; animation: hk-crt-black 4.2s ease both; }
+        @keyframes hk-crt-black { 0%, 10% { opacity: 0; } 22%, 72% { opacity: 1; } 86%, 100% { opacity: 0; } }
+
+        /* Red alert: flashing breach siren. */
+        .hk-siren-layer { animation: hk-siren 0.7s steps(1) infinite; }
+        @keyframes hk-siren { 0% { background: radial-gradient(circle at 20% 30%, rgba(255,40,40,.55), transparent 55%); box-shadow: inset 0 0 160px rgba(255,0,0,.6); } 50% { background: radial-gradient(circle at 80% 70%, rgba(40,80,255,.55), transparent 55%); box-shadow: inset 0 0 160px rgba(0,60,255,.6); } 100% { background: radial-gradient(circle at 20% 30%, rgba(255,40,40,.55), transparent 55%); box-shadow: inset 0 0 160px rgba(255,0,0,.6); } }
+        .hk-siren-text { position: absolute; top: 40%; left: 0; right: 0; text-align: center; color: #fff; font: 800 clamp(22px,5vw,46px)/1 ui-monospace, monospace; letter-spacing: .14em; text-shadow: 0 0 18px rgba(255,0,0,.9); animation: hk-blink .5s steps(2) infinite; }
+        body.hk-siren-shake { animation: troll-quake 5s linear both; }
+
+        /* Interactive "you have to clear it" hacks. */
+        .hk-task { position: fixed; inset: 0; z-index: 2147482800; display: flex; align-items: center; justify-content: center; background: rgba(2,6,10,.82); backdrop-filter: blur(3px); font-family: ui-monospace, Menlo, Consolas, monospace; animation: netrun-in .25s ease; }
+        .hk-task.is-clearing { animation: netrun-out .3s ease forwards; }
+        .hk-task-label { position: absolute; top: 20px; left: 0; right: 0; text-align: center; color: #39f6ff; font: 700 16px ui-monospace, monospace; letter-spacing: .1em; text-shadow: 0 0 10px rgba(0,230,255,.7); }
+        .hk-captcha-box, .hk-reboot-box { width: min(420px, 86vw); padding: 28px; border: 1px solid #ff5470; border-radius: 10px; background: rgba(10,0,6,.92); box-shadow: 0 0 40px rgba(255,84,112,.35); text-align: center; color: #ffd7df; }
+        .hk-captcha-ic { font-size: 40px; }
+        .hk-captcha-title { margin: 10px 0 6px; font-size: 20px; letter-spacing: .16em; color: #ff5470; }
+        .hk-captcha-text { margin: 0 0 16px; font-size: 13px; line-height: 1.5; color: #e6b9c2; }
+        .hk-captcha-input { width: 100%; padding: 12px; text-align: center; letter-spacing: .4em; text-transform: uppercase; border: 1px solid rgba(255,255,255,.3); border-radius: 6px; background: #000; color: #39f6ff; font: 700 18px ui-monospace, monospace; }
+        .hk-captcha-input:focus { outline: none; border-color: #39f6ff; box-shadow: 0 0 0 3px rgba(0,230,255,.3); }
+        .hk-bug { position: absolute; width: 44px; height: 44px; border: 0; background: transparent; font-size: 32px; cursor: pointer; padding: 0; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+        .hk-bug.is-squished { transform: scale(1.5); transition: transform .2s; }
+        .hk-popup { position: absolute; width: min(300px, 80vw); border: 1px solid #888; border-radius: 6px; overflow: hidden; background: #e9eef5; color: #111; box-shadow: 0 10px 30px rgba(0,0,0,.5); font-family: system-ui, sans-serif; }
+        .hk-popup-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; background: #2b57a5; color: #fff; }
+        .hk-popup-title { font-size: 13px; font-weight: 700; }
+        .hk-popup-x { width: 22px; height: 20px; border: 1px solid rgba(255,255,255,.5); border-radius: 3px; background: #c0392b; color: #fff; cursor: pointer; font-size: 11px; line-height: 1; }
+        .hk-popup-body { padding: 14px; font-size: 13px; line-height: 1.4; }
+        .hk-reboot-btn { position: relative; overflow: hidden; margin-top: 8px; width: 100%; padding: 16px; border: 1px solid #ff5470; border-radius: 8px; background: rgba(255,84,112,.15); color: #fff; font: 700 15px ui-monospace, monospace; letter-spacing: .14em; cursor: pointer; touch-action: none; user-select: none; }
+        .hk-reboot-fill { position: absolute; inset: 0; transform: scaleX(0); transform-origin: left; background: rgba(255,84,112,.55); pointer-events: none; }
+        @media (prefers-reduced-motion: reduce) { html.hk-meltdown :is(.message, #member-list li), body.hk-blackhole, body.hk-shutdown, body.hk-siren-shake { animation-duration: .4s; } }
         .possess-chip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; padding: 6px 10px; border-radius: 10px; background: linear-gradient(90deg, rgba(88,101,242,.22), rgba(88,101,242,.08)); border: 1px solid rgba(88,101,242,.5); font-size: 13px; }
         .possess-chip button { padding: 3px 10px; border-radius: 8px; }
         .possess-chip[hidden], .secret-pop[hidden] { display: none; }
@@ -3424,6 +3558,118 @@
         body.heist-shake .app { animation: snow-shake .45s ease-in-out; }
         @media (prefers-reduced-motion: reduce) {
             .wanted-poster, .wanted-reward, .wanted-overlay, .battle-countdown.pop, .battle-banner, .heist-run-steps li, .heist-run-result, .arena-live { animation: none !important; }
+            .chrome-status.is-cyberpsycho, .chrome-figure.is-cyberpsycho svg circle, .chrome-figure.is-cyberpsycho svg path { animation: none !important; }
+        }
+
+        /* ---- Ripperdoc / cyberware ---- */
+        .chrome-dialog::backdrop { background: rgba(2,0,4,.74); }
+        .chrome-dialog .feature-dialog-content {
+            background:
+                repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px),
+                radial-gradient(130% 120% at 78% 8%, rgba(120,8,24,.55), rgba(6,2,8,.97) 62%);
+            border: 1px solid rgba(255,60,86,.4);
+            color: #f2e9ec;
+        }
+        .chrome-dialog .feature-dialog-header h2 { color: #ff5f6d; letter-spacing: .04em; text-transform: uppercase; }
+        .chrome-dialog .segmented { background: rgba(255,60,86,.08); border-color: rgba(255,95,109,.3); }
+        .chrome-dialog .segmented [aria-selected="true"] { background: rgba(0,220,255,.16); color: #76f0ff; box-shadow: inset 0 0 0 1px rgba(0,220,255,.5); }
+        .chrome-loadout { display: flex; flex-direction: column; gap: 16px; }
+        .chrome-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid rgba(255,95,109,.25); }
+        .chrome-topstat { display: flex; flex-direction: column; line-height: 1.1; }
+        .chrome-topstat-value { font: 700 22px/1 ui-monospace, Menlo, Consolas, monospace; color: #76f0ff; }
+        .chrome-topstat small { color: #e79aa6; letter-spacing: .14em; font-size: 10px; }
+        .chrome-status { margin-left: auto; padding: 5px 12px; border-radius: 999px; font: 700 12px/1 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+        .chrome-status.is-stable { background: rgba(50,220,140,.16); color: #67f0a6; box-shadow: inset 0 0 0 1px rgba(80,240,160,.4); }
+        .chrome-status.is-strained { background: rgba(255,210,70,.16); color: #ffd84a; box-shadow: inset 0 0 0 1px rgba(255,210,70,.4); }
+        .chrome-status.is-overloaded { background: rgba(255,120,40,.18); color: #ff9a4a; box-shadow: inset 0 0 0 1px rgba(255,140,60,.5); }
+        .chrome-status.is-cyberpsycho { background: rgba(255,40,70,.22); color: #ff5f6d; box-shadow: inset 0 0 0 1px rgba(255,60,86,.7); animation: chrome-pulse 1s infinite; }
+        @keyframes chrome-pulse { 50% { box-shadow: inset 0 0 0 1px rgba(255,60,86,.7), 0 0 14px rgba(255,60,86,.6); } }
+        .chrome-stage { display: grid; grid-template-columns: auto minmax(0,1fr) auto minmax(0,1fr) auto; gap: 10px; align-items: stretch; }
+        .chrome-meter { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 56px; }
+        .chrome-meter-label { writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: .14em; font-size: 9px; color: #e79aa6; }
+        .chrome-meter.psycho .chrome-meter-label { color: #76f0ff; }
+        .chrome-meter-bar { flex: 1; width: 12px; min-height: 180px; border-radius: 6px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,95,109,.3); display: flex; flex-direction: column-reverse; overflow: hidden; }
+        .chrome-meter.psycho .chrome-meter-bar { box-shadow: inset 0 0 0 1px rgba(0,220,255,.35); }
+        .chrome-meter-fill { width: 100%; background: linear-gradient(0deg, #ff5f6d, #ffb14a); transition: height .3s ease; }
+        .chrome-meter.psycho .chrome-meter-fill { background: linear-gradient(0deg, #00c8ff, #76f0ff); }
+        .chrome-meter.over .chrome-meter-fill { background: linear-gradient(0deg, #ff2838, #ff6a4a); box-shadow: 0 0 12px rgba(255,60,86,.7); }
+        .chrome-meter-num { font: 700 11px/1 ui-monospace, monospace; color: #f2e9ec; font-variant-numeric: tabular-nums; }
+        .chrome-col { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+        .chrome-slot { display: flex; align-items: center; gap: 9px; padding: 8px 10px; text-align: left; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,95,109,.22); color: inherit; cursor: pointer; transition: border-color .15s, background .15s, transform .1s; }
+        .chrome-col.right .chrome-slot { flex-direction: row-reverse; text-align: right; }
+        .chrome-slot:hover { border-color: rgba(0,220,255,.6); background: rgba(0,220,255,.07); }
+        .chrome-slot.active { border-color: #76f0ff; box-shadow: 0 0 0 1px rgba(0,220,255,.5), 0 0 14px rgba(0,220,255,.25); }
+        .chrome-slot.filled { background: rgba(255,60,86,.09); }
+        .chrome-slot:active { transform: scale(.98); }
+        .chrome-slot-chip { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; font-size: 18px; background: rgba(0,0,0,.35); box-shadow: inset 0 0 0 1px rgba(255,180,74,.45); }
+        .chrome-slot-chip.big { width: 42px; height: 42px; font-size: 22px; }
+        .chrome-slot-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+        .chrome-slot-text strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chrome-slot-label { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: #e79aa6; }
+        .chrome-figure { display: grid; place-items: center; padding: 6px; }
+        .chrome-figure svg { width: 100%; max-width: 110px; height: auto; }
+        .chrome-figure svg circle, .chrome-figure svg path { fill: rgba(140,220,255,.14); stroke: rgba(0,220,255,.55); stroke-width: 1; filter: drop-shadow(0 0 8px rgba(0,180,255,.35)); }
+        .chrome-figure.is-overloaded svg circle, .chrome-figure.is-overloaded svg path { stroke: rgba(255,150,70,.7); fill: rgba(255,120,60,.12); }
+        .chrome-figure.is-cyberpsycho svg circle, .chrome-figure.is-cyberpsycho svg path { stroke: rgba(255,60,86,.85); fill: rgba(255,40,70,.16); filter: drop-shadow(0 0 10px rgba(255,40,70,.6)); animation: chrome-pulse 1s infinite; }
+        .chrome-buffs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .chrome-buff { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px; border-radius: 9px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,95,109,.18); }
+        .chrome-buff small { font-size: 10px; letter-spacing: .1em; color: #e79aa6; }
+        .chrome-mult { font: 700 15px/1 ui-monospace, monospace; color: #cfd3da; }
+        .chrome-mult.up { color: #67f0a6; }
+        .chrome-mult.down { color: #ff5f6d; }
+        .chrome-warn { margin: 0; padding: 9px 12px; border-radius: 9px; font-size: 12.5px; background: rgba(255,60,86,.12); color: #ffb0b8; box-shadow: inset 0 0 0 1px rgba(255,60,86,.4); }
+        .chrome-warn.soft { background: rgba(255,210,70,.1); color: #ffe08a; box-shadow: inset 0 0 0 1px rgba(255,210,70,.3); }
+        .chrome-picker { margin-top: 4px; padding: 12px; border-radius: 12px; background: rgba(0,0,0,.3); box-shadow: inset 0 0 0 1px rgba(0,220,255,.3); display: flex; flex-direction: column; gap: 8px; }
+        .chrome-picker-title { margin: 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #76f0ff; }
+        .chrome-picker-empty { margin: 0; color: #e79aa6; font-size: 13px; }
+        .chrome-picker-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px; border-radius: 9px; background: rgba(255,255,255,.03); }
+        .chrome-picker-row.on { box-shadow: inset 0 0 0 1px rgba(80,240,160,.5); }
+        .chrome-picker-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
+        .chrome-picker-info strong { display: block; font-size: 13px; }
+        .chrome-picker-info small { display: block; font-size: 11px; color: #c9b0b6; }
+        .chrome-picker-info .chrome-cost { color: #e79aa6; letter-spacing: .04em; }
+        .chrome-btn { padding: 7px 14px; border-radius: 8px; border: 0; cursor: pointer; font: 700 12.5px/1 inherit; letter-spacing: .03em; background: linear-gradient(180deg, #00c8ff, #0a93d6); color: #041018; box-shadow: 0 0 12px rgba(0,200,255,.35); }
+        .chrome-btn:hover { filter: brightness(1.1); }
+        .chrome-btn:disabled { background: rgba(255,255,255,.1); color: #9aa0a8; box-shadow: none; cursor: default; }
+        .chrome-btn.ghost { background: rgba(255,60,86,.16); color: #ff9aa4; box-shadow: inset 0 0 0 1px rgba(255,60,86,.5); }
+        .chrome-btn.block { width: 100%; margin-top: 8px; }
+        .chrome-shop { display: flex; flex-direction: column; gap: 12px; }
+        .chrome-shop-intro { margin: 0; color: #e79aa6; font-size: 13px; }
+        .chrome-shop-slot { margin: 6px 0 0; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #ff8591; }
+        .chrome-shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+        .chrome-card { display: flex; flex-direction: column; gap: 7px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,95,109,.22); }
+        .chrome-card.tier-2 { border-color: rgba(255,150,70,.4); background: linear-gradient(180deg, rgba(255,120,40,.07), rgba(255,255,255,.02)); }
+        .chrome-card.owned { opacity: .7; }
+        .chrome-card-top { display: flex; align-items: center; gap: 10px; }
+        .chrome-card-top strong { display: block; font-size: 14px; }
+        .chrome-card-buffs { display: block; font-size: 11px; color: #67f0a6; }
+        .chrome-card-desc { margin: 0; font-size: 12px; color: #d8cace; line-height: 1.4; }
+        .chrome-card-costs { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: #e79aa6; }
+        .chrome-card-costs span { padding: 2px 7px; border-radius: 6px; background: rgba(0,0,0,.3); }
+        .chrome-card-price { margin-left: auto; color: #76f0ff !important; font-weight: 700; }
+        .chrome-requests { display: flex; flex-direction: column; gap: 10px; }
+        .chrome-req { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px; border-radius: 11px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,95,109,.2); }
+        .chrome-req-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .chrome-req-avatar { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; background: #1a1016 center/cover no-repeat; box-shadow: inset 0 0 0 1px rgba(0,220,255,.4); }
+        .chrome-req-who strong { display: block; font-size: 13px; }
+        .chrome-req-who small { display: block; font-size: 11px; color: #c9b0b6; }
+        .chrome-req-note { font-style: italic; }
+        .chrome-req-ok { color: #67f0a6 !important; }
+        .chrome-req-short { color: #ff5f6d !important; }
+        .chrome-req-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+        .chrome-give { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+        .chrome-give .chrome-shop-slot { width: 100%; }
+        .chrome-give-name, .chrome-give-select { padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,95,109,.3); background: rgba(0,0,0,.3); color: #f2e9ec; font: inherit; }
+        .chrome-give-name { flex: 1; min-width: 120px; }
+        @media (max-width: 640px) {
+            .chrome-stage { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+            .chrome-figure { display: none; }
+            .chrome-col { min-width: 0; }
+            .chrome-meter { flex-direction: row; min-width: 0; grid-column: 1 / -1; }
+            .chrome-meter-bar { width: auto; flex: 1; min-height: 0; height: 12px; flex-direction: row; }
+            .chrome-meter-fill { height: 100% !important; width: var(--pct, 0) !important; }
+            .chrome-meter-label { writing-mode: horizontal-tb; transform: none; }
+            .chrome-col.right .chrome-slot { flex-direction: row; text-align: left; }
         }
 </style>
 <style id="ui-themes">
@@ -3849,6 +4095,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     <button id="heist-open" type="button" data-icon="lock">The Vault</button>
                     <button id="mystery-open" type="button" data-icon="users">Hollow Night</button>
                     <button id="crime-open" type="button" data-icon="key">Bank, jail &amp; market</button>
+                    <button id="chrome-open" type="button" data-icon="cpu">Ripperdoc</button>
                     <button id="secrets-open" type="button" data-icon="search">Secret hunt</button>
                     <button id="highlights-open" type="button" data-icon="play">Fight highlights</button>
                     <button id="timemachine-open" type="button" data-icon="clock" hidden>Time machine</button>
@@ -3945,6 +4192,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 <div class="voice-connected-actions voice-connected-audio">
                     <button type="button" id="voice-bar-mute" data-icon="mic" aria-label="Mute" title="Mute" aria-pressed="false"></button>
                     <button type="button" id="voice-bar-deafen" data-icon="headphones" aria-label="Deafen" title="Deafen" aria-pressed="false"></button>
+                    <button type="button" id="voice-bar-report" data-icon="flag" aria-label="Report this call" title="Report this call"></button>
                 </div>
             </section>
             <div class="profile">
@@ -4419,6 +4667,21 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             <div class="wanted-how" id="wanted-how"></div>
         </div>
     </dialog>
+    <dialog class="feature-dialog chrome-dialog" id="chrome-dialog" aria-labelledby="chrome-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="chrome-dialog-title">Ripperdoc</h2><p>Chrome yourself up. More power — until you load too much.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="chrome-dialog" type="button">Close</button>
+            </header>
+            <div class="segmented" role="tablist" aria-label="Ripperdoc">
+                <button type="button" role="tab" data-chrome-tab="loadout" aria-selected="true">Cyberware</button>
+                <button type="button" role="tab" data-chrome-tab="shop" aria-selected="false">Shop</button>
+                <button type="button" role="tab" data-chrome-tab="requests" aria-selected="false" hidden>Requests</button>
+            </div>
+            <div class="feature-dialog-body" id="chrome-body"></div>
+        </div>
+    </dialog>
+
     <dialog class="feature-dialog heist-dialog" id="heist-dialog" aria-labelledby="heist-dialog-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
@@ -5116,12 +5379,14 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 <button type="button" role="tab" data-troll-tab="gift" aria-selected="true">Troll gift</button>
                 <button type="button" role="tab" data-troll-tab="pranks" aria-selected="false">Pranks</button>
                 <button type="button" role="tab" data-troll-tab="sounds" aria-selected="false">Soundboard</button>
+                <button type="button" role="tab" data-troll-tab="song" aria-selected="false">Song for all</button>
                 <button type="button" role="tab" data-troll-tab="broadcast" aria-selected="false" hidden>Broadcast</button>
                 <button type="button" role="tab" data-troll-tab="access" aria-selected="false" hidden>Who can use this</button>
             </div>
             <div class="plus-body" id="troll-gift-body" role="tabpanel"></div>
             <div class="plus-body" id="troll-pranks-body" role="tabpanel" hidden></div>
             <div class="plus-body" id="soundboard-body" role="tabpanel" hidden></div>
+            <div class="plus-body" id="troll-song-body" role="tabpanel" hidden></div>
             <div class="plus-body" id="troll-access-body" role="tabpanel" hidden></div>
             <div class="plus-body" id="troll-broadcast-body" role="tabpanel" hidden></div>
         </div>
@@ -6497,6 +6762,8 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
 
         function openReport(message) {
             appState.reportingMessage = message;
+            appState.reportingCall = null;
+            document.getElementById('report-dialog-title').textContent = 'Report message';
             const fromVortex = message.channelId === 'vortex-global' && message.vortexMessageId;
             const who = message.source === 'vortex' && message.vortexAuthor ? message.vortexAuthor.username : displayName(message.author);
             document.getElementById('report-summary').textContent = fromVortex
@@ -6504,6 +6771,20 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 : `Reporting ${who} in #${channelDetails[appState.channel]?.name || appState.channel}.`;
             document.getElementById('report-vortex-field').hidden = !fromVortex;
             document.getElementById('report-vortex-reason').value = 'other';
+            document.getElementById('report-reason').value = '';
+            document.getElementById('report-error').textContent = '';
+            document.getElementById('report-dialog').showModal();
+            document.getElementById('report-reason').focus();
+        }
+
+        function openCallReportDialog() {
+            const room = appState.voice.channel;
+            if (!room) return;
+            appState.reportingMessage = null;
+            appState.reportingCall = room;
+            document.getElementById('report-dialog-title').textContent = 'Report call';
+            document.getElementById('report-summary').textContent = `Reporting what’s happening in ${voiceRoomName(room)}. While your report is open, a staff member can join this call to check on it, and everyone in the call will see them join.`;
+            document.getElementById('report-vortex-field').hidden = true;
             document.getElementById('report-reason').value = '';
             document.getElementById('report-error').textContent = '';
             document.getElementById('report-dialog').showModal();
@@ -6523,15 +6804,34 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     const item = document.createElement('article');
                     item.className = 'channel-report';
                     const title = document.createElement('strong');
-                    title.textContent = `${report.status.toUpperCase()} · ${report.reporter} · #${channelDetails[report.channelId]?.name || report.channelId}`;
+                    const isCall = report.kind === 'call';
+                    title.textContent = isCall
+                        ? `${report.status.toUpperCase()} · ${report.reporter} · 📞 ${report.roomName || 'Call'}`
+                        : `${report.status.toUpperCase()} · ${report.reporter} · #${channelDetails[report.channelId]?.name || report.channelId}`;
                     const message = document.createElement('p');
-                    message.textContent = report.message?.content || 'The reported message is no longer available.';
+                    message.textContent = isCall
+                        ? `In the call when reported: ${(report.participants || []).join(', ') || 'unknown'}. ${report.live ? 'The call is still going.' : 'The call has ended.'}${report.reviewers?.length ? ` Staff in it now: ${report.reviewers.join(', ')}.` : ''}`
+                        : report.message?.content || 'The reported message is no longer available.';
                     const reason = document.createElement('p');
                     reason.textContent = `Reason: ${report.reason}`;
                     item.append(title, message, reason);
                     if (report.status === 'open') {
                         const actions = document.createElement('div');
                         actions.className = 'report-review-actions';
+                        if (isCall && report.live && appState.voice.channel !== report.room) {
+                            const joinButton = document.createElement('button');
+                            joinButton.type = 'button';
+                            joinButton.className = 'primary';
+                            joinButton.textContent = 'Join call';
+                            joinButton.title = 'Join muted. Everyone in the call will see that you joined.';
+                            joinButton.addEventListener('click', async () => {
+                                joinButton.disabled = true;
+                                document.getElementById('reports-dialog').close();
+                                await joinVoice(report.room, { review: true });
+                                setVoiceStage(true, report.room);
+                            });
+                            actions.append(joinButton);
+                        }
                         for (const [status, label] of [['resolved', 'Resolve'], ['dismissed', 'Dismiss']]) {
                             const button = document.createElement('button');
                             button.type = 'button';
@@ -6588,6 +6888,11 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         }
 
         function voiceRoomName(id) {
+            // Staff checking a reported DM call aren't one of the two people in it.
+            const pair = /^dm:([^:]+):([^:]+)$/.exec(String(id || ''));
+            if (pair && pair[1] !== myId() && pair[2] !== myId()) {
+                return `Call: ${displayName(appState.memberProfiles.get(pair[1])?.username || pair[1])} & ${displayName(appState.memberProfiles.get(pair[2])?.username || pair[2])}`;
+            }
             const other = dmCallPartner(id);
             if (other) return `Call with ${displayName(other)}`;
             return voiceUi.rooms.find(room => room.id === id)?.name || channelDetails[id]?.name || 'Voice';
@@ -6907,7 +7212,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function renderVoiceGrid() {
             const voice = appState.voice;
             const grid = document.getElementById('voice-grid');
-            const me = { username: appState.user.name, nickname: appState.profile?.nickname || '', avatar: appState.profile?.avatar || null, muted: voice.muted, deafened: voice.deafened, sharing: Boolean(voice.screen), camera: Boolean(voice.camera), serverMuted: Boolean(voice.serverMuted), self: true };
+            const me = { username: appState.user.name, nickname: appState.profile?.nickname || '', avatar: appState.profile?.avatar || null, muted: voice.muted, deafened: voice.deafened, sharing: Boolean(voice.screen), camera: Boolean(voice.camera), serverMuted: Boolean(voice.serverMuted), reviewing: Boolean(voice.reviewing), self: true };
             const everyone = [me, ...voiceUi.members];
             const tiles = [];
             for (const member of everyone) {
@@ -6967,10 +7272,11 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 }
                 avatar.hidden = showCamera;
                 const name = tile.querySelector('.voice-tile-name');
-                const label = el('span', '', `${voiceMemberName(member)}${member.self ? ' (you)' : ''}`);
+                const label = el('span', '', `${voiceMemberName(member)}${member.self ? ' (you)' : ''}${member.reviewing ? ' · Staff' : ''}`);
                 const muteFlag = member.serverMuted ? voiceFlagIcon('mic-off', 'Muted by a developer') : null;
                 muteFlag?.classList.add('server-muted');
                 name.replaceChildren(...[
+                    member.reviewing ? voiceFlagIcon('shield', 'Staff, reviewing a report on this call') : null,
                     member.deafened ? voiceFlagIcon('headphones-off', 'Deafened') : muteFlag || (member.muted ? voiceFlagIcon('mic-off', 'Muted') : null),
                     member.camera && voiceUi.hiddenCameras.has(id) ? voiceFlagIcon('video-off', 'Camera hidden') : null,
                     label
@@ -7270,6 +7576,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function renderVoiceConnected() {
             const bar = document.getElementById('voice-connected');
             bar.hidden = !appState.voice.channel;
+            document.getElementById('voice-bar-report').hidden = Boolean(appState.voice.reviewing);
             if (appState.voice.channel) {
                 document.getElementById('voice-connected-room').textContent = `${voiceRoomName(appState.voice.channel)} / Orbit community`;
                 renderVoiceGrid();
@@ -7534,8 +7841,9 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             }).catch(() => {});
         }
 
-        async function joinVoice(roomId = voiceUi.viewing) {
+        async function joinVoice(roomId = voiceUi.viewing, options = {}) {
             const voice = appState.voice;
+            const reviewing = Boolean(options.review);
             if (voice.joining) return;
             voice.joining = true;
             renderVoiceStage();
@@ -7546,7 +7854,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 }
                 if (voice.channel) await leaveVoice();
                 // Voice channels start with your mic off; calls you answer start live.
-                const joinMuted = !isPrivateCall(roomId);
+                const joinMuted = reviewing || !isPrivateCall(roomId);
                 if (joinMuted) voice.muted = true;
                 const config = await request('/api/voice/config');
                 stream = await navigator.mediaDevices.getUserMedia({
@@ -7559,6 +7867,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     body: JSON.stringify({ channel: roomId, muted: voice.muted || voice.deafened, deafened: voice.deafened })
                 });
                 voice.channel = roomId;
+                voice.reviewing = reviewing;
                 voice.stream = stream;
                 voice.iceServers = config.iceServers;
                 voice.cursor = result.cursor;
@@ -7605,6 +7914,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             stopCamera(false);
             closeVoiceUserMenu();
             voice.serverMuted = false;
+            voice.reviewing = false;
             voice.stream?.getTracks().forEach(track => track.stop());
             voice.stream = null;
             voice.channel = null;
@@ -9299,6 +9609,8 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 }
                 if (document.getElementById('profile-dialog').open) document.getElementById('profile-dialog').close();
                 renderProfile(result.profile, username);
+                // Let netrunner targeting fire a quickhack from an open profile.
+                document.getElementById('profile-dialog').dataset.username = (result.profile?.username || username).toLowerCase();
                 document.getElementById('profile-dialog').showModal();
             } catch (error) {
                 showToast(error.message);
@@ -11433,11 +11745,28 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         document.getElementById('report-form').addEventListener('submit', async event => {
             event.preventDefault();
             const message = appState.reportingMessage;
-            if (!message) return;
+            const callRoom = appState.reportingCall;
+            if (!message && !callRoom) return;
             const error = document.getElementById('report-error');
             const submit = event.currentTarget.querySelector('button[type="submit"]');
             submit.disabled = true;
             error.textContent = '';
+            if (callRoom) {
+                try {
+                    await request('/api/reports/call', {
+                        method: 'POST',
+                        body: JSON.stringify({ room: callRoom, reason: document.getElementById('report-reason').value })
+                    });
+                    document.getElementById('report-dialog').close();
+                    showToast('Thanks. Staff can see your report and may join the call to check on it.');
+                    appState.reportingCall = null;
+                } catch (requestError) {
+                    error.textContent = requestError.message;
+                } finally {
+                    submit.disabled = false;
+                }
+                return;
+            }
             try {
                 await request('/api/reports', {
                     method: 'POST',
@@ -11457,6 +11786,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 submit.disabled = false;
             }
         });
+        document.getElementById('voice-bar-report').addEventListener('click', openCallReportDialog);
         document.getElementById('reports-open').addEventListener('click', () => {
             document.getElementById('reports-dialog').showModal();
             refreshReports();
@@ -19444,6 +19774,331 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             openPlusDialog('crime-dialog', loadCrime);
         }
         document.getElementById('crime-open').addEventListener('click', () => openCrime());
+
+        // ---- Ripperdoc & cyberware ---------------------------------------------------------------
+        const chromeUi = { tab: 'loadout', data: null, slot: null };
+        const CHROME_STAT_LABELS = { xp: 'XP', damage: 'DMG', health: 'HP', speed: 'SPD' };
+
+        function openChrome(tab) {
+            if (tab) chromeUi.tab = tab;
+            openPlusDialog('chrome-dialog', loadChrome);
+        }
+        document.getElementById('chrome-open').addEventListener('click', () => openChrome());
+
+        function setChromeTab(tab) {
+            chromeUi.tab = tab;
+            document.querySelectorAll('#chrome-dialog [data-chrome-tab]').forEach(btn => {
+                btn.setAttribute('aria-selected', String(btn.dataset.chromeTab === tab));
+            });
+            renderChrome();
+        }
+        document.querySelectorAll('#chrome-dialog [data-chrome-tab]').forEach(btn => {
+            btn.addEventListener('click', () => setChromeTab(btn.dataset.chromeTab));
+        });
+
+        async function loadChrome() {
+            const body = document.getElementById('chrome-body');
+            try {
+                chromeUi.data = await request('/api/chrome');
+            } catch (error) {
+                body.replaceChildren(el('p', 'court-empty', error.message));
+                return;
+            }
+            document.querySelector('#chrome-dialog [data-chrome-tab="requests"]').hidden = !chromeUi.data.ripperdoc;
+            if (chromeUi.tab === 'requests' && !chromeUi.data.ripperdoc) chromeUi.tab = 'loadout';
+            document.querySelectorAll('#chrome-dialog [data-chrome-tab]').forEach(btn => {
+                btn.setAttribute('aria-selected', String(btn.dataset.chromeTab === chromeUi.tab));
+            });
+            renderChrome();
+        }
+
+        function chromeItem(id) {
+            return (chromeUi.data?.catalog || []).find(item => item.id === id) || null;
+        }
+        function chromeBuffText(buffs) {
+            const parts = [];
+            for (const [key, label] of Object.entries(CHROME_STAT_LABELS)) {
+                if (buffs[key]) parts.push(`+${Math.round((buffs[key] - 1) * 100)}% ${label}`);
+            }
+            if (buffs.capacityBonus) parts.push(`+${buffs.capacityBonus} load`);
+            return parts.join(' · ');
+        }
+        function chromeMultChip(mult) {
+            const chip = el('span', 'chrome-mult');
+            const rounded = Math.round(mult * 100) / 100;
+            if (rounded > 1.001) { chip.classList.add('up'); chip.textContent = `×${rounded}`; }
+            else if (rounded < 0.999) { chip.classList.add('down'); chip.textContent = `×${rounded}`; }
+            else chip.textContent = '×1';
+            return chip;
+        }
+
+        function renderChrome() {
+            const body = document.getElementById('chrome-body');
+            if (!chromeUi.data) return;
+            if (chromeUi.tab === 'shop') return body.replaceChildren(renderChromeShop());
+            if (chromeUi.tab === 'requests') return body.replaceChildren(renderChromeRequests());
+            body.replaceChildren(renderChromeLoadout());
+        }
+
+        function renderChromeLoadout() {
+            const me = chromeUi.data.me;
+            const wrap = el('div', 'chrome-loadout');
+
+            // Header: level, chrome count, eddies, status.
+            const head = el('div', 'chrome-head');
+            const level = appState.profile?.progress?.level ?? 1;
+            head.append(
+                chromeStat('LEVEL', String(level)),
+                chromeStat('CHROME', String(me.owned.length)),
+                chromeStat('€$', me.unlimitedXp ? '∞' : me.spendableXp.toLocaleString()));
+            const status = el('span', `chrome-status is-${me.status.level}`, me.status.label);
+            head.append(status);
+            wrap.append(head);
+
+            // Stage: capacity meter | left slots | body | right slots | psycho meter.
+            const stage = el('div', 'chrome-stage');
+            stage.append(chromeMeter('CHROME LOAD', me.capacityUsed, me.capacityLimit, 'capacity', me.capacityUsed > me.capacityLimit));
+            const leftCol = el('div', 'chrome-col left');
+            const rightCol = el('div', 'chrome-col right');
+            for (const slot of chromeUi.data.slots) {
+                (slot.side === 'left' ? leftCol : rightCol).append(chromeSlotNode(slot, me));
+            }
+            stage.append(leftCol, chromeSilhouette(me), rightCol);
+            stage.append(chromeMeter('CYBERPSYCHOSIS', me.psycho, me.psychoLimit, 'psycho', me.psycho >= me.psychoLimit));
+            wrap.append(stage);
+
+            // Live buff totals.
+            const buffs = el('div', 'chrome-buffs');
+            for (const [key, label] of Object.entries(CHROME_STAT_LABELS)) {
+                const cell = el('div', 'chrome-buff');
+                cell.append(el('small', '', label), chromeMultChip(me.buffs[key] ?? 1));
+                buffs.append(cell);
+            }
+            wrap.append(buffs);
+
+            // Warning when overloaded or going cyberpsycho.
+            if (me.status.level === 'overloaded' || me.status.level === 'cyberpsycho') {
+                wrap.append(el('p', 'chrome-warn', me.status.level === 'cyberpsycho'
+                    ? '⚠ Cyberpsychosis. You have too much chrome — your buffs have flipped into nerfs. Unequip some implants.'
+                    : '⚠ Overloaded. Your chrome is straining. Push further and your buffs will turn against you.'));
+            } else if (me.status.level === 'strained') {
+                wrap.append(el('p', 'chrome-warn soft', 'Near the edge. One more big implant could tip you over.'));
+            }
+
+            // Slot picker, when a slot is selected.
+            if (chromeUi.slot) wrap.append(renderChromeSlotPicker(chromeUi.slot, me));
+            return wrap;
+        }
+
+        function chromeStat(label, value) {
+            const cell = el('div', 'chrome-topstat');
+            cell.append(el('span', 'chrome-topstat-value', value), el('small', '', label));
+            return cell;
+        }
+
+        function chromeMeter(label, value, limit, kind, over) {
+            const meter = el('div', `chrome-meter ${kind}${over ? ' over' : ''}`);
+            const bar = el('div', 'chrome-meter-bar');
+            const fill = el('div', 'chrome-meter-fill');
+            const pct = `${Math.min(100, Math.round(value / Math.max(1, limit) * 100))}%`;
+            fill.style.height = pct;
+            fill.style.setProperty('--pct', pct);
+            bar.append(fill);
+            meter.append(el('small', 'chrome-meter-label', label), bar, el('span', 'chrome-meter-num', `${value}/${limit}`));
+            return meter;
+        }
+
+        function chromeSilhouette(me) {
+            const box = el('div', `chrome-figure is-${me.status.level}`);
+            box.innerHTML = '<svg viewBox="0 0 60 140" aria-hidden="true">'
+                + '<circle cx="30" cy="16" r="11"/>'
+                + '<path d="M18 30 h24 l4 34 -8 2 -2 -22 -1 46 h-6 l-2 -30 -2 30 h-6 l-1 -46 -2 22 -8 -2 z"/>'
+                + '</svg>';
+            return box;
+        }
+
+        function chromeSlotNode(slot, me) {
+            const equippedId = me.equipped[slot.id];
+            const item = equippedId ? chromeItem(equippedId) : null;
+            const node = el('button', `chrome-slot${item ? ' filled' : ''}${chromeUi.slot === slot.id ? ' active' : ''}`);
+            node.type = 'button';
+            const chip = el('span', 'chrome-slot-chip', item ? item.icon : '＋');
+            const text = el('span', 'chrome-slot-text');
+            text.append(el('small', 'chrome-slot-label', slot.label), el('strong', '', item ? item.name : 'Empty'));
+            node.append(chip, text);
+            node.addEventListener('click', () => {
+                chromeUi.slot = chromeUi.slot === slot.id ? null : slot.id;
+                renderChrome();
+            });
+            return node;
+        }
+
+        function renderChromeSlotPicker(slotId, me) {
+            const slot = chromeUi.data.slots.find(entry => entry.id === slotId);
+            const picker = el('div', 'chrome-picker');
+            picker.append(el('h3', 'chrome-picker-title', slot.label));
+            const owned = (chromeUi.data.catalog || []).filter(item => item.slot === slotId && me.owned.includes(item.id));
+            if (!owned.length) {
+                picker.append(el('p', 'chrome-picker-empty', 'You don’t own any implants for this slot yet. Buy one from the Shop.'));
+            } else {
+                for (const item of owned) {
+                    const equipped = me.equipped[slotId] === item.id;
+                    const row = el('div', `chrome-picker-row${equipped ? ' on' : ''}`);
+                    const info = el('div', 'chrome-picker-info');
+                    info.append(el('span', 'chrome-slot-chip', item.icon));
+                    const meta = el('div', '');
+                    meta.append(el('strong', '', item.name), el('small', '', chromeBuffText(item.buffs)),
+                        el('small', 'chrome-cost', `${item.capacity} load · ${item.psycho} psycho`));
+                    info.append(meta);
+                    const action = el('button', 'chrome-btn', equipped ? 'Unequip' : 'Equip');
+                    action.type = 'button';
+                    action.addEventListener('click', () => equipChrome(slotId, equipped ? null : item.id));
+                    row.append(info, action);
+                    picker.append(row);
+                }
+            }
+            return picker;
+        }
+
+        async function equipChrome(slot, id) {
+            try {
+                chromeUi.data.me = await request('/api/chrome/equip', { method: 'POST', body: JSON.stringify({ slot, id }) });
+                renderChrome();
+            } catch (error) { showToast(error.message); }
+        }
+
+        function renderChromeShop() {
+            const me = chromeUi.data.me;
+            const wrap = el('div', 'chrome-shop');
+            if (!chromeUi.data.ripperdoc) {
+                wrap.append(el('p', 'chrome-shop-intro', me.request
+                    ? `You’ve asked the ripperdoc for ${chromeItem(me.request.id)?.name || 'an implant'}. Hang tight.`
+                    : 'Pick an implant and ask the ripperdoc to install it. They’ll take the eddies and chrome you up.'));
+            }
+            for (const slot of chromeUi.data.slots) {
+                const items = chromeUi.data.catalog.filter(item => item.slot === slot.id);
+                if (!items.length) continue;
+                wrap.append(el('h3', 'chrome-shop-slot', slot.label));
+                const grid = el('div', 'chrome-shop-grid');
+                for (const item of items) grid.append(renderChromeCard(item, me));
+                wrap.append(grid);
+            }
+            return wrap;
+        }
+
+        function renderChromeCard(item, me) {
+            const owned = me.owned.includes(item.id);
+            const requested = me.request?.id === item.id;
+            const card = el('div', `chrome-card tier-${item.tier}${owned ? ' owned' : ''}`);
+            const top = el('div', 'chrome-card-top');
+            top.append(el('span', 'chrome-slot-chip big', item.icon));
+            const name = el('div', '');
+            name.append(el('strong', '', item.name), el('small', 'chrome-card-buffs', chromeBuffText(item.buffs)));
+            top.append(name);
+            card.append(top, el('p', 'chrome-card-desc', item.desc));
+            const costs = el('div', 'chrome-card-costs');
+            costs.append(el('span', '', `${item.capacity} load`), el('span', '', `${item.psycho} psycho`),
+                el('span', 'chrome-card-price', `€$ ${item.price.toLocaleString()}`));
+            card.append(costs);
+            const action = el('button', 'chrome-btn block', '');
+            action.type = 'button';
+            if (owned) { action.textContent = 'Owned'; action.disabled = true; }
+            else if (chromeUi.data.ripperdoc) { action.textContent = 'Install'; action.addEventListener('click', () => ripperdocGiftSelf(item.id)); }
+            else if (requested) { action.textContent = 'Cancel request'; action.classList.add('ghost'); action.addEventListener('click', cancelChromeRequest); }
+            else if (me.request) { action.textContent = 'Request pending'; action.disabled = true; }
+            else { action.textContent = 'Ask ripperdoc'; action.addEventListener('click', () => requestChrome(item.id)); }
+            card.append(action);
+            return card;
+        }
+
+        async function requestChrome(id) {
+            try {
+                chromeUi.data.me = await request('/api/chrome/request', { method: 'POST', body: JSON.stringify({ id }) });
+                showToast('🩺 Request sent to the ripperdoc.');
+                renderChrome();
+            } catch (error) { showToast(error.message); }
+        }
+        async function cancelChromeRequest() {
+            try {
+                chromeUi.data.me = await request('/api/chrome/request', { method: 'DELETE' });
+                renderChrome();
+            } catch (error) { showToast(error.message); }
+        }
+        async function ripperdocGiftSelf(id) {
+            try {
+                await request('/api/chrome/ripperdoc', { method: 'POST', body: JSON.stringify({ username: appState.user, id, action: 'gift' }) });
+                await loadChrome();
+                showToast('🔧 Installed.');
+            } catch (error) { showToast(error.message); }
+        }
+
+        function renderChromeRequests() {
+            const wrap = el('div', 'chrome-requests');
+            const list = chromeUi.data.requests || [];
+            wrap.append(el('h3', 'chrome-shop-slot', `Pending requests (${list.length})`));
+            if (!list.length) wrap.append(el('p', 'chrome-picker-empty', 'No one is waiting for chrome right now.'));
+            for (const req of list) {
+                const row = el('div', 'chrome-req');
+                const who = el('div', 'chrome-req-who');
+                const avatar = el('span', 'chrome-req-avatar');
+                if (req.avatar) avatar.style.backgroundImage = `url(${req.avatar})`;
+                who.append(avatar);
+                const meta = el('div', '');
+                meta.append(el('strong', '', req.username),
+                    el('small', '', `${req.item.icon} ${req.item.name} · €$ ${req.item.price.toLocaleString()}`));
+                if (req.note) meta.append(el('small', 'chrome-req-note', `“${req.note}”`));
+                meta.append(el('small', req.unlimitedXp || req.spendableXp >= req.item.price ? 'chrome-req-ok' : 'chrome-req-short',
+                    req.unlimitedXp ? 'Can pay' : req.spendableXp >= req.item.price ? `Has €$ ${req.spendableXp.toLocaleString()}` : `Short €$ ${(req.item.price - req.spendableXp).toLocaleString()}`));
+                who.append(meta);
+                const actions = el('div', 'chrome-req-actions');
+                const sell = el('button', 'chrome-btn', 'Sell');
+                sell.type = 'button';
+                sell.addEventListener('click', () => ripperdocDecide(req.username, 'approve'));
+                const deny = el('button', 'chrome-btn ghost', 'Deny');
+                deny.type = 'button';
+                deny.addEventListener('click', () => ripperdocDecide(req.username, 'deny'));
+                actions.append(sell, deny);
+                row.append(who, actions);
+                wrap.append(row);
+            }
+            // Give any implant to anyone.
+            const give = el('form', 'chrome-give');
+            give.append(el('h3', 'chrome-shop-slot', 'Give an implant'));
+            const nameInput = el('input', 'chrome-give-name');
+            nameInput.placeholder = 'username';
+            const select = el('select', 'chrome-give-select');
+            for (const item of chromeUi.data.catalog) {
+                const opt = document.createElement('option');
+                opt.value = item.id;
+                opt.textContent = `${item.icon} ${item.name}`;
+                select.append(opt);
+            }
+            const giveBtn = el('button', 'chrome-btn', 'Give free');
+            giveBtn.type = 'submit';
+            give.append(nameInput, select, giveBtn);
+            give.addEventListener('submit', async event => {
+                event.preventDefault();
+                const username = nameInput.value.trim().replace(/^@/, '');
+                if (!username) return;
+                try {
+                    await request('/api/chrome/ripperdoc', { method: 'POST', body: JSON.stringify({ username, id: select.value, action: 'gift' }) });
+                    showToast(`🔧 Gave ${select.options[select.selectedIndex].textContent} to ${username}.`);
+                    nameInput.value = '';
+                } catch (error) { showToast(error.message); }
+            });
+            wrap.append(give);
+            return wrap;
+        }
+
+        async function ripperdocDecide(username, action) {
+            try {
+                const result = await request('/api/chrome/ripperdoc', { method: 'POST', body: JSON.stringify({ username, action }) });
+                chromeUi.data.requests = result.requests;
+                showToast(action === 'approve' ? `🔧 Sold to ${username}.` : `Turned down ${username}.`);
+                renderChrome();
+            } catch (error) { showToast(error.message); }
+        }
+
         // ---- Secret hunt -------------------------------------------------------------------------
 
         async function loadSecrets() {
@@ -21777,17 +22432,156 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             document.getElementById('troll-pranks-body').hidden = tab !== 'pranks';
             if (tab === 'pranks') renderTrollPranks();
             document.getElementById('soundboard-body').hidden = tab !== 'sounds';
+            document.getElementById('troll-song-body').hidden = tab !== 'song';
             document.getElementById('troll-access-body').hidden = tab !== 'access';
             document.getElementById('troll-broadcast-body').hidden = tab !== 'broadcast';
             if (tab === 'broadcast') renderBroadcastPanel();
             if (tab === 'gift') renderTrollGift();
             if (tab === 'sounds') loadSoundboard();
+            if (tab === 'song') renderSongBlastPanel();
             if (tab === 'access') loadTrollAccess();
         }
         document.querySelector('.troll-tabs').addEventListener('click', event => {
             const button = event.target.closest('[data-troll-tab]');
             if (button) setTrollTab(button.dataset.trollTab);
         });
+
+        const songBlast = { searchSeq: 0, searchTimer: null, searchEnabled: null };
+        async function renderSongBlastPanel() {
+            const body = document.getElementById('troll-song-body');
+            if (songBlast.searchEnabled === null) {
+                try { songBlast.searchEnabled = Boolean((await request('/api/music')).searchEnabled); }
+                catch { songBlast.searchEnabled = false; }
+            }
+            body.replaceChildren();
+            body.append(el('p', 'soundboard-hint', songBlast.searchEnabled
+                ? 'Search a song (or paste a SoundCloud link) and blast it to everyone online — it opens in their player and starts playing.'
+                : 'Paste a SoundCloud track link to blast it to everyone online — it opens in their player and starts playing.'));
+
+            if (songBlast.searchEnabled) {
+                const search = document.createElement('input');
+                search.type = 'search';
+                search.className = 'song-blast-input';
+                search.placeholder = 'Search for a song or artist…';
+                search.setAttribute('aria-label', 'Search for a song');
+                const results = el('div', 'song-blast-results');
+                results.hidden = true;
+                search.addEventListener('input', () => {
+                    clearTimeout(songBlast.searchTimer);
+                    songBlast.searchTimer = setTimeout(() => songBlastSearch(search.value, results), 350);
+                });
+                body.append(search, results);
+                body.append(el('div', 'song-blast-or', 'or paste a link'));
+            }
+
+            const linkRow = el('div', 'song-blast-link');
+            const link = document.createElement('input');
+            link.type = 'url';
+            link.className = 'song-blast-input';
+            link.placeholder = 'Paste a SoundCloud track link';
+            const linkBtn = el('button', 'primary', 'Play for everyone');
+            linkBtn.type = 'button';
+            linkBtn.addEventListener('click', () => blastSoundcloud(link.value, linkBtn));
+            link.addEventListener('keydown', event => { if (event.key === 'Enter') blastSoundcloud(link.value, linkBtn); });
+            linkRow.append(link, linkBtn);
+            body.append(linkRow);
+
+            const stop = el('button', 'song-blast-stop', 'Stop for everyone');
+            stop.type = 'button';
+            stop.addEventListener('click', async () => {
+                stop.disabled = true;
+                try { await request('/api/fun/song/stop', { method: 'POST' }); showToast('Stopped the song for everyone.'); }
+                catch (error) { showToast(error.message); }
+                stop.disabled = false;
+            });
+            body.append(stop);
+            const error = el('p', 'soundboard-hint song-blast-error');
+            error.hidden = true;
+            body.append(error);
+        }
+
+        function songBlastError(message) {
+            const error = document.querySelector('.song-blast-error');
+            if (!error) return;
+            error.textContent = message || '';
+            error.hidden = !message;
+        }
+
+        async function songBlastSearch(query, results) {
+            const q = String(query || '').trim();
+            const seq = ++songBlast.searchSeq;
+            songBlastError('');
+            if (q.length < 2) { results.hidden = true; results.replaceChildren(); return; }
+            results.hidden = false;
+            results.replaceChildren(el('div', 'music-results-status', 'Searching…'));
+            try {
+                const { results: found } = await request(`/api/music/search?q=${encodeURIComponent(q)}`);
+                if (seq !== songBlast.searchSeq) return;
+                if (!found.length) { results.replaceChildren(el('div', 'music-results-status', `No songs found for “${q}”.`)); return; }
+                results.replaceChildren(...found.map(track => {
+                    const button = el('button', 'music-result');
+                    button.type = 'button';
+                    button.title = `Play ${track.title} for everyone`;
+                    const art = el('img', 'music-result-art');
+                    art.alt = ''; art.loading = 'lazy'; art.referrerPolicy = 'no-referrer';
+                    if (track.artwork) art.src = track.artwork;
+                    art.addEventListener('error', () => art.removeAttribute('src'));
+                    const text = el('span', 'music-result-text');
+                    text.append(el('span', 'music-result-title', track.title), el('span', 'music-result-artist', track.artist || ''));
+                    button.append(art, text, el('span', 'music-result-time', formatTrackTime(track.duration)));
+                    button.addEventListener('click', () => blastAudius(track, button));
+                    return button;
+                }));
+            } catch (error) {
+                if (seq !== songBlast.searchSeq) return;
+                results.hidden = true; results.replaceChildren();
+                songBlastError(error.message);
+            }
+        }
+
+        async function blastAudius(track, button) {
+            if (!track || !AUDIUS_STREAM.test(track.stream || '')) { songBlastError('That song can’t be played.'); return; }
+            if (button) button.disabled = true;
+            songBlastError('');
+            try {
+                await request('/api/fun/song/play', { method: 'POST', body: JSON.stringify({
+                    source: 'audius', id: track.id, stream: track.stream, title: track.title,
+                    artist: track.artist || '', artwork: track.artwork || '', url: track.url || '', duration: track.duration
+                }) });
+                showToast(`Playing “${track.title}” for everyone.`);
+            } catch (error) { songBlastError(error.message); }
+            if (button) button.disabled = false;
+        }
+
+        async function blastSoundcloud(url, button) {
+            const link = String(url || '').trim();
+            if (!SOUNDCLOUD_LINK.test(link)) { songBlastError('Paste a link from soundcloud.com.'); return; }
+            if (button) button.disabled = true;
+            songBlastError('');
+            try {
+                await request('/api/fun/song/play', { method: 'POST', body: JSON.stringify({ source: 'soundcloud', url: link, title: 'A song' }) });
+                showToast('Playing that song for everyone.');
+            } catch (error) { songBlastError(error.message); }
+            if (button) button.disabled = false;
+        }
+
+        function playForcedSong(data) {
+            if (!data) return;
+            if (data.stop) {
+                if (music.engine) { stopMusic(false); setMusicMode(false); }
+                showToast(`${data.by || 'A staff member'} stopped the song.`);
+                return;
+            }
+            const by = data.by || 'Someone';
+            if (data.source === 'audius' && AUDIUS_STREAM.test(data.stream || '')) {
+                playAudius({ id: data.id, title: data.title || 'A song', artist: data.artist || '', artwork: data.artwork || null, url: data.url || null, stream: data.stream, duration: data.duration || 0 });
+            } else if (data.source === 'soundcloud' && SOUNDCLOUD_LINK.test(data.url || '')) {
+                loadMusic(data.url);
+            } else {
+                return;
+            }
+            showToast(`${by} is playing “${data.title || 'a song'}” for everyone. 🎵`);
+        }
 
         function trollInput(label, attributes) {
             const wrap = el('label', '', label);
@@ -22046,6 +22840,479 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 root.classList.remove(cls);
                 showToast(data.kind === 'gravity' ? `Gravity is back to normal. ${data.by} did that.` : `The ground stopped shaking. ${data.by} did that.`);
             }, data.kind === 'gravity' ? 7600 : 5000);
+        }
+
+        // ---- Netrunner quickhacks (Alt menu) -----------------------------------------
+        // Dev/co-dev only. Open with Alt, pick a quickhack, then click a person to fire a
+        // harmless, self-reverting screen effect on them. Nothing on the account changes.
+        const HACKS = [
+            { id: 'glitch',   icon: '📡', name: 'Datamine',      cost: 2, desc: 'Their whole screen tears and glitches.' },
+            { id: 'overheat', icon: '🔥', name: 'Overheat',      cost: 3, desc: 'CPU overheat: red haze and a heat warning.' },
+            { id: 'static',   icon: '📺', name: 'Optics Jam',    cost: 2, desc: 'TV static blasts over their screen.' },
+            { id: 'invert',   icon: '🌓', name: 'Contrast Hack', cost: 2, desc: 'All their colours invert for a few seconds.' },
+            { id: 'flip',     icon: '🙃', name: 'Gyro Flip',     cost: 2, desc: 'Their whole screen turns upside down.' },
+            { id: 'blur',     icon: '🌫️', name: 'Focus Lost',    cost: 1, desc: 'Their screen goes blurry and out of focus.' },
+            { id: 'spin',     icon: '🌀', name: 'Vertigo',       cost: 3, desc: 'The page spins all the way around.' },
+            { id: 'shrink',   icon: '🔎', name: 'Zoom Crash',    cost: 2, desc: 'Everything shrinks to a dot, then comes back.' },
+            { id: 'rainbow',  icon: '🌈', name: 'Chroma Riot',   cost: 2, desc: 'Their screen cycles wild rainbow colours.' },
+            { id: 'matrix',   icon: '💚', name: 'Data Leak',     cost: 3, desc: 'Green matrix code rains down their screen.' },
+            { id: 'ghosts',   icon: '🖱️', name: 'Ghost Clicks',  cost: 2, desc: 'Fake cursors swarm around their screen.' },
+            { id: 'drunk',    icon: '🥴', name: 'Motor Scramble',cost: 3, desc: 'Their screen sways and wobbles like they’re drunk.' },
+            { id: 'bsod',     icon: '💙', name: 'Kernel Panic',  cost: 4, desc: 'A fake blue screen of death, then it clears.' },
+            { id: 'redacted', icon: '⬛', name: 'Redacted',      cost: 2, desc: 'Black censor bars sweep across their screen.' },
+            { id: 'frost',    icon: '❄️', name: 'Coolant Leak',  cost: 2, desc: 'Frost creeps in from the edges of the screen.' },
+            { id: 'lag',      icon: '📶', name: 'Ping Flood',    cost: 2, desc: 'Fake lag spikes make their screen stutter.' },
+            { id: 'tremor',   icon: '🌋', name: 'Tremor',        cost: 3, desc: 'Their screen rumbles and shakes.' },
+            { id: 'gravity',  icon: '🍎', name: 'Gravity Well',  cost: 3, desc: 'Everything on their screen falls to the floor.' },
+            { id: 'meltdown', icon: '🫠', name: 'Meltdown',      cost: 4, desc: 'Their whole screen melts and drips, then reforms.', big: true },
+            { id: 'blackhole',icon: '🌌', name: 'Singularity',   cost: 5, desc: 'A black hole sucks their whole screen into the middle.', big: true },
+            { id: 'shutdown', icon: '⚡', name: 'Blackout',      cost: 4, desc: 'Their screen powers off like an old TV, then back on.', big: true },
+            { id: 'siren',    icon: '🚨', name: 'Red Alert',     cost: 4, desc: 'Blaring red-and-blue breach alarm takes over their screen.', big: true },
+            { id: 'captcha',  icon: '🔒', name: 'Lockout',       cost: 5, desc: 'Locks their screen — they must type UNLOCK to get back in.', task: true },
+            { id: 'bugs',     icon: '🪳', name: 'Infestation',   cost: 4, desc: 'Bugs crawl all over — they must squash every one.', task: true },
+            { id: 'popups',   icon: '🪟', name: 'Popup Storm',   cost: 4, desc: 'Fake virus popups they have to close one by one.', task: true },
+            { id: 'reboot',   icon: '🔁', name: 'Forced Reboot', cost: 5, desc: 'They must press and hold a REBOOT button to escape.', task: true }
+        ];
+        const netrunState = { open: false, armed: null, overlay: null, hud: null, cleanups: [] };
+
+        function canNetrun() {
+            return ['developer', 'codev'].includes(appState.profile?.role);
+        }
+
+        function toggleNetrun() {
+            if (netrunState.open) closeNetrun();
+            else openNetrun();
+        }
+
+        function openNetrun() {
+            if (!appState.user || !canNetrun() || netrunState.open) return;
+            disarmHack();
+            netrunState.open = true;
+            const overlay = el('div', 'netrun');
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-label', 'Quickhack menu');
+            const head = el('div', 'netrun-head');
+            head.append(
+                el('h2', 'netrun-title', 'Breach Protocol'),
+                el('p', 'netrun-sub', 'Select a quickhack — then click a target'),
+                (() => { const r = el('div', 'netrun-ram', 'RAM'); for (let i = 0; i < 8; i++) r.append(el('i')); return r; })()
+            );
+            const grid = el('div', 'netrun-grid');
+            HACKS.forEach((hack, index) => {
+                const button = el('button', 'netrun-hack');
+                button.type = 'button';
+                button.style.animationDelay = `${Math.min(index * 22, 400)}ms`;
+                button.append(
+                    el('div', 'netrun-hack-ic', hack.icon),
+                    (() => {
+                        const body = el('div');
+                        const name = el('div', 'netrun-hack-name', hack.name);
+                        if (hack.big) name.append(el('span', 'netrun-tag is-big', 'HEAVY'));
+                        if (hack.task) name.append(el('span', 'netrun-tag is-task', 'TRAP'));
+                        body.append(
+                            name,
+                            el('div', 'netrun-hack-desc', hack.desc),
+                            el('div', 'netrun-hack-cost', `${'▮'.repeat(hack.cost)} ${hack.cost} RAM`)
+                        );
+                        return body;
+                    })()
+                );
+                if (hack.big) button.classList.add('is-big');
+                if (hack.task) button.classList.add('is-task');
+                button.addEventListener('click', () => { closeNetrun(); armHack(hack.id); });
+                grid.append(button);
+            });
+            overlay.append(head, grid, el('div', 'netrun-foot', 'ESC / ALT to close · harmless · nothing on their account changes'));
+            document.body.append(overlay);
+            netrunState.overlay = overlay;
+        }
+
+        function closeNetrun() {
+            const overlay = netrunState.overlay;
+            netrunState.open = false;
+            netrunState.overlay = null;
+            if (!overlay) return;
+            overlay.classList.add('is-closing');
+            setTimeout(() => overlay.remove(), 240);
+        }
+
+        function armHack(id) {
+            const hack = HACKS.find(h => h.id === id);
+            if (!hack) return;
+            netrunState.armed = id;
+            document.documentElement.classList.add('netrun-targeting');
+            const hud = el('div', 'netrun-armed');
+            hud.append(
+                el('span', 'netrun-armed-ic', hack.icon),
+                (() => { const t = el('span'); t.append(document.createTextNode('Quickhack armed: '), el('b', '', hack.name.toUpperCase()), document.createTextNode(' — click a target')); return t; })()
+            );
+            const cancel = el('button', '', 'Cancel');
+            cancel.type = 'button';
+            cancel.addEventListener('click', disarmHack);
+            hud.append(cancel);
+            document.body.append(hud);
+            netrunState.hud = hud;
+        }
+
+        function disarmHack() {
+            netrunState.armed = null;
+            document.documentElement.classList.remove('netrun-targeting');
+            netrunState.hud?.remove();
+            netrunState.hud = null;
+        }
+
+        async function fireHack(username) {
+            const hack = netrunState.armed;
+            if (!hack || !username) return;
+            disarmHack();
+            try {
+                await request('/api/fun/hack', { method: 'POST', body: JSON.stringify({ username, hack }) });
+                showToast(`Quickhack deployed on ${username}. 😈`);
+            } catch (error) {
+                showToast(error.message);
+            }
+        }
+
+        // Alt opens/closes the menu; Esc cancels targeting or closes the menu.
+        document.addEventListener('keydown', event => {
+            const editing = /^(input|textarea|select)$/i.test(event.target?.tagName || '') || event.target?.isContentEditable;
+            if (event.key === 'Alt' && !event.repeat && !editing && appState.user && canNetrun()) {
+                event.preventDefault();
+                toggleNetrun();
+            } else if (event.key === 'Escape') {
+                if (netrunState.open) { event.preventDefault(); closeNetrun(); }
+                else if (netrunState.armed) { event.preventDefault(); disarmHack(); }
+            }
+        });
+        // Some browsers focus the menu bar on Alt keyup; swallow it while we own Alt.
+        document.addEventListener('keyup', event => {
+            if (event.key === 'Alt' && appState.user && canNetrun()) event.preventDefault();
+        });
+
+        // While armed, a click on anyone fires the quickhack instead of the normal action.
+        document.addEventListener('click', event => {
+            if (!netrunState.armed) return;
+            if (event.target.closest('.netrun-armed')) return;
+            let username = event.target.closest('[data-profile]')?.dataset.profile
+                || event.target.closest('[data-username]')?.dataset.username;
+            if (!username) {
+                const dialog = event.target.closest('#profile-dialog');
+                if (dialog?.hasAttribute('open')) username = dialog.dataset.username;
+            }
+            if (!username) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            fireHack(username);
+        }, true);
+
+        // Run a quickhack effect on this screen (the target). Self-reverting.
+        function hkLayer(className, ms, build) {
+            const layer = el('div', `hk-layer ${className}`);
+            if (build) build(layer);
+            document.body.append(layer);
+            setTimeout(() => layer.remove(), ms);
+            return layer;
+        }
+        function hkBodyClass(className, ms) {
+            document.body.classList.add(className);
+            setTimeout(() => document.body.classList.remove(className), ms);
+        }
+        function hkRootClass(className, ms) {
+            document.documentElement.classList.add(className);
+            setTimeout(() => document.documentElement.classList.remove(className), ms);
+        }
+        function hkBanner() {
+            const banner = el('div', 'hk-hacked', '⚡ Quickhacked');
+            document.body.append(banner);
+            setTimeout(() => banner.remove(), 1000);
+        }
+
+        function runHack(data) {
+            if (!data || prefersReducedMotion.matches) { if (data) hkBanner(); return; }
+            const kind = data.kind;
+            if (kind === 'invert') hkBodyClass('hk-invert', 6000);
+            else if (kind === 'blur') hkBodyClass('hk-blur', 5000);
+            else if (kind === 'rainbow') hkBodyClass('hk-rainbow', 6000);
+            else if (kind === 'flip') hkBodyClass('hk-flip', 6000);
+            else if (kind === 'spin') hkBodyClass('hk-spin', 3600);
+            else if (kind === 'shrink') hkBodyClass('hk-shrink', 5000);
+            else if (kind === 'drunk') hkBodyClass('hk-drunk', 6000);
+            else if (kind === 'gravity') hkRootClass('troll-gravity', 7600);
+            else if (kind === 'tremor') hkRootClass('troll-quake', 4800);
+            else if (kind === 'glitch') { hkBodyClass('hk-glitch', 4000); hkLayer('hk-glitch-layer', 4000); }
+            else if (kind === 'overheat') { hkBodyClass('hk-overheat', 5000); hkLayer('hk-overheat-layer', 5000, l => l.append(el('div', 'hk-overheat-warn', '⚠ CPU OVERHEAT'))); }
+            else if (kind === 'frost') hkLayer('hk-frost', 6500);
+            else if (kind === 'redacted') hkRedacted();
+            else if (kind === 'lag') hkLag();
+            else if (kind === 'bsod') hkBsod();
+            else if (kind === 'static') hkStatic();
+            else if (kind === 'matrix') hkMatrix();
+            else if (kind === 'ghosts') hkGhosts();
+            else if (kind === 'meltdown') hkRootClass('hk-meltdown', 6200);
+            else if (kind === 'blackhole') hkBlackhole();
+            else if (kind === 'shutdown') hkShutdown();
+            else if (kind === 'siren') hkSiren();
+            else if (kind === 'captcha') { hkCaptcha(); return; }
+            else if (kind === 'bugs') { hkBugs(); return; }
+            else if (kind === 'popups') { hkPopups(); return; }
+            else if (kind === 'reboot') { hkReboot(); return; }
+            else return;
+            const bannerAt = { bsod: 5200, meltdown: 6200, blackhole: 6200, shutdown: 4200, siren: 5000 };
+            setTimeout(hkBanner, bannerAt[kind] || 400);
+        }
+
+        function hkRedacted() {
+            hkLayer('', 5500, layer => {
+                for (let i = 0; i < 26; i++) {
+                    const bar = el('div', 'hk-redacted-bar');
+                    bar.style.top = `${Math.random() * 96}%`;
+                    bar.style.width = `${30 + Math.random() * 55}%`;
+                    bar.style.left = `${Math.random() * 20}%`;
+                    bar.style.animationDelay = `${Math.random() * 1.2}s`;
+                    layer.append(bar);
+                }
+            });
+        }
+
+        function hkLag() {
+            const hud = el('div', 'hk-lag', 'PING 999ms');
+            document.body.append(hud);
+            let ticks = 0;
+            const timer = setInterval(() => {
+                hud.textContent = `PING ${600 + Math.floor(Math.random() * 500)}ms`;
+                document.body.classList.add('hk-lag-stut');
+                setTimeout(() => document.body.classList.remove('hk-lag-stut'), 900);
+                if (++ticks >= 5) { clearInterval(timer); hud.remove(); }
+            }, 1000);
+        }
+
+        function hkBsod() {
+            const screen = el('div', 'hk-bsod');
+            screen.append(
+                el('h2', '', ':('),
+                el('p', '', 'Your session ran into a problem and needs to restart. We’re just collecting some error info, and then you can get back to Orbit.'),
+                el('p', '', 'STOP CODE: QUICKHACK_BREACH')
+            );
+            const pct = el('div', 'hk-bsod-pct', '0% complete');
+            screen.append(pct);
+            document.body.append(screen);
+            let n = 0;
+            const timer = setInterval(() => { n = Math.min(100, n + Math.floor(Math.random() * 18)); pct.textContent = `${n}% complete`; }, 650);
+            setTimeout(() => { clearInterval(timer); screen.remove(); }, 5200);
+        }
+
+        function hkStatic() {
+            const canvas = document.createElement('canvas');
+            const layer = hkLayer('', 3800, l => l.append(canvas));
+            const ctx = canvas.getContext('2d');
+            let raf = 0, stop = false;
+            const resize = () => { canvas.width = Math.floor(innerWidth / 3); canvas.height = Math.floor(innerHeight / 3); };
+            canvas.style.width = '100%'; canvas.style.height = '100%';
+            resize();
+            const draw = () => {
+                if (stop) return;
+                const img = ctx.createImageData(canvas.width, canvas.height);
+                const d = img.data;
+                for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 235; }
+                ctx.putImageData(img, 0, 0);
+                raf = requestAnimationFrame(draw);
+            };
+            draw();
+            setTimeout(() => { stop = true; cancelAnimationFrame(raf); }, 3800);
+        }
+
+        function hkMatrix() {
+            const canvas = document.createElement('canvas');
+            canvas.style.width = '100%'; canvas.style.height = '100%';
+            hkLayer('', 6500, l => { l.style.background = 'rgba(0,8,0,.72)'; l.append(canvas); });
+            const ctx = canvas.getContext('2d');
+            canvas.width = innerWidth; canvas.height = innerHeight;
+            const cols = Math.floor(canvas.width / 14);
+            const drops = Array.from({ length: cols }, () => Math.random() * -40);
+            let stop = false, raf = 0;
+            const glyphs = 'アイウエカ0123456789ABCDEF@#$%&'.split('');
+            const draw = () => {
+                if (stop) return;
+                ctx.fillStyle = 'rgba(0,8,0,.12)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.font = '14px monospace';
+                for (let i = 0; i < cols; i++) {
+                    ctx.fillStyle = Math.random() > .96 ? '#d5ffd5' : '#19ff7a';
+                    ctx.fillText(glyphs[Math.floor(Math.random() * glyphs.length)], i * 14, drops[i] * 14);
+                    drops[i] = (drops[i] * 14 > canvas.height && Math.random() > .975) ? 0 : drops[i] + 1;
+                }
+                raf = requestAnimationFrame(draw);
+            };
+            draw();
+            setTimeout(() => { stop = true; cancelAnimationFrame(raf); }, 6500);
+        }
+
+        function hkGhosts() {
+            const svg = '<svg class="hk-ghost" viewBox="0 0 24 30" xmlns="http://www.w3.org/2000/svg"><path d="M2 2l7 20 2.5-7.5L19 12z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+            hkLayer('', 6000, layer => {
+                const ghosts = [];
+                for (let i = 0; i < 14; i++) {
+                    const wrap = document.createElement('div');
+                    wrap.innerHTML = svg;
+                    const node = wrap.firstChild;
+                    node.style.transition = 'transform 1.1s cubic-bezier(.4,.1,.5,1)';
+                    node.style.transform = `translate(${Math.random() * innerWidth}px, ${Math.random() * innerHeight}px)`;
+                    layer.append(node);
+                    ghosts.push(node);
+                }
+                const move = () => ghosts.forEach(node => { node.style.transform = `translate(${Math.random() * innerWidth}px, ${Math.random() * innerHeight}px)`; });
+                requestAnimationFrame(move);
+                const timer = setInterval(move, 1100);
+                setTimeout(() => clearInterval(timer), 6000);
+            });
+        }
+
+        // ---- Big dramatic quickhacks ----
+        function hkBlackhole() {
+            hkBodyClass('hk-blackhole', 6200);
+            hkLayer('hk-blackhole-layer', 6200);
+        }
+        function hkShutdown() {
+            const layer = hkLayer('hk-shutdown-layer', 4200);
+            hkBodyClass('hk-shutdown', 4200);
+        }
+        function hkSiren() {
+            hkLayer('hk-siren-layer', 5000, l => {
+                l.append(el('div', 'hk-siren-text', '🚨 BREACH DETECTED 🚨'));
+            });
+            hkBodyClass('hk-siren-shake', 5000);
+        }
+
+        // ---- Quickhacks the target has to clear themselves ----
+        // All of these have a long failsafe so no one is ever stuck for good.
+        function hkTaskLayer(className, build) {
+            const layer = el('div', `hk-task ${className}`);
+            const done = () => { if (!layer.isConnected) return; layer.classList.add('is-clearing'); setTimeout(() => layer.remove(), 300); hkBanner(); };
+            build(layer, done);
+            document.body.append(layer);
+            // Failsafe: clear after 2 minutes even if they never finish.
+            setTimeout(() => { if (layer.isConnected) { layer.remove(); } }, 120000);
+            return layer;
+        }
+
+        function hkCaptcha() {
+            hkTaskLayer('hk-captcha', (layer, done) => {
+                const box = el('div', 'hk-captcha-box');
+                box.append(
+                    el('div', 'hk-captcha-ic', '🔒'),
+                    el('h2', 'hk-captcha-title', 'SYSTEM LOCKED'),
+                    el('p', 'hk-captcha-text', 'Unauthorised access detected. Type UNLOCK to restore your session.')
+                );
+                const input = document.createElement('input');
+                input.className = 'hk-captcha-input';
+                input.setAttribute('aria-label', 'Type UNLOCK');
+                input.autocomplete = 'off';
+                input.spellcheck = false;
+                input.placeholder = 'UNLOCK';
+                input.addEventListener('input', () => {
+                    if (input.value.trim().toUpperCase() === 'UNLOCK') done();
+                });
+                box.append(input);
+                layer.append(box);
+                setTimeout(() => input.focus(), 60);
+            });
+        }
+
+        function hkBugs() {
+            hkTaskLayer('hk-bugs', (layer, done) => {
+                const label = el('div', 'hk-task-label', 'Squash the bugs!');
+                layer.append(label);
+                const kinds = ['🪳', '🐛', '🕷️', '🐜'];
+                let left = 16;
+                label.textContent = `Squash the bugs! · ${left} left`;
+                for (let i = 0; i < 16; i++) {
+                    const bug = el('button', 'hk-bug', kinds[i % kinds.length]);
+                    bug.type = 'button';
+                    const place = () => { bug.style.left = `${Math.random() * 92}vw`; bug.style.top = `${8 + Math.random() * 84}vh`; };
+                    place();
+                    bug.style.transition = 'left 1.2s ease, top 1.2s ease';
+                    const crawl = setInterval(place, 1300);
+                    bug.addEventListener('click', () => {
+                        clearInterval(crawl);
+                        bug.classList.add('is-squished');
+                        bug.textContent = '💥';
+                        bug.disabled = true;
+                        left--;
+                        label.textContent = left > 0 ? `Squash the bugs! · ${left} left` : 'Clear!';
+                        setTimeout(() => bug.remove(), 350);
+                        if (left <= 0) done();
+                    });
+                    layer.append(bug);
+                }
+            });
+        }
+
+        function hkPopups() {
+            hkTaskLayer('hk-popups', (layer, done) => {
+                const label = el('div', 'hk-task-label', 'Close all the popups!');
+                layer.append(label);
+                const msgs = [
+                    ['⚠️ VIRUS DETECTED', 'Your device may be infected with 3 viruses. Act now!'],
+                    ['🎉 YOU WON!', 'You are the 1,000,000th visitor! Claim your prize now.'],
+                    ['💾 Disk almost full', 'Windoors needs to clean 4.2GB of junk files.'],
+                    ['🔔 1 new message', 'Someone is trying to reach you. Click to view.'],
+                    ['🛡️ Update required', 'Your antivirus is out of date. Update immediately.'],
+                    ['📷 Camera access', 'An app would like to use your camera. Allow?'],
+                    ['💸 Free Robucks', 'Generator ready. Enter your username to continue.'],
+                    ['⬇️ Download ready', 'FREE_MUSIC_totally_not_a_virus.exe is ready.']
+                ];
+                let open = msgs.length;
+                label.textContent = `Close all the popups! · ${open} left`;
+                msgs.forEach(([title, body], i) => {
+                    const win = el('div', 'hk-popup');
+                    win.style.left = `${8 + Math.random() * 60}vw`;
+                    win.style.top = `${10 + Math.random() * 60}vh`;
+                    win.style.zIndex = String(10 + i);
+                    const bar = el('div', 'hk-popup-bar');
+                    bar.append(el('span', 'hk-popup-title', title));
+                    const x = el('button', 'hk-popup-x', '✕');
+                    x.type = 'button';
+                    x.addEventListener('click', () => {
+                        win.remove();
+                        open--;
+                        label.textContent = open > 0 ? `Close all the popups! · ${open} left` : 'Clear!';
+                        if (open <= 0) done();
+                    });
+                    bar.append(x);
+                    win.append(bar, el('div', 'hk-popup-body', body));
+                    layer.append(win);
+                });
+            });
+        }
+
+        function hkReboot() {
+            hkTaskLayer('hk-reboot', (layer, done) => {
+                const box = el('div', 'hk-reboot-box');
+                box.append(
+                    el('div', 'hk-captcha-ic', '⚠️'),
+                    el('h2', 'hk-captcha-title', 'SYSTEM COMPROMISED'),
+                    el('p', 'hk-captcha-text', 'Press and hold REBOOT for 3 seconds to purge the intrusion.')
+                );
+                const btn = el('button', 'hk-reboot-btn', 'HOLD TO REBOOT');
+                btn.type = 'button';
+                const fill = el('span', 'hk-reboot-fill');
+                btn.append(fill);
+                let raf = 0, start = 0, holding = false;
+                const tick = now => {
+                    if (!holding) return;
+                    const pct = Math.min(1, (now - start) / 3000);
+                    fill.style.transform = `scaleX(${pct})`;
+                    if (pct >= 1) { holding = false; done(); return; }
+                    raf = requestAnimationFrame(tick);
+                };
+                const begin = event => { event.preventDefault(); holding = true; start = performance.now(); raf = requestAnimationFrame(tick); };
+                const end = () => { holding = false; cancelAnimationFrame(raf); fill.style.transform = 'scaleX(0)'; };
+                btn.addEventListener('pointerdown', begin);
+                btn.addEventListener('pointerup', end);
+                btn.addEventListener('pointerleave', end);
+                btn.addEventListener('pointercancel', end);
+                box.append(btn);
+                layer.append(box);
+            });
         }
 
         const prankState = { timer: null };
@@ -24411,6 +25678,17 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 arenaState.balls = null;
                 if (arenaState.data) loadArena();
             });
+            on('chromeRequest', data => {
+                if (data.cancelled || data.decided) { if (document.getElementById('chrome-dialog')?.open) loadChrome(); return; }
+                showToast(`🩺 ${data.username} wants ${data.item} from the ripperdoc.`);
+                if (document.getElementById('chrome-dialog')?.open) loadChrome();
+            });
+            on('chromeDecision', data => {
+                if (data.removed) showToast(`Your ${data.item} was removed.`);
+                else if (data.approved) showToast(`🔧 ${data.gift ? `${data.by} installed` : 'The ripperdoc installed'} ${data.item}. Equip it in the Ripperdoc menu.`);
+                else showToast(`The ripperdoc turned down your ${data.item} request.`);
+                if (document.getElementById('chrome-dialog')?.open) loadChrome();
+            });
             on('arenaRaid', raid => {
                 raidState.set(raid.id, raid);
                 syncRaidButtons();
@@ -24510,6 +25788,19 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 else if (data.type === 'accepted') showToast(`${data.from} is now your friend.`);
                 void refreshFriends();
             });
+            on('callReport', data => {
+                showToast(`📞 ${data.reporter} reported a call (${data.roomName}). Open Reports to join it.`);
+                if (document.getElementById('reports-dialog').open) refreshReports();
+            });
+            on('voiceReviewer', data => {
+                if (appState.voice.channel !== data.room) return;
+                showToast(`🛡️ ${data.username} (staff) joined this call to check on a report.`);
+            });
+            on('voiceReviewEnded', data => {
+                if (appState.voice.channel !== data.room) return;
+                void leaveVoice();
+                showToast('The report was closed, so you left the call.');
+            });
             on('reportUpdate', data => {
                 const words = { resolved: 'Staff took action on your report', dismissed: 'Staff reviewed your report', open: 'Your report was reopened' }[data.status];
                 if (words) showToast(`${words} (#${data.id}).`);
@@ -24535,8 +25826,10 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             });
             on('devEffect', data => runDevEffect(data));
             on('troll', data => { if (['ban', 'promote', 'demote', 'crash'].includes(data?.kind)) showPrank(data); else if (data?.kind === 'gravity' || data?.kind === 'quake') runScreenTroll(data); });
+            on('hack', data => runHack(data));
             on('sfx', data => playSfx(data));
             on('sfxStop', () => stopAllSfx());
+            on('forceSong', data => playForcedSong(data));
             // Lots of people coming and going at once only reloads the member list once.
             on('presence', () => {
                 appState.usersEtag = null;

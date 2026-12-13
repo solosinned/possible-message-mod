@@ -627,3 +627,81 @@ test('a finished call is recorded in the developer call history with a start tim
     assert.ok(past.startedAt > 0, 'has a start time');
     assert.ok(Number.isFinite(past.durationMs) && past.durationMs >= 0, 'has a duration');
 });
+
+test('staff can join a call only after someone in it reports it, and only while the report is open', async t => {
+    const { state, baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    const mod = await join(baseUrl, 'Modder');
+    const nosy = await join(baseUrl, 'Nosy');
+    state.accounts.get('modder').role = 'moderator';
+    const room = 'dm:alice:bobby';
+
+    // A private call between Alice and Bobby.
+    assert.equal((await alice.post('/api/voice/join', { channel: room })).status, 200);
+    assert.equal((await bob.post('/api/voice/join', { channel: room })).status, 200);
+
+    // With no report, staff cannot get in.
+    assert.equal((await mod.post('/api/voice/join', { channel: room })).status, 404);
+    // Someone outside the call can't report it.
+    assert.equal((await nosy.post('/api/reports/call', { room, reason: 'let me in' })).status, 400);
+
+    // Alice reports the call.
+    const report = await alice.post('/api/reports/call', { room, reason: 'Bobby is being mean' });
+    assert.equal(report.status, 201);
+    assert.equal(report.json.report.kind, 'call');
+    assert.deepEqual(report.json.report.participants.sort(), ['Alice', 'Bobby']);
+    // Reporting the same call twice is refused.
+    assert.equal((await alice.post('/api/reports/call', { room, reason: 'again' })).status, 409);
+
+    // Staff see it as a live call report.
+    const list = await mod.get('/api/reports');
+    const listed = list.json.reports.find(item => item.id === report.json.report.id);
+    assert.equal(listed.kind, 'call');
+    assert.equal(listed.live, true);
+
+    // A regular member still can't use the report to get in.
+    assert.equal((await nosy.post('/api/voice/join', { channel: room })).status, 404);
+
+    // Staff can now join that call, muted and marked as reviewing; the others see it.
+    assert.equal((await mod.post('/api/voice/join', { channel: room, muted: false })).status, 200);
+    const reviewer = state.voiceRooms.get(room).get('modder');
+    assert.equal(reviewer.reviewing, true);
+    assert.equal(reviewer.muted, true);
+    const seen = await alice.get(`/api/voice?channel=${encodeURIComponent(room)}&after=0`);
+    const shown = seen.json.members.find(member => member.username === 'Modder');
+    assert.ok(shown && shown.reviewing, 'participants see staff joined to review');
+
+    // It only unlocks that call: another private call stays closed.
+    const carol = await join(baseUrl, 'Carol');
+    assert.equal((await carol.post('/api/voice/join', { channel: 'dm:carol:nosy' })).status, 200);
+    assert.equal((await mod.post('/api/voice/join', { channel: 'dm:carol:nosy' })).status, 404);
+
+    // Closing the report removes the reviewer from the call straight away.
+    assert.equal((await mod.post('/api/voice/join', { channel: room })).status, 200);
+    assert.equal((await mod.patch(`/api/reports/${report.json.report.id}`, { status: 'resolved' })).status, 200);
+    assert.equal(state.voiceRooms.get(room).has('modder'), false);
+    assert.equal(state.voiceRooms.get(room).size, 2, 'Alice and Bobby are still in their call');
+    assert.equal((await mod.post('/api/voice/join', { channel: room })).status, 404);
+
+    // A call report survives a restart of the saved reports (older code shapes still load).
+    assert.equal(typeof report.json.report.channelId, 'string');
+    assert.equal(Number.isSafeInteger(report.json.report.messageId), true);
+});
+
+test('staff cannot use a report to start or join a call that has ended', async t => {
+    const { state, baseUrl } = await startServer(t);
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    const mod = await join(baseUrl, 'Modder');
+    state.accounts.get('modder').role = 'moderator';
+    const room = 'dm:alice:bobby';
+    await alice.post('/api/voice/join', { channel: room });
+    await bob.post('/api/voice/join', { channel: room });
+    await alice.post('/api/reports/call', { room, reason: 'something bad' });
+    await alice.post('/api/voice/leave', { channel: room });
+    await bob.post('/api/voice/leave', { channel: room });
+    assert.equal(state.voiceRooms.has(room), false);
+    assert.equal((await mod.post('/api/voice/join', { channel: room })).status, 404);
+    assert.equal(state.voiceRooms.has(room), false, 'no call was started');
+});

@@ -1,5 +1,7 @@
 'use strict';
 
+const chrome = require('./orbit-chrome.js');
+
 // ---- Arena: ball battles and bounties -------------------------------------------------
 // Two balls bounce around a square arena and use their abilities until one runs out of
 // health. The server runs the whole fight up front and records it as frames, so every
@@ -156,7 +158,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             const type = member.type;
             const heading = random() * Math.PI * 2;
             const has = abilitiesOf(type);
-            const speed = has.has('comet') ? 170 : has.has('plating') ? 165 : 210;
+            const speed = (has.has('comet') ? 170 : has.has('plating') ? 165 : 210) * (member.speed || 1);
             const hp = member.hp || BALLS[type].hp || 80;
             const y = members.length === 1 ? SIZE / 2 + (random() - 0.5) * 100 : ((slot + 0.5) / members.length) * SIZE;
             balls.push({
@@ -1341,6 +1343,19 @@ function levelBoost(level, ball, { hp, power } = {}) {
         power: Math.round((power || 1) * (1 + 0.02 * level) * 1000) / 1000
     };
 }
+
+// Folds an account's equipped cyberware into a ball's hp/power/speed. Resolves
+// the ball's base health when none was passed (level 0), so the health buff has
+// something to multiply. Overloaded chrome returns multipliers below 1, so this
+// can also weaken a ball — that is the cyberpsychosis nerf.
+function withChrome(account, ball, stats = {}) {
+    const buffs = chrome.combatBuffs(account);
+    return {
+        hp: Math.round((stats.hp || BALLS[ball]?.hp || 80) * buffs.hp),
+        power: Math.round(((stats.power || 1) * buffs.power) * 1000) / 1000,
+        speed: buffs.speed
+    };
+}
 function countBallWin(store, id, ball) {
     const stats = record(store, id);
     stats.balls ||= {};
@@ -1461,13 +1476,13 @@ async function betRoute(ctx, match) {
 
 // One side of a fight. General Grant never fights alone: his musketeers (4-10)
 // come in one at a time first, and he steps in once the last one falls.
-function sideFor(player, { hp, power } = {}) {
-    if (player.ball !== 'general') return { members: [{ type: player.ball, hp, power }], fighters: [player], army: 0 };
+function sideFor(player, { hp, power, speed } = {}) {
+    if (player.ball !== 'general') return { members: [{ type: player.ball, hp, power, speed }], fighters: [player], army: 0 };
     const army = 4 + crypto.randomInt(7);
     return {
         members: [
             ...Array.from({ length: army }, () => ({ type: 'musketeer', hp: RAID_ENEMY_HP, power, reserve: true })),
-            { type: 'general', hp, power, reserve: true }
+            { type: 'general', hp, power, speed, reserve: true }
         ],
         fighters: [
             ...Array.from({ length: army }, (_, index) => ({ username: `${player.username}’s musketeer ${index + 1}`, ball: 'musketeer', avatar: null, bot: true })),
@@ -1503,9 +1518,9 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
     players[1].level = ballLevel(store, userId(target), players[1].ball);
     squadFighters?.forEach((member, index) => { member.level = ballLevel(store, userId(team[index]), member.ball); });
     const left = squadFighters
-        ? { members: squadFighters.map(member => ({ type: member.ball, ...levelBoost(member.level, member.ball, { hp: rules.hp, power: rules.power }) })), fighters: squadFighters, army: 0 }
-        : sideFor(players[0], levelBoost(players[0].level, players[0].ball));
-    const right = sideFor(players[1], squadFighters ? { power: rules.devPower } : levelBoost(players[1].level, players[1].ball));
+        ? { members: squadFighters.map((member, index) => ({ type: member.ball, ...withChrome(team[index], member.ball, levelBoost(member.level, member.ball, { hp: rules.hp, power: rules.power })) })), fighters: squadFighters, army: 0 }
+        : sideFor(players[0], withChrome(challenger, players[0].ball, levelBoost(players[0].level, players[0].ball)));
+    const right = sideFor(players[1], withChrome(target, players[1].ball, squadFighters ? { power: rules.devPower } : levelBoost(players[1].level, players[1].ball)));
     const book = betId ? betBook(state, betId) : null;
     if (book?.status === 'open') {
         book.status = 'locked';
@@ -1611,7 +1626,7 @@ function practiceBattle(ctx, account, botBall) {
     const ids = Object.keys(BALLS).filter(id => !BALLS[id].devOnly && !BALLS[id].hidden);
     const ball = canUseBall(account, botBall) ? botBall : ids[crypto.randomInt(ids.length)];
     const players = [fighter(account, d), { username: BOT_NAME, ball, avatar: null, bot: true }];
-    const { fight, fighters, armies } = fightSides(sideFor(players[0]), sideFor(players[1]));
+    const { fight, fighters, armies } = fightSides(sideFor(players[0], withChrome(account, players[0].ball)), sideFor(players[1]));
     const now = Date.now();
     const battle = {
         id: crypto.randomBytes(6).toString('hex'),
@@ -1767,7 +1782,7 @@ async function bossRoute(ctx, match) {
     players[0].level = ballLevel(bountyStore(state), id, players[0].ball);
     const startHp = Math.min(BOSS_FIGHT_HP, Math.max(1, Math.round(boss.hp)));
     const { fight, fighters, armies } = fightSides(
-        sideFor(players[0], levelBoost(players[0].level, players[0].ball)),
+        sideFor(players[0], withChrome(account, players[0].ball, levelBoost(players[0].level, players[0].ball))),
         { members: [{ type: 'behemoth', hp: startHp }], fighters: [players[1]], army: 0 },
         { maxSeconds: 30 }
     );

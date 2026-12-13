@@ -22,6 +22,7 @@ const serverEvents = require('./orbit-events.js');
 const calendar = require('./orbit-dailies.js');
 const devtools = require('./orbit-devtools.js');
 const rename = require('./orbit-rename.js');
+const chrome = require('./orbit-chrome.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -129,7 +130,21 @@ function canSeeVoiceChannel(state, channel, userId) {
     return !channel.staffOnly || isStaffId(state, userId);
 }
 
+// Staff may join a call only while someone in it has an open report on it, and only
+// while the call is still going: never any call at any time, and never to start one.
+function openCallReport(state, roomId) {
+    return state.reports.find(report => report.kind === 'call' && report.room === roomId && report.status === 'open') || null;
+}
+
+function canReviewVoiceRoom(state, roomId, userId) {
+    return isStaffId(state, userId) && Boolean(state.voiceRooms.get(roomId)?.size) && Boolean(openCallReport(state, roomId));
+}
+
 function canUseVoiceRoom(state, roomId, userId) {
+    return canJoinVoiceRoomNormally(state, roomId, userId) || canReviewVoiceRoom(state, roomId, userId);
+}
+
+function canJoinVoiceRoomNormally(state, roomId, userId) {
     const builtIn = VOICE_CHANNELS.find(channel => channel.id === roomId);
     if (builtIn) return canSeeVoiceChannel(state, builtIn, userId);
     const dmUsers = dmRoomUsers(roomId);
@@ -230,6 +245,7 @@ function voiceMembers(state, room, exceptUserId = null) {
                 sharing: Boolean(participant.sharing),
                 camera: Boolean(participant.camera),
                 serverMuted: Boolean(state.voiceServerMutes?.has(userId)),
+                reviewing: Boolean(participant.reviewing),
                 joinedAt: participant.joinedAt
             };
         });
@@ -3332,6 +3348,9 @@ async function createChatServer({
         if (pathname.startsWith('/api/devtools')) {
             if (await devtools.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
+        if (pathname.startsWith('/api/chrome')) {
+            if (await chrome.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
         if (pathname.startsWith('/api/secrets')) {
             if (await secrets.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
@@ -5298,11 +5317,13 @@ async function createChatServer({
                     return;
                 }
                 const previous = room.get(session.userId);
+                const reviewing = !canJoinVoiceRoomNormally(state, roomId, session.userId);
                 room.set(session.userId, {
                     username: signedInAccount.username,
                     lastSeenAt: now,
                     joinedAt: previous?.joinedAt || now,
-                    muted: Boolean(body.muted) || Boolean(state.voiceServerMutes?.has(session.userId)),
+                    reviewing,
+                    muted: reviewing || Boolean(body.muted) || Boolean(state.voiceServerMutes?.has(session.userId)),
                     deafened: Boolean(body.deafened),
                     sharing: false,
                     camera: false
@@ -5315,6 +5336,18 @@ async function createChatServer({
                     cursor: state.nextVoiceSignalId - 1
                 });
                 if (!previous) announceVoiceRoom(state, roomId);
+                if (reviewing && !previous) {
+                    const report = openCallReport(state, roomId);
+                    plus.liveSend(state, [...room.keys()].filter(id => id !== session.userId), 'voiceReviewer', {
+                        room: roomId, username: signedInAccount.username, reportId: report?.id || null
+                    });
+                    plus.recordAudit(state, {
+                        actor: signedInAccount.username,
+                        action: 'voice.review',
+                        target: voiceMembers(state, room, session.userId).map(member => member.username).join(', ') || null,
+                        details: `Joined a reported call (report #${report?.id || '?'})`
+                    });
+                }
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
             }
@@ -5726,6 +5759,73 @@ async function createChatServer({
             return;
         }
 
+        // Report the call you're in. While the report is open, staff can join that call
+        // (and only that call) to see what's happening; everyone in it is told they joined.
+        if (request.method === 'POST' && pathname === '/api/reports/call') {
+            try {
+                const body = await readJson(request);
+                const roomId = typeof body.room === 'string' ? body.room : '';
+                const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+                const room = state.voiceRooms.get(roomId);
+                if (!room?.has(session.userId) || !canJoinVoiceRoomNormally(state, roomId, session.userId)) {
+                    sendJson(response, 400, { error: 'You can only report a call you are in.' });
+                    return;
+                }
+                if (reason.length < 3 || reason.length > MAX_REPORT_REASON_LENGTH) {
+                    sendJson(response, 400, { error: `Give a reason of 3–${MAX_REPORT_REASON_LENGTH} characters.` });
+                    return;
+                }
+                if (state.reports.some(report => report.kind === 'call' && report.room === roomId
+                    && report.reporter === session.userId && report.status === 'open')) {
+                    sendJson(response, 409, { error: 'You already reported this call. Staff can see it.' });
+                    return;
+                }
+                const previousReports = [...state.reports];
+                if (state.reports.length >= MAX_REPORTS) {
+                    const oldestClosed = state.reports.findIndex(item => item.status !== 'open');
+                    if (oldestClosed < 0) {
+                        sendJson(response, 429, { error: 'The staff report queue is full. Please try again later.' });
+                        return;
+                    }
+                    state.reports.splice(oldestClosed, 1);
+                }
+                const channel = VOICE_CHANNELS.find(item => item.id === roomId);
+                const report = {
+                    id: state.reports.reduce((latest, item) => Math.max(latest, item.id), 0) + 1,
+                    kind: 'call',
+                    // Kept so older versions of the site still load this report.
+                    channelId: '',
+                    messageId: 0,
+                    room: roomId,
+                    roomName: channel ? channel.name : dmRoomUsers(roomId) ? 'Private call' : (getChannel(state, roomId)?.name || 'Group call'),
+                    participants: voiceMembers(state, room).map(member => member.username),
+                    reporter: session.userId,
+                    reason,
+                    status: 'open',
+                    createdAt: new Date().toISOString()
+                };
+                state.reports.push(report);
+                try {
+                    await saveMessages(state, { reports: true });
+                } catch (error) {
+                    state.reports.splice(0, state.reports.length, ...previousReports);
+                    throw error;
+                }
+                const staffIds = [...state.accounts.keys()].filter(id => isStaffId(state, id) && id !== session.userId);
+                plus.liveSend(state, staffIds, 'callReport', {
+                    id: report.id, room: roomId, roomName: report.roomName, participants: report.participants,
+                    reporter: signedInAccount.username, reason
+                });
+                sendJson(response, 201, { report });
+            } catch (error) {
+                console.error(`Could not save call report: ${error.message}`);
+                sendJson(response, error.statusCode || 500, {
+                    error: error.statusCode ? error.message : 'The report could not be saved.'
+                });
+            }
+            return;
+        }
+
         if (request.method === 'POST' && pathname === '/api/reports') {
             try {
                 const body = await readJson(request);
@@ -5800,6 +5900,8 @@ async function createChatServer({
                     const message = getChannelMessage(state, report.channelId, report.messageId);
                     return {
                         id: report.id,
+                        kind: report.kind || 'message',
+                        roomName: report.roomName || null,
                         channelId: report.channelId,
                         messageId: report.messageId,
                         reason: report.reason,
@@ -5819,10 +5921,16 @@ async function createChatServer({
                 return;
             }
             sendJson(response, 200, {
-                reports: state.reports.map(report => ({
+                reports: state.reports.map(report => report.kind === 'call' ? {
+                    ...report,
+                    message: null,
+                    live: Boolean(state.voiceRooms.get(report.room)?.size),
+                    reviewers: [...(state.voiceRooms.get(report.room)?.values() || [])]
+                        .filter(participant => participant.reviewing).map(participant => participant.username)
+                } : {
                     ...report,
                     message: getChannelMessage(state, report.channelId, report.messageId) || null
-                }))
+                })
             });
             return;
         }
@@ -5853,9 +5961,28 @@ async function createChatServer({
                 plus.recordAudit(state, {
                     actor: signedInAccount.username,
                     action: `report.${body.status}`,
-                    target: getChannelMessage(state, report.channelId, report.messageId)?.author || null,
-                    details: `Report #${report.id}`
+                    target: report.kind === 'call'
+                        ? (report.participants || []).join(', ') || null
+                        : getChannelMessage(state, report.channelId, report.messageId)?.author || null,
+                    details: report.kind === 'call' ? `Call report #${report.id}` : `Report #${report.id}`
                 });
+                if (report.kind === 'call' && report.status !== 'open' && !openCallReport(state, report.room)) {
+                    const room = state.voiceRooms.get(report.room);
+                    const removed = [];
+                    for (const [userId, participant] of room || []) {
+                        if (participant.reviewing && !canJoinVoiceRoomNormally(state, report.room, userId)) {
+                            room.delete(userId);
+                            removed.push(userId);
+                        }
+                    }
+                    if (removed.length) {
+                        state.voiceSignals = state.voiceSignals.filter(signal => signal.channelId !== report.room
+                            || (!removed.includes(signal.to) && !removed.includes(signal.from)));
+                        plus.liveSend(state, removed, 'voiceReviewEnded', { room: report.room, reportId: report.id });
+                        if (!room.size) finalizeVoiceRoom(state, report.room, room);
+                        announceVoiceRoom(state, report.room);
+                    }
+                }
                 if (previous.status !== report.status) {
                     plus.liveSend(state, [report.reporter], 'reportUpdate', { id: report.id, status: report.status, reviewedAt: report.reviewedAt });
                 }
@@ -6654,7 +6781,7 @@ async function createChatServer({
                 }
                 const progress = features.awardMessageXp(currentAccount, now);
                 // XP events (manual + the auto Double XP calendar events) multiply message XP.
-                const multiplier = Math.min(fun.messageXpMultiplier(state, now) * calendar.messageXpMultiplier(state, now), 6);
+                const multiplier = Math.min(fun.messageXpMultiplier(state, now) * calendar.messageXpMultiplier(state, now) * chrome.xpMultiplier(state, currentAccount), 6);
                 if (progress.gained && multiplier > 1) {
                     const bonus = features.addXp(currentAccount, progress.gained * (multiplier - 1), now);
                     progress.gained *= multiplier;
