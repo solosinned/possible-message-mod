@@ -17853,6 +17853,70 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     }
                     continue;
                 }
+                if (kind === 32) {
+                    // Brand burst: a crimson rune that flares and fades.
+                    const fade = Math.max(0, extra / 100) / 0.5;
+                    ctx.strokeStyle = `rgba(220,30,50,${fade})`; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(x, y, 34 - fade * 12, 0, Math.PI * 2); ctx.stroke();
+                    ctx.beginPath();
+                    for (let point = 0; point <= 5; point++) {
+                        const a = -Math.PI / 2 + point * (Math.PI * 4 / 5);
+                        ctx.lineTo(x + Math.cos(a) * (26 - fade * 8), y + Math.sin(a) * (26 - fade * 8));
+                    }
+                    ctx.stroke();
+                    continue;
+                }
+                if (kind === 35) {
+                    // Crimson scythe: a wide half-moon sweep.
+                    const angle = extra / 100;
+                    ctx.strokeStyle = 'rgba(170,10,30,.45)'; ctx.lineWidth = 26;
+                    ctx.beginPath(); ctx.arc(x, y, 78, angle - Math.PI / 2, angle + Math.PI / 2); ctx.stroke();
+                    ctx.strokeStyle = '#ff5a6a'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(x, y, 90, angle - Math.PI / 2, angle + Math.PI / 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 36) {
+                    // Blood rain: a warning ring, then a splash.
+                    const life = extra / 100;
+                    if (life > 0.3) {
+                        ctx.strokeStyle = `rgba(200,20,40,${0.35 + (1 - life) * 0.6})`; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.arc(x, y, 38, 0, Math.PI * 2); ctx.stroke();
+                        ctx.fillStyle = 'rgba(150,0,20,.9)';
+                        ctx.beginPath(); ctx.arc(x, y - (life - 0.3) * 160, 4, 0, Math.PI * 2); ctx.fill();
+                    } else {
+                        ctx.fillStyle = `rgba(150,0,20,${life / 0.3 * 0.7})`;
+                        ctx.beginPath(); ctx.arc(x, y, 38 * (1.3 - life), 0, Math.PI * 2); ctx.fill();
+                    }
+                    continue;
+                }
+                if (kind === 37) {
+                    // Penance: a dark red shockwave ring.
+                    ctx.strokeStyle = 'rgba(180,0,30,.85)'; ctx.lineWidth = 7;
+                    ctx.beginPath(); ctx.arc(x, y, extra, 0, Math.PI * 2); ctx.stroke();
+                    ctx.strokeStyle = 'rgba(255,120,120,.6)'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(x, y, Math.max(0, extra - 6), 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 38) {
+                    // Hellcross: four burning beams spinning around Solo.
+                    const angle = extra / 100;
+                    for (let beam = 0; beam < 4; beam++) {
+                        const a = angle + beam * Math.PI / 2;
+                        const x2 = x + Math.cos(a) * 250, y2 = y + Math.sin(a) * 250;
+                        ctx.strokeStyle = 'rgba(160,0,25,.4)'; ctx.lineWidth = 12;
+                        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke();
+                        ctx.strokeStyle = 'rgba(255,90,90,.9)'; ctx.lineWidth = 3;
+                        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke();
+                    }
+                    continue;
+                }
+                if (kind === 39) {
+                    // Phase shift: a dark burst rolling out from Solo.
+                    const fade = Math.max(0, extra / 100) / 1.2;
+                    ctx.strokeStyle = `rgba(120,0,20,${fade})`; ctx.lineWidth = 10;
+                    ctx.beginPath(); ctx.arc(x, y, 40 + (1 - fade) * 280, 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
                 if (kind === 30) {
                     // Zyl's katana: a slim steel blade pointing outward, with a guard and a wrapped grip.
                     const angle = extra / 100;
@@ -17951,6 +18015,26 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     }
                     ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center';
                     ctx.fillText('JACKPOT', x, y - 34 - (1 - fade) * 10);
+                    continue;
+                }
+                if (kind === 33) {
+                    // Shackle: a dark iron chain dragging an enemy in.
+                    const length = Math.hypot(extra - x, extra2 - y) || 1;
+                    ctx.strokeStyle = '#3a2a2e'; ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2); ctx.stroke();
+                    ctx.strokeStyle = '#b02030'; ctx.lineWidth = 2;
+                    for (let link = 0; link < length; link += 14) {
+                        const t = link / length;
+                        ctx.beginPath(); ctx.arc(x + (extra - x) * t, y + (extra2 - y) * t, 3.5, 0, Math.PI * 2); ctx.stroke();
+                    }
+                    continue;
+                }
+                if (kind === 34) {
+                    // Tithe: a thin red streak of stolen health flowing back to Solo.
+                    ctx.strokeStyle = 'rgba(230,40,60,.75)'; ctx.lineWidth = 2;
+                    ctx.setLineDash([6, 5]);
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2); ctx.stroke();
+                    ctx.setLineDash([]);
                     continue;
                 }
                 if (kind === 28) {
@@ -18207,6 +18291,33 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     ctx.strokeStyle = 'rgba(90,230,120,.55)';
                     ctx.lineWidth = 2;
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 2, 0, Math.PI * 2); ctx.stroke();
+                }
+                if (ball.flags & (524288 | 1048576)) {
+                    // Solo the Sinner's phase aura: dark red flames in Wrath, a black-red pulse in Judgment.
+                    const judgment = ball.flags & 1048576;
+                    ctx.strokeStyle = judgment ? `rgba(20,0,5,${0.7 + 0.2 * Math.sin(now / 80)})` : 'rgba(150,10,25,.7)';
+                    ctx.lineWidth = judgment ? 7 : 4;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 8, 0, Math.PI * 2); ctx.stroke();
+                    if (judgment) {
+                        ctx.strokeStyle = 'rgba(255,60,70,.8)'; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 8, 0, Math.PI * 2); ctx.stroke();
+                    }
+                }
+                if (ball.flags & 262144) {
+                    // Phase shift: Solo can't be hurt, and the next phase is named above it.
+                    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 14, 0, Math.PI * 2); ctx.stroke();
+                    ctx.fillStyle = '#ff4d5e';
+                    ctx.font = 'bold 15px system-ui, sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText(ball.flags & 1048576 ? 'PHASE III · JUDGMENT' : 'PHASE II · WRATH', ball.x, ball.y - r - 22);
+                }
+                if (ball.flags & 131072) {
+                    // Branded: small crimson marks around an enemy Solo has hit.
+                    ctx.fillStyle = 'rgba(220,30,50,.9)';
+                    for (let mark = 0; mark < 3; mark++) {
+                        const a = now / 400 + mark * (Math.PI * 2 / 3);
+                        ctx.beginPath(); ctx.arc(ball.x + Math.cos(a) * (r + 6), ball.y + Math.sin(a) * (r + 6), 2.5, 0, Math.PI * 2); ctx.fill();
+                    }
                 }
                 if (ball.flags & 65536) {
                     // Zyl below a quarter health: a blue battle aura.
