@@ -581,4 +581,49 @@ test('developers can read who is in calls and peek at DMs (read-only), others ca
     const call = calls.json.calls.find(entry => entry.id === 'general-voice');
     assert.ok(call, 'call listed');
     assert.equal(call.members.length, 2);
+
+    // An image sent in a DM is viewable by the developer in the read-only tool.
+    const pngDataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
+    const conversation = state.directMessages.get(convo.key);
+    conversation.push({
+        id: state.nextDirectMessageId++, author: 'Alice', content: '', image: pngDataUrl,
+        kind: 'user', createdAt: new Date().toISOString(), senderId: 'alice', recipientId: 'bobby'
+    });
+    const withImage = await dev.get(`/api/admin/dms/${encodeURIComponent(convo.key)}`);
+    const imageMsg = withImage.json.messages.find(message => message.image);
+    assert.ok(imageMsg && imageMsg.image, 'image URL returned to developer');
+    // The developer (not a participant) can fetch the image bytes.
+    const devFetch = await dev.get(imageMsg.image);
+    assert.equal(devFetch.status, 200);
+    assert.match(devFetch.headers.get('content-type') || '', /^image\//);
+    // A participant can still fetch it.
+    assert.equal((await alice.get(imageMsg.image)).status, 200);
+    // A non-participant, non-developer cannot.
+    const carol = await join(baseUrl, 'Carol');
+    assert.equal((await carol.get(imageMsg.image)).status, 404);
+});
+
+test('a finished call is recorded in the developer call history with a start time and duration', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    const bob = await join(baseUrl, 'Bobby');
+    state.accounts.get('devon').role = 'developer';
+
+    // Alice and Bob have a call in a voice channel, then both leave.
+    assert.equal((await alice.post('/api/voice/join', { channel: 'voice-lounge' })).status, 200);
+    assert.equal((await bob.post('/api/voice/join', { channel: 'voice-lounge' })).status, 200);
+    await alice.post('/api/voice/leave', { channel: 'voice-lounge' });
+    await bob.post('/api/voice/leave', { channel: 'voice-lounge' });
+
+    const calls = await dev.get('/api/admin/calls');
+    assert.equal(calls.status, 200);
+    assert.equal(calls.json.calls.length, 0, 'no live calls remain');
+    assert.equal(calls.json.history.length, 1, 'one past call recorded');
+    const past = calls.json.history[0];
+    assert.equal(past.name, 'Lounge');
+    assert.deepEqual(past.participants.sort(), ['Alice', 'Bobby']);
+    assert.equal(typeof past.startedAt, 'number');
+    assert.ok(past.startedAt > 0, 'has a start time');
+    assert.ok(Number.isFinite(past.durationMs) && past.durationMs >= 0, 'has a duration');
 });

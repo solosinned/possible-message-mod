@@ -192,6 +192,29 @@ function pruneVoiceRoom(room, now = Date.now()) {
     }
 }
 
+// A room carries its own start time and the names of everyone who passed through it
+// (set as plain properties on the Map, which `size` and iteration ignore). When it
+// empties we move it to the call history so developers can see past calls.
+const CALL_HISTORY_LIMIT = 200;
+function finalizeVoiceRoom(state, roomId, room) {
+    if (room && room.callStartedAt && room.callNames && room.callNames.size) {
+        state.callHistory ||= [];
+        const channel = VOICE_CHANNELS.find(item => item.id === roomId);
+        const endedAt = room.callLastActive || Date.now();
+        state.callHistory.push({
+            id: roomId,
+            kind: channel ? 'channel' : dmRoomUsers(roomId) ? 'call' : 'group',
+            name: channel ? channel.name : dmRoomUsers(roomId) ? 'Private call' : 'Group call',
+            participants: [...room.callNames],
+            startedAt: room.callStartedAt,
+            endedAt,
+            durationMs: Math.max(0, endedAt - room.callStartedAt)
+        });
+        if (state.callHistory.length > CALL_HISTORY_LIMIT) state.callHistory.shift();
+    }
+    state.voiceRooms.delete(roomId);
+}
+
 // Who is in a room, with their mic / deafen / screen-share state.
 function voiceMembers(state, room, exceptUserId = null) {
     return [...room.entries()]
@@ -618,6 +641,7 @@ function createChatState() {
         privateChannels: new Map(),
         reports: [],
         voiceRooms: new Map(),
+        callHistory: [],
         voiceServerMutes: new Set(),
         broadcast: null,
         voiceSignals: [],
@@ -2237,7 +2261,7 @@ function messageImageUrl(state, holder, value) {
     return `/media/msg/${found.path}/${holder.id}?v=${imageVersion(value)}`;
 }
 
-function serveMessageImage(state, request, response, pathname, userId) {
+function serveMessageImage(state, request, response, pathname, userId, role) {
     const match = pathname.match(/^\/media\/msg\/(c|d)\/([^/]{1,200})\/(\d{1,15})$/);
     if (!match || !['GET', 'HEAD'].includes(request.method)) return false;
     let key;
@@ -2253,7 +2277,8 @@ function serveMessageImage(state, request, response, pathname, userId) {
             message = (state.messages.get(key) || []).find(item => item.id === id
                 && (!item.recipientUserId || item.recipientUserId === userId)) || null;
         }
-    } else if (key.split(':').includes(userId)) {
+    } else if (key.split(':').includes(userId) || role === 'developer') {
+        // Participants see their own DM images; developers can also see them in the read-only Messages tool.
         message = (state.directMessages.get(key) || []).find(item => item.id === id) || null;
     }
     const parsed = message && !message.deleted && typeof message.image === 'string'
@@ -2709,7 +2734,7 @@ async function createChatServer({
             return;
         }
         if (pathname.startsWith('/media/')) {
-            if (session && serveMessageImage(state, request, response, pathname, session.userId)) return;
+            if (session && serveMessageImage(state, request, response, pathname, session.userId, state.accounts.get(session.userId)?.role)) return;
             if (session && serveAccountMedia(state, request, response, pathname)) return;
             response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
             response.end('Not found');
@@ -4172,7 +4197,7 @@ async function createChatServer({
                 const calls = [];
                 for (const [roomId, room] of state.voiceRooms) {
                     pruneVoiceRoom(room, now);
-                    if (!room.size) { state.voiceRooms.delete(roomId); continue; }
+                    if (!room.size) { finalizeVoiceRoom(state, roomId, room); continue; }
                     const channel = VOICE_CHANNELS.find(item => item.id === roomId);
                     const dmUsers = dmRoomUsers(roomId);
                     calls.push({
@@ -4183,7 +4208,8 @@ async function createChatServer({
                     });
                 }
                 calls.sort((a, b) => b.members.length - a.members.length);
-                sendJson(response, 200, { calls });
+                const history = [...(state.callHistory || [])].reverse().slice(0, 60);
+                sendJson(response, 200, { calls, history });
                 return;
             }
             // Developer-only: read-only look at direct messages between members.
@@ -5252,7 +5278,8 @@ async function createChatServer({
                 // You can only be in one call at a time.
                 for (const [otherId, otherRoom] of state.voiceRooms) {
                     if (otherId !== roomId && otherRoom.delete(session.userId)) {
-                        if (!otherRoom.size) state.voiceRooms.delete(otherId);
+                        otherRoom.callLastActive = now;
+                        if (!otherRoom.size) finalizeVoiceRoom(state, otherId, otherRoom);
                         announceVoiceRoom(state, otherId);
                     }
                 }
@@ -5262,6 +5289,9 @@ async function createChatServer({
                     room = new Map();
                     state.voiceRooms.set(roomId, room);
                 }
+                if (!room.callStartedAt) { room.callStartedAt = now; room.callNames = new Set(); }
+                room.callNames.add(signedInAccount.username);
+                room.callLastActive = now;
                 pruneVoiceRoom(room, now);
                 if (!room.has(session.userId) && room.size >= MAX_VOICE_PARTICIPANTS) {
                     sendJson(response, 429, { error: `This voice channel is full (${MAX_VOICE_PARTICIPANTS} people).` });
@@ -5307,6 +5337,7 @@ async function createChatServer({
             const room = state.voiceRooms.get(channelId);
             const now = Date.now();
             room.get(session.userId).lastSeenAt = now;
+            room.callLastActive = now;
             const sizeBefore = room.size;
             pruneVoiceRoom(room, now);
             if (room.size !== sizeBefore) announceVoiceRoom(state, channelId);
@@ -5506,12 +5537,15 @@ async function createChatServer({
             try {
                 const body = await readJson(request);
                 const room = state.voiceRooms.get(body.channel);
-                room?.delete(session.userId);
+                if (room) {
+                    room.delete(session.userId);
+                    room.callLastActive = Date.now();
+                }
                 state.voiceSignals = state.voiceSignals.filter(signal =>
                     signal.channelId !== body.channel
                     || (signal.to !== session.userId && signal.from !== session.userId)
                 );
-                if (room && !room.size) state.voiceRooms.delete(body.channel);
+                if (room && !room.size) finalizeVoiceRoom(state, body.channel, room);
                 sendJson(response, 200, { left: true });
                 if (room) announceVoiceRoom(state, body.channel);
             } catch (error) {
