@@ -408,6 +408,7 @@ async function handle(ctx) {
         [/^\/api\/fun\/instants\/audio\/([A-Za-z0-9_.%-]{1,160}\.mp3)$/, instantAudioRoute],
         [/^\/api\/fun\/troll\/gift$/, trollGiftRoute],
         [/^\/api\/fun\/troll\/prank$/, trollPrankRoute],
+        [/^\/api\/fun\/hack$/, hackRoute],
         [/^\/api\/fun\/update-log(?:\/(seen))?$/, updateLogRoute],
         [/^\/api\/fun\/guestbook\/([^/]{1,64})(?:\/([a-f0-9]{12}))?$/, guestbookRoute],
         [/^\/api\/fun\/anthem$/, anthemRoute],
@@ -1351,6 +1352,32 @@ async function trollPrankRoute(ctx) {
     trollCooldown(ctx);
     d.recordAudit?.(state, { actor: account.username, action: `troll.${kind}`, target: target.username, details: payload.reason || payload.rank || '' });
     d.liveSend(state, [userId(target)], 'troll', { ...payload, by: account.username });
+    d.sendJson(ctx.response, 200, { ok: true, username: target.username });
+    return true;
+}
+
+// Netrunner "quickhacks": stealth screen trolls aimed at one person from the
+// Alt hack menu. Developers and co-devs only. Each one is a harmless, self-
+// reverting effect on the target's screen — nothing on the account changes.
+const QUICKHACKS = new Set([
+    'glitch', 'overheat', 'static', 'invert', 'flip', 'blur', 'spin', 'shrink',
+    'rainbow', 'matrix', 'ghosts', 'drunk', 'bsod', 'redacted', 'frost',
+    'lag', 'tremor', 'gravity'
+]);
+
+async function hackRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    requireTroll(ctx);
+    // Quickhacks are a developer / co-dev tool, even if troll access is wider.
+    if (!['developer', 'codev'].includes(account.role)) throw httpError(403, 'Only developers and co-devs can run quickhacks.');
+    const body = await d.readJson(request);
+    const kind = String(body.hack || '');
+    if (!QUICKHACKS.has(kind)) throw httpError(400, 'Unknown quickhack.');
+    const target = trollTarget(ctx, body.username);
+    trollCooldown(ctx);
+    d.recordAudit?.(state, { actor: account.username, action: `hack.${kind}`, target: target.username, details: '' });
+    d.liveSend(state, [userId(target)], 'hack', { kind, by: account.username });
     d.sendJson(ctx.response, 200, { ok: true, username: target.username });
     return true;
 }

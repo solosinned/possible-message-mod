@@ -1257,3 +1257,42 @@ test('troll song blast: play a song for everyone, validated and troll-gated, wit
     assert.equal(stopped[0].ids, null);
     assert.equal(stopped[0].data.by, 'Alice');
 });
+
+test('netrunner quickhacks: dev/co-dev only, validated, broadcast to the target', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const codev = await join(baseUrl, 'Cody');
+    const alice = await join(baseUrl, 'Alice');
+    const mia = await join(baseUrl, 'Mia');
+    state.accounts.get('devon').role = 'developer';
+    state.accounts.get('cody').role = 'codev';
+    // The target has to be online (live stream open) to be hacked.
+    state.live.clients.set('mia', new Set([{ write() {}, end() {} }]));
+
+    const sent = [];
+    const original = state.funDeps.liveSend;
+    state.funDeps.liveSend = (current, ids, event, data) => { sent.push({ ids, event, data }); return original(current, ids, event, data); };
+
+    // A regular member can't quickhack, even with troll access granted.
+    assert.equal((await dev.post('/api/fun/troll/access', { username: 'alice' })).status, 200);
+    assert.equal((await alice.post('/api/fun/hack', { username: 'mia', hack: 'glitch' })).status, 403);
+
+    // Developer fires a quickhack at Mia.
+    assert.equal((await dev.post('/api/fun/hack', { username: 'mia', hack: 'overheat' })).status, 200);
+    let hacks = sent.filter(item => item.event === 'hack');
+    assert.equal(hacks.length, 1);
+    assert.deepEqual(hacks[0].ids, ['mia']);
+    assert.equal(hacks[0].data.kind, 'overheat');
+    assert.equal(hacks[0].data.by, 'Devon');
+
+    // Co-dev can too (after cooldown).
+    await sleep(5200);
+    assert.equal((await codev.post('/api/fun/hack', { username: 'mia', hack: 'matrix' })).status, 200);
+    hacks = sent.filter(item => item.event === 'hack');
+    assert.equal(hacks.at(-1).data.by, 'Cody');
+
+    // Unknown hack and offline/unknown target are refused.
+    await sleep(5200);
+    assert.equal((await dev.post('/api/fun/hack', { username: 'mia', hack: 'nuke' })).status, 400);
+    assert.equal((await dev.post('/api/fun/hack', { username: 'ghost', hack: 'glitch' })).status, 404);
+});

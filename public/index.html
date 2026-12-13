@@ -3333,6 +3333,78 @@
         html.troll-quake .app { animation: troll-quake 4.8s linear both; }
         @keyframes troll-quake { 0%, 100% { transform: none; } 5%, 25%, 45% { transform: translate(-14px, 8px) rotate(-1.2deg); } 10%, 30%, 50% { transform: translate(12px, -10px) rotate(1deg); } 15%, 35%, 55% { transform: translate(-9px, -6px) rotate(.6deg); } 20%, 40%, 60% { transform: translate(10px, 9px) rotate(-.8deg); } 70% { transform: translate(-5px, 3px); } 80% { transform: translate(4px, -3px); } 90% { transform: translate(-2px, 1px); } }
         @media (prefers-reduced-motion: reduce) { html.troll-gravity :is(.message, #channel-list li, #member-list li, #offline-list li, .servers > *, .topbar, .composer-wrap) { animation-duration: 2s; } }
+
+        /* ---- Netrunner quickhacks ---------------------------------------------------- */
+        .netrun { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; padding: clamp(16px, 5vw, 60px); color: #e6fbff; background: radial-gradient(120% 120% at 70% 20%, rgba(0,32,40,.82), rgba(0,6,10,.94)); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; overflow: hidden; animation: netrun-in .32s ease; }
+        .netrun::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, rgba(0,255,230,.05) 0 1px, transparent 1px 3px); pointer-events: none; mix-blend-mode: screen; animation: netrun-scan 6s linear infinite; }
+        .netrun::after { content: ""; position: absolute; inset: 0; background: radial-gradient(130% 90% at 50% 0%, transparent 55%, rgba(0,0,0,.6)); pointer-events: none; }
+        @keyframes netrun-in { from { opacity: 0; filter: blur(14px); transform: scale(1.03); } to { opacity: 1; filter: none; transform: none; } }
+        @keyframes netrun-out { to { opacity: 0; filter: blur(12px); } }
+        @keyframes netrun-scan { to { background-position: 0 240px; } }
+        .netrun.is-closing { animation: netrun-out .22s ease forwards; }
+        .netrun-head { position: relative; z-index: 1; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; border-bottom: 1px solid rgba(0,255,230,.3); padding-bottom: 12px; }
+        .netrun-title { margin: 0; font-size: clamp(18px, 3vw, 30px); letter-spacing: .32em; text-transform: uppercase; color: #39f6ff; text-shadow: 0 0 12px rgba(0,230,255,.7); }
+        .netrun-sub { margin: 0; font-size: 12px; letter-spacing: .14em; color: #7fd6e4; text-transform: uppercase; opacity: .8; }
+        .netrun-sub b { color: #ff5470; }
+        .netrun-ram { margin-left: auto; font-size: 12px; letter-spacing: .14em; color: #9effd9; }
+        .netrun-ram i { display: inline-block; width: 10px; height: 14px; margin-left: 3px; background: #19ffc3; box-shadow: 0 0 6px #19ffc3; vertical-align: middle; }
+        .netrun-grid { position: relative; z-index: 1; flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-content: start; margin-top: 16px; overflow-y: auto; padding-right: 6px; }
+        .netrun-hack { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; padding: 12px 14px; border: 1px solid rgba(0,230,255,.28); border-left: 3px solid #19ffc3; border-radius: 4px; background: linear-gradient(100deg, rgba(0,40,52,.55), rgba(0,18,26,.35)); color: inherit; text-align: left; cursor: pointer; opacity: 0; transform: translateX(-12px); animation: netrun-row .4s ease forwards; transition: background .12s, border-color .12s, transform .12s; }
+        .netrun-hack:hover, .netrun-hack:focus-visible { outline: none; background: linear-gradient(100deg, rgba(0,80,96,.7), rgba(0,30,40,.5)); border-left-color: #ff5470; transform: translateX(2px); }
+        @keyframes netrun-row { to { opacity: 1; transform: none; } }
+        .netrun-hack-ic { font-size: 22px; text-align: center; filter: drop-shadow(0 0 6px rgba(0,230,255,.6)); }
+        .netrun-hack-name { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #c9fff4; }
+        .netrun-hack-desc { font-size: 11px; line-height: 1.35; color: #86c7d4; margin-top: 2px; }
+        .netrun-hack-cost { font-size: 10px; letter-spacing: .1em; color: #ffc24b; margin-top: 3px; }
+        .netrun-foot { position: relative; z-index: 1; margin-top: 10px; font-size: 11px; letter-spacing: .1em; color: #6fb6c4; text-transform: uppercase; }
+        @media (prefers-reduced-motion: reduce) { .netrun, .netrun-hack { animation: none; opacity: 1; transform: none; } .netrun::before { animation: none; } }
+
+        /* Armed HUD while picking a target. */
+        .netrun-armed { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 2147482000; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border: 1px solid #ff5470; border-radius: 6px; background: rgba(8,0,6,.9); color: #ffd7df; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 0 22px rgba(255,84,112,.5); animation: netrun-in .2s ease; }
+        .netrun-armed b { color: #39f6ff; }
+        .netrun-armed .netrun-armed-ic { font-size: 18px; }
+        .netrun-armed button { border: 1px solid rgba(255,255,255,.3); background: transparent; color: inherit; font: inherit; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+        .netrun-armed button:hover { border-color: #ff5470; color: #fff; }
+        html.netrun-targeting, html.netrun-targeting * { cursor: crosshair !important; }
+        html.netrun-targeting [data-profile]:hover, html.netrun-targeting [data-username]:hover { outline: 2px solid #ff5470; outline-offset: 2px; }
+
+        /* Quickhack effects applied to the target's own screen. */
+        .hk-layer { position: fixed; inset: 0; z-index: 2147481000; pointer-events: none; }
+        body.hk-invert { filter: invert(1) hue-rotate(180deg); transition: filter .3s; }
+        body.hk-blur { filter: blur(7px) saturate(1.2); transition: filter .4s; }
+        body.hk-rainbow { animation: hk-rainbow 2.2s linear infinite; }
+        @keyframes hk-rainbow { to { filter: hue-rotate(360deg); } }
+        body.hk-flip { transform: rotate(180deg); transition: transform 1.1s cubic-bezier(.6,0,.2,1); }
+        body.hk-spin { animation: hk-spin 3.4s ease-in-out; }
+        @keyframes hk-spin { 0% { transform: none; } 50% { transform: rotate(180deg) scale(.55); } 100% { transform: rotate(360deg); } }
+        body.hk-shrink { animation: hk-shrink 5s ease-in-out; transform-origin: center; }
+        @keyframes hk-shrink { 0%, 100% { transform: none; } 18%, 82% { transform: scale(.12); } }
+        body.hk-drunk { animation: hk-drunk 1.7s ease-in-out infinite; transform-origin: center; }
+        @keyframes hk-drunk { 0%, 100% { transform: translate(0,0) rotate(0) skew(0); } 25% { transform: translate(-2%, 1%) rotate(-2.2deg) skewX(3deg); } 50% { transform: translate(2%, -1%) rotate(2deg) skewX(-3deg); } 75% { transform: translate(-1%, 2%) rotate(-1.4deg) skewY(2deg); } }
+        body.hk-glitch { animation: hk-glitch .26s steps(2) infinite; }
+        @keyframes hk-glitch { 0% { transform: translate(0,0); } 20% { transform: translate(-4px, 2px); } 40% { transform: translate(5px, -2px); filter: hue-rotate(40deg); } 60% { transform: translate(-3px, -1px); } 80% { transform: translate(3px, 2px); filter: hue-rotate(-30deg); } 100% { transform: translate(0,0); } }
+        body.hk-overheat { animation: hk-overheat 1.9s ease-in-out infinite; }
+        @keyframes hk-overheat { 0%, 100% { filter: none; } 50% { filter: sepia(.5) saturate(2.4) hue-rotate(-18deg) contrast(1.15); } }
+        .hk-glitch-layer { background: repeating-linear-gradient(to bottom, rgba(255,255,255,.04) 0 2px, transparent 2px 4px); mix-blend-mode: screen; animation: hk-glitch-flick .2s steps(2) infinite; }
+        @keyframes hk-glitch-flick { 0%, 100% { opacity: .5; } 50% { opacity: .9; } }
+        .hk-overheat-layer { background: radial-gradient(120% 100% at 50% 120%, rgba(255,60,40,.55), transparent 60%); }
+        .hk-overheat-warn { position: absolute; top: 18%; left: 0; right: 0; text-align: center; color: #ff5436; font: 700 clamp(18px,4vw,34px)/1 ui-monospace, monospace; letter-spacing: .2em; text-shadow: 0 0 16px rgba(255,60,40,.9); animation: hk-blink .5s steps(2) infinite; }
+        @keyframes hk-blink { 50% { opacity: .25; } }
+        .hk-bsod { position: fixed; inset: 0; z-index: 2147481500; background: #0b4fd6; color: #fff; display: flex; flex-direction: column; justify-content: center; padding: 8vw; font-family: ui-monospace, Consolas, monospace; }
+        .hk-bsod h2 { font-size: clamp(40px, 12vw, 120px); margin: 0 0 18px; }
+        .hk-bsod p { font-size: clamp(14px, 2.4vw, 20px); line-height: 1.5; max-width: 760px; }
+        .hk-bsod .hk-bsod-pct { margin-top: 18px; font-size: clamp(14px,2.4vw,20px); }
+        .hk-redacted-bar { position: absolute; left: 0; height: 18px; background: #000; transform: scaleX(0); transform-origin: left; animation: hk-redact .5s ease forwards; }
+        @keyframes hk-redact { to { transform: scaleX(1); } }
+        .hk-frost { background: radial-gradient(120% 120% at 50% 50%, transparent 30%, rgba(214,240,255,.85) 90%); opacity: 0; animation: hk-frost-in 1.4s ease forwards; backdrop-filter: blur(2px); }
+        @keyframes hk-frost-in { to { opacity: 1; } }
+        .hk-ghost { position: absolute; width: 22px; height: 28px; margin: -2px 0 0 -2px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); will-change: transform; }
+        .hk-lag { position: fixed; top: 14px; right: 14px; z-index: 2147481600; padding: 6px 10px; border-radius: 4px; background: rgba(0,0,0,.8); color: #ff5470; font: 700 13px ui-monospace, monospace; letter-spacing: .08em; }
+        body.hk-lag-stut { animation: hk-lag-stut .9s steps(3) 1; }
+        @keyframes hk-lag-stut { 0% { transform: none; } 30% { transform: translateY(-3px); } 31% { transform: translate(2px, 4px); } 60% { transform: none; } 61% { transform: translateX(-4px); } 100% { transform: none; } }
+        .hk-hacked { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 2147482500; padding: 14px 22px; border: 1px solid #39f6ff; border-radius: 6px; background: rgba(0,10,14,.9); color: #39f6ff; font: 700 15px ui-monospace, monospace; letter-spacing: .18em; text-transform: uppercase; text-shadow: 0 0 12px rgba(0,230,255,.8); animation: hk-hacked .9s ease forwards; }
+        @keyframes hk-hacked { 0% { opacity: 0; transform: translate(-50%,-50%) scale(1.3); } 15% { opacity: 1; transform: translate(-50%,-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { body.hk-spin, body.hk-shrink, body.hk-drunk, body.hk-glitch, body.hk-overheat { animation-duration: .01s; animation-iteration-count: 1; } }
         .possess-chip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; padding: 6px 10px; border-radius: 10px; background: linear-gradient(90deg, rgba(88,101,242,.22), rgba(88,101,242,.08)); border: 1px solid rgba(88,101,242,.5); font-size: 13px; }
         .possess-chip button { padding: 3px 10px; border-radius: 8px; }
         .possess-chip[hidden], .secret-pop[hidden] { display: none; }
@@ -9356,6 +9428,8 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 }
                 if (document.getElementById('profile-dialog').open) document.getElementById('profile-dialog').close();
                 renderProfile(result.profile, username);
+                // Let netrunner targeting fire a quickhack from an open profile.
+                document.getElementById('profile-dialog').dataset.username = (result.profile?.username || username).toLowerCase();
                 document.getElementById('profile-dialog').showModal();
             } catch (error) {
                 showToast(error.message);
@@ -22262,6 +22336,308 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             }, data.kind === 'gravity' ? 7600 : 5000);
         }
 
+        // ---- Netrunner quickhacks (Alt menu) -----------------------------------------
+        // Dev/co-dev only. Open with Alt, pick a quickhack, then click a person to fire a
+        // harmless, self-reverting screen effect on them. Nothing on the account changes.
+        const HACKS = [
+            { id: 'glitch',   icon: '📡', name: 'Datamine',      cost: 2, desc: 'Their whole screen tears and glitches.' },
+            { id: 'overheat', icon: '🔥', name: 'Overheat',      cost: 3, desc: 'CPU overheat: red haze and a heat warning.' },
+            { id: 'static',   icon: '📺', name: 'Optics Jam',    cost: 2, desc: 'TV static blasts over their screen.' },
+            { id: 'invert',   icon: '🌓', name: 'Contrast Hack', cost: 2, desc: 'All their colours invert for a few seconds.' },
+            { id: 'flip',     icon: '🙃', name: 'Gyro Flip',     cost: 2, desc: 'Their whole screen turns upside down.' },
+            { id: 'blur',     icon: '🌫️', name: 'Focus Lost',    cost: 1, desc: 'Their screen goes blurry and out of focus.' },
+            { id: 'spin',     icon: '🌀', name: 'Vertigo',       cost: 3, desc: 'The page spins all the way around.' },
+            { id: 'shrink',   icon: '🔎', name: 'Zoom Crash',    cost: 2, desc: 'Everything shrinks to a dot, then comes back.' },
+            { id: 'rainbow',  icon: '🌈', name: 'Chroma Riot',   cost: 2, desc: 'Their screen cycles wild rainbow colours.' },
+            { id: 'matrix',   icon: '💚', name: 'Data Leak',     cost: 3, desc: 'Green matrix code rains down their screen.' },
+            { id: 'ghosts',   icon: '🖱️', name: 'Ghost Clicks',  cost: 2, desc: 'Fake cursors swarm around their screen.' },
+            { id: 'drunk',    icon: '🥴', name: 'Motor Scramble',cost: 3, desc: 'Their screen sways and wobbles like they’re drunk.' },
+            { id: 'bsod',     icon: '💙', name: 'Kernel Panic',  cost: 4, desc: 'A fake blue screen of death, then it clears.' },
+            { id: 'redacted', icon: '⬛', name: 'Redacted',      cost: 2, desc: 'Black censor bars sweep across their screen.' },
+            { id: 'frost',    icon: '❄️', name: 'Coolant Leak',  cost: 2, desc: 'Frost creeps in from the edges of the screen.' },
+            { id: 'lag',      icon: '📶', name: 'Ping Flood',    cost: 2, desc: 'Fake lag spikes make their screen stutter.' },
+            { id: 'tremor',   icon: '🌋', name: 'Tremor',        cost: 3, desc: 'Their screen rumbles and shakes.' },
+            { id: 'gravity',  icon: '🍎', name: 'Gravity Well',  cost: 3, desc: 'Everything on their screen falls to the floor.' }
+        ];
+        const netrunState = { open: false, armed: null, overlay: null, hud: null, cleanups: [] };
+
+        function canNetrun() {
+            return ['developer', 'codev'].includes(appState.profile?.role);
+        }
+
+        function toggleNetrun() {
+            if (netrunState.open) closeNetrun();
+            else openNetrun();
+        }
+
+        function openNetrun() {
+            if (!appState.user || !canNetrun() || netrunState.open) return;
+            disarmHack();
+            netrunState.open = true;
+            const overlay = el('div', 'netrun');
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-label', 'Quickhack menu');
+            const head = el('div', 'netrun-head');
+            head.append(
+                el('h2', 'netrun-title', 'Breach Protocol'),
+                el('p', 'netrun-sub', 'Select a quickhack — then click a target'),
+                (() => { const r = el('div', 'netrun-ram', 'RAM'); for (let i = 0; i < 8; i++) r.append(el('i')); return r; })()
+            );
+            const grid = el('div', 'netrun-grid');
+            HACKS.forEach((hack, index) => {
+                const button = el('button', 'netrun-hack');
+                button.type = 'button';
+                button.style.animationDelay = `${Math.min(index * 22, 400)}ms`;
+                button.append(
+                    el('div', 'netrun-hack-ic', hack.icon),
+                    (() => {
+                        const body = el('div');
+                        body.append(
+                            el('div', 'netrun-hack-name', hack.name),
+                            el('div', 'netrun-hack-desc', hack.desc),
+                            el('div', 'netrun-hack-cost', `${'▮'.repeat(hack.cost)} ${hack.cost} RAM`)
+                        );
+                        return body;
+                    })()
+                );
+                button.addEventListener('click', () => { closeNetrun(); armHack(hack.id); });
+                grid.append(button);
+            });
+            overlay.append(head, grid, el('div', 'netrun-foot', 'ESC / ALT to close · harmless · nothing on their account changes'));
+            document.body.append(overlay);
+            netrunState.overlay = overlay;
+        }
+
+        function closeNetrun() {
+            const overlay = netrunState.overlay;
+            netrunState.open = false;
+            netrunState.overlay = null;
+            if (!overlay) return;
+            overlay.classList.add('is-closing');
+            setTimeout(() => overlay.remove(), 240);
+        }
+
+        function armHack(id) {
+            const hack = HACKS.find(h => h.id === id);
+            if (!hack) return;
+            netrunState.armed = id;
+            document.documentElement.classList.add('netrun-targeting');
+            const hud = el('div', 'netrun-armed');
+            hud.append(
+                el('span', 'netrun-armed-ic', hack.icon),
+                (() => { const t = el('span'); t.append(document.createTextNode('Quickhack armed: '), el('b', '', hack.name.toUpperCase()), document.createTextNode(' — click a target')); return t; })()
+            );
+            const cancel = el('button', '', 'Cancel');
+            cancel.type = 'button';
+            cancel.addEventListener('click', disarmHack);
+            hud.append(cancel);
+            document.body.append(hud);
+            netrunState.hud = hud;
+        }
+
+        function disarmHack() {
+            netrunState.armed = null;
+            document.documentElement.classList.remove('netrun-targeting');
+            netrunState.hud?.remove();
+            netrunState.hud = null;
+        }
+
+        async function fireHack(username) {
+            const hack = netrunState.armed;
+            if (!hack || !username) return;
+            disarmHack();
+            try {
+                await request('/api/fun/hack', { method: 'POST', body: JSON.stringify({ username, hack }) });
+                showToast(`Quickhack deployed on ${username}. 😈`);
+            } catch (error) {
+                showToast(error.message);
+            }
+        }
+
+        // Alt opens/closes the menu; Esc cancels targeting or closes the menu.
+        document.addEventListener('keydown', event => {
+            const editing = /^(input|textarea|select)$/i.test(event.target?.tagName || '') || event.target?.isContentEditable;
+            if (event.key === 'Alt' && !event.repeat && !editing && appState.user && canNetrun()) {
+                event.preventDefault();
+                toggleNetrun();
+            } else if (event.key === 'Escape') {
+                if (netrunState.open) { event.preventDefault(); closeNetrun(); }
+                else if (netrunState.armed) { event.preventDefault(); disarmHack(); }
+            }
+        });
+        // Some browsers focus the menu bar on Alt keyup; swallow it while we own Alt.
+        document.addEventListener('keyup', event => {
+            if (event.key === 'Alt' && appState.user && canNetrun()) event.preventDefault();
+        });
+
+        // While armed, a click on anyone fires the quickhack instead of the normal action.
+        document.addEventListener('click', event => {
+            if (!netrunState.armed) return;
+            if (event.target.closest('.netrun-armed')) return;
+            let username = event.target.closest('[data-profile]')?.dataset.profile
+                || event.target.closest('[data-username]')?.dataset.username;
+            if (!username) {
+                const dialog = event.target.closest('#profile-dialog');
+                if (dialog?.hasAttribute('open')) username = dialog.dataset.username;
+            }
+            if (!username) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            fireHack(username);
+        }, true);
+
+        // Run a quickhack effect on this screen (the target). Self-reverting.
+        function hkLayer(className, ms, build) {
+            const layer = el('div', `hk-layer ${className}`);
+            if (build) build(layer);
+            document.body.append(layer);
+            setTimeout(() => layer.remove(), ms);
+            return layer;
+        }
+        function hkBodyClass(className, ms) {
+            document.body.classList.add(className);
+            setTimeout(() => document.body.classList.remove(className), ms);
+        }
+        function hkRootClass(className, ms) {
+            document.documentElement.classList.add(className);
+            setTimeout(() => document.documentElement.classList.remove(className), ms);
+        }
+        function hkBanner() {
+            const banner = el('div', 'hk-hacked', '⚡ Quickhacked');
+            document.body.append(banner);
+            setTimeout(() => banner.remove(), 1000);
+        }
+
+        function runHack(data) {
+            if (!data || prefersReducedMotion.matches) { if (data) hkBanner(); return; }
+            const kind = data.kind;
+            if (kind === 'invert') hkBodyClass('hk-invert', 6000);
+            else if (kind === 'blur') hkBodyClass('hk-blur', 5000);
+            else if (kind === 'rainbow') hkBodyClass('hk-rainbow', 6000);
+            else if (kind === 'flip') hkBodyClass('hk-flip', 6000);
+            else if (kind === 'spin') hkBodyClass('hk-spin', 3600);
+            else if (kind === 'shrink') hkBodyClass('hk-shrink', 5000);
+            else if (kind === 'drunk') hkBodyClass('hk-drunk', 6000);
+            else if (kind === 'gravity') hkRootClass('troll-gravity', 7600);
+            else if (kind === 'tremor') hkRootClass('troll-quake', 4800);
+            else if (kind === 'glitch') { hkBodyClass('hk-glitch', 4000); hkLayer('hk-glitch-layer', 4000); }
+            else if (kind === 'overheat') { hkBodyClass('hk-overheat', 5000); hkLayer('hk-overheat-layer', 5000, l => l.append(el('div', 'hk-overheat-warn', '⚠ CPU OVERHEAT'))); }
+            else if (kind === 'frost') hkLayer('hk-frost', 6500);
+            else if (kind === 'redacted') hkRedacted();
+            else if (kind === 'lag') hkLag();
+            else if (kind === 'bsod') hkBsod();
+            else if (kind === 'static') hkStatic();
+            else if (kind === 'matrix') hkMatrix();
+            else if (kind === 'ghosts') hkGhosts();
+            else return;
+            setTimeout(hkBanner, kind === 'bsod' ? 5200 : 400);
+        }
+
+        function hkRedacted() {
+            hkLayer('', 5500, layer => {
+                for (let i = 0; i < 26; i++) {
+                    const bar = el('div', 'hk-redacted-bar');
+                    bar.style.top = `${Math.random() * 96}%`;
+                    bar.style.width = `${30 + Math.random() * 55}%`;
+                    bar.style.left = `${Math.random() * 20}%`;
+                    bar.style.animationDelay = `${Math.random() * 1.2}s`;
+                    layer.append(bar);
+                }
+            });
+        }
+
+        function hkLag() {
+            const hud = el('div', 'hk-lag', 'PING 999ms');
+            document.body.append(hud);
+            let ticks = 0;
+            const timer = setInterval(() => {
+                hud.textContent = `PING ${600 + Math.floor(Math.random() * 500)}ms`;
+                document.body.classList.add('hk-lag-stut');
+                setTimeout(() => document.body.classList.remove('hk-lag-stut'), 900);
+                if (++ticks >= 5) { clearInterval(timer); hud.remove(); }
+            }, 1000);
+        }
+
+        function hkBsod() {
+            const screen = el('div', 'hk-bsod');
+            screen.append(
+                el('h2', '', ':('),
+                el('p', '', 'Your session ran into a problem and needs to restart. We’re just collecting some error info, and then you can get back to Orbit.'),
+                el('p', '', 'STOP CODE: QUICKHACK_BREACH')
+            );
+            const pct = el('div', 'hk-bsod-pct', '0% complete');
+            screen.append(pct);
+            document.body.append(screen);
+            let n = 0;
+            const timer = setInterval(() => { n = Math.min(100, n + Math.floor(Math.random() * 18)); pct.textContent = `${n}% complete`; }, 650);
+            setTimeout(() => { clearInterval(timer); screen.remove(); }, 5200);
+        }
+
+        function hkStatic() {
+            const canvas = document.createElement('canvas');
+            const layer = hkLayer('', 3800, l => l.append(canvas));
+            const ctx = canvas.getContext('2d');
+            let raf = 0, stop = false;
+            const resize = () => { canvas.width = Math.floor(innerWidth / 3); canvas.height = Math.floor(innerHeight / 3); };
+            canvas.style.width = '100%'; canvas.style.height = '100%';
+            resize();
+            const draw = () => {
+                if (stop) return;
+                const img = ctx.createImageData(canvas.width, canvas.height);
+                const d = img.data;
+                for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 235; }
+                ctx.putImageData(img, 0, 0);
+                raf = requestAnimationFrame(draw);
+            };
+            draw();
+            setTimeout(() => { stop = true; cancelAnimationFrame(raf); }, 3800);
+        }
+
+        function hkMatrix() {
+            const canvas = document.createElement('canvas');
+            canvas.style.width = '100%'; canvas.style.height = '100%';
+            hkLayer('', 6500, l => { l.style.background = 'rgba(0,8,0,.72)'; l.append(canvas); });
+            const ctx = canvas.getContext('2d');
+            canvas.width = innerWidth; canvas.height = innerHeight;
+            const cols = Math.floor(canvas.width / 14);
+            const drops = Array.from({ length: cols }, () => Math.random() * -40);
+            let stop = false, raf = 0;
+            const glyphs = 'アイウエカ0123456789ABCDEF@#$%&'.split('');
+            const draw = () => {
+                if (stop) return;
+                ctx.fillStyle = 'rgba(0,8,0,.12)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.font = '14px monospace';
+                for (let i = 0; i < cols; i++) {
+                    ctx.fillStyle = Math.random() > .96 ? '#d5ffd5' : '#19ff7a';
+                    ctx.fillText(glyphs[Math.floor(Math.random() * glyphs.length)], i * 14, drops[i] * 14);
+                    drops[i] = (drops[i] * 14 > canvas.height && Math.random() > .975) ? 0 : drops[i] + 1;
+                }
+                raf = requestAnimationFrame(draw);
+            };
+            draw();
+            setTimeout(() => { stop = true; cancelAnimationFrame(raf); }, 6500);
+        }
+
+        function hkGhosts() {
+            const svg = '<svg class="hk-ghost" viewBox="0 0 24 30" xmlns="http://www.w3.org/2000/svg"><path d="M2 2l7 20 2.5-7.5L19 12z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+            hkLayer('', 6000, layer => {
+                const ghosts = [];
+                for (let i = 0; i < 14; i++) {
+                    const wrap = document.createElement('div');
+                    wrap.innerHTML = svg;
+                    const node = wrap.firstChild;
+                    node.style.transition = 'transform 1.1s cubic-bezier(.4,.1,.5,1)';
+                    node.style.transform = `translate(${Math.random() * innerWidth}px, ${Math.random() * innerHeight}px)`;
+                    layer.append(node);
+                    ghosts.push(node);
+                }
+                const move = () => ghosts.forEach(node => { node.style.transform = `translate(${Math.random() * innerWidth}px, ${Math.random() * innerHeight}px)`; });
+                requestAnimationFrame(move);
+                const timer = setInterval(move, 1100);
+                setTimeout(() => clearInterval(timer), 6000);
+            });
+        }
+
         const prankState = { timer: null };
         function showPrank(data) {
             const dialog = document.getElementById('prank-screen');
@@ -24762,6 +25138,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             });
             on('devEffect', data => runDevEffect(data));
             on('troll', data => { if (['ban', 'promote', 'demote', 'crash'].includes(data?.kind)) showPrank(data); else if (data?.kind === 'gravity' || data?.kind === 'quake') runScreenTroll(data); });
+            on('hack', data => runHack(data));
             on('sfx', data => playSfx(data));
             on('sfxStop', () => stopAllSfx());
             on('forceSong', data => playForcedSong(data));
