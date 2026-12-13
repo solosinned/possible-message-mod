@@ -399,6 +399,7 @@ async function handle(ctx) {
         [/^\/api\/fun\/gift-online$/, giftOnlineRoute],
         [/^\/api\/fun\/dev\/(sudo|effect|rain|spotlight)$/, devCommandRoute],
         [/^\/api\/fun\/sounds(?:\/([a-f0-9]{24}|builtin-[a-z]+)(?:\/(play))?)?$/, soundboardRoute],
+        [/^\/api\/fun\/song\/(play|stop)$/, songBlastRoute],
         [/^\/api\/fun\/troll\/access(?:\/([^/]{1,64}))?$/, trollAccessRoute],
         [/^\/api\/fun\/invisible\/access(?:\/([^/]{1,64}))?$/, invisibleAccessRoute],
         [/^\/api\/fun\/friends(?:\/(request|accept|decline|cancel|remove))?$/, friendsRoute],
@@ -1231,6 +1232,59 @@ async function soundboardRoute(ctx, match) {
         // No sender on purpose: it just plays.
         d.liveSend(state, listeners, 'sfx', payload);
         d.sendJson(ctx.response, 200, { ok: true, listeners: listeners ? 1 : state.live?.clients?.size || 0 });
+        return true;
+    }
+    return false;
+}
+
+// Play a song for everyone who is online. Anyone with the troll menu can do it;
+// the song opens and autoplays in each person's music player.
+const SONG_BLAST_COOLDOWN_MS = 1500;
+const AUDIUS_ID = /^[A-Za-z0-9]{1,24}$/;
+const AUDIUS_STREAM_URL = /^https:\/\/api\.audius\.co\/v1\/tracks\/[A-Za-z0-9]{1,24}\/stream\?app_name=Orbit$/;
+const SOUNDCLOUD_BLAST = /^https:\/\/(?:(?:www\.|m\.|on\.)?soundcloud\.com)\/[^\s"'<>]{1,400}$/;
+const HTTPS_IMAGE = /^https:\/\/[^\s"'<>]{1,400}$/;
+
+async function songBlastRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    requireTroll(ctx);
+    const fun = funState(state);
+    const [, action] = match;
+
+    if (action === 'stop' && request.method === 'POST') {
+        fun.songBlast = null;
+        d.liveSend(state, null, 'forceSong', { stop: true, by: account.username });
+        d.sendJson(ctx.response, 200, { ok: true });
+        return true;
+    }
+
+    if (action === 'play' && request.method === 'POST') {
+        const now = Date.now();
+        if (now - (fun.lastSongBlastAt || 0) < SONG_BLAST_COOLDOWN_MS) throw httpError(429, 'Give the last song a moment.');
+        const body = await d.readJson(request).catch(() => ({}));
+        const title = cleanLine(typeof body.title === 'string' ? body.title : '', 120) || 'A song';
+        const artist = cleanLine(typeof body.artist === 'string' ? body.artist : '', 80);
+        const artwork = HTTPS_IMAGE.test(String(body.artwork || '')) ? body.artwork : null;
+        let payload;
+        if (body.source === 'audius') {
+            if (!AUDIUS_ID.test(String(body.id || '')) || !AUDIUS_STREAM_URL.test(String(body.stream || ''))) {
+                throw httpError(400, 'That song can’t be played.');
+            }
+            payload = {
+                source: 'audius', id: body.id, stream: body.stream, title, artist, artwork,
+                url: SOUNDCLOUD_BLAST.test(String(body.url || '')) || /^https:\/\/audius\.co\//.test(String(body.url || '')) ? body.url : null,
+                duration: Number.isFinite(body.duration) ? Math.round(body.duration) : null
+            };
+        } else if (body.source === 'soundcloud') {
+            if (!SOUNDCLOUD_BLAST.test(String(body.url || ''))) throw httpError(400, 'Paste a soundcloud.com track link.');
+            payload = { source: 'soundcloud', url: body.url, title, artist, artwork };
+        } else {
+            throw httpError(400, 'Pick a song first.');
+        }
+        fun.lastSongBlastAt = now;
+        fun.songBlast = { ...payload, by: account.username, at: now };
+        d.liveSend(state, null, 'forceSong', { ...payload, by: account.username });
+        d.sendJson(ctx.response, 200, { ok: true, listeners: state.live?.clients?.size || 0 });
         return true;
     }
     return false;

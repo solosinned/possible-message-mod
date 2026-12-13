@@ -1209,3 +1209,51 @@ test('device bans: the ban grows to catch evasion and sweeps in known alts', asy
     // A completely unrelated person is still fine.
     assert.equal((await register('Stranger', device('9'.repeat(32), '8'.repeat(64), '10.8.8.8'))).status, 201);
 });
+
+test('troll song blast: play a song for everyone, validated and troll-gated, with stop', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('devon').role = 'developer';
+
+    const sent = [];
+    const original = state.funDeps.liveSend;
+    state.funDeps.liveSend = (current, ids, event, data) => { sent.push({ ids, event, data }); return original(current, ids, event, data); };
+
+    const stream = 'https://api.audius.co/v1/tracks/abc123/stream?app_name=Orbit';
+    const track = { source: 'audius', id: 'abc123', stream, title: 'Night Drive', artist: 'DJ Orbit', artwork: 'https://example.com/a.jpg', url: 'https://audius.co/x', duration: 215 };
+
+    // No troll access: refused.
+    assert.equal((await alice.post('/api/fun/song/play', track)).status, 403);
+
+    // Developer blasts a song to everyone.
+    assert.equal((await dev.post('/api/fun/song/play', track)).status, 200);
+    let forced = sent.filter(item => item.event === 'forceSong');
+    assert.equal(forced.length, 1);
+    assert.equal(forced[0].ids, null, 'goes to everyone');
+    assert.equal(forced[0].data.source, 'audius');
+    assert.equal(forced[0].data.stream, stream);
+    assert.equal(forced[0].data.title, 'Night Drive');
+    assert.equal(forced[0].data.by, 'Devon');
+
+    // A bad stream URL is refused.
+    await sleep(1600);
+    assert.equal((await dev.post('/api/fun/song/play', { source: 'audius', id: 'abc123', stream: 'https://evil.example.com/x', title: 'x' })).status, 400);
+
+    // Give Alice troll access; now she can blast a SoundCloud link.
+    assert.equal((await dev.post('/api/fun/troll/access', { username: 'alice' })).status, 200);
+    await sleep(1600);
+    assert.equal((await alice.post('/api/fun/song/play', { source: 'soundcloud', url: 'not a link', title: 'x' })).status, 400);
+    assert.equal((await alice.post('/api/fun/song/play', { source: 'soundcloud', url: 'https://soundcloud.com/artist/track', title: 'Cool Song' })).status, 200);
+    forced = sent.filter(item => item.event === 'forceSong');
+    assert.equal(forced.at(-1).data.source, 'soundcloud');
+    assert.equal(forced.at(-1).data.url, 'https://soundcloud.com/artist/track');
+    assert.equal(forced.at(-1).data.by, 'Alice');
+
+    // Stop clears it for everyone.
+    assert.equal((await alice.post('/api/fun/song/stop', {})).status, 200);
+    const stopped = sent.filter(item => item.event === 'forceSong' && item.data.stop);
+    assert.equal(stopped.length, 1);
+    assert.equal(stopped[0].ids, null);
+    assert.equal(stopped[0].data.by, 'Alice');
+});

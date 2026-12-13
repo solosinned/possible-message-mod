@@ -677,6 +677,15 @@
         .soundboard-upload button[type=submit] { height: 36px; border: 0; border-radius: var(--r-sm, 8px); background: var(--accent, #8b7cf6); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
         .soundboard-upload button[type=submit]:disabled { opacity: .6; cursor: default; }
         .soundboard-hint { margin: 0; color: var(--fg-3); font-size: var(--t-xs); }
+        .song-blast-input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--fg-1); background: var(--sunken); font: inherit; }
+        .song-blast-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+        .song-blast-results { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; margin-top: 6px; }
+        .song-blast-or { margin: 10px 0 6px; color: var(--fg-3); font-size: var(--t-xs); text-align: center; text-transform: uppercase; letter-spacing: .06em; }
+        .song-blast-link { display: flex; gap: 8px; }
+        .song-blast-link .song-blast-input { flex: 1; }
+        .song-blast-stop { align-self: flex-start; margin-top: 10px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--fg-2); background: transparent; cursor: pointer; font: inherit; }
+        .song-blast-stop:hover { border-color: var(--danger, #e5484d); color: var(--danger, #e5484d); }
+        .song-blast-error { color: var(--danger, #e5484d); }
         .soundboard-upload .soundboard-file, .soundboard-upload button { grid-column: 1 / -1; }
         .soundboard-preview { display: flex; align-items: center; gap: 8px; color: var(--fg-2); font-size: var(--t-sm); }
         .apps-mark-count { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 5px; border: 2px solid var(--sunken); border-radius: 9px; color: #fff; background: var(--danger, #e5484d); font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
@@ -5117,12 +5126,14 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 <button type="button" role="tab" data-troll-tab="gift" aria-selected="true">Troll gift</button>
                 <button type="button" role="tab" data-troll-tab="pranks" aria-selected="false">Pranks</button>
                 <button type="button" role="tab" data-troll-tab="sounds" aria-selected="false">Soundboard</button>
+                <button type="button" role="tab" data-troll-tab="song" aria-selected="false">Song for all</button>
                 <button type="button" role="tab" data-troll-tab="broadcast" aria-selected="false" hidden>Broadcast</button>
                 <button type="button" role="tab" data-troll-tab="access" aria-selected="false" hidden>Who can use this</button>
             </div>
             <div class="plus-body" id="troll-gift-body" role="tabpanel"></div>
             <div class="plus-body" id="troll-pranks-body" role="tabpanel" hidden></div>
             <div class="plus-body" id="soundboard-body" role="tabpanel" hidden></div>
+            <div class="plus-body" id="troll-song-body" role="tabpanel" hidden></div>
             <div class="plus-body" id="troll-access-body" role="tabpanel" hidden></div>
             <div class="plus-body" id="troll-broadcast-body" role="tabpanel" hidden></div>
         </div>
@@ -21841,17 +21852,156 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             document.getElementById('troll-pranks-body').hidden = tab !== 'pranks';
             if (tab === 'pranks') renderTrollPranks();
             document.getElementById('soundboard-body').hidden = tab !== 'sounds';
+            document.getElementById('troll-song-body').hidden = tab !== 'song';
             document.getElementById('troll-access-body').hidden = tab !== 'access';
             document.getElementById('troll-broadcast-body').hidden = tab !== 'broadcast';
             if (tab === 'broadcast') renderBroadcastPanel();
             if (tab === 'gift') renderTrollGift();
             if (tab === 'sounds') loadSoundboard();
+            if (tab === 'song') renderSongBlastPanel();
             if (tab === 'access') loadTrollAccess();
         }
         document.querySelector('.troll-tabs').addEventListener('click', event => {
             const button = event.target.closest('[data-troll-tab]');
             if (button) setTrollTab(button.dataset.trollTab);
         });
+
+        const songBlast = { searchSeq: 0, searchTimer: null, searchEnabled: null };
+        async function renderSongBlastPanel() {
+            const body = document.getElementById('troll-song-body');
+            if (songBlast.searchEnabled === null) {
+                try { songBlast.searchEnabled = Boolean((await request('/api/music')).searchEnabled); }
+                catch { songBlast.searchEnabled = false; }
+            }
+            body.replaceChildren();
+            body.append(el('p', 'soundboard-hint', songBlast.searchEnabled
+                ? 'Search a song (or paste a SoundCloud link) and blast it to everyone online — it opens in their player and starts playing.'
+                : 'Paste a SoundCloud track link to blast it to everyone online — it opens in their player and starts playing.'));
+
+            if (songBlast.searchEnabled) {
+                const search = document.createElement('input');
+                search.type = 'search';
+                search.className = 'song-blast-input';
+                search.placeholder = 'Search for a song or artist…';
+                search.setAttribute('aria-label', 'Search for a song');
+                const results = el('div', 'song-blast-results');
+                results.hidden = true;
+                search.addEventListener('input', () => {
+                    clearTimeout(songBlast.searchTimer);
+                    songBlast.searchTimer = setTimeout(() => songBlastSearch(search.value, results), 350);
+                });
+                body.append(search, results);
+                body.append(el('div', 'song-blast-or', 'or paste a link'));
+            }
+
+            const linkRow = el('div', 'song-blast-link');
+            const link = document.createElement('input');
+            link.type = 'url';
+            link.className = 'song-blast-input';
+            link.placeholder = 'Paste a SoundCloud track link';
+            const linkBtn = el('button', 'primary', 'Play for everyone');
+            linkBtn.type = 'button';
+            linkBtn.addEventListener('click', () => blastSoundcloud(link.value, linkBtn));
+            link.addEventListener('keydown', event => { if (event.key === 'Enter') blastSoundcloud(link.value, linkBtn); });
+            linkRow.append(link, linkBtn);
+            body.append(linkRow);
+
+            const stop = el('button', 'song-blast-stop', 'Stop for everyone');
+            stop.type = 'button';
+            stop.addEventListener('click', async () => {
+                stop.disabled = true;
+                try { await request('/api/fun/song/stop', { method: 'POST' }); showToast('Stopped the song for everyone.'); }
+                catch (error) { showToast(error.message); }
+                stop.disabled = false;
+            });
+            body.append(stop);
+            const error = el('p', 'soundboard-hint song-blast-error');
+            error.hidden = true;
+            body.append(error);
+        }
+
+        function songBlastError(message) {
+            const error = document.querySelector('.song-blast-error');
+            if (!error) return;
+            error.textContent = message || '';
+            error.hidden = !message;
+        }
+
+        async function songBlastSearch(query, results) {
+            const q = String(query || '').trim();
+            const seq = ++songBlast.searchSeq;
+            songBlastError('');
+            if (q.length < 2) { results.hidden = true; results.replaceChildren(); return; }
+            results.hidden = false;
+            results.replaceChildren(el('div', 'music-results-status', 'Searching…'));
+            try {
+                const { results: found } = await request(`/api/music/search?q=${encodeURIComponent(q)}`);
+                if (seq !== songBlast.searchSeq) return;
+                if (!found.length) { results.replaceChildren(el('div', 'music-results-status', `No songs found for “${q}”.`)); return; }
+                results.replaceChildren(...found.map(track => {
+                    const button = el('button', 'music-result');
+                    button.type = 'button';
+                    button.title = `Play ${track.title} for everyone`;
+                    const art = el('img', 'music-result-art');
+                    art.alt = ''; art.loading = 'lazy'; art.referrerPolicy = 'no-referrer';
+                    if (track.artwork) art.src = track.artwork;
+                    art.addEventListener('error', () => art.removeAttribute('src'));
+                    const text = el('span', 'music-result-text');
+                    text.append(el('span', 'music-result-title', track.title), el('span', 'music-result-artist', track.artist || ''));
+                    button.append(art, text, el('span', 'music-result-time', formatTrackTime(track.duration)));
+                    button.addEventListener('click', () => blastAudius(track, button));
+                    return button;
+                }));
+            } catch (error) {
+                if (seq !== songBlast.searchSeq) return;
+                results.hidden = true; results.replaceChildren();
+                songBlastError(error.message);
+            }
+        }
+
+        async function blastAudius(track, button) {
+            if (!track || !AUDIUS_STREAM.test(track.stream || '')) { songBlastError('That song can’t be played.'); return; }
+            if (button) button.disabled = true;
+            songBlastError('');
+            try {
+                await request('/api/fun/song/play', { method: 'POST', body: JSON.stringify({
+                    source: 'audius', id: track.id, stream: track.stream, title: track.title,
+                    artist: track.artist || '', artwork: track.artwork || '', url: track.url || '', duration: track.duration
+                }) });
+                showToast(`Playing “${track.title}” for everyone.`);
+            } catch (error) { songBlastError(error.message); }
+            if (button) button.disabled = false;
+        }
+
+        async function blastSoundcloud(url, button) {
+            const link = String(url || '').trim();
+            if (!SOUNDCLOUD_LINK.test(link)) { songBlastError('Paste a link from soundcloud.com.'); return; }
+            if (button) button.disabled = true;
+            songBlastError('');
+            try {
+                await request('/api/fun/song/play', { method: 'POST', body: JSON.stringify({ source: 'soundcloud', url: link, title: 'A song' }) });
+                showToast('Playing that song for everyone.');
+            } catch (error) { songBlastError(error.message); }
+            if (button) button.disabled = false;
+        }
+
+        function playForcedSong(data) {
+            if (!data) return;
+            if (data.stop) {
+                if (music.engine) { stopMusic(false); setMusicMode(false); }
+                showToast(`${data.by || 'A staff member'} stopped the song.`);
+                return;
+            }
+            const by = data.by || 'Someone';
+            if (data.source === 'audius' && AUDIUS_STREAM.test(data.stream || '')) {
+                playAudius({ id: data.id, title: data.title || 'A song', artist: data.artist || '', artwork: data.artwork || null, url: data.url || null, stream: data.stream, duration: data.duration || 0 });
+            } else if (data.source === 'soundcloud' && SOUNDCLOUD_LINK.test(data.url || '')) {
+                loadMusic(data.url);
+            } else {
+                return;
+            }
+            showToast(`${by} is playing “${data.title || 'a song'}” for everyone. 🎵`);
+        }
 
         function trollInput(label, attributes) {
             const wrap = el('label', '', label);
@@ -24614,6 +24764,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             on('troll', data => { if (['ban', 'promote', 'demote', 'crash'].includes(data?.kind)) showPrank(data); else if (data?.kind === 'gravity' || data?.kind === 'quake') runScreenTroll(data); });
             on('sfx', data => playSfx(data));
             on('sfxStop', () => stopAllSfx());
+            on('forceSong', data => playForcedSong(data));
             // Lots of people coming and going at once only reloads the member list once.
             on('presence', () => {
                 appState.usersEtag = null;
