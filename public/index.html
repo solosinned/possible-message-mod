@@ -2053,6 +2053,9 @@
         .dev-call-member { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 4px; border-radius: 999px; background: var(--hover); font-size: var(--t-sm); }
         .dev-call-avatar { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft, var(--selected)) center/cover no-repeat; font-size: 11px; font-weight: 700; }
         .dev-call-icon { font-size: 12px; }
+        .dev-calls-heading { margin: 6px 0 0; font-size: var(--t-sm); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+        .dev-call-past { opacity: 0.92; }
+        .dev-call-when { color: var(--muted); font-size: var(--t-sm); margin-bottom: 8px; }
         .dev-dm-search, .dev-dm-list, .dev-dm-row { width: 100%; }
         .dev-dm-search { min-height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); }
         .dev-dm-list { display: grid; gap: 4px; }
@@ -15629,14 +15632,17 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 view.replaceChildren(el('div', 'admin-empty', error.message || 'Could not load calls.'));
                 return;
             }
+            const history = data.history || [];
             const badge = document.getElementById('calls-count');
             if (badge) { badge.hidden = !data.calls.length; badge.textContent = String(data.calls.length); }
-            if (!data.calls.length) {
-                view.replaceChildren(el('div', 'admin-empty', 'Nobody is in a call right now.'));
+            if (!data.calls.length && !history.length) {
+                view.replaceChildren(el('div', 'admin-empty', 'Nobody is in a call right now, and no calls have ended yet.'));
                 return;
             }
             const wrap = el('div', 'dev-calls');
-            wrap.append(el('p', 'arena-note', 'Everyone who is in a voice channel or a call right now. Updates when you reopen this tab.'));
+            wrap.append(el('p', 'arena-note', 'Everyone in a voice channel or call right now, and the calls that have ended. Updates when you reopen this tab.'));
+            if (data.calls.length) wrap.append(el('h3', 'dev-calls-heading', 'Happening now'));
+            else wrap.append(el('div', 'admin-empty', 'Nobody is in a call right now.'));
             for (const call of data.calls) {
                 const card = el('div', 'dev-call-card');
                 const head = el('div', 'dev-call-head');
@@ -15657,7 +15663,43 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 card.append(row);
                 wrap.append(card);
             }
+            if (history.length) {
+                wrap.append(el('h3', 'dev-calls-heading', 'Past calls'));
+                for (const call of history) {
+                    const card = el('div', 'dev-call-card dev-call-past');
+                    const head = el('div', 'dev-call-head');
+                    head.append(el('strong', '', call.name), el('span', 'dev-call-tag', formatCallDuration(call.durationMs)));
+                    card.append(head);
+                    const when = el('div', 'dev-call-when');
+                    const started = call.startedAt ? new Date(call.startedAt) : null;
+                    when.textContent = started
+                        ? `Started ${started.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`
+                        : '';
+                    card.append(when);
+                    const row = el('div', 'dev-call-members');
+                    for (const name of call.participants || []) {
+                        const chip = el('span', 'dev-call-member');
+                        const avatar = el('span', 'dev-call-avatar');
+                        avatar.textContent = (name[0] || '?').toUpperCase();
+                        chip.append(avatar, el('span', '', name));
+                        row.append(chip);
+                    }
+                    card.append(row);
+                    wrap.append(card);
+                }
+            }
             view.replaceChildren(wrap);
+        }
+
+        function formatCallDuration(ms) {
+            const total = Math.max(0, Math.round((ms || 0) / 1000));
+            if (total < 60) return `${total}s`;
+            const minutes = Math.floor(total / 60);
+            const seconds = total % 60;
+            if (minutes < 60) return seconds ? `${minutes}m ${seconds}s` : `${minutes}m`;
+            const hours = Math.floor(minutes / 60);
+            const mins = minutes % 60;
+            return mins ? `${hours}h ${mins}m` : `${hours}h`;
         }
 
         // Developer: read-only look at direct messages between members.
