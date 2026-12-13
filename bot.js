@@ -22,6 +22,7 @@ const serverEvents = require('./orbit-events.js');
 const calendar = require('./orbit-dailies.js');
 const devtools = require('./orbit-devtools.js');
 const rename = require('./orbit-rename.js');
+const chrome = require('./orbit-chrome.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -3346,6 +3347,9 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/devtools')) {
             if (await devtools.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
+        if (pathname.startsWith('/api/chrome')) {
+            if (await chrome.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
         if (pathname.startsWith('/api/secrets')) {
             if (await secrets.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
@@ -6777,7 +6781,7 @@ async function createChatServer({
                 }
                 const progress = features.awardMessageXp(currentAccount, now);
                 // XP events (manual + the auto Double XP calendar events) multiply message XP.
-                const multiplier = Math.min(fun.messageXpMultiplier(state, now) * calendar.messageXpMultiplier(state, now), 6);
+                const multiplier = Math.min(fun.messageXpMultiplier(state, now) * calendar.messageXpMultiplier(state, now) * chrome.xpMultiplier(state, currentAccount), 6);
                 if (progress.gained && multiplier > 1) {
                     const bonus = features.addXp(currentAccount, progress.gained * (multiplier - 1), now);
                     progress.gained *= multiplier;

@@ -3558,6 +3558,118 @@
         body.heist-shake .app { animation: snow-shake .45s ease-in-out; }
         @media (prefers-reduced-motion: reduce) {
             .wanted-poster, .wanted-reward, .wanted-overlay, .battle-countdown.pop, .battle-banner, .heist-run-steps li, .heist-run-result, .arena-live { animation: none !important; }
+            .chrome-status.is-cyberpsycho, .chrome-figure.is-cyberpsycho svg circle, .chrome-figure.is-cyberpsycho svg path { animation: none !important; }
+        }
+
+        /* ---- Ripperdoc / cyberware ---- */
+        .chrome-dialog::backdrop { background: rgba(2,0,4,.74); }
+        .chrome-dialog .feature-dialog-content {
+            background:
+                repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px),
+                radial-gradient(130% 120% at 78% 8%, rgba(120,8,24,.55), rgba(6,2,8,.97) 62%);
+            border: 1px solid rgba(255,60,86,.4);
+            color: #f2e9ec;
+        }
+        .chrome-dialog .feature-dialog-header h2 { color: #ff5f6d; letter-spacing: .04em; text-transform: uppercase; }
+        .chrome-dialog .segmented { background: rgba(255,60,86,.08); border-color: rgba(255,95,109,.3); }
+        .chrome-dialog .segmented [aria-selected="true"] { background: rgba(0,220,255,.16); color: #76f0ff; box-shadow: inset 0 0 0 1px rgba(0,220,255,.5); }
+        .chrome-loadout { display: flex; flex-direction: column; gap: 16px; }
+        .chrome-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid rgba(255,95,109,.25); }
+        .chrome-topstat { display: flex; flex-direction: column; line-height: 1.1; }
+        .chrome-topstat-value { font: 700 22px/1 ui-monospace, Menlo, Consolas, monospace; color: #76f0ff; }
+        .chrome-topstat small { color: #e79aa6; letter-spacing: .14em; font-size: 10px; }
+        .chrome-status { margin-left: auto; padding: 5px 12px; border-radius: 999px; font: 700 12px/1 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+        .chrome-status.is-stable { background: rgba(50,220,140,.16); color: #67f0a6; box-shadow: inset 0 0 0 1px rgba(80,240,160,.4); }
+        .chrome-status.is-strained { background: rgba(255,210,70,.16); color: #ffd84a; box-shadow: inset 0 0 0 1px rgba(255,210,70,.4); }
+        .chrome-status.is-overloaded { background: rgba(255,120,40,.18); color: #ff9a4a; box-shadow: inset 0 0 0 1px rgba(255,140,60,.5); }
+        .chrome-status.is-cyberpsycho { background: rgba(255,40,70,.22); color: #ff5f6d; box-shadow: inset 0 0 0 1px rgba(255,60,86,.7); animation: chrome-pulse 1s infinite; }
+        @keyframes chrome-pulse { 50% { box-shadow: inset 0 0 0 1px rgba(255,60,86,.7), 0 0 14px rgba(255,60,86,.6); } }
+        .chrome-stage { display: grid; grid-template-columns: auto minmax(0,1fr) auto minmax(0,1fr) auto; gap: 10px; align-items: stretch; }
+        .chrome-meter { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 56px; }
+        .chrome-meter-label { writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: .14em; font-size: 9px; color: #e79aa6; }
+        .chrome-meter.psycho .chrome-meter-label { color: #76f0ff; }
+        .chrome-meter-bar { flex: 1; width: 12px; min-height: 180px; border-radius: 6px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,95,109,.3); display: flex; flex-direction: column-reverse; overflow: hidden; }
+        .chrome-meter.psycho .chrome-meter-bar { box-shadow: inset 0 0 0 1px rgba(0,220,255,.35); }
+        .chrome-meter-fill { width: 100%; background: linear-gradient(0deg, #ff5f6d, #ffb14a); transition: height .3s ease; }
+        .chrome-meter.psycho .chrome-meter-fill { background: linear-gradient(0deg, #00c8ff, #76f0ff); }
+        .chrome-meter.over .chrome-meter-fill { background: linear-gradient(0deg, #ff2838, #ff6a4a); box-shadow: 0 0 12px rgba(255,60,86,.7); }
+        .chrome-meter-num { font: 700 11px/1 ui-monospace, monospace; color: #f2e9ec; font-variant-numeric: tabular-nums; }
+        .chrome-col { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+        .chrome-slot { display: flex; align-items: center; gap: 9px; padding: 8px 10px; text-align: left; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,95,109,.22); color: inherit; cursor: pointer; transition: border-color .15s, background .15s, transform .1s; }
+        .chrome-col.right .chrome-slot { flex-direction: row-reverse; text-align: right; }
+        .chrome-slot:hover { border-color: rgba(0,220,255,.6); background: rgba(0,220,255,.07); }
+        .chrome-slot.active { border-color: #76f0ff; box-shadow: 0 0 0 1px rgba(0,220,255,.5), 0 0 14px rgba(0,220,255,.25); }
+        .chrome-slot.filled { background: rgba(255,60,86,.09); }
+        .chrome-slot:active { transform: scale(.98); }
+        .chrome-slot-chip { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; font-size: 18px; background: rgba(0,0,0,.35); box-shadow: inset 0 0 0 1px rgba(255,180,74,.45); }
+        .chrome-slot-chip.big { width: 42px; height: 42px; font-size: 22px; }
+        .chrome-slot-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+        .chrome-slot-text strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chrome-slot-label { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: #e79aa6; }
+        .chrome-figure { display: grid; place-items: center; padding: 6px; }
+        .chrome-figure svg { width: 100%; max-width: 110px; height: auto; }
+        .chrome-figure svg circle, .chrome-figure svg path { fill: rgba(140,220,255,.14); stroke: rgba(0,220,255,.55); stroke-width: 1; filter: drop-shadow(0 0 8px rgba(0,180,255,.35)); }
+        .chrome-figure.is-overloaded svg circle, .chrome-figure.is-overloaded svg path { stroke: rgba(255,150,70,.7); fill: rgba(255,120,60,.12); }
+        .chrome-figure.is-cyberpsycho svg circle, .chrome-figure.is-cyberpsycho svg path { stroke: rgba(255,60,86,.85); fill: rgba(255,40,70,.16); filter: drop-shadow(0 0 10px rgba(255,40,70,.6)); animation: chrome-pulse 1s infinite; }
+        .chrome-buffs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .chrome-buff { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px; border-radius: 9px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,95,109,.18); }
+        .chrome-buff small { font-size: 10px; letter-spacing: .1em; color: #e79aa6; }
+        .chrome-mult { font: 700 15px/1 ui-monospace, monospace; color: #cfd3da; }
+        .chrome-mult.up { color: #67f0a6; }
+        .chrome-mult.down { color: #ff5f6d; }
+        .chrome-warn { margin: 0; padding: 9px 12px; border-radius: 9px; font-size: 12.5px; background: rgba(255,60,86,.12); color: #ffb0b8; box-shadow: inset 0 0 0 1px rgba(255,60,86,.4); }
+        .chrome-warn.soft { background: rgba(255,210,70,.1); color: #ffe08a; box-shadow: inset 0 0 0 1px rgba(255,210,70,.3); }
+        .chrome-picker { margin-top: 4px; padding: 12px; border-radius: 12px; background: rgba(0,0,0,.3); box-shadow: inset 0 0 0 1px rgba(0,220,255,.3); display: flex; flex-direction: column; gap: 8px; }
+        .chrome-picker-title { margin: 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #76f0ff; }
+        .chrome-picker-empty { margin: 0; color: #e79aa6; font-size: 13px; }
+        .chrome-picker-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px; border-radius: 9px; background: rgba(255,255,255,.03); }
+        .chrome-picker-row.on { box-shadow: inset 0 0 0 1px rgba(80,240,160,.5); }
+        .chrome-picker-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
+        .chrome-picker-info strong { display: block; font-size: 13px; }
+        .chrome-picker-info small { display: block; font-size: 11px; color: #c9b0b6; }
+        .chrome-picker-info .chrome-cost { color: #e79aa6; letter-spacing: .04em; }
+        .chrome-btn { padding: 7px 14px; border-radius: 8px; border: 0; cursor: pointer; font: 700 12.5px/1 inherit; letter-spacing: .03em; background: linear-gradient(180deg, #00c8ff, #0a93d6); color: #041018; box-shadow: 0 0 12px rgba(0,200,255,.35); }
+        .chrome-btn:hover { filter: brightness(1.1); }
+        .chrome-btn:disabled { background: rgba(255,255,255,.1); color: #9aa0a8; box-shadow: none; cursor: default; }
+        .chrome-btn.ghost { background: rgba(255,60,86,.16); color: #ff9aa4; box-shadow: inset 0 0 0 1px rgba(255,60,86,.5); }
+        .chrome-btn.block { width: 100%; margin-top: 8px; }
+        .chrome-shop { display: flex; flex-direction: column; gap: 12px; }
+        .chrome-shop-intro { margin: 0; color: #e79aa6; font-size: 13px; }
+        .chrome-shop-slot { margin: 6px 0 0; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #ff8591; }
+        .chrome-shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+        .chrome-card { display: flex; flex-direction: column; gap: 7px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,95,109,.22); }
+        .chrome-card.tier-2 { border-color: rgba(255,150,70,.4); background: linear-gradient(180deg, rgba(255,120,40,.07), rgba(255,255,255,.02)); }
+        .chrome-card.owned { opacity: .7; }
+        .chrome-card-top { display: flex; align-items: center; gap: 10px; }
+        .chrome-card-top strong { display: block; font-size: 14px; }
+        .chrome-card-buffs { display: block; font-size: 11px; color: #67f0a6; }
+        .chrome-card-desc { margin: 0; font-size: 12px; color: #d8cace; line-height: 1.4; }
+        .chrome-card-costs { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: #e79aa6; }
+        .chrome-card-costs span { padding: 2px 7px; border-radius: 6px; background: rgba(0,0,0,.3); }
+        .chrome-card-price { margin-left: auto; color: #76f0ff !important; font-weight: 700; }
+        .chrome-requests { display: flex; flex-direction: column; gap: 10px; }
+        .chrome-req { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px; border-radius: 11px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,95,109,.2); }
+        .chrome-req-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .chrome-req-avatar { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; background: #1a1016 center/cover no-repeat; box-shadow: inset 0 0 0 1px rgba(0,220,255,.4); }
+        .chrome-req-who strong { display: block; font-size: 13px; }
+        .chrome-req-who small { display: block; font-size: 11px; color: #c9b0b6; }
+        .chrome-req-note { font-style: italic; }
+        .chrome-req-ok { color: #67f0a6 !important; }
+        .chrome-req-short { color: #ff5f6d !important; }
+        .chrome-req-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+        .chrome-give { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+        .chrome-give .chrome-shop-slot { width: 100%; }
+        .chrome-give-name, .chrome-give-select { padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,95,109,.3); background: rgba(0,0,0,.3); color: #f2e9ec; font: inherit; }
+        .chrome-give-name { flex: 1; min-width: 120px; }
+        @media (max-width: 640px) {
+            .chrome-stage { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+            .chrome-figure { display: none; }
+            .chrome-col { min-width: 0; }
+            .chrome-meter { flex-direction: row; min-width: 0; grid-column: 1 / -1; }
+            .chrome-meter-bar { width: auto; flex: 1; min-height: 0; height: 12px; flex-direction: row; }
+            .chrome-meter-fill { height: 100% !important; width: var(--pct, 0) !important; }
+            .chrome-meter-label { writing-mode: horizontal-tb; transform: none; }
+            .chrome-col.right .chrome-slot { flex-direction: row; text-align: left; }
         }
 </style>
 <style id="ui-themes">
@@ -3983,6 +4095,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     <button id="heist-open" type="button" data-icon="lock">The Vault</button>
                     <button id="mystery-open" type="button" data-icon="users">Hollow Night</button>
                     <button id="crime-open" type="button" data-icon="key">Bank, jail &amp; market</button>
+                    <button id="chrome-open" type="button" data-icon="cpu">Ripperdoc</button>
                     <button id="secrets-open" type="button" data-icon="search">Secret hunt</button>
                     <button id="highlights-open" type="button" data-icon="play">Fight highlights</button>
                     <button id="timemachine-open" type="button" data-icon="clock" hidden>Time machine</button>
@@ -4554,6 +4667,21 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             <div class="wanted-how" id="wanted-how"></div>
         </div>
     </dialog>
+    <dialog class="feature-dialog chrome-dialog" id="chrome-dialog" aria-labelledby="chrome-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="chrome-dialog-title">Ripperdoc</h2><p>Chrome yourself up. More power — until you load too much.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="chrome-dialog" type="button">Close</button>
+            </header>
+            <div class="segmented" role="tablist" aria-label="Ripperdoc">
+                <button type="button" role="tab" data-chrome-tab="loadout" aria-selected="true">Cyberware</button>
+                <button type="button" role="tab" data-chrome-tab="shop" aria-selected="false">Shop</button>
+                <button type="button" role="tab" data-chrome-tab="requests" aria-selected="false" hidden>Requests</button>
+            </div>
+            <div class="feature-dialog-body" id="chrome-body"></div>
+        </div>
+    </dialog>
+
     <dialog class="feature-dialog heist-dialog" id="heist-dialog" aria-labelledby="heist-dialog-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
@@ -19646,6 +19774,331 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             openPlusDialog('crime-dialog', loadCrime);
         }
         document.getElementById('crime-open').addEventListener('click', () => openCrime());
+
+        // ---- Ripperdoc & cyberware ---------------------------------------------------------------
+        const chromeUi = { tab: 'loadout', data: null, slot: null };
+        const CHROME_STAT_LABELS = { xp: 'XP', damage: 'DMG', health: 'HP', speed: 'SPD' };
+
+        function openChrome(tab) {
+            if (tab) chromeUi.tab = tab;
+            openPlusDialog('chrome-dialog', loadChrome);
+        }
+        document.getElementById('chrome-open').addEventListener('click', () => openChrome());
+
+        function setChromeTab(tab) {
+            chromeUi.tab = tab;
+            document.querySelectorAll('#chrome-dialog [data-chrome-tab]').forEach(btn => {
+                btn.setAttribute('aria-selected', String(btn.dataset.chromeTab === tab));
+            });
+            renderChrome();
+        }
+        document.querySelectorAll('#chrome-dialog [data-chrome-tab]').forEach(btn => {
+            btn.addEventListener('click', () => setChromeTab(btn.dataset.chromeTab));
+        });
+
+        async function loadChrome() {
+            const body = document.getElementById('chrome-body');
+            try {
+                chromeUi.data = await request('/api/chrome');
+            } catch (error) {
+                body.replaceChildren(el('p', 'court-empty', error.message));
+                return;
+            }
+            document.querySelector('#chrome-dialog [data-chrome-tab="requests"]').hidden = !chromeUi.data.ripperdoc;
+            if (chromeUi.tab === 'requests' && !chromeUi.data.ripperdoc) chromeUi.tab = 'loadout';
+            document.querySelectorAll('#chrome-dialog [data-chrome-tab]').forEach(btn => {
+                btn.setAttribute('aria-selected', String(btn.dataset.chromeTab === chromeUi.tab));
+            });
+            renderChrome();
+        }
+
+        function chromeItem(id) {
+            return (chromeUi.data?.catalog || []).find(item => item.id === id) || null;
+        }
+        function chromeBuffText(buffs) {
+            const parts = [];
+            for (const [key, label] of Object.entries(CHROME_STAT_LABELS)) {
+                if (buffs[key]) parts.push(`+${Math.round((buffs[key] - 1) * 100)}% ${label}`);
+            }
+            if (buffs.capacityBonus) parts.push(`+${buffs.capacityBonus} load`);
+            return parts.join(' · ');
+        }
+        function chromeMultChip(mult) {
+            const chip = el('span', 'chrome-mult');
+            const rounded = Math.round(mult * 100) / 100;
+            if (rounded > 1.001) { chip.classList.add('up'); chip.textContent = `×${rounded}`; }
+            else if (rounded < 0.999) { chip.classList.add('down'); chip.textContent = `×${rounded}`; }
+            else chip.textContent = '×1';
+            return chip;
+        }
+
+        function renderChrome() {
+            const body = document.getElementById('chrome-body');
+            if (!chromeUi.data) return;
+            if (chromeUi.tab === 'shop') return body.replaceChildren(renderChromeShop());
+            if (chromeUi.tab === 'requests') return body.replaceChildren(renderChromeRequests());
+            body.replaceChildren(renderChromeLoadout());
+        }
+
+        function renderChromeLoadout() {
+            const me = chromeUi.data.me;
+            const wrap = el('div', 'chrome-loadout');
+
+            // Header: level, chrome count, eddies, status.
+            const head = el('div', 'chrome-head');
+            const level = appState.profile?.progress?.level ?? 1;
+            head.append(
+                chromeStat('LEVEL', String(level)),
+                chromeStat('CHROME', String(me.owned.length)),
+                chromeStat('€$', me.unlimitedXp ? '∞' : me.spendableXp.toLocaleString()));
+            const status = el('span', `chrome-status is-${me.status.level}`, me.status.label);
+            head.append(status);
+            wrap.append(head);
+
+            // Stage: capacity meter | left slots | body | right slots | psycho meter.
+            const stage = el('div', 'chrome-stage');
+            stage.append(chromeMeter('CHROME LOAD', me.capacityUsed, me.capacityLimit, 'capacity', me.capacityUsed > me.capacityLimit));
+            const leftCol = el('div', 'chrome-col left');
+            const rightCol = el('div', 'chrome-col right');
+            for (const slot of chromeUi.data.slots) {
+                (slot.side === 'left' ? leftCol : rightCol).append(chromeSlotNode(slot, me));
+            }
+            stage.append(leftCol, chromeSilhouette(me), rightCol);
+            stage.append(chromeMeter('CYBERPSYCHOSIS', me.psycho, me.psychoLimit, 'psycho', me.psycho >= me.psychoLimit));
+            wrap.append(stage);
+
+            // Live buff totals.
+            const buffs = el('div', 'chrome-buffs');
+            for (const [key, label] of Object.entries(CHROME_STAT_LABELS)) {
+                const cell = el('div', 'chrome-buff');
+                cell.append(el('small', '', label), chromeMultChip(me.buffs[key] ?? 1));
+                buffs.append(cell);
+            }
+            wrap.append(buffs);
+
+            // Warning when overloaded or going cyberpsycho.
+            if (me.status.level === 'overloaded' || me.status.level === 'cyberpsycho') {
+                wrap.append(el('p', 'chrome-warn', me.status.level === 'cyberpsycho'
+                    ? '⚠ Cyberpsychosis. You have too much chrome — your buffs have flipped into nerfs. Unequip some implants.'
+                    : '⚠ Overloaded. Your chrome is straining. Push further and your buffs will turn against you.'));
+            } else if (me.status.level === 'strained') {
+                wrap.append(el('p', 'chrome-warn soft', 'Near the edge. One more big implant could tip you over.'));
+            }
+
+            // Slot picker, when a slot is selected.
+            if (chromeUi.slot) wrap.append(renderChromeSlotPicker(chromeUi.slot, me));
+            return wrap;
+        }
+
+        function chromeStat(label, value) {
+            const cell = el('div', 'chrome-topstat');
+            cell.append(el('span', 'chrome-topstat-value', value), el('small', '', label));
+            return cell;
+        }
+
+        function chromeMeter(label, value, limit, kind, over) {
+            const meter = el('div', `chrome-meter ${kind}${over ? ' over' : ''}`);
+            const bar = el('div', 'chrome-meter-bar');
+            const fill = el('div', 'chrome-meter-fill');
+            const pct = `${Math.min(100, Math.round(value / Math.max(1, limit) * 100))}%`;
+            fill.style.height = pct;
+            fill.style.setProperty('--pct', pct);
+            bar.append(fill);
+            meter.append(el('small', 'chrome-meter-label', label), bar, el('span', 'chrome-meter-num', `${value}/${limit}`));
+            return meter;
+        }
+
+        function chromeSilhouette(me) {
+            const box = el('div', `chrome-figure is-${me.status.level}`);
+            box.innerHTML = '<svg viewBox="0 0 60 140" aria-hidden="true">'
+                + '<circle cx="30" cy="16" r="11"/>'
+                + '<path d="M18 30 h24 l4 34 -8 2 -2 -22 -1 46 h-6 l-2 -30 -2 30 h-6 l-1 -46 -2 22 -8 -2 z"/>'
+                + '</svg>';
+            return box;
+        }
+
+        function chromeSlotNode(slot, me) {
+            const equippedId = me.equipped[slot.id];
+            const item = equippedId ? chromeItem(equippedId) : null;
+            const node = el('button', `chrome-slot${item ? ' filled' : ''}${chromeUi.slot === slot.id ? ' active' : ''}`);
+            node.type = 'button';
+            const chip = el('span', 'chrome-slot-chip', item ? item.icon : '＋');
+            const text = el('span', 'chrome-slot-text');
+            text.append(el('small', 'chrome-slot-label', slot.label), el('strong', '', item ? item.name : 'Empty'));
+            node.append(chip, text);
+            node.addEventListener('click', () => {
+                chromeUi.slot = chromeUi.slot === slot.id ? null : slot.id;
+                renderChrome();
+            });
+            return node;
+        }
+
+        function renderChromeSlotPicker(slotId, me) {
+            const slot = chromeUi.data.slots.find(entry => entry.id === slotId);
+            const picker = el('div', 'chrome-picker');
+            picker.append(el('h3', 'chrome-picker-title', slot.label));
+            const owned = (chromeUi.data.catalog || []).filter(item => item.slot === slotId && me.owned.includes(item.id));
+            if (!owned.length) {
+                picker.append(el('p', 'chrome-picker-empty', 'You don’t own any implants for this slot yet. Buy one from the Shop.'));
+            } else {
+                for (const item of owned) {
+                    const equipped = me.equipped[slotId] === item.id;
+                    const row = el('div', `chrome-picker-row${equipped ? ' on' : ''}`);
+                    const info = el('div', 'chrome-picker-info');
+                    info.append(el('span', 'chrome-slot-chip', item.icon));
+                    const meta = el('div', '');
+                    meta.append(el('strong', '', item.name), el('small', '', chromeBuffText(item.buffs)),
+                        el('small', 'chrome-cost', `${item.capacity} load · ${item.psycho} psycho`));
+                    info.append(meta);
+                    const action = el('button', 'chrome-btn', equipped ? 'Unequip' : 'Equip');
+                    action.type = 'button';
+                    action.addEventListener('click', () => equipChrome(slotId, equipped ? null : item.id));
+                    row.append(info, action);
+                    picker.append(row);
+                }
+            }
+            return picker;
+        }
+
+        async function equipChrome(slot, id) {
+            try {
+                chromeUi.data.me = await request('/api/chrome/equip', { method: 'POST', body: JSON.stringify({ slot, id }) });
+                renderChrome();
+            } catch (error) { showToast(error.message); }
+        }
+
+        function renderChromeShop() {
+            const me = chromeUi.data.me;
+            const wrap = el('div', 'chrome-shop');
+            if (!chromeUi.data.ripperdoc) {
+                wrap.append(el('p', 'chrome-shop-intro', me.request
+                    ? `You’ve asked the ripperdoc for ${chromeItem(me.request.id)?.name || 'an implant'}. Hang tight.`
+                    : 'Pick an implant and ask the ripperdoc to install it. They’ll take the eddies and chrome you up.'));
+            }
+            for (const slot of chromeUi.data.slots) {
+                const items = chromeUi.data.catalog.filter(item => item.slot === slot.id);
+                if (!items.length) continue;
+                wrap.append(el('h3', 'chrome-shop-slot', slot.label));
+                const grid = el('div', 'chrome-shop-grid');
+                for (const item of items) grid.append(renderChromeCard(item, me));
+                wrap.append(grid);
+            }
+            return wrap;
+        }
+
+        function renderChromeCard(item, me) {
+            const owned = me.owned.includes(item.id);
+            const requested = me.request?.id === item.id;
+            const card = el('div', `chrome-card tier-${item.tier}${owned ? ' owned' : ''}`);
+            const top = el('div', 'chrome-card-top');
+            top.append(el('span', 'chrome-slot-chip big', item.icon));
+            const name = el('div', '');
+            name.append(el('strong', '', item.name), el('small', 'chrome-card-buffs', chromeBuffText(item.buffs)));
+            top.append(name);
+            card.append(top, el('p', 'chrome-card-desc', item.desc));
+            const costs = el('div', 'chrome-card-costs');
+            costs.append(el('span', '', `${item.capacity} load`), el('span', '', `${item.psycho} psycho`),
+                el('span', 'chrome-card-price', `€$ ${item.price.toLocaleString()}`));
+            card.append(costs);
+            const action = el('button', 'chrome-btn block', '');
+            action.type = 'button';
+            if (owned) { action.textContent = 'Owned'; action.disabled = true; }
+            else if (chromeUi.data.ripperdoc) { action.textContent = 'Install'; action.addEventListener('click', () => ripperdocGiftSelf(item.id)); }
+            else if (requested) { action.textContent = 'Cancel request'; action.classList.add('ghost'); action.addEventListener('click', cancelChromeRequest); }
+            else if (me.request) { action.textContent = 'Request pending'; action.disabled = true; }
+            else { action.textContent = 'Ask ripperdoc'; action.addEventListener('click', () => requestChrome(item.id)); }
+            card.append(action);
+            return card;
+        }
+
+        async function requestChrome(id) {
+            try {
+                chromeUi.data.me = await request('/api/chrome/request', { method: 'POST', body: JSON.stringify({ id }) });
+                showToast('🩺 Request sent to the ripperdoc.');
+                renderChrome();
+            } catch (error) { showToast(error.message); }
+        }
+        async function cancelChromeRequest() {
+            try {
+                chromeUi.data.me = await request('/api/chrome/request', { method: 'DELETE' });
+                renderChrome();
+            } catch (error) { showToast(error.message); }
+        }
+        async function ripperdocGiftSelf(id) {
+            try {
+                await request('/api/chrome/ripperdoc', { method: 'POST', body: JSON.stringify({ username: appState.user, id, action: 'gift' }) });
+                await loadChrome();
+                showToast('🔧 Installed.');
+            } catch (error) { showToast(error.message); }
+        }
+
+        function renderChromeRequests() {
+            const wrap = el('div', 'chrome-requests');
+            const list = chromeUi.data.requests || [];
+            wrap.append(el('h3', 'chrome-shop-slot', `Pending requests (${list.length})`));
+            if (!list.length) wrap.append(el('p', 'chrome-picker-empty', 'No one is waiting for chrome right now.'));
+            for (const req of list) {
+                const row = el('div', 'chrome-req');
+                const who = el('div', 'chrome-req-who');
+                const avatar = el('span', 'chrome-req-avatar');
+                if (req.avatar) avatar.style.backgroundImage = `url(${req.avatar})`;
+                who.append(avatar);
+                const meta = el('div', '');
+                meta.append(el('strong', '', req.username),
+                    el('small', '', `${req.item.icon} ${req.item.name} · €$ ${req.item.price.toLocaleString()}`));
+                if (req.note) meta.append(el('small', 'chrome-req-note', `“${req.note}”`));
+                meta.append(el('small', req.unlimitedXp || req.spendableXp >= req.item.price ? 'chrome-req-ok' : 'chrome-req-short',
+                    req.unlimitedXp ? 'Can pay' : req.spendableXp >= req.item.price ? `Has €$ ${req.spendableXp.toLocaleString()}` : `Short €$ ${(req.item.price - req.spendableXp).toLocaleString()}`));
+                who.append(meta);
+                const actions = el('div', 'chrome-req-actions');
+                const sell = el('button', 'chrome-btn', 'Sell');
+                sell.type = 'button';
+                sell.addEventListener('click', () => ripperdocDecide(req.username, 'approve'));
+                const deny = el('button', 'chrome-btn ghost', 'Deny');
+                deny.type = 'button';
+                deny.addEventListener('click', () => ripperdocDecide(req.username, 'deny'));
+                actions.append(sell, deny);
+                row.append(who, actions);
+                wrap.append(row);
+            }
+            // Give any implant to anyone.
+            const give = el('form', 'chrome-give');
+            give.append(el('h3', 'chrome-shop-slot', 'Give an implant'));
+            const nameInput = el('input', 'chrome-give-name');
+            nameInput.placeholder = 'username';
+            const select = el('select', 'chrome-give-select');
+            for (const item of chromeUi.data.catalog) {
+                const opt = document.createElement('option');
+                opt.value = item.id;
+                opt.textContent = `${item.icon} ${item.name}`;
+                select.append(opt);
+            }
+            const giveBtn = el('button', 'chrome-btn', 'Give free');
+            giveBtn.type = 'submit';
+            give.append(nameInput, select, giveBtn);
+            give.addEventListener('submit', async event => {
+                event.preventDefault();
+                const username = nameInput.value.trim().replace(/^@/, '');
+                if (!username) return;
+                try {
+                    await request('/api/chrome/ripperdoc', { method: 'POST', body: JSON.stringify({ username, id: select.value, action: 'gift' }) });
+                    showToast(`🔧 Gave ${select.options[select.selectedIndex].textContent} to ${username}.`);
+                    nameInput.value = '';
+                } catch (error) { showToast(error.message); }
+            });
+            wrap.append(give);
+            return wrap;
+        }
+
+        async function ripperdocDecide(username, action) {
+            try {
+                const result = await request('/api/chrome/ripperdoc', { method: 'POST', body: JSON.stringify({ username, action }) });
+                chromeUi.data.requests = result.requests;
+                showToast(action === 'approve' ? `🔧 Sold to ${username}.` : `Turned down ${username}.`);
+                renderChrome();
+            } catch (error) { showToast(error.message); }
+        }
+
         // ---- Secret hunt -------------------------------------------------------------------------
 
         async function loadSecrets() {
@@ -25224,6 +25677,17 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 showToast(`${data.by} gave you the ${data.name} dev ball. Pick it in the Arena.`);
                 arenaState.balls = null;
                 if (arenaState.data) loadArena();
+            });
+            on('chromeRequest', data => {
+                if (data.cancelled || data.decided) { if (document.getElementById('chrome-dialog')?.open) loadChrome(); return; }
+                showToast(`🩺 ${data.username} wants ${data.item} from the ripperdoc.`);
+                if (document.getElementById('chrome-dialog')?.open) loadChrome();
+            });
+            on('chromeDecision', data => {
+                if (data.removed) showToast(`Your ${data.item} was removed.`);
+                else if (data.approved) showToast(`🔧 ${data.gift ? `${data.by} installed` : 'The ripperdoc installed'} ${data.item}. Equip it in the Ripperdoc menu.`);
+                else showToast(`The ripperdoc turned down your ${data.item} request.`);
+                if (document.getElementById('chrome-dialog')?.open) loadChrome();
             });
             on('arenaRaid', raid => {
                 raidState.set(raid.id, raid);
