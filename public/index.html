@@ -3945,6 +3945,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 <div class="voice-connected-actions voice-connected-audio">
                     <button type="button" id="voice-bar-mute" data-icon="mic" aria-label="Mute" title="Mute" aria-pressed="false"></button>
                     <button type="button" id="voice-bar-deafen" data-icon="headphones" aria-label="Deafen" title="Deafen" aria-pressed="false"></button>
+                    <button type="button" id="voice-bar-report" data-icon="flag" aria-label="Report this call" title="Report this call"></button>
                 </div>
             </section>
             <div class="profile">
@@ -6497,6 +6498,8 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
 
         function openReport(message) {
             appState.reportingMessage = message;
+            appState.reportingCall = null;
+            document.getElementById('report-dialog-title').textContent = 'Report message';
             const fromVortex = message.channelId === 'vortex-global' && message.vortexMessageId;
             const who = message.source === 'vortex' && message.vortexAuthor ? message.vortexAuthor.username : displayName(message.author);
             document.getElementById('report-summary').textContent = fromVortex
@@ -6504,6 +6507,20 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 : `Reporting ${who} in #${channelDetails[appState.channel]?.name || appState.channel}.`;
             document.getElementById('report-vortex-field').hidden = !fromVortex;
             document.getElementById('report-vortex-reason').value = 'other';
+            document.getElementById('report-reason').value = '';
+            document.getElementById('report-error').textContent = '';
+            document.getElementById('report-dialog').showModal();
+            document.getElementById('report-reason').focus();
+        }
+
+        function openCallReportDialog() {
+            const room = appState.voice.channel;
+            if (!room) return;
+            appState.reportingMessage = null;
+            appState.reportingCall = room;
+            document.getElementById('report-dialog-title').textContent = 'Report call';
+            document.getElementById('report-summary').textContent = `Reporting what’s happening in ${voiceRoomName(room)}. While your report is open, a staff member can join this call to check on it, and everyone in the call will see them join.`;
+            document.getElementById('report-vortex-field').hidden = true;
             document.getElementById('report-reason').value = '';
             document.getElementById('report-error').textContent = '';
             document.getElementById('report-dialog').showModal();
@@ -6523,15 +6540,34 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     const item = document.createElement('article');
                     item.className = 'channel-report';
                     const title = document.createElement('strong');
-                    title.textContent = `${report.status.toUpperCase()} · ${report.reporter} · #${channelDetails[report.channelId]?.name || report.channelId}`;
+                    const isCall = report.kind === 'call';
+                    title.textContent = isCall
+                        ? `${report.status.toUpperCase()} · ${report.reporter} · 📞 ${report.roomName || 'Call'}`
+                        : `${report.status.toUpperCase()} · ${report.reporter} · #${channelDetails[report.channelId]?.name || report.channelId}`;
                     const message = document.createElement('p');
-                    message.textContent = report.message?.content || 'The reported message is no longer available.';
+                    message.textContent = isCall
+                        ? `In the call when reported: ${(report.participants || []).join(', ') || 'unknown'}. ${report.live ? 'The call is still going.' : 'The call has ended.'}${report.reviewers?.length ? ` Staff in it now: ${report.reviewers.join(', ')}.` : ''}`
+                        : report.message?.content || 'The reported message is no longer available.';
                     const reason = document.createElement('p');
                     reason.textContent = `Reason: ${report.reason}`;
                     item.append(title, message, reason);
                     if (report.status === 'open') {
                         const actions = document.createElement('div');
                         actions.className = 'report-review-actions';
+                        if (isCall && report.live && appState.voice.channel !== report.room) {
+                            const joinButton = document.createElement('button');
+                            joinButton.type = 'button';
+                            joinButton.className = 'primary';
+                            joinButton.textContent = 'Join call';
+                            joinButton.title = 'Join muted. Everyone in the call will see that you joined.';
+                            joinButton.addEventListener('click', async () => {
+                                joinButton.disabled = true;
+                                document.getElementById('reports-dialog').close();
+                                await joinVoice(report.room, { review: true });
+                                setVoiceStage(true, report.room);
+                            });
+                            actions.append(joinButton);
+                        }
                         for (const [status, label] of [['resolved', 'Resolve'], ['dismissed', 'Dismiss']]) {
                             const button = document.createElement('button');
                             button.type = 'button';
@@ -6588,6 +6624,11 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         }
 
         function voiceRoomName(id) {
+            // Staff checking a reported DM call aren't one of the two people in it.
+            const pair = /^dm:([^:]+):([^:]+)$/.exec(String(id || ''));
+            if (pair && pair[1] !== myId() && pair[2] !== myId()) {
+                return `Call: ${displayName(appState.memberProfiles.get(pair[1])?.username || pair[1])} & ${displayName(appState.memberProfiles.get(pair[2])?.username || pair[2])}`;
+            }
             const other = dmCallPartner(id);
             if (other) return `Call with ${displayName(other)}`;
             return voiceUi.rooms.find(room => room.id === id)?.name || channelDetails[id]?.name || 'Voice';
@@ -6907,7 +6948,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function renderVoiceGrid() {
             const voice = appState.voice;
             const grid = document.getElementById('voice-grid');
-            const me = { username: appState.user.name, nickname: appState.profile?.nickname || '', avatar: appState.profile?.avatar || null, muted: voice.muted, deafened: voice.deafened, sharing: Boolean(voice.screen), camera: Boolean(voice.camera), serverMuted: Boolean(voice.serverMuted), self: true };
+            const me = { username: appState.user.name, nickname: appState.profile?.nickname || '', avatar: appState.profile?.avatar || null, muted: voice.muted, deafened: voice.deafened, sharing: Boolean(voice.screen), camera: Boolean(voice.camera), serverMuted: Boolean(voice.serverMuted), reviewing: Boolean(voice.reviewing), self: true };
             const everyone = [me, ...voiceUi.members];
             const tiles = [];
             for (const member of everyone) {
@@ -6967,10 +7008,11 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 }
                 avatar.hidden = showCamera;
                 const name = tile.querySelector('.voice-tile-name');
-                const label = el('span', '', `${voiceMemberName(member)}${member.self ? ' (you)' : ''}`);
+                const label = el('span', '', `${voiceMemberName(member)}${member.self ? ' (you)' : ''}${member.reviewing ? ' · Staff' : ''}`);
                 const muteFlag = member.serverMuted ? voiceFlagIcon('mic-off', 'Muted by a developer') : null;
                 muteFlag?.classList.add('server-muted');
                 name.replaceChildren(...[
+                    member.reviewing ? voiceFlagIcon('shield', 'Staff, reviewing a report on this call') : null,
                     member.deafened ? voiceFlagIcon('headphones-off', 'Deafened') : muteFlag || (member.muted ? voiceFlagIcon('mic-off', 'Muted') : null),
                     member.camera && voiceUi.hiddenCameras.has(id) ? voiceFlagIcon('video-off', 'Camera hidden') : null,
                     label
@@ -7270,6 +7312,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         function renderVoiceConnected() {
             const bar = document.getElementById('voice-connected');
             bar.hidden = !appState.voice.channel;
+            document.getElementById('voice-bar-report').hidden = Boolean(appState.voice.reviewing);
             if (appState.voice.channel) {
                 document.getElementById('voice-connected-room').textContent = `${voiceRoomName(appState.voice.channel)} / Orbit community`;
                 renderVoiceGrid();
@@ -7534,8 +7577,9 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             }).catch(() => {});
         }
 
-        async function joinVoice(roomId = voiceUi.viewing) {
+        async function joinVoice(roomId = voiceUi.viewing, options = {}) {
             const voice = appState.voice;
+            const reviewing = Boolean(options.review);
             if (voice.joining) return;
             voice.joining = true;
             renderVoiceStage();
@@ -7546,7 +7590,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 }
                 if (voice.channel) await leaveVoice();
                 // Voice channels start with your mic off; calls you answer start live.
-                const joinMuted = !isPrivateCall(roomId);
+                const joinMuted = reviewing || !isPrivateCall(roomId);
                 if (joinMuted) voice.muted = true;
                 const config = await request('/api/voice/config');
                 stream = await navigator.mediaDevices.getUserMedia({
@@ -7559,6 +7603,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     body: JSON.stringify({ channel: roomId, muted: voice.muted || voice.deafened, deafened: voice.deafened })
                 });
                 voice.channel = roomId;
+                voice.reviewing = reviewing;
                 voice.stream = stream;
                 voice.iceServers = config.iceServers;
                 voice.cursor = result.cursor;
@@ -7605,6 +7650,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             stopCamera(false);
             closeVoiceUserMenu();
             voice.serverMuted = false;
+            voice.reviewing = false;
             voice.stream?.getTracks().forEach(track => track.stop());
             voice.stream = null;
             voice.channel = null;
@@ -11433,11 +11479,28 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
         document.getElementById('report-form').addEventListener('submit', async event => {
             event.preventDefault();
             const message = appState.reportingMessage;
-            if (!message) return;
+            const callRoom = appState.reportingCall;
+            if (!message && !callRoom) return;
             const error = document.getElementById('report-error');
             const submit = event.currentTarget.querySelector('button[type="submit"]');
             submit.disabled = true;
             error.textContent = '';
+            if (callRoom) {
+                try {
+                    await request('/api/reports/call', {
+                        method: 'POST',
+                        body: JSON.stringify({ room: callRoom, reason: document.getElementById('report-reason').value })
+                    });
+                    document.getElementById('report-dialog').close();
+                    showToast('Thanks. Staff can see your report and may join the call to check on it.');
+                    appState.reportingCall = null;
+                } catch (requestError) {
+                    error.textContent = requestError.message;
+                } finally {
+                    submit.disabled = false;
+                }
+                return;
+            }
             try {
                 await request('/api/reports', {
                     method: 'POST',
@@ -11457,6 +11520,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 submit.disabled = false;
             }
         });
+        document.getElementById('voice-bar-report').addEventListener('click', openCallReportDialog);
         document.getElementById('reports-open').addEventListener('click', () => {
             document.getElementById('reports-dialog').showModal();
             refreshReports();
@@ -24509,6 +24573,19 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 if (data.type === 'request') showToast(`${data.from} sent you a friend request.`);
                 else if (data.type === 'accepted') showToast(`${data.from} is now your friend.`);
                 void refreshFriends();
+            });
+            on('callReport', data => {
+                showToast(`📞 ${data.reporter} reported a call (${data.roomName}). Open Reports to join it.`);
+                if (document.getElementById('reports-dialog').open) refreshReports();
+            });
+            on('voiceReviewer', data => {
+                if (appState.voice.channel !== data.room) return;
+                showToast(`🛡️ ${data.username} (staff) joined this call to check on a report.`);
+            });
+            on('voiceReviewEnded', data => {
+                if (appState.voice.channel !== data.room) return;
+                void leaveVoice();
+                showToast('The report was closed, so you left the call.');
             });
             on('reportUpdate', data => {
                 const words = { resolved: 'Staff took action on your report', dismissed: 'Staff reviewed your report', open: 'Your report was reopened' }[data.status];
