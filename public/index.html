@@ -776,6 +776,30 @@
         @keyframes call-in { from { opacity: 0; transform: translate(-50%, -16px); } to { opacity: 1; transform: translate(-50%, 0); } }
         @keyframes call-ring { 0%, 100% { box-shadow: 0 0 0 0 rgb(35 165 90 / .6); } 70% { box-shadow: 0 0 0 12px rgb(35 165 90 / 0); } }
         @media (prefers-reduced-motion: reduce) { .incoming-call, .incoming-call-avatar { animation: none; } }
+        /* Squad rally popup */
+        .squad-alert { position: fixed; z-index: 82; top: 16px; left: 50%; width: min(420px, calc(100% - 24px)); padding: 0; border: 1px solid rgb(255 90 110 / .35); border-radius: 16px; color: #f6edf0; background: linear-gradient(160deg, #241016, #1a0d16 60%, #15070f); box-shadow: 0 22px 60px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 90 110 / .12) inset; transform: translateX(-50%); overflow: hidden; animation: squad-in .3s var(--ease, ease) both; }
+        .squad-alert[hidden] { display: none; }
+        .squad-alert::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 85% -10%, rgb(255 90 110 / .22), transparent 60%); pointer-events: none; }
+        .squad-alert-body { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 15px 12px; }
+        .squad-alert-emblem { flex: 0 0 auto; display: grid; place-items: center; width: 50px; height: 50px; font-size: 26px; border-radius: 14px; background: rgb(255 90 110 / .12); box-shadow: 0 0 0 1px rgb(255 90 110 / .25) inset; animation: squad-pulse 1.5s ease-in-out infinite; }
+        .squad-alert-copy { display: grid; flex: 1; min-width: 0; gap: 3px; }
+        .squad-alert-copy strong { font-size: 15px; letter-spacing: .2px; }
+        .squad-alert-copy strong b { color: #ff8a98; font-weight: 800; }
+        .squad-alert-copy span { color: #d8b9c0; font-size: var(--t-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .squad-alert-join { flex: 0 0 auto; padding: 10px 16px; border: 0; border-radius: 11px; font-weight: 800; font-size: 14px; color: #fff; background: linear-gradient(180deg, #ff5a6a, #d02438); box-shadow: 0 6px 18px rgb(208 36 56 / .45); cursor: pointer; transition: transform .08s ease, filter .15s ease; }
+        .squad-alert-join:hover { filter: brightness(1.08); }
+        .squad-alert-join:active { transform: scale(.95); }
+        .squad-alert-join:disabled { filter: grayscale(.5) brightness(.8); cursor: default; box-shadow: none; }
+        .squad-alert-close { position: absolute; top: 8px; right: 10px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; color: #d8b9c0; background: rgb(255 255 255 / .06); font-size: 14px; line-height: 1; cursor: pointer; }
+        .squad-alert-close:hover { background: rgb(255 255 255 / .14); color: #fff; }
+        .squad-alert-roster { display: flex; gap: 5px; align-items: center; padding: 0 15px 10px; position: relative; }
+        .squad-alert-slot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: rgb(255 255 255 / .06); color: #c9aeb5; box-shadow: 0 0 0 1px rgb(255 255 255 / .08) inset; }
+        .squad-alert-slot.filled { background: linear-gradient(180deg, #ff6a78, #c22236); color: #fff; box-shadow: 0 0 0 1px rgb(255 140 150 / .5) inset; }
+        .squad-alert-bar { position: relative; height: 4px; background: rgb(255 255 255 / .08); }
+        .squad-alert-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #ff8a98, #ff5a6a); transition: width .25s linear; }
+        @keyframes squad-in { from { opacity: 0; transform: translate(-50%, -18px) scale(.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+        @keyframes squad-pulse { 0%, 100% { box-shadow: 0 0 0 1px rgb(255 90 110 / .25) inset, 0 0 0 0 rgb(255 90 110 / .5); } 70% { box-shadow: 0 0 0 1px rgb(255 90 110 / .25) inset, 0 0 0 10px rgb(255 90 110 / 0); } }
+        @media (prefers-reduced-motion: reduce) { .squad-alert, .squad-alert-emblem { animation: none; } }
         .voice-stage { display: flex; flex: 1; min-height: 0; flex-direction: column; background: #0c0c0f; color: #f2f3f5; }
         .voice-stage[hidden] { display: none; }
         .voice-stage-head { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 16px; border-bottom: 1px solid rgb(255 255 255 / .06); }
@@ -3199,6 +3223,16 @@
         .battle-countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 74px; font-weight: 900; color: #fff; text-shadow: 0 6px 30px rgba(0,0,0,.6); pointer-events: none; }
         .battle-countdown.pop { animation: battle-pop .5s cubic-bezier(.2,1.6,.4,1); }
         @keyframes battle-pop { from { transform: scale(2.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .battle-side-psycho { color: #ff5a6a; text-shadow: 0 0 10px rgba(255,60,80,.5); }
+        .battle-side-maxtac { color: #39d0ff; text-shadow: 0 0 10px rgba(57,208,255,.45); }
+        /* Cyberpsycho intro: a glitchy klaxon splash over the arena before the fight. */
+        .cyber-intro { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; gap: 8px; background: radial-gradient(120% 120% at 50% 40%, rgba(60,0,10,.7), rgba(0,0,0,.92)); pointer-events: none; animation: cyber-intro-fade 2.6s ease forwards; }
+        .cyber-intro::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 3px); mix-blend-mode: overlay; }
+        .cyber-intro b { font-size: clamp(30px, 11vw, 62px); font-weight: 900; letter-spacing: 4px; color: #ff2740; text-shadow: 3px 0 #16e0ff, -3px 0 #ff2740, 0 0 26px rgba(255,39,64,.7); animation: cyber-glitch .22s steps(2) infinite; }
+        .cyber-intro span { font-size: clamp(13px, 4.5vw, 20px); font-weight: 800; letter-spacing: 6px; color: #16e0ff; text-shadow: 0 0 14px rgba(22,224,255,.6); }
+        @keyframes cyber-glitch { 0% { transform: translate(0,0); } 25% { transform: translate(-2px,1px); } 50% { transform: translate(2px,-1px); } 75% { transform: translate(-1px,-1px); } 100% { transform: translate(1px,1px); } }
+        @keyframes cyber-intro-fade { 0% { opacity: 0; } 8% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { .cyber-intro { animation: cyber-intro-fade 2s linear forwards; } .cyber-intro b { animation: none; } }
         .battle-banner { position: absolute; inset: auto 0 0; display: grid; gap: 4px; padding: 30px 16px 18px; background: linear-gradient(transparent, rgba(0,0,0,.85)); text-align: center; animation: battle-banner .5s ease-out; }
         .battle-banner strong { font-size: 30px; font-weight: 900; letter-spacing: .04em; color: #ffcf5c; text-shadow: 0 0 20px rgba(255,190,60,.55); }
         .battle-banner span { color: rgba(255,255,255,.85); font-size: 14px; }
@@ -17257,10 +17291,16 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
         const arenaState = { tab: 'balls', data: null, balls: null };
         const FALLBACK_BALL = { id: 'blade', name: 'Ball', icon: '⚪', color: '#8b8d98', blurb: '' };
+        // Fight-only balls that never appear in the picker roster (so ballInfo still has a look for them).
+        const FIGHT_ONLY_BALLS = {
+            drone: { id: 'drone', name: 'MAXTAC Drone', icon: '🛸', color: '#39d0ff', blurb: '' },
+            musketeer: { id: 'musketeer', name: 'Musketeer', icon: '💂', color: '#2f4f8f', blurb: '' }
+        };
         function ballInfo(id) {
             // A fight carries the full roster, including developer-only balls.
             return (arenaState.balls || []).find(ball => ball.id === id)
                 || (battleView.battle?.balls || []).find(ball => ball.id === id)
+                || FIGHT_ONLY_BALLS[id]
                 || { ...FALLBACK_BALL, id };
         }
         function ballOrb(id, avatar = null) {
@@ -17458,6 +17498,13 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     await challengeMember('Orbit', null, botPick.value).catch(error => showToast(error.message));
                 }, 'primary', 'play');
                 practice.append(botPick, practiceGo);
+                // Developers can force a cyberpsycho rampage against Orbit to try the mode out.
+                if (['developer', 'owner', 'coowner'].includes(appState.profile?.role)) {
+                    const psychoGo = plusButton('🔴 Cyberpsycho test', async () => {
+                        await challengeMember('Orbit', null, botPick.value, false, { cyberpsycho: true }).catch(error => showToast(error.message));
+                    }, '', 'zap');
+                    practice.append(psychoGo);
+                }
                 panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), form,
                     el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'),
                     el('p', 'arena-note', 'Up against someone with a dev ball? Type /challenge @name squad and up to 3 others can join you from chat. It’s 4 vs 1 in a bigger arena. Everyone in the squad gets 150 health and extra damage, but the dev ball hits 1.5x harder.'),
@@ -17574,10 +17621,10 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         }
         document.getElementById('arena-open').addEventListener('click', () => openArena());
 
-        async function challengeMember(username, channel = currentChatChannel(), botBall = '', squad = false) {
+        async function challengeMember(username, channel = currentChatChannel(), botBall = '', squad = false, extra = {}) {
             const name = String(username || '').trim().replace(/^@/, '');
             if (!name) throw new Error('Who do you want to fight? Try /challenge @name');
-            const result = await request('/api/arena/challenge', { method: 'POST', body: JSON.stringify({ username: name, channel, botBall, squad }) });
+            const result = await request('/api/arena/challenge', { method: 'POST', body: JSON.stringify({ username: name, channel, botBall, squad, ...extra }) });
             if (result.battle) {
                 document.getElementById('arena-dialog').close();
                 await openBattle(result.battle.id);
@@ -17754,6 +17801,123 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         }
         function syncSquadButtons() {
             document.querySelectorAll('.chat-game-button[data-squad-id]').forEach(syncSquadButton);
+        }
+
+        // A dramatic rising horn when a squad is being rallied.
+        function playSquadAlert() {
+            const audioContext = appState.pingAudioContext;
+            if (!audioContext || audioContext.state !== 'running') return;
+            const start = audioContext.currentTime;
+            const master = audioContext.createGain();
+            master.gain.setValueAtTime(0.0001, start);
+            master.gain.exponentialRampToValueAtTime(0.16, start + 0.03);
+            master.gain.exponentialRampToValueAtTime(0.0001, start + 0.9);
+            master.connect(audioContext.destination);
+            [[294, 0], [392, 0.12], [587, 0.24]].forEach(([freq, delay]) => {
+                const osc = audioContext.createOscillator();
+                const g = audioContext.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(freq, start + delay);
+                g.gain.setValueAtTime(0.0001, start + delay);
+                g.gain.exponentialRampToValueAtTime(0.5, start + delay + 0.02);
+                g.gain.exponentialRampToValueAtTime(0.0001, start + delay + 0.5);
+                osc.connect(g); g.connect(master);
+                osc.start(start + delay); osc.stop(start + delay + 0.52);
+            });
+        }
+
+        // A polished on-screen squad rally popup, shown to everyone (not just in chat).
+        const squadAlertState = { el: null, id: null, timer: null };
+        function hideSquadAlert() {
+            if (squadAlertState.timer) { clearInterval(squadAlertState.timer); squadAlertState.timer = null; }
+            if (squadAlertState.el) { squadAlertState.el.remove(); squadAlertState.el = null; }
+            squadAlertState.id = null;
+        }
+        function showSquadAlert(squad) {
+            if (!squad || !squad.id) return;
+            const me = appState.user?.name?.toLowerCase();
+            const open = !squad.closed && squad.expires > Date.now();
+            const members = squad.members || [];
+            const joined = members.some(name => name.toLowerCase() === me);
+            const isTarget = squad.target?.toLowerCase() === me;
+            // Nothing to show once it's over.
+            if (!open) { if (squadAlertState.id === squad.id) hideSquadAlert(); return; }
+
+            const fresh = squadAlertState.id !== squad.id || !squadAlertState.el;
+            if (fresh) {
+                hideSquadAlert();
+                const box = el('section', 'squad-alert');
+                box.setAttribute('role', 'alertdialog');
+                box.innerHTML = `
+                    <div class="squad-alert-body">
+                        <div class="squad-alert-emblem">🛡️</div>
+                        <div class="squad-alert-copy">
+                            <strong></strong>
+                            <span class="squad-alert-sub"></span>
+                        </div>
+                        <button type="button" class="squad-alert-join"></button>
+                        <button type="button" class="squad-alert-close" aria-label="Dismiss">✕</button>
+                    </div>
+                    <div class="squad-alert-roster"></div>
+                    <div class="squad-alert-bar"><i></i></div>`;
+                document.body.append(box);
+                squadAlertState.el = box;
+                squadAlertState.id = squad.id;
+                box.querySelector('.squad-alert-close').addEventListener('click', hideSquadAlert);
+                const joinBtn = box.querySelector('.squad-alert-join');
+                joinBtn.addEventListener('click', async () => {
+                    joinBtn.disabled = true;
+                    try {
+                        const result = await request(`/api/arena/squads/${squad.id}/join`, { method: 'POST', body: '{}' });
+                        squadState.set(squad.id, result.squad);
+                        syncSquadButtons();
+                        if (result.battle) { hideSquadAlert(); await openBattle(result.battle.id); }
+                        else showSquadAlert(result.squad);
+                    } catch (error) {
+                        showToast(error.message);
+                        joinBtn.disabled = false;
+                    }
+                });
+                playSquadAlert();
+                squadAlertState.timer = setInterval(() => {
+                    const cur = squadState.get(squad.id);
+                    if (cur) refreshSquadAlert(cur); else refreshSquadAlert(squad);
+                }, 250);
+            }
+            refreshSquadAlert(squad);
+
+            function refreshSquadAlert(data) {
+                const box = squadAlertState.el;
+                if (!box) return;
+                const stillOpen = !data.closed && data.expires > Date.now();
+                if (!stillOpen) { hideSquadAlert(); return; }
+                const mem = data.members || [];
+                const iJoined = mem.some(name => name.toLowerCase() === me);
+                const iTarget = data.target?.toLowerCase() === me;
+                const full = mem.length >= (data.max || 6);
+                const strong = box.querySelector('.squad-alert-copy strong');
+                strong.replaceChildren();
+                if (iTarget) {
+                    strong.append('A squad is coming for ', Object.assign(document.createElement('b'), { textContent: 'you' }), '!');
+                } else {
+                    strong.append(Object.assign(document.createElement('b'), { textContent: data.leader || 'Someone' }), ' is rallying a squad');
+                }
+                box.querySelector('.squad-alert-sub').textContent = iTarget
+                    ? `${data.leader || 'Someone'} rounded up ${mem.length} fighter${mem.length === 1 ? '' : 's'}.`
+                    : `Take on ${data.target} together · ${mem.length}/${data.max} joined`;
+                const roster = box.querySelector('.squad-alert-roster');
+                roster.replaceChildren(...Array.from({ length: data.max || 6 }, (_, i) => {
+                    const slot = el('span', 'squad-alert-slot' + (i < mem.length ? ' filled' : ''), i < mem.length ? (mem[i][0] || '').toUpperCase() : '');
+                    if (i < mem.length) slot.title = mem[i];
+                    return slot;
+                }));
+                const joinBtn = box.querySelector('.squad-alert-join');
+                joinBtn.hidden = iTarget;
+                joinBtn.disabled = iJoined || full;
+                joinBtn.textContent = iJoined ? `You're in` : full ? `Squad full` : `Join`;
+                const left = Math.max(0, data.expires - Date.now());
+                box.querySelector('.squad-alert-bar > i').style.width = `${Math.min(100, left / 600)}%`;
+            }
         }
 
         // Bounty form (developers).
@@ -18086,16 +18250,24 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const side = document.getElementById(`battle-side-${index}`);
             if (!side.firstChild) {
                 const raidArmy = index === 1 && battle.raid;
-                const name = el('div', 'battle-side-name', squad ? (battle.raid ? `Raid party of ${squad.length}` : `Squad of ${squad.length}`) : raidArmy ? `${player.username}’s army` : player.username);
+                const maxtac = battle.cyberpsycho && index === 1;
+                const psycho = battle.cyberpsycho && index === 0;
+                const drones = maxtac ? battleFighters(battle).filter((f, ball) => battleTeam(battle, ball) === 1 && f.ball === 'drone') : [];
+                const title = maxtac ? `${player.username} — MAXTAC` : psycho ? `${player.username} — CYBERPSYCHO` : squad ? (battle.raid ? `Raid party of ${squad.length}` : `Squad of ${squad.length}`) : raidArmy ? `${player.username}’s army` : player.username;
+                const name = el('div', 'battle-side-name' + (maxtac ? ' battle-side-maxtac' : psycho ? ' battle-side-psycho' : ''), title);
                 const army = battle.armies?.[index];
-                name.append(el('small', '', squad ? squad.map(member => member.username).join(', ')
+                name.append(el('small', '', maxtac ? `${info.icon} ${info.name} + ${drones.length} gun drones`
+                    : psycho ? `${info.icon} ${info.name} · gone rogue`
+                    : squad ? squad.map(member => member.username).join(', ')
                     : raidArmy ? `${battle.raid.enemies} musketeers, then the General`
                         : army ? `${info.icon} ${info.name} + ${army} musketeers` : `${info.icon} ${info.name}`));
                 const bar = el('div', 'battle-hp');
                 bar.append(el('span'));
                 const face = fighter => (fighter.bot ? null : fighter.avatar);
-                const orb = squad ? el('div', 'battle-squad-orbs') : ballOrb(player.ball, face(player));
-                if (squad) orb.append(...squad.map(member => ballOrb(member.ball, face(member))));
+                let orb;
+                if (squad) { orb = el('div', 'battle-squad-orbs'); orb.append(...squad.map(member => ballOrb(member.ball, face(member)))); }
+                else if (maxtac) { orb = el('div', 'battle-squad-orbs'); orb.append(ballOrb(player.ball, face(player)), ...drones.map(() => ballOrb('drone'))); }
+                else orb = ballOrb(player.ball, face(player));
                 side.replaceChildren(orb, name, bar);
             }
             const fill = side.querySelector('.battle-hp span');
@@ -18147,10 +18319,22 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             for (const index of [0, 1]) document.getElementById(`battle-side-${index}`).replaceChildren();
             battleSide(0, null);
             battleSide(1, null);
+            // Cyberpsycho rampage: a klaxon splash over the arena before the countdown.
+            const stage = document.querySelector('.battle-stage');
+            stage?.querySelector('.cyber-intro')?.remove();
+            if (battle.cyberpsycho && stage) {
+                const intro = el('div', 'cyber-intro');
+                intro.append(Object.assign(document.createElement('b'), { textContent: 'CYBERPSYCHO' }), el('span', '', 'MAXTAC DEPLOYED'));
+                stage.append(intro);
+                playSquadAlert();
+                setTimeout(() => intro.remove(), 2600);
+            }
             const [a, b] = battle.players;
             document.getElementById('battle-save').hidden = !(appState.profile?.role === 'developer' && !battle.replay && !battle.practice && !battle.raid);
             document.getElementById('battle-save').disabled = false;
-            document.getElementById('battle-title').textContent = battle.replay ? `⭐ Highlight · ${battle.title}` : battle.bounty
+            document.getElementById('battle-title').textContent = battle.replay ? `⭐ Highlight · ${battle.title}` : battle.cyberpsycho
+                ? `🔴 ${a.username} went cyberpsycho · MAXTAC on ${b.username}`
+                : battle.bounty
                 ? `🎯 ${battle.bounty.amount.toLocaleString()} XP bounty on ${battle.bounty.target}`
                 : battle.practice ? 'Practice fight · nothing at stake'
                     : battle.raid ? `Raid · ${battle.raid.enemies} musketeers stand before ${b.username}`
@@ -18590,6 +18774,100 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     const fade = Math.max(0, extra / 100) / 1.2;
                     ctx.strokeStyle = `rgba(120,0,20,${fade})`; ctx.lineWidth = 10;
                     ctx.beginPath(); ctx.arc(x, y, 40 + (1 - fade) * 280, 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 40) {
+                    // Hellfire / blood bolt: a glowing ember with a short tail.
+                    const angle = extra / 100;
+                    const tx = x - Math.cos(angle) * 14, ty = y - Math.sin(angle) * 14;
+                    ctx.strokeStyle = 'rgba(255,60,80,.45)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+                    ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
+                    stampGlow(ctx, glowSprite('rgba(255,180,120,.95)', 'rgba(200,0,30,.6)'), x, y, 13, 1);
+                    ctx.fillStyle = '#ffd0a0';
+                    ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
+                if (kind === 41) {
+                    // Supernova / phase-collapse shockwave: a bright cosmic ring.
+                    ctx.strokeStyle = 'rgba(150,90,255,.85)'; ctx.lineWidth = 9;
+                    ctx.beginPath(); ctx.arc(x, y, extra, 0, Math.PI * 2); ctx.stroke();
+                    ctx.strokeStyle = 'rgba(255,230,180,.7)'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(x, y, Math.max(0, extra - 7), 0, Math.PI * 2); ctx.stroke();
+                    ctx.strokeStyle = 'rgba(90,200,255,.4)'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(x, y, extra + 10, 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 43) {
+                    // Gravity Pulse: inward-rushing arrows that implode toward the core.
+                    const r = Math.max(6, 150 - extra);
+                    ctx.strokeStyle = 'rgba(150,110,255,.7)'; ctx.lineWidth = 2;
+                    for (let spoke = 0; spoke < 8; spoke++) {
+                        const a = (spoke / 8) * Math.PI * 2 + now / 300;
+                        ctx.beginPath();
+                        ctx.moveTo(x + Math.cos(a) * (r + 18), y + Math.sin(a) * (r + 18));
+                        ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+                        ctx.stroke();
+                    }
+                    ctx.strokeStyle = 'rgba(190,150,255,.5)'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 44) {
+                    // Orbit Breaker marker: a spinning broken-orbit glyph over the scrambled ball.
+                    const life = Math.max(0, extra / 100);
+                    ctx.save();
+                    ctx.translate(x, y - 34);
+                    ctx.rotate(now / 180);
+                    ctx.strokeStyle = `rgba(120,230,255,${0.5 + life * 0.4})`; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(0, 0, 11, 0.4, Math.PI * 1.4); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(0, 0, 11, Math.PI + 0.4, Math.PI * 2.4); ctx.stroke();
+                    ctx.fillStyle = 'rgba(120,230,255,.9)';
+                    ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+                    ctx.restore();
+                    continue;
+                }
+                if (kind === 45) {
+                    // Nebula Veil / Time Dilation field: a soft drifting fog.
+                    const rad = extra;
+                    const grad = ctx.createRadialGradient(x, y, rad * 0.2, x, y, rad);
+                    grad.addColorStop(0, 'rgba(120,80,210,.28)');
+                    grad.addColorStop(1, 'rgba(60,30,120,0)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = 'rgba(170,140,255,.3)'; ctx.lineWidth = 1.5;
+                    for (let ring = 0; ring < 2; ring++) {
+                        const rr = rad * (0.5 + ring * 0.3) + Math.sin(now / 500 + ring) * 4;
+                        ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.stroke();
+                    }
+                    continue;
+                }
+                if (kind === 46) {
+                    // Constellation Lock: a glowing sigil, then a beam strikes straight down.
+                    const life = Math.max(0, extra / 100);
+                    if (life > 0.4) {
+                        ctx.strokeStyle = `rgba(150,110,255,${0.4 + (1.6 - life)})`; ctx.lineWidth = 2;
+                        ctx.save(); ctx.translate(x, y); ctx.rotate(now / 260);
+                        ctx.beginPath();
+                        for (let p = 0; p <= 5; p++) {
+                            const a = (p / 5) * Math.PI * 2 - Math.PI / 2;
+                            const px = Math.cos(a) * 24, py = Math.sin(a) * 24;
+                            p === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+                        }
+                        ctx.closePath(); ctx.stroke();
+                        ctx.restore();
+                        for (let star = 0; star < 5; star++) {
+                            const a = (star / 5) * Math.PI * 2 - Math.PI / 2 + now / 260;
+                            ctx.fillStyle = 'rgba(220,210,255,.9)';
+                            ctx.beginPath(); ctx.arc(x + Math.cos(a) * 24, y + Math.sin(a) * 24, 2.4, 0, Math.PI * 2); ctx.fill();
+                        }
+                    } else {
+                        const flash = life / 0.4;
+                        ctx.strokeStyle = `rgba(190,160,255,${flash})`; ctx.lineWidth = 14;
+                        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, y); ctx.stroke();
+                        ctx.strokeStyle = `rgba(255,255,255,${flash})`; ctx.lineWidth = 4;
+                        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, y); ctx.stroke();
+                        stampGlow(ctx, glowSprite('rgba(230,220,255,.95)', 'rgba(130,90,255,.6)'), x, y, 34, flash);
+                    }
                     continue;
                 }
                 if (kind === 30) {
@@ -26251,6 +26529,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             on('arenaSquad', squad => {
                 squadState.set(squad.id, squad);
                 syncSquadButtons();
+                showSquadAlert(squad);
             });
             on('arenaBattle', battle => openBattle(battle.id).catch(() => {}));
             on('heistLobby', data => {

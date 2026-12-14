@@ -480,17 +480,49 @@ test('arena: General Grant brings his musketeers to every fight', async t => {
 test('arena: Solosinned is a 1000-health dev ball with a squad of six against it', () => {
     const arena = require('../orbit-arena.js');
     const ball = arena.BALLS.solosinned;
-    assert.equal(ball.hp, 1000);
+    assert.equal(ball.hp, 1200);
     assert.ok(ball.devOnly);
-    assert.ok(ball.abilities.length >= 6);
+    // Six abilities per phase (three phases) plus the phase controller.
+    assert.ok(ball.abilities.length >= 18);
     const others = Object.entries(arena.BALLS).filter(([id]) => id !== 'solosinned').flatMap(([, b]) => b.abilities || []);
     for (const ability of ball.abilities) assert.ok(!others.includes(ability), `${ability} should be unique`);
     const fight = arena.simulateFight([
-        Array.from({ length: 6 }, () => ({ type: 'blade', hp: 200, power: 2 })),
-        [{ type: 'solosinned', power: 0.55 }]
+        Array.from({ length: 6 }, () => ({ type: 'blade', hp: 310, power: 2.55 })),
+        [{ type: 'solosinned', power: 0.58 }]
     ], 11, { size: 560, maxSeconds: 90 });
     assert.equal(fight.frames[0].b.length, 7);
-    assert.equal(fight.frames[0].b[0][2], 200);
+    assert.equal(fight.frames[0].b[0][2], 310);
+});
+
+test('arena: Erebus is a two-phase cosmic dev boss with unique abilities', () => {
+    const arena = require('../orbit-arena.js');
+    const ball = arena.BALLS.erebus;
+    assert.ok(ball, 'Erebus exists');
+    assert.ok(ball.devOnly);
+    // Six abilities per phase (two phases) plus the phase controller.
+    assert.ok(ball.abilities.length >= 13, `has ${ball.abilities.length} abilities`);
+    const others = Object.entries(arena.BALLS).filter(([id]) => id !== 'erebus').flatMap(([, b]) => b.abilities || []);
+    for (const ability of ball.abilities) assert.ok(!others.includes(ability), `${ability} should be unique`);
+    // It fights cleanly from full health down to a phase-two finish.
+    const fight = arena.simulateBattle('erebus', 'omega', 9);
+    assert.ok(fight.frames.length > 0);
+    assert.ok([0, 1].includes(fight.winner));
+});
+
+test('arena: a cyberpsycho faces a MAXTAC with two gun drones that shoot', () => {
+    const arena = require('../orbit-arena.js');
+    assert.ok(arena.BALLS.drone, 'the MAXTAC drone ball exists');
+    assert.ok(arena.BALLS.drone.hidden, 'drones never show in the picker');
+    const fight = arena.simulateFight([
+        [{ type: 'overclock', hp: 110, power: 1.9 }],
+        [{ type: 'medic', hp: 220, power: 1.5 }, { type: 'drone', hp: 50 }, { type: 'drone', hp: 50 }]
+    ], 5, {});
+    // One cyberpsycho on the left, a MAXTAC plus two drones on the right.
+    assert.equal(fight.frames[0].b.length, 4);
+    assert.deepEqual(fight.team, [0, 1, 1, 1]);
+    // The drones actually fire bullets (object kind 14) during the fight.
+    const bullets = fight.frames.some(frame => frame.o.some(object => object[0] === 14));
+    assert.ok(bullets, 'drones shoot bullets');
 });
 
 test('arena: betting on a pending fight and ball levels', async t => {
