@@ -2169,3 +2169,90 @@ test('a request that throws gets a JSON 500 instead of crashing the server', asy
     const fine = await fetch(`${base}/api/typing?channel=general`, { headers: { Cookie: cookie } });
     assert.equal(fine.status, 200);
 });
+
+test('admins and up get alt detection, warning details, excusing, and can unban', async t => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-adminplus-test-'));
+    const userStorePath = path.join(directory, 'users.json');
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+    const first = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
+    const firstBase = `http://127.0.0.1:${first.address().port}`;
+    for (const username of ['solosinned', 'AdminAlice', 'ModMandy', 'TargetTed']) {
+        await join(firstBase, username);
+    }
+    await new Promise((resolve, reject) => first.close(error => error ? reject(error) : resolve()));
+
+    const accounts = JSON.parse(await fs.readFile(userStorePath, 'utf8'));
+    for (const account of accounts) {
+        account.role = account.username === 'solosinned' ? 'owner'
+            : account.username === 'AdminAlice' ? 'admin'
+                : account.username === 'ModMandy' ? 'moderator' : 'member';
+    }
+    await fs.writeFile(userStorePath, JSON.stringify(accounts));
+
+    const server = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
+    t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const signIn = async username => {
+        const response = await fetch(`${base}/api/auth/login`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier: username, password: 'safe-password-123' })
+        });
+        assert.equal(response.status, 200);
+        return response.headers.get('set-cookie').split(';')[0];
+    };
+    const adminCookie = await signIn('AdminAlice');
+    const modCookie = await signIn('ModMandy');
+    const staffAction = (cookie, username, body) => fetch(
+        `${base}/api/staff/members/${encodeURIComponent(username)}`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify(body) }
+    );
+
+    // Alt detection: admins can read it, moderators cannot.
+    assert.equal((await fetch(`${base}/api/staff/alts`, { headers: { Cookie: adminCookie } })).status, 200);
+    assert.equal((await fetch(`${base}/api/staff/alts`, { headers: { Cookie: modCookie } })).status, 403);
+
+    // Warn the target twice.
+    assert.equal((await staffAction(adminCookie, 'TargetTed', { action: 'warn', reason: 'First warning here.' })).status, 200);
+    assert.equal((await staffAction(adminCookie, 'TargetTed', { action: 'warn', reason: 'Second warning here.' })).status, 200);
+
+    // Admin sees full warning reasons in the list; moderator sees only the count.
+    const adminList = await (await fetch(`${base}/api/staff/members`, { headers: { Cookie: adminCookie } })).json();
+    const adminTed = adminList.accounts.find(a => a.username === 'TargetTed');
+    assert.equal(adminTed.warningCount, 2);
+    assert.equal(adminTed.warnings.length, 2);
+    assert.equal(adminTed.warnings[0].reason, 'First warning here.');
+    const modList = await (await fetch(`${base}/api/staff/members`, { headers: { Cookie: modCookie } })).json();
+    const modTed = modList.accounts.find(a => a.username === 'TargetTed');
+    assert.equal(modTed.warningCount, 2);
+    assert.equal(Object.hasOwn(modTed, 'warnings'), false);
+
+    // Moderators cannot excuse warnings; admins can.
+    assert.equal((await staffAction(modCookie, 'TargetTed', { action: 'excusewarn', all: true })).status, 403);
+    const excuseOne = await staffAction(adminCookie, 'TargetTed', { action: 'excusewarn', warningAt: adminTed.warnings[0].createdAt });
+    assert.equal(excuseOne.status, 200);
+    const afterOne = await excuseOne.json();
+    assert.equal(afterOne.excused, 1);
+    assert.equal(afterOne.account.warnings.length, 1);
+    assert.equal(afterOne.account.warnings[0].reason, 'Second warning here.');
+
+    // Excuse-all clears the rest.
+    const excuseAll = await staffAction(adminCookie, 'TargetTed', { action: 'excusewarn', all: true });
+    assert.equal(excuseAll.status, 200);
+    assert.equal((await excuseAll.json()).account.warnings.length, 0);
+    // Nothing left to excuse now.
+    assert.equal((await staffAction(adminCookie, 'TargetTed', { action: 'excusewarn', all: true })).status, 400);
+
+    // Unban flow: admin bans, then the banned account shows up in the admin's list and can be unbanned.
+    assert.equal((await staffAction(adminCookie, 'TargetTed', { action: 'ban' })).status, 200);
+    const adminListBanned = await (await fetch(`${base}/api/staff/members`, { headers: { Cookie: adminCookie } })).json();
+    const bannedTed = adminListBanned.accounts.find(a => a.username === 'TargetTed');
+    assert.ok(bannedTed, 'admin should still see the banned account');
+    assert.equal(bannedTed.banned, true);
+    // Moderators do not see banned accounts.
+    const modListBanned = await (await fetch(`${base}/api/staff/members`, { headers: { Cookie: modCookie } })).json();
+    assert.equal(modListBanned.accounts.some(a => a.username === 'TargetTed'), false);
+    // Admin unbans.
+    const unban = await staffAction(adminCookie, 'TargetTed', { action: 'unban' });
+    assert.equal(unban.status, 200);
+    assert.equal((await unban.json()).account.banned, false);
+});

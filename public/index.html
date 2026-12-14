@@ -2010,9 +2010,14 @@
         .admin-controls button, .admin-controls select { min-height: 30px; font-size: var(--t-sm); }
         .admin-warnings { grid-column: 1 / -1; padding-top: 14px; border-top: 1px solid var(--line); }
         .admin-warnings ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-        .admin-warnings li { padding: 8px 12px; border-left: 2px solid var(--danger); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--bg); }
-        .admin-warnings li p { margin: 0; color: var(--fg); font-size: var(--t-md); line-height: 1.45; overflow-wrap: anywhere; }
-        .admin-warnings li span { display: block; margin-top: 2px; color: var(--fg-3); font-size: var(--t-sm); }
+        .admin-warnings li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 8px 12px; border-left: 2px solid var(--danger); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--bg); }
+        .admin-warnings li p { margin: 0; grid-column: 1; color: var(--fg); font-size: var(--t-md); line-height: 1.45; overflow-wrap: anywhere; }
+        .admin-warnings li span { display: block; grid-column: 1; margin-top: 2px; color: var(--fg-3); font-size: var(--t-sm); }
+        .admin-excuse, .admin-excuse-all { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--success) 45%, var(--line-strong)); border-radius: var(--r-sm); color: var(--success); background: var(--panel); font-size: var(--t-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
+        .admin-excuse:hover:not(:disabled), .admin-excuse-all:hover:not(:disabled) { color: #fff; background: var(--success); border-color: var(--success); }
+        .admin-warnings li .admin-excuse { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+        .admin-warnings h3 { display: flex; align-items: center; gap: 8px; }
+        .admin-warnings h3 .admin-excuse-all { margin-left: auto; text-transform: none; letter-spacing: 0; }
         .admin-muted { margin: 0; color: var(--fg-3); font-size: var(--t-md); }
         .admin-empty { display: grid; justify-items: center; gap: 12px; padding: 48px 20px; color: var(--muted); text-align: center; font-size: var(--t-base); }
         .admin-empty strong { color: var(--fg-2); font-weight: 500; }
@@ -8754,10 +8759,15 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const moderator = [...trialmod, 'unmute'];
             const seniormod = [...moderator, 'timeout', 'untimeout'];
             const headmod = [...seniormod, 'ghost', 'unghost'];
-            const admin = [...headmod, 'ban', 'unban'];
-            const manager = [...headmod, 'ban', 'unban', 'role'];
+            const admin = [...headmod, 'ban', 'unban', 'excusewarn'];
+            const manager = [...headmod, 'ban', 'unban', 'excusewarn', 'role'];
             return { trialmod, moderator, seniormod, headmod, admin, manager };
         })();
+        // Admins and up: alt detection, full warning details, excusing warnings.
+        const ADMIN_PLUS_ROLES = [...OWNER_TOOL_ROLES, 'manager', 'admin'];
+        function isAdminPlus(role = appState.profile?.role) {
+            return ADMIN_PLUS_ROLES.includes(role);
+        }
         function roleRank(role) {
             const index = memberRoleOrder.indexOf(role);
             return index < 0 ? memberRoleOrder.length - 1 : index;
@@ -11064,10 +11074,11 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             message.textContent = '';
             if (!adminState.accounts.length) list.setAttribute('aria-busy', 'true');
             try {
-                const developer = !adminState.staffOnly && appState.profile?.role === 'developer';
+                // Alt detection is open to admins and up, on either panel.
+                const seesAlts = isAdminPlus();
                 const [result, altResult, banResult] = await Promise.all([
                     request(adminState.staffOnly ? '/api/staff/members' : '/api/admin/accounts'),
-                    developer ? request('/api/admin/alts').catch(() => null) : null,
+                    seesAlts ? request(adminState.staffOnly ? '/api/staff/alts' : '/api/admin/alts').catch(() => null) : null,
                     adminState.staffOnly ? null : request('/api/admin/ip-bans').catch(() => null)
                 ]);
                 adminState.accounts = result.accounts;
@@ -11159,7 +11170,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             highlightMatch(name, account.username, adminState.query.trim());
             line.append(name);
             if (isSelf) line.append(el('span', 'admin-you', 'You'));
-            const accountAlts = adminState.staffOnly ? [] : adminAltsFor(account);
+            const accountAlts = adminAltsFor(account);
             if (accountAlts.length) {
                 const chip = el('span', `admin-alt-chip${accountAlts.some(alt => alt.device) ? ' strong' : ''}`, `${accountAlts.length} alt${accountAlts.length === 1 ? '' : 's'}`);
                 chip.dataset.icon = 'link';
@@ -11252,7 +11263,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 }
             }
             groups.append(adminActionGroup(staffOnly ? 'Quick links' : 'Profile', profileButtons));
-            const accountAlts = adminState.staffOnly ? [] : adminAltsFor(account);
+            const accountAlts = adminAltsFor(account);
             if (accountAlts.length) {
                 const group = document.createElement('div');
                 group.className = 'admin-action-group admin-alts';
@@ -11376,7 +11387,15 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const heading = document.createElement('h3');
             heading.textContent = `Warnings (${warnings})`;
             history.append(heading);
+            // Admins and up can lift ("excuse") warnings off a lower-ranked member.
+            const canExcuse = canStaff('excusewarn') && canModerate;
             if (Array.isArray(account.warnings) && account.warnings.length) {
+                if (canExcuse && account.warnings.length > 1) {
+                    heading.append(adminActionButton('Excuse all', async () => {
+                        if (!confirm(`Excuse all ${account.warnings.length} warnings on ${account.username}?`)) return;
+                        await excuseWarning(account, { all: true });
+                    }, 'admin-excuse-all lift'));
+                }
                 const items = document.createElement('ol');
                 for (const warning of [...account.warnings].reverse()) {
                     const item = document.createElement('li');
@@ -11386,17 +11405,32 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     const when = formatDate(warning.createdAt);
                     meta.textContent = [warning.by && `by ${warning.by}`, when].filter(Boolean).join(' · ');
                     item.append(reason, meta);
+                    if (canExcuse) {
+                        item.append(adminActionButton('Excuse', () => excuseWarning(account, { warningAt: warning.createdAt }), 'admin-excuse lift'));
+                    }
                     items.append(item);
                 }
                 history.append(items);
             } else {
                 const none = document.createElement('p');
                 none.className = 'admin-muted';
-                none.textContent = warnings ? 'Warning details are visible to owners and developers.' : 'No warnings on record.';
+                none.textContent = warnings ? 'Warning details are visible to admins and up.' : 'No warnings on record.';
                 history.append(none);
             }
             details.append(history);
             return details;
+        }
+
+        // Lift a warning (or all of them) and refresh the open account pane.
+        async function excuseWarning(account, body) {
+            const endpoint = (adminState.staffOnly ? '/api/staff/members/' : '/api/admin/accounts/') + encodeURIComponent(account.username.toLowerCase());
+            const result = await request(endpoint, { method: 'POST', body: JSON.stringify({ action: 'excusewarn', ...body }) });
+            if (result.account) {
+                const index = adminState.accounts.findIndex(item => item.username.toLowerCase() === account.username.toLowerCase());
+                if (index >= 0) adminState.accounts[index] = { ...adminState.accounts[index], ...result.account };
+            }
+            showToast(result.excused > 1 ? `Excused ${result.excused} warnings.` : 'Warning excused.');
+            renderAdminPanel({ keepRows: true });
         }
 
         async function openAdminPanel() {
