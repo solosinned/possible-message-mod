@@ -31,6 +31,13 @@ const SLOT_IDS = new Set(SLOTS.map(slot => slot.id));
 const BASE_CAPACITY = 100;
 const PSYCHO_LIMIT = 100;
 
+// The ripperdoc wrote the firmware, so the limits don't bite them: they can run
+// every implant at full power with no overload or cyberpsychosis nerf.
+const IMMUNE_ROLES = new Set(['developer', 'owner', 'coowner']);
+function immune(account) {
+    return !!account && IMMUNE_ROLES.has(account.role);
+}
+
 // Every implant: which slot it fills, its price in XP, how much chrome load and
 // cyberpsychosis it adds, and the buffs it grants. Buff fields are multipliers
 // (1.2 = +20%); `capacityBonus` raises the load you can carry.
@@ -171,7 +178,7 @@ function net(value, factor) {
 function combatBuffs(account) {
     if (!account) return { hp: 1, power: 1, speed: 1 };
     const info = load(account);
-    const factor = strainFactor(info.strain);
+    const factor = immune(account) ? 1 : strainFactor(info.strain);
     const stat = key => {
         const product = info.items.reduce((mult, item) => mult * (item.buffs[key] || 1), 1);
         return Math.max(0.3, net(product, factor));
@@ -183,7 +190,7 @@ function combatBuffs(account) {
 function xpMultiplier(_state, account) {
     if (!account) return 1;
     const info = load(account);
-    const factor = strainFactor(info.strain);
+    const factor = immune(account) ? 1 : strainFactor(info.strain);
     const product = info.items.reduce((mult, item) => mult * (item.buffs.xp || 1), 1);
     return Math.max(0.5, net(product, factor));
 }
@@ -208,7 +215,8 @@ function itemView(item) {
 function summary(account, deps) {
     const chrome = chromeState(account);
     const info = load(account);
-    const factor = strainFactor(info.strain);
+    const wired = immune(account);
+    const factor = wired ? 1 : strainFactor(info.strain);
     const buffs = { xp: xpMultiplier(null, account), ...combatBuffs(account) };
     return {
         owned: [...chrome.owned],
@@ -219,7 +227,8 @@ function summary(account, deps) {
         psychoLimit: PSYCHO_LIMIT,
         strain: Math.round(info.strain * 100) / 100,
         factor: Math.round(factor * 100) / 100,
-        status: statusFor(info),
+        status: wired ? { level: 'stable', label: 'Ripperdoc' } : statusFor(info),
+        immune: wired,
         buffs: {
             xp: Math.round(buffs.xp * 100) / 100,
             damage: Math.round(buffs.power * 100) / 100,

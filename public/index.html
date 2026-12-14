@@ -19877,7 +19877,9 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             wrap.append(buffs);
 
             // Warning when overloaded or going cyberpsycho.
-            if (me.status.level === 'overloaded' || me.status.level === 'cyberpsycho') {
+            if (me.immune) {
+                wrap.append(el('p', 'chrome-warn soft', '🩺 Ripperdoc privileges: your chrome never overloads. Slot everything at full power.'));
+            } else if (me.status.level === 'overloaded' || me.status.level === 'cyberpsycho') {
                 wrap.append(el('p', 'chrome-warn', me.status.level === 'cyberpsycho'
                     ? '⚠ Cyberpsychosis. You have too much chrome — your buffs have flipped into nerfs. Unequip some implants.'
                     : '⚠ Overloaded. Your chrome is straining. Push further and your buffs will turn against you.'));
