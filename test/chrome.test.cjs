@@ -131,6 +131,30 @@ test('overloading on chrome flips buffs into nerfs (cyberpsychosis)', async t =>
     assert.ok(chrome.combatBuffs(account).power >= 1, 'buffs healthy again');
 });
 
+test('the ripperdoc (developer) is immune: stack everything, buffs never curdle', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const doc = await join(baseUrl, 'Solosinned'); // developer by name
+    const account = state.accounts.get('solosinned');
+
+    // Gift (to self) and equip the same heavy pile that sent Mia cyberpsycho.
+    const heavy = ['synapse-burner', 'berserk-os', 'bio-plating', 'subdermal-armor', 'nerve-booster', 'adrenal-core', 'hydraulic-arms'];
+    for (const id of heavy) {
+        assert.equal((await doc.post('/api/chrome/ripperdoc', { username: 'Solosinned', id, action: 'gift' })).status, 200, `gift ${id}`);
+    }
+    const slotOf = { 'synapse-burner': 'frontalCortex', 'berserk-os': 'operatingSystem', 'bio-plating': 'skeleton', 'subdermal-armor': 'integumentarySystem', 'nerve-booster': 'nervousSystem', 'adrenal-core': 'circulatorySystem', 'hydraulic-arms': 'arms' };
+    let summary;
+    for (const id of heavy) summary = (await doc.post('/api/chrome/equip', { slot: slotOf[id], id })).json;
+
+    assert.ok(summary.capacityUsed > summary.capacityLimit, 'the dev is still over the raw load limit');
+    assert.equal(summary.immune, true, 'flagged immune');
+    assert.equal(summary.status.level, 'stable', 'never shows cyberpsychosis');
+    // Every buff stays at or above full strength — no nerf.
+    const buffs = chrome.combatBuffs(account);
+    assert.ok(buffs.power > 1, `damage still buffed, got ${buffs.power}`);
+    assert.ok(buffs.hp > 1, `health still buffed, got ${buffs.hp}`);
+    assert.ok(chrome.xpMultiplier(state, account) >= 1, 'xp not nerfed');
+});
+
 test('a lone XP implant raises message XP; the ripperdoc can revoke chrome', async t => {
     const { baseUrl, state } = await startServer(t);
     const doc = await join(baseUrl, 'Solosinned');

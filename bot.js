@@ -23,6 +23,7 @@ const calendar = require('./orbit-dailies.js');
 const devtools = require('./orbit-devtools.js');
 const rename = require('./orbit-rename.js');
 const chrome = require('./orbit-chrome.js');
+const cyber = require('./orbit-cyber.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -55,14 +56,18 @@ const STAFF_CHAT_ROLES = new Set([...STAFF_ROLES, 'judge']);
 // Owner tools (the full account directory) vs. the Staff actions panel.
 const OWNER_TOOL_ROLES = new Set(['developer', 'owner', 'coowner']);
 const STAFF_PANEL_ROLES = new Set(['manager', 'admin', 'headmod', 'seniormod', 'moderator', 'trialmod']);
+// Admins and up: the owner tools plus the two top staff ranks. These get alt
+// detection, full warning details, and the power to excuse warnings.
+const ADMIN_PLUS_ROLES = new Set([...OWNER_TOOL_ROLES, 'manager', 'admin']);
 // What each rank can do from the Staff actions panel.
 const STAFF_PERMISSIONS = (() => {
     const trialmod = ['warn', 'mute'];
     const moderator = [...trialmod, 'unmute'];
     const seniormod = [...moderator, 'timeout', 'untimeout'];
     const headmod = [...seniormod, 'ghost', 'unghost'];
-    const manager = [...headmod, 'ban', 'unban', 'role'];
-    const admin = [...headmod, 'ban', 'unban'];
+    // Admins and up can also lift warnings off a record ("excuse").
+    const manager = [...headmod, 'ban', 'unban', 'excusewarn', 'role'];
+    const admin = [...headmod, 'ban', 'unban', 'excusewarn'];
     return Object.fromEntries(Object.entries({ trialmod, moderator, seniormod, headmod, admin, manager })
         .map(([role, actions]) => [role, new Set(actions)]));
 })();
@@ -1171,7 +1176,7 @@ function adminListAccount(account) {
     };
 }
 
-function staffAccount(account) {
+function staffAccount(account, { warnings = false } = {}) {
     const now = Date.now();
     return {
         username: account.username,
@@ -1181,7 +1186,10 @@ function staffAccount(account) {
         muteUntil: account.muteUntil,
         mutedUntil: account.mutedUntil,
         ghosted: accountIsGhosted(account, now),
+        banned: account.banned,
         warningCount: account.warnings.length,
+        // Admins and up see the actual warning reasons, not just the count.
+        ...(warnings ? { warnings: account.warnings } : {}),
         customRoles: plus.allMemberCustomRoles(account, currentExtras)
     };
 }
@@ -1778,6 +1786,8 @@ async function runScheduledWork(state, now = Date.now()) {
         if (extrasChanged || state.extrasDirty) await saveExtras(state);
         // Overdue loans and the black market's opening hours.
         await crime.tick(state, now);
+        // Roulette turn timeouts and stale-table cleanup.
+        await cyber.tick(state, now);
     } catch (error) {
         console.error(`Scheduled work failed: ${error.message}`);
     } finally {
@@ -2588,7 +2598,7 @@ async function createChatServer({
             state.clubIndexVersion = null;
         }
     };
-    state.arenaDeps = { ...state.funDeps, mediaUrl };
+    state.arenaDeps = { ...state.funDeps, mediaUrl, isFixer: account => OWNER_TOOL_ROLES.has(account.role) };
     serverEvents.resume(state, state.funDeps);
     calendar.attach(state, state.funDeps);
     // Make sure today's events exist from the first request, not 20s later.
@@ -3350,6 +3360,9 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/chrome')) {
             if (await chrome.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
+        if (pathname.startsWith('/api/cyber')) {
+            if (await cyber.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
         if (pathname.startsWith('/api/secrets')) {
             if (await secrets.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
@@ -4198,9 +4211,11 @@ async function createChatServer({
                 });
                 return;
             }
-            if (request.method === 'GET' && pathname === '/api/admin/alts') {
-                if (signedInAccount.role !== 'developer') {
-                    sendJson(response, 403, { error: 'Only developers can see connected accounts.' });
+            // Alt detection: admins and up (owner tools, plus managers/admins on the
+            // staff panel). The outer gate already let the right ranks into each path.
+            if (request.method === 'GET' && (pathname === '/api/admin/alts' || pathname === '/api/staff/alts')) {
+                if (!ADMIN_PLUS_ROLES.has(signedInAccount.role)) {
+                    sendJson(response, 403, { error: 'Admins and up can see connected accounts.' });
                     return;
                 }
                 sendJson(response, 200, { alts: alts.findAlts(state), busyNetworkAccounts: alts.BUSY_NETWORK_ACCOUNTS });
@@ -4319,12 +4334,14 @@ async function createChatServer({
             const accountsPath = isStaffRoute ? '/api/staff/members' : '/api/admin/accounts';
             const accountPathPrefix = `${accountsPath}/`;
             if (request.method === 'GET' && pathname === accountsPath) {
+                const adminPlus = ADMIN_PLUS_ROLES.has(signedInAccount.role);
                 const accounts = [...state.accounts.values()]
                     .filter(account => !isStaffRoute || (
-                        !account.banned
+                        // Admins and up see banned accounts too, so they can unban them.
+                        (adminPlus || !account.banned)
                         && roleRank(account.role) > roleRank(signedInAccount.role)
                     ))
-                    .map(isStaffRoute ? staffAccount : adminListAccount)
+                    .map(isStaffRoute ? (account => staffAccount(account, { warnings: adminPlus })) : adminListAccount)
                     .sort(compareMembersByRole);
                 sendJson(response, 200, { accounts });
                 return;
@@ -4469,6 +4486,29 @@ async function createChatServer({
                         target.warnings.push(warning);
                         target.warnings = target.warnings.slice(-50);
                         warningAlert = plus.queueWarning(target, warning);
+                    } else if (action === 'excusewarn') {
+                        // Admins and up can lift a warning (or all of them) off a record.
+                        if (!ADMIN_PLUS_ROLES.has(signedInAccount.role)) {
+                            sendJson(response, 403, { error: 'Admins and up can excuse warnings.' });
+                            return;
+                        }
+                        if (!target.warnings.length) {
+                            sendJson(response, 400, { error: `${target.username} has no warnings to excuse.` });
+                            return;
+                        }
+                        if (body.all === true) {
+                            body.excused = target.warnings.length;
+                            target.warnings = [];
+                        } else {
+                            const at = typeof body.warningAt === 'string' ? body.warningAt : null;
+                            const index = at ? target.warnings.findIndex(warning => warning.createdAt === at) : -1;
+                            if (index < 0) {
+                                sendJson(response, 404, { error: 'That warning was already excused.' });
+                                return;
+                            }
+                            target.warnings.splice(index, 1);
+                            body.excused = 1;
+                        }
                     } else if (action === 'ipban') {
                         if (isStaffRoute || rankProtected(signedInAccount, target) || target.username.toLowerCase() === session.userId) {
                             sendJson(response, 400, { error: 'That account cannot be IP banned by your role.' });
@@ -4556,6 +4596,7 @@ async function createChatServer({
                             action === 'role' ? `Now ${body.role}` : '',
                             action === 'giftXp' ? `+${Number(body.amount).toLocaleString('en-US')} XP` : '',
                             action === 'removeXp' ? `-${Number(body.removed).toLocaleString('en-US')} XP` : '',
+                            action === 'excusewarn' ? `Excused ${body.excused} warning${body.excused === 1 ? '' : 's'}` : '',
                             Number.isInteger(Number(body.minutes)) && ['mute', 'ghost', 'timeout'].includes(action) ? `${body.minutes} min` : '',
                             typeof body.reason === 'string' ? body.reason.trim().slice(0, 200) : ''
                         ].filter(Boolean).join(' · ')
@@ -4656,7 +4697,10 @@ async function createChatServer({
                         return;
                     }
                     sendJson(response, 200, {
-                        account: isStaffRoute ? staffAccount(target) : adminAccount(target)
+                        account: isStaffRoute
+                            ? staffAccount(target, { warnings: ADMIN_PLUS_ROLES.has(signedInAccount.role) })
+                            : adminAccount(target),
+                        excused: action === 'excusewarn' ? body.excused : undefined
                     });
                 } catch (error) {
                     sendJson(response, error.statusCode || 400, { error: error.message });

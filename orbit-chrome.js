@@ -31,6 +31,13 @@ const SLOT_IDS = new Set(SLOTS.map(slot => slot.id));
 const BASE_CAPACITY = 100;
 const PSYCHO_LIMIT = 100;
 
+// The ripperdoc wrote the firmware, so the limits don't bite them: they can run
+// every implant at full power with no overload or cyberpsychosis nerf.
+const IMMUNE_ROLES = new Set(['developer', 'owner', 'coowner']);
+function immune(account) {
+    return !!account && IMMUNE_ROLES.has(account.role);
+}
+
 // Every implant: which slot it fills, its price in XP, how much chrome load and
 // cyberpsychosis it adds, and the buffs it grants. Buff fields are multipliers
 // (1.2 = +20%); `capacityBonus` raises the load you can carry.
@@ -80,6 +87,12 @@ const CYBERWARE = [
     { id: 'reflex-wiring', slot: 'hands', name: 'Reflex Wiring', icon: '🖐️', tier: 1,
       price: 1800, capacity: 20, psycho: 14, buffs: { speed: 1.15 },
       desc: 'Faster trigger fingers. +15% ball speed.' },
+    { id: 'firewall', slot: 'hands', name: 'Firewall', icon: '🧊', tier: 1,
+      price: 2200, capacity: 18, psycho: 12, buffs: { firewall: 0.35 },
+      desc: 'Defensive ICE. A 35% chance to bounce an incoming quickhack back at whoever fired it.' },
+    { id: 'black-ice', slot: 'hands', name: 'Black ICE', icon: '🧊', tier: 2,
+      price: 5200, capacity: 30, psycho: 24, buffs: { firewall: 0.65 },
+      desc: 'Lethal counter-intrusion ICE. A 65% chance to reflect an incoming quickhack onto the attacker.' },
 
     // Nervous System — the classic speedware.
     { id: 'kineticore', slot: 'nervousSystem', name: 'Kineticore', icon: '🌀', tier: 1,
@@ -171,7 +184,7 @@ function net(value, factor) {
 function combatBuffs(account) {
     if (!account) return { hp: 1, power: 1, speed: 1 };
     const info = load(account);
-    const factor = strainFactor(info.strain);
+    const factor = immune(account) ? 1 : strainFactor(info.strain);
     const stat = key => {
         const product = info.items.reduce((mult, item) => mult * (item.buffs[key] || 1), 1);
         return Math.max(0.3, net(product, factor));
@@ -179,11 +192,20 @@ function combatBuffs(account) {
     return { hp: stat('health'), power: stat('damage'), speed: stat('speed') };
 }
 
+// Reflect chance from equipped defensive ICE (Firewall / Black ICE). Cyberpsycho
+// fries your own ICE, so it stops working once you're badly overloaded.
+function firewallChance(account) {
+    if (!account) return 0;
+    const info = load(account);
+    if (!immune(account) && info.strain > 1.25) return 0;
+    return info.items.reduce((best, item) => Math.max(best, item.buffs.firewall || 0), 0);
+}
+
 // Multiplier for XP earned from messages.
 function xpMultiplier(_state, account) {
     if (!account) return 1;
     const info = load(account);
-    const factor = strainFactor(info.strain);
+    const factor = immune(account) ? 1 : strainFactor(info.strain);
     const product = info.items.reduce((mult, item) => mult * (item.buffs.xp || 1), 1);
     return Math.max(0.5, net(product, factor));
 }
@@ -208,7 +230,8 @@ function itemView(item) {
 function summary(account, deps) {
     const chrome = chromeState(account);
     const info = load(account);
-    const factor = strainFactor(info.strain);
+    const wired = immune(account);
+    const factor = wired ? 1 : strainFactor(info.strain);
     const buffs = { xp: xpMultiplier(null, account), ...combatBuffs(account) };
     return {
         owned: [...chrome.owned],
@@ -219,7 +242,8 @@ function summary(account, deps) {
         psychoLimit: PSYCHO_LIMIT,
         strain: Math.round(info.strain * 100) / 100,
         factor: Math.round(factor * 100) / 100,
-        status: statusFor(info),
+        status: wired ? { level: 'stable', label: 'Ripperdoc' } : statusFor(info),
+        immune: wired,
         buffs: {
             xp: Math.round(buffs.xp * 100) / 100,
             damage: Math.round(buffs.power * 100) / 100,
@@ -392,5 +416,5 @@ async function handle(ctx) {
 
 module.exports = {
     handle, CYBERWARE, SLOTS, BASE_CAPACITY, PSYCHO_LIMIT,
-    combatBuffs, xpMultiplier, summary, requestList, chromeState, load, strainFactor
+    combatBuffs, xpMultiplier, firewallChance, summary, requestList, chromeState, load, strainFactor
 };

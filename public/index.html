@@ -2010,9 +2010,14 @@
         .admin-controls button, .admin-controls select { min-height: 30px; font-size: var(--t-sm); }
         .admin-warnings { grid-column: 1 / -1; padding-top: 14px; border-top: 1px solid var(--line); }
         .admin-warnings ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-        .admin-warnings li { padding: 8px 12px; border-left: 2px solid var(--danger); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--bg); }
-        .admin-warnings li p { margin: 0; color: var(--fg); font-size: var(--t-md); line-height: 1.45; overflow-wrap: anywhere; }
-        .admin-warnings li span { display: block; margin-top: 2px; color: var(--fg-3); font-size: var(--t-sm); }
+        .admin-warnings li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 8px 12px; border-left: 2px solid var(--danger); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--bg); }
+        .admin-warnings li p { margin: 0; grid-column: 1; color: var(--fg); font-size: var(--t-md); line-height: 1.45; overflow-wrap: anywhere; }
+        .admin-warnings li span { display: block; grid-column: 1; margin-top: 2px; color: var(--fg-3); font-size: var(--t-sm); }
+        .admin-excuse, .admin-excuse-all { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--success) 45%, var(--line-strong)); border-radius: var(--r-sm); color: var(--success); background: var(--panel); font-size: var(--t-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
+        .admin-excuse:hover:not(:disabled), .admin-excuse-all:hover:not(:disabled) { color: #fff; background: var(--success); border-color: var(--success); }
+        .admin-warnings li .admin-excuse { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+        .admin-warnings h3 { display: flex; align-items: center; gap: 8px; }
+        .admin-warnings h3 .admin-excuse-all { margin-left: auto; text-transform: none; letter-spacing: 0; }
         .admin-muted { margin: 0; color: var(--fg-3); font-size: var(--t-md); }
         .admin-empty { display: grid; justify-items: center; gap: 12px; padding: 48px 20px; color: var(--muted); text-align: center; font-size: var(--t-base); }
         .admin-empty strong { color: var(--fg-2); font-weight: 500; }
@@ -3671,6 +3676,84 @@
             .chrome-meter-label { writing-mode: horizontal-tb; transform: none; }
             .chrome-col.right .chrome-slot { flex-direction: row; text-align: left; }
         }
+
+        /* ---- Night City: breach, gigs, roulette ---------------------------------- */
+        .cyber-dialog .feature-dialog-content { background: linear-gradient(160deg, #12081c, #0a0410); color: #e9e2f2; }
+        .cyber-dialog .feature-dialog-body button { font: 600 13px/1 inherit; cursor: pointer; }
+        .cyber-dialog .btn-primary { padding: 9px 16px; border-radius: 9px; border: 0; background: linear-gradient(180deg, #ff2e6e, #c01f52); color: #fff; box-shadow: 0 0 14px rgba(255,46,110,.35); }
+        .cyber-dialog .btn-primary:hover { filter: brightness(1.08); }
+        .cyber-dialog .btn-soft { padding: 9px 14px; border-radius: 9px; border: 0; background: rgba(255,255,255,.08); color: #e9e2f2; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+        .cyber-dialog .btn-soft:hover { background: rgba(255,255,255,.14); }
+        .cyber-wallet { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 2px 0 10px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.35); box-shadow: inset 0 0 0 1px rgba(255,46,110,.3); }
+        .cyber-eddies { font: 800 18px/1 ui-monospace, monospace; color: #ffe14d; text-shadow: 0 0 10px rgba(255,210,70,.4); white-space: nowrap; }
+        .cyber-cred { flex: 1; min-width: 140px; display: grid; gap: 4px; }
+        .cyber-cred-label { font-size: 12px; letter-spacing: .06em; color: #ffd7e6; }
+        .cyber-cred-label b { color: #ff5f9e; text-transform: uppercase; letter-spacing: .1em; }
+        .cyber-cred-bar { height: 7px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(80,230,255,.3); }
+        .cyber-cred-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff2e6e, #50e6ff); }
+        .cyber-cred-next { font-size: 11px; color: #a98fb4; }
+
+        .breach { display: grid; gap: 12px; }
+        .breach-done { margin: 0; padding: 9px 12px; border-radius: 9px; background: rgba(80,240,160,.14); color: #8ff0bd; box-shadow: inset 0 0 0 1px rgba(80,240,160,.4); font-size: 13px; }
+        .breach-target { padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.3); box-shadow: inset 0 0 0 1px rgba(80,230,255,.3); }
+        .breach-target-label { font-size: 11px; letter-spacing: .16em; color: #76f0ff; text-transform: uppercase; }
+        .breach-seq { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+        .breach-seq-byte { font: 700 14px/1 ui-monospace, monospace; padding: 7px 9px; border-radius: 6px; background: rgba(255,255,255,.05); color: #d7e8ee; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+        .breach-seq-byte.got { background: rgba(80,240,160,.18); color: #a9ffcf; box-shadow: inset 0 0 0 1px rgba(80,240,160,.6); }
+        .breach-grid { display: grid; grid-template-columns: repeat(var(--n, 5), 1fr); gap: 7px; max-width: 360px; }
+        .breach-cell { font: 700 14px/1 ui-monospace, monospace; aspect-ratio: 1; border: 0; border-radius: 7px; cursor: pointer; background: rgba(255,255,255,.04); color: #8aa6ad; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); transition: transform .1s, background .1s; }
+        .breach-cell.legal { color: #d9fbff; background: rgba(0,60,80,.5); box-shadow: inset 0 0 0 1px rgba(80,230,255,.5); cursor: pointer; }
+        .breach-cell.legal:hover { background: rgba(0,110,140,.7); transform: translateY(-1px); }
+        .breach-cell.picked { background: linear-gradient(180deg, #ff2e6e, #c01f52); color: #fff; box-shadow: 0 0 12px rgba(255,46,110,.5); }
+        .breach-cell:disabled { cursor: default; }
+        .breach-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: #ffd84a; }
+        .breach-reset { padding: 7px 12px; border-radius: 8px; border: 0; cursor: pointer; background: rgba(255,255,255,.08); color: #e9e2f2; font: 600 12.5px/1 inherit; }
+
+        .gigs { display: grid; gap: 12px; }
+        .gig-form { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border-radius: 10px; background: rgba(0,0,0,.3); box-shadow: inset 0 0 0 1px rgba(255,46,110,.25); }
+        .gig-input { flex: 1; min-width: 120px; padding: 9px 11px; border-radius: 8px; border: 0; background: rgba(255,255,255,.06); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); font-size: 13px; }
+        .gig-input.gig-num { flex: 0 0 90px; min-width: 70px; }
+        .gig-list { display: grid; gap: 10px; }
+        .gig-card { padding: 12px; border-radius: 12px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,46,110,.2); display: grid; gap: 7px; }
+        .gig-card.status-submitted { box-shadow: inset 0 0 0 1px rgba(255,210,70,.5); }
+        .gig-card.status-claimed { box-shadow: inset 0 0 0 1px rgba(80,230,255,.4); }
+        .gig-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+        .gig-title { font-size: 15px; color: #fff; }
+        .gig-reward { font: 700 13px/1 ui-monospace, monospace; color: #ffe14d; white-space: nowrap; }
+        .gig-desc { margin: 0; font-size: 13px; color: #c9bdd4; }
+        .gig-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .gig-status { font-size: 12px; color: #a98fb4; margin-right: auto; }
+
+        .roulette-lobby, .roulette-table { display: grid; gap: 14px; justify-items: stretch; }
+        .roulette-create { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.3); box-shadow: inset 0 0 0 1px rgba(255,46,110,.3); }
+        .roulette-create-label { font-size: 12.5px; color: #ffd7e6; flex: 1; min-width: 160px; }
+        .roulette-tables { display: grid; gap: 8px; }
+        .roulette-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+        .roulette-row b { color: #fff; }
+        .roulette-row-meta { font-size: 12px; color: #a98fb4; margin-left: auto; }
+        .roulette-table { justify-items: center; text-align: center; }
+        .roulette-head { display: flex; gap: 14px; align-items: baseline; }
+        .roulette-head b { font: 800 18px/1 ui-monospace, monospace; color: #ffe14d; }
+        .revolver { position: relative; width: 150px; height: 150px; display: grid; place-items: center; }
+        .revolver-cyl { position: relative; width: 132px; height: 132px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4a4a52, #16161b 70%); box-shadow: inset 0 0 0 4px #2a2a30, 0 10px 30px rgba(0,0,0,.6); transform: rotate(0deg); }
+        .revolver-hole { position: absolute; top: 50%; left: 50%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: #05050a; box-shadow: inset 0 0 0 3px #33333c, inset 0 3px 6px rgba(0,0,0,.9); }
+        .revolver-barrel { position: absolute; bottom: -6px; left: 50%; width: 14px; height: 26px; margin-left: -7px; border-radius: 3px; background: linear-gradient(180deg, #5a5a62, #2a2a30); box-shadow: 0 0 10px rgba(255,46,110,.4); }
+        .roulette-table.bang { animation: roulette-shake .5s; }
+        .roulette-table.bang .revolver-cyl { box-shadow: inset 0 0 0 4px #ff2e6e, 0 0 40px rgba(255,46,110,.8); }
+        @keyframes roulette-shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
+        .roulette-status { margin: 0; font: 600 14px/1.3 ui-monospace, monospace; color: #ffd7e6; min-height: 20px; }
+        .roulette-seats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        .roulette-seat { display: grid; gap: 2px; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); min-width: 86px; }
+        .roulette-seat.active { box-shadow: inset 0 0 0 2px #50e6ff; }
+        .roulette-seat.you .roulette-seat-name { color: #ffe14d; }
+        .roulette-seat.dead { opacity: .5; }
+        .roulette-seat-name { font-size: 13px; font-weight: 700; color: #fff; }
+        .roulette-seat-state { font-size: 11px; color: #a98fb4; }
+        .roulette-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+        .roulette-pull { animation: roulette-pulse 1.3s ease-in-out infinite; }
+        @keyframes roulette-pulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,46,110,.5)} 50%{box-shadow:0 0 0 8px rgba(255,46,110,0)} }
+        .btn-danger { padding: 10px 18px; border-radius: 9px; border: 0; cursor: pointer; font: 700 14px/1 inherit; background: linear-gradient(180deg, #ff2e6e, #c01f52); color: #fff; }
+        @media (prefers-reduced-motion: reduce) { .roulette-table.bang, .roulette-pull { animation: none; } .revolver-cyl { transition: none !important; } }
 </style>
 <style id="ui-themes">
 /* theme: glass */
@@ -4048,6 +4131,26 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
     radial-gradient(900px 500px at 50% 0%, rgba(80,220,255,.06), transparent 70%), var(--panel) !important; }
     html[data-ui-theme="hud"] .app { gap: 8px; padding: 8px; }
 }
+
+/* ---- Night City -------------------------------------------------------------- */
+html[data-ui-theme="nightcity"] { color-scheme: dark; --bg: #0a0410 !important; --side: #120a1c !important; --panel: #150a1e !important; --raised: #1b0f27 !important; --sunken: #0a0410 !important;
+    --fg: #fdf6d8 !important; --fg-2: #ffd7e6 !important; --fg-3: #b98cc0 !important; --line: rgba(255,46,110,.22) !important; --line-strong: rgba(80,230,255,.4) !important; --accent: #ff2e6e !important; --accent-soft: rgba(255,46,110,.2) !important; }
+html[data-ui-theme="nightcity"], html[data-ui-theme="nightcity"] body { background:
+    radial-gradient(900px 500px at 85% -5%, rgba(255,46,110,.22) 0%, transparent 55%),
+    radial-gradient(900px 600px at 0% 110%, rgba(80,230,255,.18) 0%, transparent 55%),
+    linear-gradient(#0a0410, #060209) !important; }
+html[data-ui-theme="nightcity"] header.topbar { background: rgba(10,4,16,.8) !important; border-bottom: 1px solid rgba(80,230,255,.3) !important; }
+html[data-ui-theme="nightcity"] section.chat { background: transparent !important; }
+html[data-ui-theme="nightcity"] .workspace-name { font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #ffe14d !important; text-shadow: 0 0 10px rgba(255,46,110,.6); }
+html[data-ui-theme="nightcity"] .channel-link { border-radius: 0 !important; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
+html[data-ui-theme="nightcity"] .channel-link.active { background: linear-gradient(90deg, rgba(255,46,110,.25), transparent) !important; box-shadow: inset 3px 0 0 #50e6ff; color: #fff !important; }
+html[data-ui-theme="nightcity"] .message:hover { background: rgba(255,46,110,.06) !important; }
+html[data-ui-theme="nightcity"] .message .avatar { box-shadow: 0 0 0 2px rgba(80,230,255,.4); border-radius: 4px; }
+html[data-ui-theme="nightcity"] button.primary, html[data-ui-theme="nightcity"] .btn-primary { background: linear-gradient(135deg, #ff2e6e, #ff6a3d) !important; color: #120 !important; border: 0 !important; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !important; border: 1px solid rgba(80,230,255,.4) !important; border-radius: 0 !important; box-shadow: 0 0 24px rgba(255,46,110,.12); }
+@media (min-width: 880px) {
+    html[data-ui-theme="nightcity"] aside.channels, html[data-ui-theme="nightcity"] section.chat, html[data-ui-theme="nightcity"] aside.members { border: 1px solid rgba(255,46,110,.25) !important; box-shadow: 0 0 30px rgba(0,0,0,.5), inset 0 0 40px rgba(80,230,255,.03); }
+}
 </style>
 </head>
 <body>
@@ -4096,6 +4199,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     <button id="mystery-open" type="button" data-icon="users">Hollow Night</button>
                     <button id="crime-open" type="button" data-icon="key">Bank, jail &amp; market</button>
                     <button id="chrome-open" type="button" data-icon="cpu">Ripperdoc</button>
+                    <button id="cyber-open" type="button" data-icon="cpu">Night City</button>
                     <button id="secrets-open" type="button" data-icon="search">Secret hunt</button>
                     <button id="highlights-open" type="button" data-icon="play">Fight highlights</button>
                     <button id="timemachine-open" type="button" data-icon="clock" hidden>Time machine</button>
@@ -4679,6 +4783,22 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 <button type="button" role="tab" data-chrome-tab="requests" aria-selected="false" hidden>Requests</button>
             </div>
             <div class="feature-dialog-body" id="chrome-body"></div>
+        </div>
+    </dialog>
+
+    <dialog class="feature-dialog cyber-dialog" id="cyber-dialog" aria-labelledby="cyber-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="cyber-dialog-title">Night City</h2><p>Crack daemons, run gigs for the fixer, and bet it all on the cylinder.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="cyber-dialog" type="button">Close</button>
+            </header>
+            <div id="cyber-wallet" class="cyber-wallet"></div>
+            <div class="segmented" role="tablist" aria-label="Night City">
+                <button type="button" role="tab" data-cyber-tab="breach" aria-selected="true">Breach Protocol</button>
+                <button type="button" role="tab" data-cyber-tab="gigs" aria-selected="false">Fixer gigs</button>
+                <button type="button" role="tab" data-cyber-tab="roulette" aria-selected="false">Russian roulette</button>
+            </div>
+            <div class="feature-dialog-body" id="cyber-body"></div>
         </div>
     </dialog>
 
@@ -8639,10 +8759,15 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             const moderator = [...trialmod, 'unmute'];
             const seniormod = [...moderator, 'timeout', 'untimeout'];
             const headmod = [...seniormod, 'ghost', 'unghost'];
-            const admin = [...headmod, 'ban', 'unban'];
-            const manager = [...headmod, 'ban', 'unban', 'role'];
+            const admin = [...headmod, 'ban', 'unban', 'excusewarn'];
+            const manager = [...headmod, 'ban', 'unban', 'excusewarn', 'role'];
             return { trialmod, moderator, seniormod, headmod, admin, manager };
         })();
+        // Admins and up: alt detection, full warning details, excusing warnings.
+        const ADMIN_PLUS_ROLES = [...OWNER_TOOL_ROLES, 'manager', 'admin'];
+        function isAdminPlus(role = appState.profile?.role) {
+            return ADMIN_PLUS_ROLES.includes(role);
+        }
         function roleRank(role) {
             const index = memberRoleOrder.indexOf(role);
             return index < 0 ? memberRoleOrder.length - 1 : index;
@@ -10949,10 +11074,11 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             message.textContent = '';
             if (!adminState.accounts.length) list.setAttribute('aria-busy', 'true');
             try {
-                const developer = !adminState.staffOnly && appState.profile?.role === 'developer';
+                // Alt detection is open to admins and up, on either panel.
+                const seesAlts = isAdminPlus();
                 const [result, altResult, banResult] = await Promise.all([
                     request(adminState.staffOnly ? '/api/staff/members' : '/api/admin/accounts'),
-                    developer ? request('/api/admin/alts').catch(() => null) : null,
+                    seesAlts ? request(adminState.staffOnly ? '/api/staff/alts' : '/api/admin/alts').catch(() => null) : null,
                     adminState.staffOnly ? null : request('/api/admin/ip-bans').catch(() => null)
                 ]);
                 adminState.accounts = result.accounts;
@@ -11044,7 +11170,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             highlightMatch(name, account.username, adminState.query.trim());
             line.append(name);
             if (isSelf) line.append(el('span', 'admin-you', 'You'));
-            const accountAlts = adminState.staffOnly ? [] : adminAltsFor(account);
+            const accountAlts = adminAltsFor(account);
             if (accountAlts.length) {
                 const chip = el('span', `admin-alt-chip${accountAlts.some(alt => alt.device) ? ' strong' : ''}`, `${accountAlts.length} alt${accountAlts.length === 1 ? '' : 's'}`);
                 chip.dataset.icon = 'link';
@@ -11137,7 +11263,7 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 }
             }
             groups.append(adminActionGroup(staffOnly ? 'Quick links' : 'Profile', profileButtons));
-            const accountAlts = adminState.staffOnly ? [] : adminAltsFor(account);
+            const accountAlts = adminAltsFor(account);
             if (accountAlts.length) {
                 const group = document.createElement('div');
                 group.className = 'admin-action-group admin-alts';
@@ -11261,7 +11387,15 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             const heading = document.createElement('h3');
             heading.textContent = `Warnings (${warnings})`;
             history.append(heading);
+            // Admins and up can lift ("excuse") warnings off a lower-ranked member.
+            const canExcuse = canStaff('excusewarn') && canModerate;
             if (Array.isArray(account.warnings) && account.warnings.length) {
+                if (canExcuse && account.warnings.length > 1) {
+                    heading.append(adminActionButton('Excuse all', async () => {
+                        if (!confirm(`Excuse all ${account.warnings.length} warnings on ${account.username}?`)) return;
+                        await excuseWarning(account, { all: true });
+                    }, 'admin-excuse-all lift'));
+                }
                 const items = document.createElement('ol');
                 for (const warning of [...account.warnings].reverse()) {
                     const item = document.createElement('li');
@@ -11271,17 +11405,32 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                     const when = formatDate(warning.createdAt);
                     meta.textContent = [warning.by && `by ${warning.by}`, when].filter(Boolean).join(' · ');
                     item.append(reason, meta);
+                    if (canExcuse) {
+                        item.append(adminActionButton('Excuse', () => excuseWarning(account, { warningAt: warning.createdAt }), 'admin-excuse lift'));
+                    }
                     items.append(item);
                 }
                 history.append(items);
             } else {
                 const none = document.createElement('p');
                 none.className = 'admin-muted';
-                none.textContent = warnings ? 'Warning details are visible to owners and developers.' : 'No warnings on record.';
+                none.textContent = warnings ? 'Warning details are visible to admins and up.' : 'No warnings on record.';
                 history.append(none);
             }
             details.append(history);
             return details;
+        }
+
+        // Lift a warning (or all of them) and refresh the open account pane.
+        async function excuseWarning(account, body) {
+            const endpoint = (adminState.staffOnly ? '/api/staff/members/' : '/api/admin/accounts/') + encodeURIComponent(account.username.toLowerCase());
+            const result = await request(endpoint, { method: 'POST', body: JSON.stringify({ action: 'excusewarn', ...body }) });
+            if (result.account) {
+                const index = adminState.accounts.findIndex(item => item.username.toLowerCase() === account.username.toLowerCase());
+                if (index >= 0) adminState.accounts[index] = { ...adminState.accounts[index], ...result.account };
+            }
+            showToast(result.excused > 1 ? `Excused ${result.excused} warnings.` : 'Warning excused.');
+            renderAdminPanel({ keepRows: true });
         }
 
         async function openAdminPanel() {
@@ -14704,7 +14853,8 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             { id: 'notebook', name: 'Notebook', colors: ['#f4efdf', '#fdfbf3', '#24304a', '#3559c7'] },
             { id: 'pixel', name: 'Pocket Pixel', colors: ['#8bac0f', '#9bbc0f', '#0f380f', '#306230'] },
             { id: 'comic', name: 'Comic Pop', colors: ['#ffe14d', '#fffbea', '#111111', '#ff3b3b'] },
-            { id: 'hud', name: 'Starship HUD', colors: ['#06111b', '#050f17', '#d9f6ff', '#50dcff'] }
+            { id: 'hud', name: 'Starship HUD', colors: ['#06111b', '#050f17', '#d9f6ff', '#50dcff'] },
+            { id: 'nightcity', name: 'Night City', colors: ['#120716', '#0a0410', '#fdf6a8', '#ff2e6e'] }
         ];
         let appearance = { ...APPEARANCE_DEFAULTS };
         try { appearance = { ...appearance, ...JSON.parse(localStorage.getItem(APPEARANCE_KEY) || '{}') }; } catch {}
@@ -19877,7 +20027,9 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
             wrap.append(buffs);
 
             // Warning when overloaded or going cyberpsycho.
-            if (me.status.level === 'overloaded' || me.status.level === 'cyberpsycho') {
+            if (me.immune) {
+                wrap.append(el('p', 'chrome-warn soft', '🩺 Ripperdoc privileges: your chrome never overloads. Slot everything at full power.'));
+            } else if (me.status.level === 'overloaded' || me.status.level === 'cyberpsycho') {
                 wrap.append(el('p', 'chrome-warn', me.status.level === 'cyberpsycho'
                     ? '⚠ Cyberpsychosis. You have too much chrome — your buffs have flipped into nerfs. Unequip some implants.'
                     : '⚠ Overloaded. Your chrome is straining. Push further and your buffs will turn against you.'));
@@ -20097,6 +20249,376 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 showToast(action === 'approve' ? `🔧 Sold to ${username}.` : `Turned down ${username}.`);
                 renderChrome();
             } catch (error) { showToast(error.message); }
+        }
+
+        // ---- Night City: breach, gigs, roulette --------------------------------------------------
+
+        const cyberUi = { tab: 'breach', data: null, breach: null, path: [], table: null, lastVersion: -1, animating: false };
+        const cyberSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+        function openCyber(tab) {
+            if (tab) cyberUi.tab = tab;
+            openPlusDialog('cyber-dialog', loadCyber);
+        }
+        document.getElementById('cyber-open').addEventListener('click', () => openCyber());
+
+        document.querySelectorAll('#cyber-dialog [data-cyber-tab]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                cyberUi.tab = btn.dataset.cyberTab;
+                document.querySelectorAll('#cyber-dialog [data-cyber-tab]').forEach(other =>
+                    other.setAttribute('aria-selected', String(other === btn)));
+                renderCyber();
+            });
+        });
+
+        async function loadCyber() {
+            const body = document.getElementById('cyber-body');
+            try {
+                cyberUi.data = await request('/api/cyber');
+            } catch (error) {
+                body.replaceChildren(el('p', 'court-empty', error.message));
+                return;
+            }
+            // Re-attach to a table we're already sitting at.
+            if (cyberUi.data.roulette?.yours) cyberUi.table = cyberUi.data.roulette.yours;
+            document.querySelectorAll('#cyber-dialog [data-cyber-tab]').forEach(btn =>
+                btn.setAttribute('aria-selected', String(btn.dataset.cyberTab === cyberUi.tab)));
+            renderCyberWallet();
+            renderCyber();
+        }
+
+        function renderCyberWallet() {
+            const host = document.getElementById('cyber-wallet');
+            const me = cyberUi.data?.me;
+            if (!me) { host.replaceChildren(); return; }
+            const eddies = el('span', 'cyber-eddies', `€$ ${me.eddies.toLocaleString()}`);
+            const cred = el('div', 'cyber-cred');
+            const label = el('span', 'cyber-cred-label');
+            label.append(el('b', '', me.credName), document.createTextNode(` · ${me.cred} cred`));
+            const bar = el('div', 'cyber-cred-bar');
+            const fill = el('i');
+            const next = me.credNext;
+            const pct = next ? Math.max(6, Math.round(((me.cred - me.credFloor) / (next.at - me.credFloor)) * 100)) : 100;
+            fill.style.width = `${Math.min(100, pct)}%`;
+            bar.append(fill);
+            cred.append(label, bar);
+            if (next) cred.append(el('small', 'cyber-cred-next', `${next.at - me.cred} to ${next.name}`));
+            host.replaceChildren(eddies, cred);
+        }
+
+        function renderCyber() {
+            const body = document.getElementById('cyber-body');
+            if (!cyberUi.data) return;
+            if (cyberUi.tab === 'gigs') return body.replaceChildren(renderGigs());
+            if (cyberUi.tab === 'roulette') return renderRoulette();
+            renderBreach();
+        }
+
+        // --- Breach Protocol ---
+        async function renderBreach() {
+            const body = document.getElementById('cyber-body');
+            body.replaceChildren(el('p', 'court-empty', 'Loading daemon…'));
+            try {
+                cyberUi.breach = await request('/api/cyber/breach');
+            } catch (error) {
+                body.replaceChildren(el('p', 'court-empty', error.message));
+                return;
+            }
+            cyberUi.path = [];
+            drawBreach();
+        }
+
+        function breachLegal(path, size) {
+            // First pick: top row. After that alternate column-locked / row-locked.
+            if (path.length === 0) return index => Math.floor(index / size) === 0;
+            const prev = path[path.length - 1];
+            const step = path.length;
+            return index => {
+                if (path.includes(index)) return false;
+                if (step % 2 === 1) return index % size === prev % size;      // column-locked
+                return Math.floor(index / size) === Math.floor(prev / size);  // row-locked
+            };
+        }
+
+        function drawBreach() {
+            const body = document.getElementById('cyber-body');
+            const b = cyberUi.breach;
+            const wrap = el('div', 'breach');
+            if (b.solved) {
+                wrap.append(el('p', 'breach-done', '✅ Daemon cracked. Come back tomorrow for a new one.'));
+            }
+            const target = el('div', 'breach-target');
+            target.append(el('span', 'breach-target-label', 'SEQUENCE TO INSTALL'));
+            const seq = el('div', 'breach-seq');
+            b.target.forEach((byte, i) => {
+                const cell = el('span', 'breach-seq-byte', byte);
+                if (i < cyberUi.path.length) cell.classList.add('got');
+                seq.append(cell);
+            });
+            target.append(seq);
+            wrap.append(target);
+
+            const legal = breachLegal(cyberUi.path, b.size);
+            const grid = el('div', 'breach-grid');
+            grid.style.setProperty('--n', b.size);
+            b.grid.forEach((byte, index) => {
+                const cell = el('button', 'breach-cell', byte);
+                const picked = cyberUi.path.indexOf(index);
+                if (picked > -1) cell.classList.add('picked');
+                else if (!b.solved && legal(index)) cell.classList.add('legal');
+                else cell.disabled = true;
+                cell.addEventListener('click', () => pickBreach(index));
+                grid.append(cell);
+            });
+            wrap.append(grid);
+
+            const foot = el('div', 'breach-foot');
+            foot.append(el('span', '', `Reward: €$ ${b.reward.eddies} + ${b.reward.cred} cred`));
+            const reset = el('button', 'breach-reset', 'Reset path');
+            reset.addEventListener('click', () => { cyberUi.path = []; drawBreach(); });
+            foot.append(reset);
+            wrap.append(foot);
+            body.replaceChildren(wrap);
+        }
+
+        async function pickBreach(index) {
+            const b = cyberUi.breach;
+            if (b.solved) return;
+            const legal = breachLegal(cyberUi.path, b.size);
+            if (!legal(index)) return;
+            cyberUi.path.push(index);
+            if (cyberUi.path.length >= b.target.length) {
+                try {
+                    const result = await request('/api/cyber/breach', { method: 'POST', body: JSON.stringify({ cells: cyberUi.path }) });
+                    b.solved = true;
+                    showToast(`🧠 Breach successful! +€$ ${result.reward.eddies}, +${result.reward.cred} cred.`);
+                    if (cyberUi.data) { cyberUi.data.me.eddies = result.eddies; cyberUi.data.me.cred = result.cred.value; cyberUi.data.me.credName = result.cred.name; cyberUi.data.me.credNext = result.cred.next; cyberUi.data.me.credFloor = result.cred.floor; renderCyberWallet(); }
+                } catch (error) {
+                    showToast(error.message);
+                    cyberUi.path = [];
+                }
+                drawBreach();
+                return;
+            }
+            drawBreach();
+        }
+
+        // --- Fixer gigs ---
+        function renderGigs() {
+            const wrap = el('div', 'gigs');
+            const data = cyberUi.data;
+            if (data.isFixer) {
+                const form = el('form', 'gig-form');
+                const title = el('input', 'gig-input'); title.placeholder = 'Gig title'; title.maxLength = 80;
+                const desc = el('input', 'gig-input'); desc.placeholder = 'What to do'; desc.maxLength = 400;
+                const reward = el('input', 'gig-input gig-num'); reward.type = 'number'; reward.min = '0'; reward.placeholder = '€$'; reward.value = '50';
+                const cred = el('input', 'gig-input gig-num'); cred.type = 'number'; cred.min = '0'; cred.placeholder = 'cred'; cred.value = '10';
+                const post = el('button', 'btn-primary', 'Post gig'); post.type = 'submit';
+                form.append(title, desc, reward, cred, post);
+                form.addEventListener('submit', async e => {
+                    e.preventDefault();
+                    try {
+                        cyberUi.data = await request('/api/cyber/gig', { method: 'POST', body: JSON.stringify({ title: title.value, desc: desc.value, reward: reward.value, cred: cred.value }) });
+                        renderCyber();
+                    } catch (error) { showToast(error.message); }
+                });
+                wrap.append(form);
+            }
+            const list = el('div', 'gig-list');
+            if (!data.gigs.length) list.append(el('p', 'court-empty', 'No gigs on the board right now.'));
+            for (const gig of data.gigs) list.append(renderGig(gig));
+            wrap.append(list);
+            return wrap;
+        }
+
+        function renderGig(gig) {
+            const card = el('div', `gig-card status-${gig.status}`);
+            const head = el('div', 'gig-card-head');
+            head.append(el('b', 'gig-title', gig.title));
+            head.append(el('span', 'gig-reward', `€$ ${gig.reward}${gig.cred ? ` · ${gig.cred} cred` : ''}`));
+            card.append(head);
+            if (gig.desc) card.append(el('p', 'gig-desc', gig.desc));
+            const foot = el('div', 'gig-foot');
+            const status = el('span', 'gig-status', {
+                open: 'Open', claimed: `Claimed by ${gig.claimant || '—'}`, submitted: `Turned in by ${gig.claimant || '—'}`, done: 'Paid'
+            }[gig.status] || gig.status);
+            foot.append(status);
+            const act = (label, cls, fn) => { const btn = el('button', cls || 'btn-soft', label); btn.addEventListener('click', fn); foot.append(btn); };
+            const call = async (url, bodyObj) => {
+                try { cyberUi.data = await request(url, { method: 'POST', body: JSON.stringify(bodyObj) }); renderCyber(); }
+                catch (error) { showToast(error.message); }
+            };
+            if (gig.canManage) {
+                if (gig.status === 'submitted') {
+                    act('Approve & pay', 'btn-primary', () => call('/api/cyber/gig/resolve', { id: gig.id, action: 'approve' }));
+                    act('Reject', 'btn-soft', () => call('/api/cyber/gig/resolve', { id: gig.id, action: 'reject' }));
+                }
+                const remove = el('button', 'btn-soft', 'Remove');
+                remove.addEventListener('click', async () => {
+                    try { cyberUi.data = await request('/api/cyber/gig', { method: 'DELETE', body: JSON.stringify({ id: gig.id }) }); renderCyber(); }
+                    catch (error) { showToast(error.message); }
+                });
+                foot.append(remove);
+            } else if (gig.status === 'open') {
+                act('Take gig', 'btn-primary', () => call('/api/cyber/gig/claim', { id: gig.id }));
+            } else if (gig.mine && gig.status === 'claimed') {
+                act('Turn in', 'btn-primary', () => call('/api/cyber/gig/submit', { id: gig.id }));
+            }
+            card.append(foot);
+            return card;
+        }
+
+        // --- Russian roulette ---
+        function renderRoulette() {
+            const body = document.getElementById('cyber-body');
+            if (cyberUi.table && cyberUi.table.status !== 'over') return body.replaceChildren(renderRouletteTable());
+            if (cyberUi.table && cyberUi.table.status === 'over') return body.replaceChildren(renderRouletteTable());
+            body.replaceChildren(renderRouletteLobby());
+        }
+
+        function renderRouletteLobby() {
+            const wrap = el('div', 'roulette-lobby');
+            const form = el('form', 'roulette-create');
+            const ante = el('input', 'gig-input gig-num'); ante.type = 'number'; ante.min = '5'; ante.value = '50'; ante.placeholder = 'Ante (XP)';
+            const create = el('button', 'btn-primary', 'Open a table'); create.type = 'submit';
+            form.append(el('span', 'roulette-create-label', 'Bet XP · last one alive takes the pot'), ante, create);
+            form.addEventListener('submit', async e => {
+                e.preventDefault();
+                try {
+                    const result = await request('/api/cyber/roulette/create', { method: 'POST', body: JSON.stringify({ ante: Number(ante.value) }) });
+                    cyberUi.table = result.table; cyberUi.lastVersion = result.table.version; renderRoulette();
+                } catch (error) { showToast(error.message); }
+            });
+            wrap.append(form);
+            const tables = cyberUi.data?.roulette?.tables || [];
+            const list = el('div', 'roulette-tables');
+            if (!tables.length) list.append(el('p', 'court-empty', 'No open tables. Open one and dare your friends.'));
+            for (const table of tables) {
+                const row = el('div', 'roulette-row');
+                row.append(el('b', '', `${table.host}’s table`));
+                row.append(el('span', 'roulette-row-meta', `${table.players}/${table.max} · ante ${table.ante} XP`));
+                if (table.status === 'lobby') {
+                    const join = el('button', 'btn-primary', 'Sit down');
+                    join.addEventListener('click', async () => {
+                        try { const r = await request('/api/cyber/roulette/join', { method: 'POST', body: JSON.stringify({ id: table.id }) }); cyberUi.table = r.table; cyberUi.lastVersion = r.table.version; renderRoulette(); }
+                        catch (error) { showToast(error.message); }
+                    });
+                    row.append(join);
+                } else row.append(el('span', 'roulette-row-meta', 'In progress'));
+                list.append(row);
+            }
+            wrap.append(list);
+            return wrap;
+        }
+
+        function revolverEl(table) {
+            const box = el('div', 'revolver');
+            const cyl = el('div', 'revolver-cyl');
+            cyl.id = 'revolver-cyl';
+            for (let i = 0; i < table.chambers; i++) {
+                const hole = el('i', 'revolver-hole');
+                const angle = (360 / table.chambers) * i;
+                hole.style.transform = `rotate(${angle}deg) translateY(-54px)`;
+                cyl.append(hole);
+            }
+            box.append(cyl, el('div', 'revolver-barrel'));
+            return box;
+        }
+
+        function renderRouletteTable() {
+            const table = cyberUi.table;
+            const wrap = el('div', 'roulette-table');
+            wrap.id = 'roulette-table';
+            const head = el('div', 'roulette-head');
+            head.append(el('b', '', `Pot: ${table.pot} XP`));
+            head.append(el('span', 'roulette-row-meta', table.status === 'lobby' ? `Ante ${table.ante} XP` : table.houseGame ? 'vs The House' : `${table.seats.length} at the table`));
+            wrap.append(head);
+
+            wrap.append(revolverEl(table));
+
+            const status = el('p', 'roulette-status');
+            status.id = 'roulette-status';
+            if (table.status === 'lobby') status.textContent = 'Waiting for players…';
+            else if (table.status === 'over') status.textContent = table.winner ? `🏆 ${table.winner} walks away with ${table.pot} XP.` : 'Everyone’s out.';
+            else status.textContent = table.yourTurn ? 'Your turn. Pull the trigger.' : `Waiting on ${table.turn}…`;
+            wrap.append(status);
+
+            const seats = el('div', 'roulette-seats');
+            for (const seat of table.seats) {
+                const chip = el('div', `roulette-seat${seat.alive ? '' : ' dead'}${seat.you ? ' you' : ''}${table.turn === seat.username ? ' active' : ''}`);
+                chip.append(el('span', 'roulette-seat-name', seat.house ? '🎰 The House' : seat.username));
+                chip.append(el('span', 'roulette-seat-state', seat.alive ? (seat.house ? 'House' : 'Alive') : '💀 Out'));
+                seats.append(chip);
+            }
+            wrap.append(seats);
+
+            const actions = el('div', 'roulette-actions');
+            const you = table.seats.find(seat => seat.you);
+            if (table.status === 'lobby') {
+                if (table.host && cyberUi.data?.me && table.host.toLowerCase() === cyberUi.data.me.username.toLowerCase()) {
+                    const start = el('button', 'btn-primary', 'Spin the cylinder');
+                    start.addEventListener('click', () => rouletteAct('start'));
+                    actions.append(start);
+                }
+                const leave = el('button', 'btn-soft', 'Leave');
+                leave.addEventListener('click', () => rouletteAct('leave'));
+                actions.append(leave);
+            } else if (table.status === 'playing' && table.yourTurn && you && you.alive) {
+                const pull = el('button', 'btn-danger roulette-pull', '🔫 Pull the trigger');
+                pull.addEventListener('click', () => rouletteAct('pull'));
+                actions.append(pull);
+            } else if (table.status === 'over') {
+                const again = el('button', 'btn-primary', 'Back to tables');
+                again.addEventListener('click', () => { cyberUi.table = null; loadCyber(); });
+                actions.append(again);
+            }
+            wrap.append(actions);
+            return wrap;
+        }
+
+        async function rouletteAct(action) {
+            const table = cyberUi.table;
+            if (!table) return;
+            try {
+                const result = await request(`/api/cyber/roulette/${action}`, { method: 'POST', body: JSON.stringify({ id: table.id }) });
+                if (action === 'leave') { cyberUi.table = null; loadCyber(); return; }
+                if (result.me && cyberUi.data) { Object.assign(cyberUi.data.me, result.me); renderCyberWallet(); }
+                if (result.frames && result.frames.length) {
+                    cyberUi.table = result.table;
+                    await playRouletteFrames(result.frames, result.table);
+                } else if (result.table) {
+                    cyberUi.table = result.table; cyberUi.lastVersion = result.table.version; renderRoulette();
+                }
+            } catch (error) { showToast(error.message); }
+        }
+
+        // Animate a volley of trigger pulls: spin, settle on the chamber, click or bang.
+        async function playRouletteFrames(frames, finalTable) {
+            if (cyberUi.animating) return;
+            cyberUi.animating = true;
+            renderRoulette();
+            for (const frame of frames) {
+                const status = document.getElementById('roulette-status');
+                const cyl = document.getElementById('revolver-cyl');
+                const tableEl = document.getElementById('roulette-table');
+                if (status) status.textContent = `${frame.house ? 'The House' : frame.seat} pulls the trigger…`;
+                if (cyl) { cyl.style.transition = 'transform .7s cubic-bezier(.2,.8,.2,1)'; cyl.style.transform = `rotate(${720 + frame.chamber * (360 / frame.chambers)}deg)`; }
+                await cyberSleep(720);
+                if (frame.result === 'bang') {
+                    if (tableEl) { tableEl.classList.add('bang'); setTimeout(() => tableEl.classList.remove('bang'), 600); }
+                    if (status) status.textContent = `💥 BANG — ${frame.seat} is out!`;
+                } else {
+                    if (status) status.textContent = `· click · ${frame.seat} survives`;
+                }
+                await cyberSleep(frame.result === 'bang' ? 1100 : 700);
+            }
+            cyberUi.table = finalTable; cyberUi.lastVersion = finalTable.version;
+            cyberUi.animating = false;
+            if (finalTable.status === 'over' && finalTable.winner) {
+                const mine = cyberUi.data?.me && finalTable.winner.toLowerCase() === cyberUi.data.me.username.toLowerCase();
+                showToast(mine ? `🏆 You survived and took ${finalTable.pot} XP!` : `🏆 ${finalTable.winner} took the pot.`);
+            }
+            renderRoulette();
         }
 
         // ---- Secret hunt -------------------------------------------------------------------------
@@ -25688,6 +26210,39 @@ html[data-ui-theme="hud"] form.composer { background: #06111b !important; border
                 else if (data.approved) showToast(`🔧 ${data.gift ? `${data.by} installed` : 'The ripperdoc installed'} ${data.item}. Equip it in the Ripperdoc menu.`);
                 else showToast(`The ripperdoc turned down your ${data.item} request.`);
                 if (document.getElementById('chrome-dialog')?.open) loadChrome();
+            });
+            on('hackBlocked', data => {
+                showToast(`🧊 Your ICE bounced ${data.by}’s quickhack straight back at them.`);
+            });
+            on('roulette', data => {
+                const open = document.getElementById('cyber-dialog')?.open;
+                if (!data.table) return;
+                if (data.table.id === cyberUi.table?.id || data.table.seats?.some(seat => seat.you)) {
+                    // Skip volleys we already animated from our own action's response.
+                    if (cyberUi.animating || (data.frames?.length && data.table.version <= cyberUi.lastVersion)) {
+                        cyberUi.table = data.table; cyberUi.lastVersion = data.table.version;
+                        if (open && cyberUi.tab === 'roulette') renderRoulette();
+                        return;
+                    }
+                    if (data.frames && data.frames.length && open && cyberUi.tab === 'roulette') {
+                        cyberUi.table = data.table;
+                        playRouletteFrames(data.frames, data.table);
+                    } else {
+                        cyberUi.table = data.table; cyberUi.lastVersion = data.table.version;
+                        if (open && cyberUi.tab === 'roulette') renderRoulette();
+                    }
+                }
+            });
+            on('gigs', () => { if (document.getElementById('cyber-dialog')?.open && cyberUi.tab === 'gigs') loadCyber(); });
+            on('gigUpdate', data => {
+                if (data.claimed) showToast(`🪧 ${data.by} took the gig “${data.title}”.`);
+                else if (data.submitted) showToast(`📨 ${data.by} turned in “${data.title}”.`);
+                else if (data.rejected) showToast(`The fixer sent “${data.title}” back.`);
+                if (document.getElementById('cyber-dialog')?.open && cyberUi.tab === 'gigs') loadCyber();
+            });
+            on('gigPaid', data => {
+                showToast(`💰 Gig paid: “${data.title}” — +€$ ${data.eddies}${data.cred ? `, +${data.cred} cred` : ''}.`);
+                if (document.getElementById('cyber-dialog')?.open) loadCyber();
             });
             on('arenaRaid', raid => {
                 raidState.set(raid.id, raid);
