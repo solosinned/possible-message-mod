@@ -9,6 +9,7 @@
 
 const crypto = require('node:crypto');
 const features = require('./features.js');
+const chrome = require('./orbit-chrome.js');
 
 const XP_EVENT_MULTIPLIERS = new Set([2, 3]);
 const XP_EVENT_MAX_MINUTES = 7 * 24 * 60;
@@ -1380,6 +1381,16 @@ async function hackRoute(ctx) {
     if (!QUICKHACKS.has(kind)) throw httpError(400, 'Unknown quickhack.');
     const target = trollTarget(ctx, body.username);
     trollCooldown(ctx);
+    // Defensive ICE: the target's Firewall / Black ICE implant can bounce the
+    // quickhack back onto the netrunner who fired it.
+    const reflected = Math.random() < chrome.firewallChance(target);
+    if (reflected) {
+        d.recordAudit?.(state, { actor: account.username, action: `hack.${kind}.reflected`, target: target.username, details: 'ICE bounced it back' });
+        d.liveSend(state, [userId(account)], 'hack', { kind, by: target.username, reflected: true });
+        d.liveSend(state, [userId(target)], 'hackBlocked', { kind, by: account.username });
+        d.sendJson(ctx.response, 200, { ok: true, username: target.username, reflected: true });
+        return true;
+    }
     d.recordAudit?.(state, { actor: account.username, action: `hack.${kind}`, target: target.username, details: '' });
     d.liveSend(state, [userId(target)], 'hack', { kind, by: account.username });
     d.sendJson(ctx.response, 200, { ok: true, username: target.username });

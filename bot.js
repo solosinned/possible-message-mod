@@ -23,6 +23,7 @@ const calendar = require('./orbit-dailies.js');
 const devtools = require('./orbit-devtools.js');
 const rename = require('./orbit-rename.js');
 const chrome = require('./orbit-chrome.js');
+const cyber = require('./orbit-cyber.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -1778,6 +1779,8 @@ async function runScheduledWork(state, now = Date.now()) {
         if (extrasChanged || state.extrasDirty) await saveExtras(state);
         // Overdue loans and the black market's opening hours.
         await crime.tick(state, now);
+        // Roulette turn timeouts and stale-table cleanup.
+        await cyber.tick(state, now);
     } catch (error) {
         console.error(`Scheduled work failed: ${error.message}`);
     } finally {
@@ -2588,7 +2591,7 @@ async function createChatServer({
             state.clubIndexVersion = null;
         }
     };
-    state.arenaDeps = { ...state.funDeps, mediaUrl };
+    state.arenaDeps = { ...state.funDeps, mediaUrl, isFixer: account => OWNER_TOOL_ROLES.has(account.role) };
     serverEvents.resume(state, state.funDeps);
     calendar.attach(state, state.funDeps);
     // Make sure today's events exist from the first request, not 20s later.
@@ -3350,6 +3353,9 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/chrome')) {
             if (await chrome.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
+        if (pathname.startsWith('/api/cyber')) {
+            if (await cyber.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
         if (pathname.startsWith('/api/secrets')) {
             if (await secrets.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;

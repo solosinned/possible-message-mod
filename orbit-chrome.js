@@ -87,6 +87,12 @@ const CYBERWARE = [
     { id: 'reflex-wiring', slot: 'hands', name: 'Reflex Wiring', icon: '🖐️', tier: 1,
       price: 1800, capacity: 20, psycho: 14, buffs: { speed: 1.15 },
       desc: 'Faster trigger fingers. +15% ball speed.' },
+    { id: 'firewall', slot: 'hands', name: 'Firewall', icon: '🧊', tier: 1,
+      price: 2200, capacity: 18, psycho: 12, buffs: { firewall: 0.35 },
+      desc: 'Defensive ICE. A 35% chance to bounce an incoming quickhack back at whoever fired it.' },
+    { id: 'black-ice', slot: 'hands', name: 'Black ICE', icon: '🧊', tier: 2,
+      price: 5200, capacity: 30, psycho: 24, buffs: { firewall: 0.65 },
+      desc: 'Lethal counter-intrusion ICE. A 65% chance to reflect an incoming quickhack onto the attacker.' },
 
     // Nervous System — the classic speedware.
     { id: 'kineticore', slot: 'nervousSystem', name: 'Kineticore', icon: '🌀', tier: 1,
@@ -184,6 +190,15 @@ function combatBuffs(account) {
         return Math.max(0.3, net(product, factor));
     };
     return { hp: stat('health'), power: stat('damage'), speed: stat('speed') };
+}
+
+// Reflect chance from equipped defensive ICE (Firewall / Black ICE). Cyberpsycho
+// fries your own ICE, so it stops working once you're badly overloaded.
+function firewallChance(account) {
+    if (!account) return 0;
+    const info = load(account);
+    if (!immune(account) && info.strain > 1.25) return 0;
+    return info.items.reduce((best, item) => Math.max(best, item.buffs.firewall || 0), 0);
 }
 
 // Multiplier for XP earned from messages.
@@ -401,5 +416,5 @@ async function handle(ctx) {
 
 module.exports = {
     handle, CYBERWARE, SLOTS, BASE_CAPACITY, PSYCHO_LIMIT,
-    combatBuffs, xpMultiplier, summary, requestList, chromeState, load, strainFactor
+    combatBuffs, xpMultiplier, firewallChance, summary, requestList, chromeState, load, strainFactor
 };
