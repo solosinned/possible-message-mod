@@ -18356,6 +18356,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             battleView.floats = [];
             battleView.trails = battleFighters(battle).map(() => []);
             battleView.ended = false;
+            battleView.drawError = false;
             // Worked out once per fight instead of every frame: each ball's abilities and side.
             battleView.meta = battleFighters(battle).map((fighter, ball) => ({
                 type: fighter.ball,
@@ -18429,7 +18430,12 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             // The frame's timestamp can be a hair before the fight started.
             const position = Math.max(0, ((now - battleView.startedAt) / 1000) * battle.fight.fps);
             const done = position >= frames.length - 1;
-            drawBattle(Math.min(position, frames.length - 1), done ? (now - battleView.startedAt) / 1000 - (frames.length - 1) / battle.fight.fps : 0);
+            // One bad draw (a stray value) must never freeze the whole fight, so keep the loop alive.
+            try {
+                drawBattle(Math.min(position, frames.length - 1), done ? (now - battleView.startedAt) / 1000 - (frames.length - 1) / battle.fight.fps : 0);
+            } catch (error) {
+                if (!battleView.drawError) { battleView.drawError = true; console.warn('Fight draw error:', error); }
+            }
             if (done && !battleView.ended) {
                 battleView.ended = true;
                 showBattleResult();
@@ -18714,7 +18720,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     continue;
                 }
                 if (kind === 16) {
-                    const fuse = Math.max(0, extra / 100) / 0.8;
+                    // Meteors can be dropped with a longer fuse than 0.8s (Solo, Erebus), so keep this in 0..1.
+                    const fuse = Math.min(1, Math.max(0, extra / 100) / 0.8);
                     ctx.strokeStyle = 'rgba(255,90,60,.75)';
                     ctx.lineWidth = 2;
                     ctx.setLineDash([6, 5]);
