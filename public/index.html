@@ -2986,6 +2986,10 @@
         .court-list small { color: var(--muted); }
         .court-list button { justify-self: start; min-height: 28px; padding: 0 11px; font-size: var(--t-sm); }
         .court-empty { margin-top: 14px; color: var(--muted); font-size: var(--t-sm); }
+        .court-infractions-title { margin: 16px 0 4px; font-size: var(--t-md); color: var(--muted); font-weight: 700; letter-spacing: .02em; }
+        .court-declined { display: grid; gap: 4px; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--card-2, rgba(255,255,255,.04)); box-shadow: inset 0 0 0 1px var(--line); }
+        .court-declined small { color: var(--muted); font-size: var(--t-sm); }
+        .court-declined button { justify-self: start; margin-top: 6px; }
         /* "COURT IS IN SESSION": the gavel comes down. */
         .court-session { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; align-content: center; gap: 18px; padding: 24px; background: radial-gradient(circle at 50% 45%, rgb(40 24 10 / .82), rgb(0 0 0 / .9)); cursor: pointer; animation: court-fade-in .25s ease both; }
         .court-session[hidden] { display: none; }
@@ -23049,7 +23053,10 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 const result = await request('/api/court');
                 courtState.loaded = true;
                 courtState.myCase = result.myCase;
-                for (const item of [...(result.cases || []), result.myCase, result.offer, result.appealable].filter(Boolean)) courtRemember(item);
+                courtState.history = result.history || [];
+                courtState.declined = result.declined || null;
+                courtState.courtMember = Boolean(result.courtMember);
+                for (const item of [...(result.cases || []), ...(result.history || []), result.myCase, result.offer, result.appealable, result.declined].filter(Boolean)) courtRemember(item);
                 if (result.offer) queueCourtAlert('offer', result.offer);
                 for (const call of result.calls || []) queueCourtAlert('call', call);
                 renderCourtBanner();
@@ -23340,9 +23347,52 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 }).catch(error => body.replaceChildren(el('p', 'court-empty', error.message)));
                 return;
             }
-            const cases = [...courtState.cases.values()].filter(item => item.status !== 'offered' && item.status !== 'expired')
+            const sections = [];
+            // Your own record: a case you declined but can still accept, and your past cases.
+            if (courtState.declined) {
+                const d = courtState.declined;
+                const card = el('div', 'court-declined');
+                card.append(el('strong', '', `You turned down case #${d.id}`),
+                    el('span', '', `${courtCharge(d)}${d.reason ? ` · ${d.reason}` : ''}`),
+                    el('small', '', 'Changed your mind? You can still take it to court.'));
+                const accept = el('button', '', 'Accept it now');
+                accept.type = 'button';
+                accept.addEventListener('click', async () => {
+                    accept.disabled = true;
+                    try {
+                        const result = await request(`/api/court/${d.id}/accept`, { method: 'POST', body: '{}' });
+                        if (result.case) courtRemember(result.case);
+                        document.getElementById('court-dialog').close();
+                        if (result.channel) await goToChannel(result.channel);
+                        refreshCourt();
+                    } catch (error) { accept.disabled = false; showToast(error.message); }
+                });
+                card.append(accept);
+                sections.push(card);
+            }
+            if ((courtState.history || []).length) {
+                const wrap = el('div', 'court-infractions');
+                wrap.append(el('h3', 'court-infractions-title', 'Your infractions'));
+                const hist = el('ul', 'court-list');
+                for (const item of courtState.history) {
+                    const li = document.createElement('li');
+                    const top = el('div', 'court-list-top');
+                    const status = item.status === 'closed' ? `${item.verdict} by ${item.ruledBy || 'the court'}`
+                        : item.status === 'declined' ? 'Declined' : item.status === 'open' ? (item.inSession ? 'In session' : 'Waiting') : item.status;
+                    top.append(el('strong', '', `${item.supreme ? 'Supreme Court ' : ''}#${item.id}`),
+                        el('span', `court-banner-state${item.verdict ? ` ${item.verdict}` : ''}`, status));
+                    li.append(top, el('span', '', `${courtCharge(item)}${item.reason ? ` · ${item.reason}` : ''}`),
+                        el('small', '', new Date(item.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })));
+                    hist.append(li);
+                }
+                wrap.append(hist);
+                sections.push(wrap);
+            }
+            const cases = [...courtState.cases.values()].filter(item => item.status !== 'offered' && item.status !== 'expired'
+                && !(courtState.history || []).some(h => h.id === item.id))
                 .sort((a, b) => b.id - a.id).slice(0, 60);
-            if (!cases.length) return body.replaceChildren(el('p', 'court-empty', 'No court cases yet. When someone appeals a staff action, it shows up here.'));
+            if (!cases.length && !sections.length) return body.replaceChildren(el('p', 'court-empty', 'No court cases yet. When someone appeals a staff action, it shows up here.'));
+            if (courtState.courtMember && cases.length) sections.push(el('h3', 'court-infractions-title', 'All cases'));
             const list = el('ul', 'court-list');
             for (const item of cases) {
                 const li = document.createElement('li');
@@ -23370,7 +23420,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 }
                 list.append(li);
             }
-            body.replaceChildren(list);
+            if (cases.length) sections.push(list);
+            body.replaceChildren(...sections);
         }
         document.querySelectorAll('[data-court-tab]').forEach(button => button.addEventListener('click', () => {
             courtState.tab = button.dataset.courtTab;
