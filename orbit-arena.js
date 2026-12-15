@@ -90,7 +90,10 @@ const BALLS = {
     zyl: { name: 'Zyl the Sword Master', icon: '⚔️', color: '#5b8def', contact: 10, hp: 440, devOnly: true, abilities: ['katanas', 'airslash', 'parry', 'resolve', 'frenzy'], blurb: 'Developer only. 440 health. Three katanas circle it and cut anything they touch, it throws crescent wind slashes, and every few seconds it parries: a perfect block that cuts back at the attacker. Below half health it steels itself (takes less, hits harder). Below a quarter it unleashes six katanas and slashes twice as fast.' },
     omega: { name: 'Omega', icon: '✴️', color: '#ff2e63', contact: 11, hp: 560, devOnly: true, abilities: ['laser', 'overshield', 'execute'], blurb: 'Developer only. 560 health. Sweeps a tracking laser beam, carries an overshield that soaks damage and recharges, and finishes off any enemy below 15% health in one hit.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' },
-    erebus: { name: 'Erebus', icon: '🌌', color: '#4c2a8f', contact: 10, hp: 620, devOnly: true, abilities: ['erebusshift', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'quantumsplit', 'timedilation'], blurb: 'Developer only. 620 health, a cosmic boss in two phases. Phase I, Stellar Instability: a gravity pulse that drags everyone in, solar-flare shockwaves, an orbit breaker that scrambles a ball’s movement, ricocheting star fragments, a nebula veil that slows anyone inside, and a constellation lock that calls down a beam on a marked spot. At half health it collapses into a dense core. Phase II, Supernova Ascendant: huge supernova blasts, a black-hole event horizon, a photon dash that leaves a trail of light, meteor swarms, quantum-split clones and a time-dilation field that slows everyone caught in it.' }
+    erebus: { name: 'Erebus', icon: '🌌', color: '#4c2a8f', contact: 10, hp: 620, devOnly: true, abilities: ['erebusshift', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'quantumsplit', 'timedilation'], blurb: 'Developer only. 620 health, a cosmic boss in two phases. Phase I, Stellar Instability: a gravity pulse that drags everyone in, solar-flare shockwaves, an orbit breaker that scrambles a ball’s movement, ricocheting star fragments, a nebula veil that slows anyone inside, and a constellation lock that calls down a beam on a marked spot. At half health it collapses into a dense core. Phase II, Supernova Ascendant: huge supernova blasts, a black-hole event horizon, a photon dash that leaves a trail of light, meteor swarms, quantum-split clones and a time-dilation field that slows everyone caught in it.' },
+    indigo: { name: 'Indigo Demise', icon: '🔷', color: '#1b2a78', contact: 6, hp: 950, devOnly: true, abilities: ['indigoshift', 'bluescythe', 'cobaltring', 'demisechain', 'frostmist'], blurb: 'Developer only. 950 health across three phases. Blue Sovereign: mini spinning blue scythes fly at enemies and freeze them. Cobalt Wrath: a frost ring pulses out around it. Final Stand: chains drag enemies in, a freezing aura drains them and mends it, and every phase shift blasts everyone back in cold.' },
+    gridlock: { name: 'Gridlock', icon: '🕹️', color: '#a21caf', contact: 7, hp: 450, devOnly: true, abilities: ['gridshift', 'chasecars', 'neonaura', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell'], blurb: 'Developer only. 450 health in two phases. Overdrive: mini cars peel off and chase, a purple-pink aura burns anything close, and the floor lights up in squares that explode. Meltdown: sweeping laser crosses, a glitch that freezes and shakes enemies in place, and bullet storms in rings, spirals and lines.' },
+    malgor: { name: 'Malgor the Dread', icon: '👁️', color: '#6b1220', contact: 11, hp: 820, devOnly: true, abilities: ['malgorcore', 'weightmalice', 'shocksmash', 'eyelock', 'dominion'], blurb: 'Developer only. 820 health. A dread tyrant, impossibly heavy: a gravity well drags enemies in while it bears down on its target. Its shockwave smash shatters shields, slows and flings enemies far; its burning eye locks a target and scrambles their steering; and its dominion chains up to three enemies, then slings them violently outward. Its one flaw: overheat its core with a missed smash and it turns unstable, taking far more damage.' }
 };
 
 function abilitiesOf(type) {
@@ -178,6 +181,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 shellUntil: 0, hookedBoostUntil: 0, tarredUntil: 0, tarReady: 0,
                 // Erebus: two cosmic phases, a movement scramble and one quantum split.
                 erebusPhase: 1, scrambleUntil: 0, scrambleDir: 0, quantumUsed: false, slowedUntil: 0, slowFactor: 1,
+                indigoPhase: 1, gridPhase: 1, auraTick: 0, heat: 0, unstableUntil: 0, dominionUntil: 0, dominionHeld: [],
                 // Raid enemies wait off the field and come in one at a time.
                 waiting: Boolean(member.reserve)
             });
@@ -195,6 +199,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
     const sinPhase = ball => !ball.has.has('sinshift') ? 0 : ball.hp > ball.maxHp * 0.66 ? 1 : ball.hp > ball.maxHp * 0.33 ? 2 : 3;
     // Erebus fights in two phases: Stellar Instability above half health, Supernova Ascendant below.
     const erePhase = ball => !ball.has.has('erebusshift') ? 0 : ball.hp > ball.maxHp * 0.5 ? 1 : 2;
+    const indigoPhaseOf = ball => !ball.has.has('indigoshift') ? 0 : ball.hp > ball.maxHp * 0.684 ? 1 : ball.hp > ball.maxHp * 0.368 ? 2 : 3;
+    const gridPhaseOf = ball => !ball.has.has('gridshift') ? 0 : ball.hp > ball.maxHp * 0.5 ? 1 : 2;
     const between = (low, high) => low + random() * (high - low);
     for (const ball of balls) if (ball.has.has('musket') || ball.has.has('revolver')) ball.timers.gun = between(3, 5.5);
     const enemiesOf = ball => balls.filter(other => other.team !== ball.team && alive(other));
@@ -258,6 +264,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         // Solo the Sinner, phase III: judgment, it deals 40% more and the mark on it softens 15% of every hit.
         if (source?.has.has('judgment') && sinPhase(source) === 3) amount *= 1.4;
         if (target.has.has('judgment') && sinPhase(target) === 3) amount *= 0.85;
+        if (target.has.has('malgorcore') && target.unstableUntil > time) amount *= 1.35;
         // Zyl below half health: steeled resolve, takes less and hits harder.
         if (target.has.has('resolve') && target.hp < target.maxHp * 0.5) amount *= 0.75;
         if (source?.has.has('resolve') && source.hp < source.maxHp * 0.5) amount *= 1.3;
@@ -348,12 +355,14 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 ? [object.kind, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
                 : [
                     object.kind, Math.round(object.x), Math.round(object.y),
-                    object.kind === 1 || object.kind === 12 || object.kind === 14 || object.kind === 17 || object.kind === 24 || object.kind === 31 || object.kind === 40 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
+                    object.kind === 1 || object.kind === 12 || object.kind === 14 || object.kind === 17 || object.kind === 24 || object.kind === 31 || object.kind === 40 || object.kind === 47 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
                         : object.kind === 30 || object.kind === 35 || object.kind === 38 ? Math.round(object.angle * 100)
                         : object.kind === 2 ? Math.round(object.fuse * 100)
                             : object.kind === 4 || object.kind === 18 ? object.owner
                                 : object.kind === 8 || object.kind === 37 || object.kind === 41 || object.kind === 43 || object.kind === 45 ? Math.round(object.radius)
-                                    : Math.round((object.life || 0) * 100)
+                                    : object.kind === 48 ? (object.armed ? 1 : 0)
+                                        : object.kind === 49 ? object.axis
+                                            : Math.round((object.life || 0) * 100)
                 ]),
             h: hits
         });
@@ -381,7 +390,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (!alive(ball)) continue;
             const enemy = nearestEnemy(ball);
             if (!enemy) break;
-            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
+            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
@@ -828,6 +837,173 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     if (has.has('timedilation') && ball.timers.timedilation >= 8) {
                         ball.timers.timedilation = 0;
                         objects.push({ kind: 45, owner: ball.index, x: enemy.x, y: enemy.y, radius: 120, life: 5, slow: 0.35, tick: 0 });
+                    }
+                }
+            }
+            // Indigo Demise: Blue Sovereign, Cobalt Wrath, Final Stand.
+            if (has.has('indigoshift')) {
+                const phase = indigoPhaseOf(ball);
+                if (phase !== ball.indigoPhase) {
+                    ball.indigoPhase = phase;
+                    ball.shiftUntil = time + 1.2;
+                    objects.push({ kind: 41, owner: ball.index, x: ball.x, y: ball.y, radius: ball.r, life: 1, struck: new Set(), hurt: 16 });
+                    for (const other of enemiesOf(ball)) {
+                        const d = Math.hypot(other.x - ball.x, other.y - ball.y) || 1;
+                        if (d > 320) continue;
+                        other.vx = (other.x - ball.x) / d; other.vy = (other.y - ball.y) / d; other.yankUntil = time + 0.4;
+                        other.frozenUntil = time + 0.9;
+                    }
+                }
+                if (has.has('bluescythe') && ball.timers.bluescythe >= (phase >= 2 ? 1.3 : 1.7)) {
+                    ball.timers.bluescythe = 0;
+                    const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
+                    const spreads = phase >= 2 ? [-0.35, 0, 0.35] : [-0.2, 0.2];
+                    for (const turn of spreads) {
+                        objects.push({ kind: 47, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim + turn) * 360, vy: Math.sin(aim + turn) * 360, life: 2.6, hurt: 10, homing: phase >= 2 });
+                    }
+                }
+                if (phase >= 2 && has.has('cobaltring') && ball.timers.cobaltring >= 2.6) {
+                    ball.timers.cobaltring = 0;
+                    objects.push({ kind: 8, owner: ball.index, x: ball.x, y: ball.y, radius: ball.r, life: 1, struck: new Set() });
+                    for (const other of enemiesOf(ball)) {
+                        if (Math.hypot(other.x - ball.x, other.y - ball.y) < 150 + other.r) { damage(other, 9, ball, 'cobalt'); other.frozenUntil = time + 1; }
+                    }
+                }
+                if (phase === 3 && has.has('demisechain')) {
+                    for (const other of enemiesOf(ball)) {
+                        const d = Math.hypot(ball.x - other.x, ball.y - other.y) || 1;
+                        if (d < 300) {
+                            other.vx += ((ball.x - other.x) / d) * 260 * STEP;
+                            other.vy += ((ball.y - other.y) / d) * 260 * STEP;
+                            objects.push({ kind: 33, x: ball.x, y: ball.y, x2: other.x, y2: other.y, life: 0.12 });
+                        }
+                    }
+                }
+                if (phase === 3 && has.has('frostmist')) {
+                    ball.auraTick = (ball.auraTick || 0) + STEP;
+                    if (ball.auraTick >= 0.5) {
+                        ball.auraTick = 0;
+                        ball.hp = Math.min(ball.maxHp, ball.hp + 2);
+                        for (const other of enemiesOf(ball)) {
+                            if (Math.hypot(ball.x - other.x, ball.y - other.y) < 175 + other.r) { damage(other, 3, ball, 'mist'); other.frozenUntil = time + 0.6; }
+                        }
+                    }
+                }
+            }
+            // Gridlock: Overdrive and Meltdown.
+            if (has.has('gridshift')) {
+                const phase = gridPhaseOf(ball);
+                if (phase !== ball.gridPhase) {
+                    ball.gridPhase = phase;
+                    ball.shiftUntil = time + 1;
+                    objects.push({ kind: 41, owner: ball.index, x: ball.x, y: ball.y, radius: ball.r, life: 1, struck: new Set(), hurt: 14 });
+                }
+                if (has.has('neonaura')) {
+                    ball.auraTick = (ball.auraTick || 0) + STEP;
+                    if (ball.auraTick >= 0.4) {
+                        ball.auraTick = 0;
+                        for (const other of enemiesOf(ball)) {
+                            if (Math.hypot(ball.x - other.x, ball.y - other.y) < ball.r + 36 + other.r) damage(other, 3, ball, 'aura');
+                        }
+                    }
+                }
+                if (phase === 1) {
+                    if (has.has('chasecars') && ball.timers.chasecars >= 6 && objects.filter(o => o.kind === 4 && o.owner === ball.index).length < 4) {
+                        ball.timers.chasecars = 0;
+                        for (let c = 0; c < 2; c++) objects.push({ kind: 4, owner: ball.index, x: ball.x, y: ball.y, vx: between(-140, 140), vy: between(-140, 140), life: 9 });
+                    }
+                    if (has.has('floorgrid') && ball.timers.floorgrid >= 9) {
+                        ball.timers.floorgrid = 0;
+                        for (let c = 0; c < 14; c++) objects.push({ kind: 48, owner: ball.index, x: between(44, SIZE - 44), y: between(44, SIZE - 44), life: 1.5, armed: false, blown: false, hurt: 16, size: 48 });
+                    }
+                } else {
+                    if (has.has('sweeplaser') && ball.timers.sweeplaser >= 7) {
+                        ball.timers.sweeplaser = 0;
+                        objects.push({ kind: 49, owner: ball.index, axis: 0, x: 0, y: SIZE / 2, vx: 0, vy: 170, life: SIZE / 170 + 0.2, hurt: 14, struck: new Set() });
+                        objects.push({ kind: 49, owner: ball.index, axis: 1, x: SIZE / 2, y: 0, vx: 170, vy: 0, life: SIZE / 170 + 0.2, hurt: 14, struck: new Set() });
+                    }
+                    if (has.has('glitchfreeze') && ball.timers.glitchfreeze >= 8) {
+                        ball.timers.glitchfreeze = 0;
+                        for (const other of enemiesOf(ball)) { other.frozenUntil = time + 1.8; other.stunnedUntil = time + 1.8; damage(other, 10, ball, 'glitch'); }
+                    }
+                    if (has.has('bullethell') && ball.timers.bullethell >= 5) {
+                        ball.timers.bullethell = 0;
+                        const mode = Math.floor(random() * 3);
+                        if (mode === 0) {
+                            for (let a = 0; a < 16; a++) { const ang = a / 16 * Math.PI * 2; objects.push({ kind: 14, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(ang) * 220, vy: Math.sin(ang) * 220, life: 2, hurt: 7 }); }
+                        } else if (mode === 1) {
+                            for (let a = 0; a < 14; a++) { const ang = a * 0.5; objects.push({ kind: 14, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(ang) * (150 + a * 9), vy: Math.sin(ang) * (150 + a * 9), life: 2, hurt: 7 }); }
+                        } else {
+                            const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
+                            for (let i = -3; i <= 3; i++) objects.push({ kind: 14, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim + i * 0.12) * 300, vy: Math.sin(aim + i * 0.12) * 300, life: 2, hurt: 7 });
+                        }
+                    }
+                }
+            }
+            // Malgor the Dread: a heavy tyrant with an overheating core.
+            if (has.has('malgorcore')) {
+                ball.heat = Math.max(0, (ball.heat || 0) - 6 * STEP);
+                const unstable = ball.unstableUntil > time;
+                if (has.has('weightmalice') && !unstable) {
+                    for (const other of enemiesOf(ball)) {
+                        const d = Math.hypot(ball.x - other.x, ball.y - other.y) || 1;
+                        if (d < 230) { other.vx += ((ball.x - other.x) / d) * 150 * STEP; other.vy += ((ball.y - other.y) / d) * 150 * STEP; }
+                    }
+                    const d = Math.hypot(enemy.x - ball.x, enemy.y - ball.y) || 1;
+                    ball.vx += ((enemy.x - ball.x) / d) * 260 * STEP;
+                    ball.vy += ((enemy.y - ball.y) / d) * 260 * STEP;
+                }
+                if (has.has('shocksmash') && ball.timers.shocksmash >= 3.6) {
+                    ball.timers.shocksmash = 0;
+                    ball.heat = Math.min(100, ball.heat + 34);
+                    objects.push({ kind: 8, owner: ball.index, x: ball.x, y: ball.y, radius: ball.r, life: 1, struck: new Set() });
+                    let landed = false;
+                    for (const other of enemiesOf(ball)) {
+                        const d = Math.hypot(other.x - ball.x, other.y - ball.y) || 1;
+                        if (d < 185 + other.r) {
+                            landed = true;
+                            damage(other, 15, ball, 'smash');
+                            other.shieldUntil = 0; other.overshield = 0; other.parryUntil = 0;
+                            other.slowedUntil = time + 2; other.slowFactor = 0.55;
+                            other.vx = (other.x - ball.x) / d; other.vy = (other.y - ball.y) / d; other.yankUntil = time + 0.5;
+                        }
+                    }
+                    if (!landed && ball.heat >= 100) ball.unstableUntil = time + 2.5;
+                }
+                if (has.has('eyelock') && ball.timers.eyelock >= 5.5) {
+                    ball.timers.eyelock = 0;
+                    ball.heat = Math.min(100, ball.heat + 18);
+                    enemy.scrambleUntil = time + 2.4; enemy.scrambleDir = random() * Math.PI * 2;
+                    objects.push({ kind: 50, owner: ball.index, target: enemy.index, x: enemy.x, y: enemy.y, life: 2.4 });
+                }
+                if (has.has('dominion') && ball.timers.dominion >= 11 && !ball.dominionUntil) {
+                    ball.timers.dominion = 0;
+                    ball.heat = Math.min(100, ball.heat + 40);
+                    ball.dominionUntil = time + 1.6;
+                    ball.dominionHeld = enemiesOf(ball).slice(0, 3).map(e => e.index);
+                }
+                if (ball.dominionUntil) {
+                    if (time < ball.dominionUntil) {
+                        for (const idx of ball.dominionHeld) {
+                            const held = balls[idx];
+                            if (!held || !alive(held)) continue;
+                            const d = Math.hypot(ball.x - held.x, ball.y - held.y) || 1;
+                            held.vx += ((ball.x - held.x) / d) * 360 * STEP;
+                            held.vy += ((ball.y - held.y) / d) * 360 * STEP;
+                            if (Math.floor(time * 8) % 2 === 0) damage(held, 1.4, ball, 'dominion');
+                            objects.push({ kind: 33, x: ball.x, y: ball.y, x2: held.x, y2: held.y, life: 0.12 });
+                        }
+                    } else {
+                        for (const idx of ball.dominionHeld) {
+                            const held = balls[idx];
+                            if (!held || !alive(held)) continue;
+                            const d = Math.hypot(held.x - ball.x, held.y - ball.y) || 1;
+                            held.vx = (held.x - ball.x) / d; held.vy = (held.y - ball.y) / d; held.yankUntil = time + 0.6;
+                            damage(held, 10, ball, 'betrayal');
+                            objects.push({ kind: 8, owner: ball.index, x: held.x, y: held.y, radius: held.r, life: 0.8, struck: new Set([held.index]) });
+                        }
+                        ball.dominionUntil = 0;
+                        ball.dominionHeld = [];
                     }
                 }
             }
@@ -1471,6 +1647,47 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     }
                     objects.push({ kind: 3, x: object.x, y: object.y, life: 0.4 });
                 }
+            } else if (object.kind === 47) {
+                // Indigo's blue scythe: a spinning blade that flies, sometimes homing, and freezes on hit.
+                object.life -= STEP;
+                if (object.homing) {
+                    const aim = nearestEnemy(owner, object.x, object.y);
+                    if (aim) {
+                        const ax = aim.x - object.x, ay = aim.y - object.y, reach = Math.hypot(ax, ay) || 1;
+                        object.vx += (ax / reach) * 420 * STEP; object.vy += (ay / reach) * 420 * STEP;
+                        const sp = Math.hypot(object.vx, object.vy) || 1;
+                        object.vx = (object.vx / sp) * 360; object.vy = (object.vy / sp) * 360;
+                    }
+                }
+                object.x += object.vx * STEP; object.y += object.vy * STEP;
+                const cut = owner && enemiesOf(owner).find(other => Math.hypot(object.x - other.x, object.y - other.y) < other.r + 10);
+                if (cut) { damage(cut, object.hurt, owner, 'scythe'); cut.frozenUntil = time + 1; object.life = 0; }
+                else if (object.x < -20 || object.y < -20 || object.x > SIZE + 20 || object.y > SIZE + 20) object.life = 0;
+            } else if (object.kind === 48) {
+                // Gridlock floor square: lights up, then explodes on whatever enemy stands on it.
+                object.life -= STEP;
+                if (!object.armed && object.life <= 0.5) object.armed = true;
+                if (object.armed && !object.blown && object.life <= 0.12) {
+                    object.blown = true;
+                    for (const e of owner ? enemiesOf(owner) : []) {
+                        if (Math.abs(e.x - object.x) < object.size / 2 + e.r && Math.abs(e.y - object.y) < object.size / 2 + e.r) damage(e, object.hurt, owner, 'grid');
+                    }
+                    objects.push({ kind: 5, x: object.x, y: object.y, life: 0.3 });
+                }
+            } else if (object.kind === 49) {
+                // Gridlock sweep laser: a full-width (or full-height) beam travelling across the arena.
+                object.life -= STEP;
+                object.x += object.vx * STEP; object.y += object.vy * STEP;
+                for (const e of owner ? enemiesOf(owner) : []) {
+                    if (object.struck.has(e.index)) continue;
+                    const near = object.axis === 0 ? Math.abs(e.y - object.y) : Math.abs(e.x - object.x);
+                    if (near < e.r + 11) { object.struck.add(e.index); damage(e, object.hurt, owner, 'laser'); }
+                }
+            } else if (object.kind === 50) {
+                // Malgor's burning eye: a sigil that tracks its locked target.
+                object.life -= STEP;
+                const locked = balls[object.target];
+                if (locked) { object.x = locked.x; object.y = locked.y; }
             } else {
                 object.life -= STEP;
             }

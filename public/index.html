@@ -4724,6 +4724,21 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             </div>
         </form>
     </dialog>
+    <dialog class="announcement-dialog" id="eddies-dialog" aria-labelledby="eddies-title">
+        <form class="announcement-form" id="eddies-form">
+            <h2 id="eddies-title">Give eddies</h2>
+            <p id="eddies-description">Hand this member eddies (€$), the Night City currency.</p>
+            <label for="eddies-amount">Amount (use a minus to take some away)
+                <input id="eddies-amount" type="number" step="1" value="100" required>
+            </label>
+            <div class="gift-presets" id="eddies-presets"></div>
+            <div class="announcement-error" id="eddies-error" role="alert"></div>
+            <div class="announcement-buttons">
+                <button type="button" data-close-dialog="eddies-dialog">Cancel</button>
+                <button id="eddies-submit" type="submit">Give eddies</button>
+            </div>
+        </form>
+    </dialog>
     <dialog class="announcement-dialog" id="bounty-dialog" aria-labelledby="bounty-title">
         <form class="announcement-form" id="bounty-form">
             <h2 id="bounty-title">Put a bounty on someone</h2>
@@ -10587,6 +10602,50 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             }
         });
 
+        function openEddiesDialog(account) {
+            const dialog = document.getElementById('eddies-dialog');
+            const current = Math.max(0, Math.floor(Number(account.eddies) || 0));
+            dialog.dataset.username = account.username;
+            document.getElementById('eddies-title').textContent = `Give eddies to ${account.username}`;
+            document.getElementById('eddies-description').textContent = `${account.username} has €$${current.toLocaleString()}. Enter a negative amount to take some away.`;
+            document.getElementById('eddies-error').textContent = '';
+            const amount = document.getElementById('eddies-amount');
+            amount.value = '100';
+            const presets = [[`€$100`, 100], [`€$500`, 500], [`€$1,000`, 1000], [`€$5,000`, 5000]];
+            document.getElementById('eddies-presets').replaceChildren(...presets.map(([label, value]) => {
+                const button = el('button', '', label);
+                button.type = 'button';
+                button.addEventListener('click', () => { amount.value = String(value); amount.focus(); });
+                return button;
+            }));
+            if (!dialog.open) dialog.showModal();
+            amount.select();
+        }
+
+        document.getElementById('eddies-form').addEventListener('submit', async event => {
+            event.preventDefault();
+            const dialog = document.getElementById('eddies-dialog');
+            const submit = document.getElementById('eddies-submit');
+            const error = document.getElementById('eddies-error');
+            const username = dialog.dataset.username;
+            submit.disabled = true;
+            error.textContent = '';
+            try {
+                const result = await request('/api/cyber/grant', {
+                    method: 'POST',
+                    body: JSON.stringify({ username, amount: Number(document.getElementById('eddies-amount').value) })
+                });
+                dialog.close();
+                const verb = result.amount >= 0 ? 'Gave' : 'Took';
+                showToast(`${verb} €$${Math.abs(result.amount).toLocaleString()} ${result.amount >= 0 ? 'to' : 'from'} ${result.username}. They have €$${result.eddies.toLocaleString()} now.`);
+                if (document.getElementById('admin-dialog').open) loadAdminAccounts().catch(() => {});
+            } catch (requestError) {
+                error.textContent = requestError.message;
+            } finally {
+                submit.disabled = false;
+            }
+        });
+
         // XP gifts and kudos pop up one at a time. Gifts stay until claimed
         // (the XP is added on claim); kudos stay until closed.
 
@@ -11276,6 +11335,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             if (!staffOnly && !isSelf && myRole === 'developer') {
                 profileButtons.push(adminActionButton('Gift XP', () => openGiftDialog(account.username)));
                 profileButtons.push(adminActionButton('Remove XP', () => openRemoveXpDialog(account)));
+                profileButtons.push(adminActionButton('Give eddies', () => openEddiesDialog(account)));
                 profileButtons.push(adminActionButton('Put a bounty', () => openBountyDialog(account.username)));
                 if (account.role !== 'developer') {
                     profileButtons.push(adminActionButton('Reset password', () => openPasswordReset(account.username)));
@@ -18868,6 +18928,58 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, y); ctx.stroke();
                         stampGlow(ctx, glowSprite('rgba(230,220,255,.95)', 'rgba(130,90,255,.6)'), x, y, 34, flash);
                     }
+                    continue;
+                }
+                if (kind === 47) {
+                    // Indigo's spinning blue scythe.
+                    const travel = extra / 100;
+                    const spin = now / 90 + x * 0.05;
+                    ctx.save(); ctx.translate(x, y); ctx.rotate(spin);
+                    ctx.strokeStyle = 'rgba(120,180,255,.95)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+                    for (let b = 0; b < 2; b++) {
+                        ctx.rotate(Math.PI);
+                        ctx.beginPath(); ctx.arc(9, 0, 9, -1.1, 1.1); ctx.stroke();
+                    }
+                    ctx.restore();
+                    stampGlow(ctx, glowSprite('rgba(180,215,255,.9)', 'rgba(60,110,230,.5)'), x, y, 16, 0.8);
+                    continue;
+                }
+                if (kind === 48) {
+                    // Gridlock floor square: a telegraph that flashes white and bursts when armed.
+                    const armed = extra >= 1;
+                    const half = 24;
+                    ctx.save();
+                    ctx.strokeStyle = armed ? 'rgba(255,255,255,.95)' : 'rgba(236,72,153,.6)';
+                    ctx.fillStyle = armed ? 'rgba(255,120,210,.35)' : 'rgba(162,28,175,.14)';
+                    ctx.lineWidth = armed ? 3 : 2;
+                    ctx.beginPath(); ctx.rect(x - half, y - half, half * 2, half * 2); ctx.fill(); ctx.stroke();
+                    ctx.restore();
+                    continue;
+                }
+                if (kind === 49) {
+                    // Gridlock sweep laser: a bright beam across the whole arena.
+                    const axis = extra;
+                    const grad = axis === 0 ? ctx.createLinearGradient(0, y - 12, 0, y + 12) : ctx.createLinearGradient(x - 12, 0, x + 12, 0);
+                    grad.addColorStop(0, 'rgba(236,72,153,0)'); grad.addColorStop(.5, 'rgba(255,120,230,.85)'); grad.addColorStop(1, 'rgba(236,72,153,0)');
+                    ctx.fillStyle = grad;
+                    if (axis === 0) ctx.fillRect(0, y - 12, size, 24); else ctx.fillRect(x - 12, 0, 24, size);
+                    ctx.fillStyle = 'rgba(255,255,255,.9)';
+                    if (axis === 0) ctx.fillRect(0, y - 2, size, 4); else ctx.fillRect(x - 2, 0, 4, size);
+                    continue;
+                }
+                if (kind === 50) {
+                    // Malgor's burning eye sigil locked onto a target.
+                    const life = Math.max(0, extra / 100);
+                    const alpha = Math.min(1, life);
+                    ctx.save(); ctx.translate(x, y);
+                    ctx.strokeStyle = `rgba(255,120,30,${0.8 * alpha})`; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.ellipse(0, 0, 26, 15, 0, 0, Math.PI * 2); ctx.stroke();
+                    ctx.fillStyle = `rgba(255,170,40,${0.6 * alpha})`;
+                    ctx.beginPath(); ctx.ellipse(0, 0, 24, 13, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = `rgba(30,0,0,${0.9 * alpha})`;
+                    ctx.beginPath(); ctx.ellipse(0, 0, 5, 12, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.restore();
+                    stampGlow(ctx, glowSprite('rgba(255,180,60,.9)', 'rgba(220,60,0,.5)'), x, y, 30, alpha);
                     continue;
                 }
                 if (kind === 30) {

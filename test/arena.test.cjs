@@ -595,3 +595,29 @@ test('arena: boss of the week takes shared damage and pays everyone who hit it',
     await sleep(final.json.battle.endsAt - Date.now() + 300);
     assert.ok((Number(state.accounts.get('alice').xp) || 0) > before, 'the hitter got paid');
 });
+
+test('arena: Indigo Demise, Gridlock and Malgor are dev bosses with unique abilities', () => {
+    const arena = require('../orbit-arena.js');
+    const newBosses = ['indigo', 'gridlock', 'malgor'];
+    const expectedHp = { indigo: 950, gridlock: 450, malgor: 820 };
+    const others = Object.entries(arena.BALLS)
+        .filter(([id]) => !newBosses.includes(id))
+        .flatMap(([, b]) => b.abilities || []);
+    for (const id of newBosses) {
+        const ball = arena.BALLS[id];
+        assert.ok(ball, `${id} exists`);
+        assert.ok(ball.devOnly, `${id} is dev-only`);
+        assert.equal(ball.hp, expectedHp[id], `${id} health`);
+        assert.ok(ball.abilities.length >= 5, `${id} has ${ball.abilities.length} abilities`);
+        for (const ability of ball.abilities) assert.ok(!others.includes(ability), `${ability} should be unique to the new bosses`);
+        const fight = arena.simulateBattle(id, 'omega', 13);
+        assert.ok(fight.frames.length > 0, `${id} produces frames`);
+        assert.ok([0, 1].includes(fight.winner), `${id} fight resolves`);
+    }
+    // Gridlock's floor squares (kind 48) and sweep laser (kind 49) show up in a long fight.
+    const grid = arena.simulateBattle('gridlock', 'titan', 21);
+    assert.ok(grid.frames.some(f => f.o.some(o => o[0] === 48)), 'Gridlock lays floor squares');
+    // Indigo's blue scythes (kind 47) fly during its fight.
+    const indi = arena.simulateBattle('indigo', 'titan', 3);
+    assert.ok(indi.frames.some(f => f.o.some(o => o[0] === 47)), 'Indigo throws blue scythes');
+});
