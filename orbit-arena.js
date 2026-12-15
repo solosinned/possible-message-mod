@@ -34,7 +34,7 @@ const AEGIS_CAP = 18;
 // Solo the Sinner (the developer's ball) gets a bigger, stronger squad to make it a fair fight.
 const SQUAD_RULES = {
     default: { size: SQUAD_SIZE, hp: SQUAD_HP, power: SQUAD_POWER, devPower: SQUAD_DEV_POWER, arena: SQUAD_ARENA },
-    solosinned: { size: 6, hp: 200, devHp: 700, power: 2.2, devPower: 0.62, arena: 560, maxSeconds: 90 }
+    solosinned: { size: 6, hp: 200, devHp: 700, power: 3.2, devPower: 0.62, arena: 560, maxSeconds: 150 }
 };
 function squadRules(ball) {
     return SQUAD_RULES[ball] || SQUAD_RULES.default;
@@ -47,13 +47,20 @@ const RAID_ENEMY_HP = 30;
 const RAID_ARENA = 480;
 const RAID_MAX_SECONDS = 240;
 const GENERAL_NAME = 'General Grant';
-// Solo the Sinner's last stand: when it first falls, the arena freezes for a
+// Solo the Sinner's last stand: when it is actually beaten, the arena freezes for a
 // cinematic, everyone is reborn at full health and a final battle rages for the
 // length of the death song.
-const DEATH_ACT_ONE = 35;       // seconds of the prelude before Solo falls
 const DEATH_CINEMATIC = 5;      // seconds the freeze/rebuild cinematic holds
-const DEATH_HP = 900;           // Solo's health when it returns
-const DEATH_FINALE = 12;        // last seconds of the song where anyone can actually fall
+const DEATH_HP_PER_SECOND = 22; // Solo's health when it returns, per second of final battle (3000 for a 140s song)
+// The final battle is paced to the song instead of anyone being unkillable: Solo starts
+// out hard to hurt and holding back, and both ramp up so the fight comes to a head as
+// the song ends. Anyone can fall at any point.
+const DEATH_GUARD_START = 0.16; // share of damage Solo takes at the start of the song...
+const DEATH_GUARD_END = 1.0;    // ...and by the end
+const DEATH_FURY_START = 0.42;  // share of damage Solo deals at the start of the song...
+const DEATH_FURY_END = 0.95;    // ...and by the end
+const DEATH_RESPAWN = 6;        // seconds before a fallen squad member rises again in the final battle
+const DEATH_RESPAWN_HP = 0.6;   // share of health they come back with
 const DEATH_SONG_MIN = 30;
 const DEATH_SONG_CAP = 200;
 const DEATH_SONG_DEFAULT = 140;
@@ -96,7 +103,7 @@ const BALLS = {
     singularity: { name: 'Singularity', icon: '🕳️', color: '#6e56cf', contact: 10, hp: 520, devOnly: true, abilities: ['well', 'meteor', 'horizon'], blurb: 'Developer only. 520 health. Opens black holes that drag enemies in and crush them, calls down meteors where enemies are heading, and slows anyone who gets close.' },
     hydra: { name: 'Hydra', icon: '🐉', color: '#2fbf71', contact: 11, hp: 440, devOnly: true, abilities: ['venom', 'spit', 'regrow'], blurb: 'Developer only. 480 health. Every hit stacks poison, it spits three acid globs at a time, and three times a fight it regrows: healing, growing bigger and hitting harder.' },
     chronos: { name: 'Chronos', icon: '⏳', color: '#d4a72c', contact: 10, hp: 540, devOnly: true, abilities: ['timestop', 'afterimage', 'deflect', 'sands'], blurb: 'Developer only. 500 health. Stops time for every enemy, leaves echoes of itself that hurt to touch, sends arrows, bullets and rockets back where they came from, and drains health from anyone nearby.' },
-    solosinned: { name: 'Solo the Sinner', icon: '😈', color: '#8b0a1a', contact: 12, hp: 1200, devOnly: true, abilities: ['sinshift', 'brand', 'shackle', 'tithe', 'sinhaste', 'hellbolt', 'leechaura', 'scythe', 'bloodrain', 'wrathnova', 'crimsondash', 'wrathfury', 'bloodlance', 'penance', 'hellcross', 'unbound', 'apocalypse', 'soulharvest', 'judgment', 'deathphase', 'reckoning', 'wraithswarm', 'gravemaw', 'ruinmeteor', 'finalhymn', 'lastbreath'], blurb: 'The developer’s own ball. 1200 health, three phases, each with six abilities of its own. Phase I, Temptation: brands enemies until they burst, shackles them, takes a tithe of their health, races faster, rains homing hellfire bolts and leeches life from every hit. Phase II, Wrath: a crimson scythe, blood rain, a shockwave nova, a burning charge, a triple blood lance and far heavier hits. Phase III, Judgment: four spinning beams, a shockwave of stored pain, apocalyptic meteors, a soul-draining aura, unbound body hits and a judgment that leaves it stronger and harder to kill. And when it finally falls, it rises once more: the arena freezes, everyone is reborn at full health, and Solo returns for a final battle — a ruin-nova, a swarm of wraiths, a grave-maw that drags everything in, raining meteors and a hymn that heals it from every soul nearby.' },
+    solosinned: { name: 'Solo the Sinner', icon: '😈', color: '#8b0a1a', contact: 12, hp: 1200, devOnly: true, abilities: ['sinshift', 'brand', 'shackle', 'tithe', 'sinhaste', 'hellbolt', 'leechaura', 'scythe', 'bloodrain', 'wrathnova', 'crimsondash', 'wrathfury', 'bloodlance', 'penance', 'hellcross', 'unbound', 'apocalypse', 'soulharvest', 'judgment', 'deathphase', 'reckoning', 'wraithswarm', 'gravemaw', 'ruinmeteor', 'finalhymn', 'lastbreath'], blurb: 'The developer’s own ball. 1200 health, three phases, each with six abilities of its own. Phase I, Temptation: brands enemies until they burst, shackles them, takes a tithe of their health, races faster, rains homing hellfire bolts and leeches life from every hit. Phase II, Wrath: a crimson scythe, blood rain, a shockwave nova, a burning charge, a triple blood lance and far heavier hits. Phase III, Judgment: four spinning beams, a shockwave of stored pain, apocalyptic meteors, a soul-draining aura, unbound body hits and a judgment that leaves it stronger and harder to kill. And when it is finally beaten, it rises once more: the arena freezes, everyone is reborn at full health, and Solo returns for a final battle that lasts the whole death song, where fallen fighters rise again until the music ends — a ruin-nova, a swarm of wraiths, a grave-maw that drags everything in, raining meteors and a hymn that heals it from every soul nearby.' },
     zyl: { name: 'Zyl the Sword Master', icon: '⚔️', color: '#5b8def', contact: 10, hp: 440, devOnly: true, abilities: ['katanas', 'airslash', 'parry', 'resolve', 'frenzy'], blurb: 'Developer only. 440 health. Three katanas circle it and cut anything they touch, it throws crescent wind slashes, and every few seconds it parries: a perfect block that cuts back at the attacker. Below half health it steels itself (takes less, hits harder). Below a quarter it unleashes six katanas and slashes twice as fast.' },
     omega: { name: 'Omega', icon: '✴️', color: '#ff2e63', contact: 11, hp: 560, devOnly: true, abilities: ['laser', 'overshield', 'execute'], blurb: 'Developer only. 560 health. Sweeps a tracking laser beam, carries an overshield that soaks damage and recharges, and finishes off any enemy below 15% health in one hit.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' },
@@ -168,6 +175,13 @@ function bladeEnds(ball) {
 // Runs a whole fight and returns its frames and the winning side (0 or 1).
 // Each side is a list of balls: { type, hp, power }. Most fights are one ball a side;
 // a squad fight puts up to four on the challengers' side.
+// Every ability cooldown clock, ticked once per step for each fighter.
+const TIMER_KEYS = ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion', 'reckoning', 'wraithswarm', 'gravemaw', 'ruinmeteor', 'finalhymn', 'overclock', 'revolver2', 'burstpistol', 'scattergun', 'cyberskeleton', 'blinkaway', 'mend', 'heartspikes', 'heartburst', 'prismbeam', 'prismshield', 'prismraid', 'flameshot', 'emberorbit', 'cinderfield'];
+// Clocks named differently from the ability that uses them.
+const TIMER_OWNER = { mines: 'sapper', shell: 'turtle', hook: 'grappler' };
+// A fighter's clocks all exist from the start, so the object keeps one fast shape.
+const freshTimers = () => { const timers = { gun: 0, poisonTick: 0, burnTick: 0 }; for (const key of TIMER_KEYS) timers[key] = 0; return timers; };
+
 function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong } = {}) {
     const SIZE = ARENA_SIZE_OPTION;
     const random = seededRandom(seed);
@@ -181,7 +195,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             const hp = member.hp || BALLS[type].hp || 80;
             const y = members.length === 1 ? SIZE / 2 + (random() - 0.5) * 100 : ((slot + 0.5) / members.length) * SIZE;
             balls.push({
-                index: balls.length, team, type, has, power: member.power || 1, timers: {},
+                index: balls.length, team, type, has, power: member.power || 1, timers: freshTimers(), tickKeys: TIMER_KEYS.filter(key => has.has(TIMER_OWNER[key] || key)),
                 x: team === 0 ? 90 : SIZE - 90, y,
                 vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed,
                 speed, r: members.length > 2 ? 26 : 30, hp, maxHp: hp,
@@ -213,6 +227,9 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
     const deathArmed = Boolean(deathSong) && balls.some(ball => ball.has.has('deathphase'));
     let reborn = false;
     let deathMark = null;
+    let finalStart = null;          // when the final battle began
+    let finalLen = 0;               // how long it runs (the rest of the song)
+    let sinnerTeam = null;          // Solo's side; everyone else respawns in the final battle
 
     const alive = ball => ball.hp > 0 && !ball.waiting;
     // Solo the Sinner fights in three phases: above 66% health, 66-33%, and below 33%.
@@ -291,6 +308,12 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         // Solo the Sinner, death phase: last breath, it hits far harder and shrugs off a quarter of all damage.
         if (source?.has.has('lastbreath') && sinPhase(source) === 4 && kind === 'body') amount *= 1.6;
         if (target.has.has('lastbreath') && sinPhase(target) === 4) amount *= 0.75;
+        // Final battle pacing: Solo hardens and holds back early, then cracks and rages late.
+        if (finalStart !== null) {
+            const p = Math.max(0, Math.min(1, (time - finalStart) / finalLen));
+            if (target.has.has('deathphase')) amount *= DEATH_GUARD_START + (DEATH_GUARD_END - DEATH_GUARD_START) * p * p;
+            if (source?.has.has('deathphase')) amount *= DEATH_FURY_START + (DEATH_FURY_END - DEATH_FURY_START) * p;
+        }
         if (target.has.has('malgorcore') && target.unstableUntil > time) amount *= 1.35;
         // Zyl below half health: steeled resolve, takes less and hits harder.
         if (target.has.has('resolve') && target.hp < target.maxHp * 0.5) amount *= 0.75;
@@ -419,7 +442,9 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (!alive(ball)) continue;
             const enemy = nearestEnemy(ball);
             if (!enemy) break;
-            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion', 'reckoning', 'wraithswarm', 'gravemaw', 'ruinmeteor', 'finalhymn', 'overclock', 'revolver2', 'burstpistol', 'scattergun', 'cyberskeleton', 'blinkaway', 'mend', 'heartspikes', 'heartburst', 'prismbeam', 'prismshield', 'prismraid', 'flameshot', 'emberorbit', 'cinderfield']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
+            const timers = ball.timers;
+            const tickKeys = ball.tickKeys;
+            for (let k = 0; k < tickKeys.length; k++) { const key = tickKeys[k]; timers[key] = (timers[key] || 0) + STEP; }
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
@@ -1924,16 +1949,13 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         while (objects.filter(object => object.kind === 7).length > 24) objects.splice(objects.findIndex(object => object.kind === 7), 1);
 
         bringInNext();
-        // Solo the Sinner's last stand. Act one is a scripted prelude: nobody can fall,
-        // and when it ends Solo drops, the arena freezes for a cinematic, everyone is
-        // reborn at full health, and a final battle rages for the length of the song.
+        // Solo the Sinner's last stand. When Solo is actually beaten, the arena freezes
+        // for a cinematic, everyone is reborn at full health, and a final battle rages
+        // for the length of the song.
         if (deathArmed && !reborn) {
-            // Prelude: hold everyone above nothing so the fight always reaches the fall.
-            for (const ball of balls) if (!ball.waiting && ball.hp < 1) ball.hp = 1;
             const sinner = balls.find(ball => ball.has.has('deathphase'));
-            if (sinner && time >= DEATH_ACT_ONE) {
+            if (sinner && sinner.hp <= 0) {
                 reborn = true;
-                sinner.hp = 0;
                 for (const ball of balls) { ball.vx = 0; ball.vy = 0; }
                 deathMark = { x: Math.round(sinner.x), y: Math.round(sinner.y), i: sinner.index, hold: DEATH_CINEMATIC };
                 const holdFrames = Math.max(1, Math.round(DEATH_CINEMATIC * (1 / (STEP * RECORD_EVERY))));
@@ -1946,19 +1968,40 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     ball.waiting = false;
                 }
                 sinner.reborn = true;
-                sinner.maxHp = DEATH_HP;
-                sinner.hp = DEATH_HP;
                 sinner.sinPhase = 4;
                 const songSeconds = Math.max(DEATH_SONG_MIN, Math.min(DEATH_SONG_CAP, deathSong?.seconds || DEATH_SONG_DEFAULT));
                 // The song starts over the cinematic, so the final battle fills the rest of it.
-                maxSeconds = time + Math.max(DEATH_FINALE + 5, songSeconds - DEATH_CINEMATIC);
+                finalStart = time;
+                finalLen = Math.max(20, songSeconds - DEATH_CINEMATIC);
+                maxSeconds = time + finalLen;
+                // Solo's health scales with the song, so any length of song stays a fair fight.
+                sinner.maxHp = Math.round(DEATH_HP_PER_SECOND * finalLen);
+                sinner.hp = sinner.maxHp;
+                sinnerTeam = sinner.team;
                 record();
                 continue;
             }
         }
-        // During the final battle nobody can actually fall until the song's last seconds.
-        if (reborn && time < maxSeconds - DEATH_FINALE) {
-            for (const ball of balls) if (!ball.waiting && ball.hp < 1) ball.hp = 1;
+        // Final battle: anyone who falls really goes down, then rises again a few seconds
+        // later. If Solo's whole opposition is down at once, Solo wins.
+        if (finalStart !== null) {
+            for (const ball of balls) {
+                if (ball.team === sinnerTeam || ball.waiting) continue;
+                if (ball.hp > 0) { ball.respawnAt = null; continue; }
+                if (ball.respawnAt == null) { ball.respawnAt = time + DEATH_RESPAWN; continue; }
+                if (ball.respawnAt > time) continue;
+                const edge = Math.floor(random() * 4);
+                const along = ball.r + random() * (SIZE - 2 * ball.r);
+                ball.x = edge === 0 ? ball.r + 2 : edge === 1 ? SIZE - ball.r - 2 : along;
+                ball.y = edge === 2 ? ball.r + 2 : edge === 3 ? SIZE - ball.r - 2 : edge < 2 ? along : ball.y;
+                const angle = random() * Math.PI * 2;
+                ball.vx = Math.cos(angle) * 120; ball.vy = Math.sin(angle) * 120;
+                ball.hp = ball.maxHp * DEATH_RESPAWN_HP;
+                ball.frozenUntil = 0; ball.stunnedUntil = 0; ball.burnUntil = 0;
+                ball.poisonUntil = 0; ball.poisonStacks = 0; ball.shackled = null; ball.shackleLine = null;
+                ball.shieldUntil = time + 1.5;
+                ball.respawnAt = null;
+            }
         }
         const standing = [0, 1].map(team => balls.some(ball => ball.team === team && ball.hp > 0));
         if (!standing[0] || !standing[1]) {
@@ -1969,6 +2012,11 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         if (step % RECORD_EVERY === 0) record();
     }
     let timeout = false;
+    if (winner === null && finalStart !== null) {
+        // The song ran out with Solo still standing: Solo wins the final battle.
+        timeout = true;
+        winner = sinnerTeam;
+    }
     if (winner === null) {
         timeout = true;
         const ratios = [0, 1].map(team => {
@@ -2054,6 +2102,7 @@ function battleSummary(battle) {
         bounty: battle.bounty,
         practice: Boolean(battle.practice),
         boss: battle.boss || null,
+        deathSong: battle.deathSong || null,
         at: battle.at,
         endsAt: battle.endsAt
     };
@@ -2799,7 +2848,10 @@ async function battleRoute(ctx, match) {
     if (request.method !== 'GET') return false;
     const battle = arenaMemory(state).battles.get(match[1]);
     if (!battle) throw httpError(404, 'That fight is too old to watch.');
-    d.sendJson(ctx.response, 200, { battle: { ...battleSummary(battle), fight: battle.fight, balls: roster(null, true) } });
+    const build = () => JSON.stringify({ battle: { ...battleSummary(battle), fight: battle.fight, balls: roster(null, true) } });
+    // Everyone watching gets the same replay, so it's built and compressed once.
+    if (d.sendSharedJson) d.sendSharedJson(ctx.response, battle, build);
+    else d.sendJson(ctx.response, 200, JSON.parse(build()));
     return true;
 }
 

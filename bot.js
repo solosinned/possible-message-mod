@@ -431,6 +431,25 @@ function compressBody(request, body) {
     if (encoding === 'gzip') return { bytes: zlib.gzipSync(bytes, { level: 5 }), encoding };
     return { bytes, encoding: null };
 }
+// Sends the same large JSON to many viewers (like a fight replay), building and
+// compressing it only once per encoding.
+const sharedBodies = new WeakMap();
+function sendSharedJson(response, holder, build) {
+    let cached = sharedBodies.get(holder);
+    if (!cached) { cached = { body: Buffer.from(build()), encoded: {} }; sharedBodies.set(holder, cached); }
+    const encoding = cached.body.length < 1400 ? null : acceptedEncoding(response.req);
+    if (encoding && !cached.encoded[encoding]) cached.encoded[encoding] = compressBody(response.req, cached.body).bytes;
+    const bytes = encoding ? cached.encoded[encoding] : cached.body;
+    response.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Vary': 'Accept-Encoding',
+        'Content-Length': bytes.length,
+        ...(encoding ? { 'Content-Encoding': encoding } : {})
+    });
+    response.end(bytes);
+}
 const STATIC_FILES = new Map();
 
 // Small files the PWA needs (service worker and icons), read once and cached.
@@ -867,15 +886,23 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
             delete account.decorationImage;
             migrated = true;
         }
-        if (typeof account.bio !== 'string' || account.bio.length > MAX_BIO_LENGTH
-            || (account.avatar !== null && !validAvatar(account.avatar))
-            || (account.music !== null && !validMusic(account.music))
-            || !PROFILE_STATUSES.has(account.status)
-            || (account.banner !== null && !validProfileImage(account.banner, MAX_BANNER_BYTES))
-            || !PROFILE_DECORATIONS.has(account.decoration)
-            || !PROFILE_EFFECTS.has(account.profileEffect)
-            || !validOnboarding(account.onboarding)) {
-            throw new Error(`Account store at ${userStorePath} contains invalid profile data.`);
+        // Any profile field that no longer passes the checks is reset to a safe default
+        // with a warning, so one bad value can never stop the whole site from starting.
+        for (const [field, ok, fallback] of [
+            ['avatar', value => value === null || validAvatar(value), null],
+            ['banner', value => value === null || validProfileImage(value, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES), null],
+            ['music', value => value === null || validMusic(value), null],
+            ['bio', value => typeof value === 'string' && value.length <= MAX_BIO_LENGTH, ''],
+            ['status', value => PROFILE_STATUSES.has(value), 'online'],
+            ['decoration', value => PROFILE_DECORATIONS.has(value), 'none'],
+            ['profileEffect', value => PROFILE_EFFECTS.has(value), 'none'],
+            ['onboarding', value => validOnboarding(value), { completed: false, steps: [], interests: [], notifications: 'mentions' }]
+        ]) {
+            if (!ok(account[field])) {
+                console.warn(`Reset an invalid ${field} on ${account.username || 'an account'} while loading accounts.`);
+                account[field] = fallback;
+                migrated = true;
+            }
         }
         if (!Array.isArray(account.warnings) || account.warnings.some(warning =>
             !warning || typeof warning.reason !== 'string' || typeof warning.by !== 'string'
@@ -2625,7 +2652,7 @@ async function createChatServer({
             state.clubIndexVersion = null;
         }
     };
-    state.arenaDeps = { ...state.funDeps, mediaUrl, isFixer: account => OWNER_TOOL_ROLES.has(account.role) };
+    state.arenaDeps = { ...state.funDeps, mediaUrl, sendSharedJson, isFixer: account => OWNER_TOOL_ROLES.has(account.role) };
     serverEvents.resume(state, state.funDeps);
     calendar.attach(state, state.funDeps);
     // Make sure today's events exist from the first request, not 20s later.
