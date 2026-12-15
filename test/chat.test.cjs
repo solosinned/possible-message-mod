@@ -2256,3 +2256,34 @@ test('admins and up get alt detection, warning details, excusing, and can unban'
     assert.equal(unban.status, 200);
     assert.equal((await unban.json()).account.banned, false);
 });
+
+test('a big GIF banner or a broken picture never stops the site from starting', async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-gif-load-'));
+    const userStorePath = path.join(directory, 'users.json');
+    const first = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath });
+    const firstBase = `http://127.0.0.1:${first.address().port}`;
+    for (const username of ['GifFan', 'Broken']) {
+        const response = await fetch(`${firstBase}/api/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, email: `${username.toLowerCase()}@example.com`, password: 'safe-password-123' })
+        });
+        assert.equal(response.status, 201);
+    }
+    await new Promise((resolve, reject) => first.close(error => error ? reject(error) : resolve()));
+
+    // A 1 MB animated banner: allowed when saved, so it must load after a restart too.
+    const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(1024 * 1024, 7)]);
+    const accounts = JSON.parse(await fs.readFile(userStorePath, 'utf8'));
+    for (const account of accounts) {
+        if (account.username === 'GifFan') account.banner = `data:image/gif;base64,${gif.toString('base64')}`;
+        if (account.username === 'Broken') account.avatar = 'data:image/png;base64,bm90IGEgcG5n';
+    }
+    await fs.writeFile(userStorePath, JSON.stringify(accounts));
+
+    const state = createChatState();
+    const server = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath, state });
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    assert.ok(state.accounts.get('giffan').banner.startsWith('data:image/gif'));
+    assert.equal(state.accounts.get('broken').avatar, null);
+});

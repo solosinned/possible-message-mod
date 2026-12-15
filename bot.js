@@ -886,11 +886,24 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
             delete account.decorationImage;
             migrated = true;
         }
+        // A picture, banner or song that no longer passes the checks is dropped with a
+        // warning, so one bad upload can never stop the whole site from starting.
+        for (const [field, ok] of [
+            ['avatar', value => validAvatar(value)],
+            ['banner', value => validProfileImage(value, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES)],
+            ['music', value => validMusic(value)]
+        ]) {
+            if (account[field] !== null && account[field] !== undefined && !ok(account[field])) {
+                console.warn(`Removed an invalid ${field} from ${account.username || 'an account'} while loading accounts.`);
+                account[field] = null;
+                migrated = true;
+            }
+        }
         if (typeof account.bio !== 'string' || account.bio.length > MAX_BIO_LENGTH
             || (account.avatar !== null && !validAvatar(account.avatar))
             || (account.music !== null && !validMusic(account.music))
             || !PROFILE_STATUSES.has(account.status)
-            || (account.banner !== null && !validProfileImage(account.banner, MAX_BANNER_BYTES))
+            || (account.banner !== null && !validProfileImage(account.banner, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES))
             || !PROFILE_DECORATIONS.has(account.decoration)
             || !PROFILE_EFFECTS.has(account.profileEffect)
             || !validOnboarding(account.onboarding)) {
