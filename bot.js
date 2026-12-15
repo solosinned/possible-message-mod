@@ -37,6 +37,9 @@ const MAX_MESSAGE_LENGTH = 1000;
 const MESSAGE_HISTORY_LIMIT = 200;
 const MAX_AVATAR_BYTES = 256 * 1024;
 const MAX_BANNER_BYTES = 512 * 1024;
+// Animated GIF avatars and banners get a larger cap since they can't be shrunk.
+const MAX_AVATAR_GIF_BYTES = 2 * 1024 * 1024;
+const MAX_BANNER_GIF_BYTES = 4 * 1024 * 1024;
 const MAX_CHAT_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_MUSIC_BYTES = 6 * 1024 * 1024;
 const MAX_BIO_LENGTH = 160;
@@ -928,18 +931,21 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
 }
 
 function validAvatar(value) {
-    return validProfileImage(value, MAX_AVATAR_BYTES);
+    return validProfileImage(value, MAX_AVATAR_BYTES, MAX_AVATAR_GIF_BYTES);
 }
 
-function validProfileImage(value, maxBytes) {
+// Animated GIFs weigh more than a cropped still, so they get a bigger allowance.
+function validProfileImage(value, maxBytes, gifMaxBytes = maxBytes) {
     if (typeof value !== 'string') return false;
-    const match = value.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
+    const match = value.match(/^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/);
     if (!match) return false;
     const encoded = match[2];
     const bytes = Buffer.from(encoded, 'base64');
-    if (bytes.length === 0 || bytes.length > maxBytes || bytes.toString('base64') !== encoded) return false;
+    const cap = match[1] === 'gif' ? gifMaxBytes : maxBytes;
+    if (bytes.length === 0 || bytes.length > cap || bytes.toString('base64') !== encoded) return false;
     if (match[1] === 'png') return bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     if (match[1] === 'jpeg') return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+    if (match[1] === 'gif') return bytes.length >= 6 && (bytes.toString('ascii', 0, 6) === 'GIF89a' || bytes.toString('ascii', 0, 6) === 'GIF87a');
     return bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF'
         && bytes.toString('ascii', 8, 12) === 'WEBP';
 }
@@ -4513,7 +4519,7 @@ async function createChatServer({
                             || (music !== null && !validMusic(music))
                             || !PROFILE_STATUSES.has(status)
                             || (status === 'invisible' && target.status !== 'invisible')
-                            || (banner !== null && !validProfileImage(banner, MAX_BANNER_BYTES))
+                            || (banner !== null && !validProfileImage(banner, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES))
                             || !PROFILE_DECORATIONS.has(decoration)
                             || !PROFILE_EFFECTS.has(profileEffect)) {
                             sendJson(response, 400, { error: 'Profile details are invalid.' });
@@ -4885,7 +4891,7 @@ async function createChatServer({
                     return;
                 }
                 if (avatar !== null && !validAvatar(avatar)) {
-                    sendJson(response, 400, { error: 'Profile picture must be a PNG, JPEG, or WebP image up to 256 KB.' });
+                    sendJson(response, 400, { error: 'Profile picture must be a PNG, JPEG, WebP, or GIF image (up to 256 KB, or 2 MB for a GIF).' });
                     return;
                 }
                 if (music !== null && !validMusic(music)) {
@@ -4900,8 +4906,8 @@ async function createChatServer({
                     sendJson(response, 403, { error: 'A developer has to give you invisible mode first.' });
                     return;
                 }
-                if (banner !== null && !validProfileImage(banner, MAX_BANNER_BYTES)) {
-                    sendJson(response, 400, { error: 'Profile banner must be a PNG, JPEG, or WebP image up to 512 KB.' });
+                if (banner !== null && !validProfileImage(banner, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES)) {
+                    sendJson(response, 400, { error: 'Profile banner must be a PNG, JPEG, WebP, or GIF image (up to 512 KB, or 4 MB for a GIF).' });
                     return;
                 }
                 if (!PROFILE_DECORATIONS.has(decoration)) {

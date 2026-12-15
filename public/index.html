@@ -10117,9 +10117,25 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             content.append(card);
         }
 
-        async function prepareProfileImage(file, width, height, maxBytes) {
+        function readFileAsDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(new Error('Could not read that file.'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function prepareProfileImage(file, width, height, maxBytes, gifMaxBytes) {
+            // Animated GIFs are kept whole so they still move; they're only framed
+            // by object-fit and the reposition handle, not re-encoded to a still.
+            if (file.type === 'image/gif') {
+                const cap = gifMaxBytes || maxBytes * 4;
+                if (file.size > cap) throw new Error(`That GIF is too large. Choose one up to ${Math.round(cap / 1024 / 1024 * 10) / 10} MB.`);
+                return readFileAsDataUrl(file);
+            }
             if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-                throw new Error('Choose a PNG, JPEG, or WebP image.');
+                throw new Error('Choose a PNG, JPEG, WebP, or GIF image.');
             }
             if (file.size > 12 * 1024 * 1024) throw new Error('Choose an image smaller than 12 MB.');
             const bitmap = await createImageBitmap(file);
@@ -10201,14 +10217,14 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             setAvatar(preview, profile.username, profile.avatar);
             const file = document.createElement('input');
             file.type = 'file';
-            file.accept = 'image/png,image/jpeg,image/webp';
+            file.accept = 'image/png,image/jpeg,image/webp,image/gif';
             file.setAttribute('aria-label', 'Choose a profile picture');
             let selectedAvatar = profile.avatar;
             file.addEventListener('change', async () => {
                 const picked = file.files[0];
                 if (!picked) return;
                 try {
-                    selectedAvatar = await prepareProfileImage(picked, 256, 256, 256 * 1024);
+                    selectedAvatar = await prepareProfileImage(picked, 256, 256, 256 * 1024, 2 * 1024 * 1024);
                     // A fresh picture starts centered and un-zoomed.
                     selectedAvatarPos = { x: 50, y: 50, zoom: 1 };
                     syncPosEditor();
@@ -10301,14 +10317,14 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             bannerLabel.textContent = 'Profile banner';
             const bannerFile = document.createElement('input');
             bannerFile.type = 'file';
-            bannerFile.accept = 'image/png,image/jpeg,image/webp';
+            bannerFile.accept = 'image/png,image/jpeg,image/webp,image/gif';
             bannerFile.setAttribute('aria-label', 'Choose a profile banner');
             let selectedBanner = profile.banner || null;
             bannerFile.addEventListener('change', async () => {
                 const picked = bannerFile.files[0];
                 if (!picked) return;
                 try {
-                    selectedBanner = await prepareProfileImage(picked, 1200, 360, 512 * 1024);
+                    selectedBanner = await prepareProfileImage(picked, 1200, 360, 512 * 1024, 4 * 1024 * 1024);
                     removeBanner.disabled = false;
                     bannerNote.textContent = 'New banner ready to save.';
                     refreshPreview();
