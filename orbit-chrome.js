@@ -31,6 +31,11 @@ const SLOT_IDS = new Set(SLOTS.map(slot => slot.id));
 const BASE_CAPACITY = 100;
 const PSYCHO_LIMIT = 100;
 
+// You can stack the same implant up to three times in its slot. Each extra copy
+// applies its buff again but also piles on its chrome load and cyberpsychosis,
+// so stacking hard is a fast road to going cyberpsycho.
+const MAX_STACK = 3;
+
 // The ripperdoc wrote the firmware, so the limits don't bite them: they can run
 // every implant at full power with no overload or cyberpsychosis nerf.
 const IMMUNE_ROLES = new Set(['developer', 'owner', 'coowner']);
@@ -130,28 +135,42 @@ function chromeState(account) {
     const chrome = account.chrome;
     if (!Array.isArray(chrome.owned)) chrome.owned = [];
     if (!chrome.equipped || typeof chrome.equipped !== 'object') chrome.equipped = {};
+    if (!chrome.stacks || typeof chrome.stacks !== 'object') chrome.stacks = {};
     // Drop anything no longer in the catalogue.
     chrome.owned = chrome.owned.filter(id => BY_ID.has(id));
     for (const slot of Object.keys(chrome.equipped)) {
         const id = chrome.equipped[slot];
         if (!BY_ID.has(id) || !chrome.owned.includes(id) || BY_ID.get(id).slot !== slot) delete chrome.equipped[slot];
     }
+    // A stack only means something for a slot that holds an implant; clamp it to 1..3.
+    for (const slot of Object.keys(chrome.stacks)) {
+        if (!chrome.equipped[slot]) { delete chrome.stacks[slot]; continue; }
+        chrome.stacks[slot] = Math.max(1, Math.min(MAX_STACK, Math.round(Number(chrome.stacks[slot]) || 1)));
+    }
     return chrome;
 }
 
-function equippedItems(account) {
+// Each equipped slot, with how many times its implant is stacked (1..3).
+function equippedStacks(account) {
     const chrome = chromeState(account);
-    return SLOTS.map(slot => chrome.equipped[slot.id]).filter(id => id && BY_ID.has(id)).map(id => BY_ID.get(id));
+    return SLOTS.map(slot => ({ id: chrome.equipped[slot.id], count: chrome.stacks[slot.id] || 1 }))
+        .filter(entry => entry.id && BY_ID.has(entry.id))
+        .map(entry => ({ item: BY_ID.get(entry.id), count: entry.count }));
+}
+
+function equippedItems(account) {
+    return equippedStacks(account).map(entry => entry.item);
 }
 
 // Chrome load and cyberpsychosis from everything equipped, plus the load limit
 // (base + any capacity bonuses). `strain` is how close to the edge you are: at
 // most 1 you're fine, above 1 you're overloaded or going cyberpsycho.
 function load(account) {
-    const items = equippedItems(account);
-    const capacityUsed = items.reduce((sum, item) => sum + (item.capacity || 0), 0);
-    const capacityLimit = BASE_CAPACITY + items.reduce((sum, item) => sum + (item.buffs.capacityBonus || 0), 0);
-    const psycho = items.reduce((sum, item) => sum + (item.psycho || 0), 0);
+    const stacks = equippedStacks(account);
+    const items = stacks.map(entry => entry.item);
+    const capacityUsed = stacks.reduce((sum, { item, count }) => sum + (item.capacity || 0) * count, 0);
+    const capacityLimit = BASE_CAPACITY + stacks.reduce((sum, { item, count }) => sum + (item.buffs.capacityBonus || 0) * count, 0);
+    const psycho = stacks.reduce((sum, { item, count }) => sum + (item.psycho || 0) * count, 0);
     const overload = capacityUsed / capacityLimit;
     const psychoRatio = psycho / PSYCHO_LIMIT;
     const strain = Math.max(overload, psychoRatio);
@@ -185,8 +204,9 @@ function combatBuffs(account) {
     if (!account) return { hp: 1, power: 1, speed: 1 };
     const info = load(account);
     const factor = immune(account) ? 1 : strainFactor(info.strain);
+    const stacks = equippedStacks(account);
     const stat = key => {
-        const product = info.items.reduce((mult, item) => mult * (item.buffs[key] || 1), 1);
+        const product = stacks.reduce((mult, { item, count }) => mult * Math.pow(item.buffs[key] || 1, count), 1);
         return Math.max(0.3, net(product, factor));
     };
     return { hp: stat('health'), power: stat('damage'), speed: stat('speed') };
@@ -206,7 +226,7 @@ function xpMultiplier(_state, account) {
     if (!account) return 1;
     const info = load(account);
     const factor = immune(account) ? 1 : strainFactor(info.strain);
-    const product = info.items.reduce((mult, item) => mult * (item.buffs.xp || 1), 1);
+    const product = equippedStacks(account).reduce((mult, { item, count }) => mult * Math.pow(item.buffs.xp || 1, count), 1);
     return Math.max(0.5, net(product, factor));
 }
 
@@ -236,6 +256,8 @@ function summary(account, deps) {
     return {
         owned: [...chrome.owned],
         equipped: { ...chrome.equipped },
+        stacks: { ...chrome.stacks },
+        maxStack: MAX_STACK,
         capacityUsed: info.capacityUsed,
         capacityLimit: info.capacityLimit,
         psycho: info.psycho,
@@ -341,11 +363,16 @@ async function handle(ctx) {
         const chrome = chromeState(account);
         if (data.id === null || data.id === undefined || data.id === '') {
             delete chrome.equipped[slot];
+            delete chrome.stacks[slot];
         } else {
             const item = BY_ID.get(String(data.id));
             if (!item || item.slot !== slot) return sendJson(400, { error: 'That implant doesn’t fit there.' });
             if (!chrome.owned.includes(item.id)) return sendJson(403, { error: 'You don’t own that implant.' });
             chrome.equipped[slot] = item.id;
+            // Optional stack count (1..3); default to 1, or keep the current count on a re-equip.
+            const current = chrome.stacks[slot] || 1;
+            const wanted = data.count === undefined || data.count === null ? current : Math.round(Number(data.count) || 1);
+            chrome.stacks[slot] = Math.max(1, Math.min(MAX_STACK, wanted));
         }
         await deps.saveAccountsNow([uid]);
         return sendJson(200, summary(account, deps));

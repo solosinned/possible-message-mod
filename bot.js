@@ -37,6 +37,9 @@ const MAX_MESSAGE_LENGTH = 1000;
 const MESSAGE_HISTORY_LIMIT = 200;
 const MAX_AVATAR_BYTES = 256 * 1024;
 const MAX_BANNER_BYTES = 512 * 1024;
+// Animated GIF avatars and banners get a larger cap since they can't be shrunk.
+const MAX_AVATAR_GIF_BYTES = 2 * 1024 * 1024;
+const MAX_BANNER_GIF_BYTES = 4 * 1024 * 1024;
 const MAX_CHAT_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_MUSIC_BYTES = 6 * 1024 * 1024;
 const MAX_BIO_LENGTH = 160;
@@ -313,6 +316,25 @@ function parseMemberGlow(value) {
         return { error: 'Choose a glow effect and a color.' };
     }
     return { glow: { effect: value.effect, color: value.color.toLowerCase() } };
+}
+
+// Where to anchor an avatar inside its round frame, so members can nudge and zoom
+// their picture. x and y are object-position percentages (0..100), zoom 1..3.
+// A centered, un-zoomed picture (the default) stores nothing.
+function parseAvatarPos(value) {
+    if (value === null || value === undefined) return null;
+    if (typeof value !== 'object') return null;
+    const clamp = (n, lo, hi, dflt) => {
+        const num = Number(n);
+        if (!Number.isFinite(num)) return dflt;
+        return Math.max(lo, Math.min(hi, num));
+    };
+    const x = Math.round(clamp(value.x, 0, 100, 50));
+    const y = Math.round(clamp(value.y, 0, 100, 50));
+    const zoom = Math.round(clamp(value.zoom, 1, 3, 1) * 100) / 100;
+    // Nothing to store if it's just a centered, full-frame picture.
+    if (x === 50 && y === 50 && zoom === 1) return null;
+    return { x, y, zoom };
 }
 
 const PROFILE_EFFECTS = new Set([
@@ -793,6 +815,7 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
         }
         account.bio ??= '';
         account.avatar ??= null;
+        account.avatarPos ??= null;
         account.music ??= null;
         account.status ??= 'online';
         account.banner ??= null;
@@ -908,18 +931,21 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
 }
 
 function validAvatar(value) {
-    return validProfileImage(value, MAX_AVATAR_BYTES);
+    return validProfileImage(value, MAX_AVATAR_BYTES, MAX_AVATAR_GIF_BYTES);
 }
 
-function validProfileImage(value, maxBytes) {
+// Animated GIFs weigh more than a cropped still, so they get a bigger allowance.
+function validProfileImage(value, maxBytes, gifMaxBytes = maxBytes) {
     if (typeof value !== 'string') return false;
-    const match = value.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
+    const match = value.match(/^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/);
     if (!match) return false;
     const encoded = match[2];
     const bytes = Buffer.from(encoded, 'base64');
-    if (bytes.length === 0 || bytes.length > maxBytes || bytes.toString('base64') !== encoded) return false;
+    const cap = match[1] === 'gif' ? gifMaxBytes : maxBytes;
+    if (bytes.length === 0 || bytes.length > cap || bytes.toString('base64') !== encoded) return false;
     if (match[1] === 'png') return bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     if (match[1] === 'jpeg') return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+    if (match[1] === 'gif') return bytes.length >= 6 && (bytes.toString('ascii', 0, 6) === 'GIF89a' || bytes.toString('ascii', 0, 6) === 'GIF87a');
     return bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF'
         && bytes.toString('ascii', 8, 12) === 'WEBP';
 }
@@ -1033,6 +1059,7 @@ function publicProfile(account, self = false) {
         username: account.username,
         bio: account.bio,
         avatar: mediaUrl(account, 'avatar'),
+        avatarPos: account.avatarPos || null,
         music: mediaUrl(account, 'music'),
         status: account.status === 'invisible' && !self ? 'online' : account.status,
         role: account.role || 'member',
@@ -2760,6 +2787,20 @@ async function createChatServer({
             return;
         }
         if (pathname.startsWith('/media/')) {
+            // Solo the Sinner's death song plays during its final battle, for everyone watching.
+            if (pathname === '/media/arena/death-song') {
+                const song = state.extras?.settings?.deathSong;
+                const parsed = song?.data && song.data.match(/^data:([^;]+);base64,(.*)$/);
+                if (!parsed) {
+                    response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+                    response.end('Not found');
+                    return;
+                }
+                const buffer = Buffer.from(parsed[2], 'base64');
+                response.writeHead(200, { 'Content-Type': parsed[1], 'Content-Length': buffer.length, 'Cache-Control': 'private, max-age=60' });
+                response.end(request.method === 'HEAD' ? undefined : buffer);
+                return;
+            }
             if (session && serveMessageImage(state, request, response, pathname, session.userId, state.accounts.get(session.userId)?.role)) return;
             if (session && serveAccountMedia(state, request, response, pathname)) return;
             response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -3352,6 +3393,43 @@ async function createChatServer({
             return;
         }
 
+        // Solo the Sinner's death song: a developer sets the track that plays during its final battle.
+        if (pathname === '/api/arena/death-song') {
+            const current = state.extras.settings.deathSong;
+            if (request.method === 'GET') {
+                sendJson(response, 200, { set: Boolean(current), seconds: current?.seconds || 0 });
+                return;
+            }
+            if (!signedInAccount || signedInAccount.role !== 'developer') {
+                sendJson(response, 403, { error: 'Developer access is required.' });
+                return;
+            }
+            if (request.method === 'DELETE') {
+                state.extras.settings.deathSong = null;
+                try { await saveExtras(state); } catch {}
+                sendJson(response, 200, { set: false });
+                return;
+            }
+            if (request.method === 'POST') {
+                let body;
+                try { body = await readJson(request); } catch { sendJson(response, 400, { error: 'Bad request.' }); return; }
+                if (!validMusic(body.data)) {
+                    sendJson(response, 400, { error: 'That file isn’t a valid audio clip under 6MB.' });
+                    return;
+                }
+                const seconds = Math.round(Number(body.seconds) || 0);
+                if (!(seconds > 0) || seconds > 600) {
+                    sendJson(response, 400, { error: 'The song length looks off. Try the upload again.' });
+                    return;
+                }
+                state.extras.settings.deathSong = { data: body.data, seconds, at: Date.now() };
+                try { await saveExtras(state); } catch {}
+                sendJson(response, 200, { set: true, seconds });
+                return;
+            }
+            sendJson(response, 405, { error: 'Method not allowed.' });
+            return;
+        }
         if (pathname.startsWith('/api/arena')) {
             if (await arena.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
@@ -4441,7 +4519,7 @@ async function createChatServer({
                             || (music !== null && !validMusic(music))
                             || !PROFILE_STATUSES.has(status)
                             || (status === 'invisible' && target.status !== 'invisible')
-                            || (banner !== null && !validProfileImage(banner, MAX_BANNER_BYTES))
+                            || (banner !== null && !validProfileImage(banner, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES))
                             || !PROFILE_DECORATIONS.has(decoration)
                             || !PROFILE_EFFECTS.has(profileEffect)) {
                             sendJson(response, 400, { error: 'Profile details are invalid.' });
@@ -4451,7 +4529,8 @@ async function createChatServer({
                             sendJson(response, 400, { error: 'Custom avatar decorations are not supported. Choose a preset instead.' });
                             return;
                         }
-                        Object.assign(target, { bio, avatar, music, status, banner, decoration, profileEffect });
+                        const avatarPos = body.avatarPos === undefined ? (target.avatarPos ?? null) : parseAvatarPos(body.avatarPos);
+                        Object.assign(target, { bio, avatar, avatarPos, music, status, banner, decoration, profileEffect });
                     } else if (action === 'mute' || action === 'ghost' || action === 'timeout') {
                         const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
                         const minutes = Number(body.minutes);
@@ -4812,7 +4891,7 @@ async function createChatServer({
                     return;
                 }
                 if (avatar !== null && !validAvatar(avatar)) {
-                    sendJson(response, 400, { error: 'Profile picture must be a PNG, JPEG, or WebP image up to 256 KB.' });
+                    sendJson(response, 400, { error: 'Profile picture must be a PNG, JPEG, WebP, or GIF image (up to 256 KB, or 2 MB for a GIF).' });
                     return;
                 }
                 if (music !== null && !validMusic(music)) {
@@ -4827,8 +4906,8 @@ async function createChatServer({
                     sendJson(response, 403, { error: 'A developer has to give you invisible mode first.' });
                     return;
                 }
-                if (banner !== null && !validProfileImage(banner, MAX_BANNER_BYTES)) {
-                    sendJson(response, 400, { error: 'Profile banner must be a PNG, JPEG, or WebP image up to 512 KB.' });
+                if (banner !== null && !validProfileImage(banner, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES)) {
+                    sendJson(response, 400, { error: 'Profile banner must be a PNG, JPEG, WebP, or GIF image (up to 512 KB, or 4 MB for a GIF).' });
                     return;
                 }
                 if (!PROFILE_DECORATIONS.has(decoration)) {
@@ -4923,6 +5002,9 @@ async function createChatServer({
                         return;
                     }
                     extra.readReceipts = body.readReceipts;
+                }
+                if (body.avatarPos !== undefined) {
+                    extra.avatarPos = parseAvatarPos(body.avatarPos);
                 }
                 if (body.showcase !== undefined) {
                     if (body.showcase === null) {

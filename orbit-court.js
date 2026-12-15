@@ -284,10 +284,20 @@ async function handleCourtRoute(ctx) {
             const offer = [...court.cases].reverse().find(item => item.defendantId === userId && item.status === 'offered') || null;
             const mine = [...court.cases].reverse().find(item => item.defendantId === userId && item.status === 'open') || null;
             const appealable = [...court.cases].reverse().find(item => canAppeal(item, account)) || null;
+            // A case you turned down but could still change your mind on (as long as
+            // you haven't got one open), plus your own past cases for your record.
+            const hasOpen = Boolean(mine);
+            const declined = hasOpen ? null : [...court.cases].reverse().find(item => item.defendantId === userId && item.status === 'declined') || null;
+            const history = [...court.cases].reverse()
+                .filter(item => item.defendantId === userId && item.status !== 'offered')
+                .slice(0, 40)
+                .map(item => caseView(deps, item, account));
             const payload = {
                 offer: offer ? caseView(deps, offer, account) : null,
                 myCase: mine ? caseView(deps, mine, account) : null,
                 appealable: appealable ? caseView(deps, appealable, account) : null,
+                declined: declined ? caseView(deps, declined, account) : null,
+                history,
                 courtMember,
                 supremeMember: SUPREME_ROLES.has(account.role)
             };
@@ -358,13 +368,17 @@ async function handleCourtRoute(ctx) {
         }
         if (step === 'accept' || step === 'decline') {
             if (item.defendantId !== userId) throw httpError(403, 'Only the person this happened to can answer.');
-            if (item.status !== 'offered') throw httpError(409, item.status === 'expired' ? 'This court offer expired.' : 'You already answered this.');
+            // You can accept an offer, or change your mind and accept one you declined.
+            const acceptable = item.status === 'offered' || (step === 'accept' && item.status === 'declined');
+            if (!acceptable) throw httpError(409, item.status === 'expired' ? 'This court offer expired.'
+                : item.status === 'declined' ? 'You already declined this.' : 'You already answered this.');
             if (step === 'decline') {
                 item.status = 'declined';
                 saveCourt(state);
                 deps.sendJson(response, 200, { case: caseView(deps, item, account) });
                 return true;
             }
+            if (court.cases.some(entry => entry.defendantId === userId && entry.status === 'open')) throw httpError(409, 'You already have a case open.');
             const channel = await openCourtroom(state, deps, item);
             item.status = 'open';
             item.channelId = channel.id;

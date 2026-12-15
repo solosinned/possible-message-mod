@@ -184,7 +184,8 @@ test('court: declining, upheld warnings, overturned warnings, one case at a time
     assert.equal(first.action, 'warn');
     assert.equal((await alice.post(`/api/court/${first.id}/decline`)).status, 200);
     assert.equal((await alice.get('/api/court')).json.offer, null);
-    assert.equal((await alice.post(`/api/court/${first.id}/accept`)).status, 409);
+    // A declined case is kept so it can be contested later.
+    assert.equal((await alice.get('/api/court')).json.declined.id, first.id);
 
     // A newer action replaces an unanswered offer.
     await mod.post('/api/staff/members/alice', { action: 'warn', reason: 'rude again' });
@@ -210,6 +211,12 @@ test('court: declining, upheld warnings, overturned warnings, one case at a time
     state.extras.plus.court.cases.find(item => item.id === late.id).createdAt = new Date(Date.now() - 11 * 60000).toISOString();
     assert.equal((await alice.get('/api/court')).json.offer, null);
     assert.equal((await alice.post(`/api/court/${late.id}/accept`)).status, 409);
+
+    // The case declined at the start can still be accepted now.
+    assert.equal((await alice.get('/api/court')).json.declined.id, first.id);
+    assert.equal((await alice.post(`/api/court/${first.id}/accept`)).status, 200);
+    assert.equal((await alice.get('/api/court')).json.myCase.id, first.id);
+    assert.equal((await alice.get('/api/court')).json.declined, null, 'no longer declined once accepted');
 });
 
 test('court: passing on the call, Start now, and the one-minute fallback', async t => {

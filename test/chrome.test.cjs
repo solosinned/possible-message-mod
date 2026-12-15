@@ -170,3 +170,32 @@ test('a lone XP implant raises message XP; the ripperdoc can revoke chrome', asy
     assert.ok(!account.chrome.owned.includes('neural-overclock'), 'removed from owned');
     assert.equal(chrome.xpMultiplier(state, account), 1, 'buff gone');
 });
+
+test('stacking the same implant up to three times multiplies its buff and its strain', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const doc = await join(baseUrl, 'Solosinned');
+    const mia = await join(baseUrl, 'Mia');
+    const account = state.accounts.get('mia');
+
+    // Gift Mia a Combat OS (+15% damage) and equip a single stack.
+    await doc.post('/api/chrome/ripperdoc', { username: 'Mia', id: 'combat-os', action: 'gift' });
+    let res = (await mia.post('/api/chrome/equip', { slot: 'operatingSystem', id: 'combat-os' })).json;
+    assert.equal(res.stacks.operatingSystem, 1, 'defaults to one stack');
+    const damage1 = res.buffs.damage;
+    const load1 = res.capacityUsed;
+
+    // Stack it to three: buff and load both scale up.
+    res = (await mia.post('/api/chrome/equip', { slot: 'operatingSystem', id: 'combat-os', count: 3 })).json;
+    assert.equal(res.stacks.operatingSystem, 3, 'stacked three times');
+    assert.ok(res.buffs.damage > damage1, 'the stacked buff is bigger');
+    assert.equal(res.capacityUsed, load1 * 3, 'load scales with the stack');
+    assert.equal(Math.round(chrome.combatBuffs(account).power * 100) / 100, 1.52, '1.15^3 damage');
+
+    // You can't stack past three.
+    res = (await mia.post('/api/chrome/equip', { slot: 'operatingSystem', id: 'combat-os', count: 9 })).json;
+    assert.equal(res.stacks.operatingSystem, 3, 'clamped to the max of three');
+
+    // Unequipping clears the stack.
+    res = (await mia.post('/api/chrome/equip', { slot: 'operatingSystem', id: null })).json;
+    assert.ok(!res.stacks.operatingSystem, 'stack cleared when unequipped');
+});

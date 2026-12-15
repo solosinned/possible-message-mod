@@ -1062,6 +1062,8 @@
         /* avatars */
         .avatar { position: relative; display: grid; flex: 0 0 auto; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: #5b5b66; font-size: var(--t-base); font-weight: 600; }
         .avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+        .avatar-photo { position: absolute; inset: 0; z-index: 1; border-radius: inherit; overflow: hidden; }
+        .avatar-photo img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; transform-origin: center; }
         .avatar img.avatar-decoration-art { position: absolute; z-index: 2; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); max-width: none; border-radius: 0; object-fit: contain; pointer-events: none; }
         .avatar.decoration-orbit::after, .avatar.decoration-halo::after, .avatar.decoration-aurora::after { position: absolute; z-index: 2; pointer-events: none; }
         .avatar.decoration-orbit::after { inset: -4px; border: 2px solid var(--accent); border-radius: 50%; content: ""; transform: rotate(-24deg) scaleX(1.13); }
@@ -1838,6 +1840,14 @@
         .avatar-upload { display: flex; align-items: center; gap: 12px; }
         .avatar-upload .avatar { width: 52px; height: 52px; font-size: 20px; }
         .avatar-upload input { min-width: 0; flex: 1; }
+        .avatar-pos { display: flex; align-items: center; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+        .avatar-pos-frame { position: relative; width: 96px; height: 96px; border-radius: 50%; overflow: hidden; flex: 0 0 auto; cursor: grab; touch-action: none; background: #15151b; box-shadow: inset 0 0 0 2px rgba(255,255,255,.18), 0 0 0 4px rgba(0,0,0,.25); }
+        .avatar-pos-frame:active { cursor: grabbing; }
+        .avatar-pos-frame img { width: 100%; height: 100%; object-fit: cover; transform-origin: center; pointer-events: none; -webkit-user-drag: none; user-select: none; }
+        .avatar-pos-frame::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); pointer-events: none; }
+        .avatar-pos-controls { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 160px; }
+        .avatar-pos-controls input[type="range"] { flex: 1; min-width: 90px; }
+        .avatar-pos-zoom { font-size: var(--t-sm); color: var(--muted); min-width: 40px; }
         .profile-form-error { min-height: 16px; color: var(--danger); font-size: var(--t-md); }
         .profile-edit-buttons { display: flex; justify-content: flex-end; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
         @media (max-width: 720px) {
@@ -2976,6 +2986,10 @@
         .court-list small { color: var(--muted); }
         .court-list button { justify-self: start; min-height: 28px; padding: 0 11px; font-size: var(--t-sm); }
         .court-empty { margin-top: 14px; color: var(--muted); font-size: var(--t-sm); }
+        .court-infractions-title { margin: 16px 0 4px; font-size: var(--t-md); color: var(--muted); font-weight: 700; letter-spacing: .02em; }
+        .court-declined { display: grid; gap: 4px; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--card-2, rgba(255,255,255,.04)); box-shadow: inset 0 0 0 1px var(--line); }
+        .court-declined small { color: var(--muted); font-size: var(--t-sm); }
+        .court-declined button { justify-self: start; margin-top: 6px; }
         /* "COURT IS IN SESSION": the gavel comes down. */
         .court-session { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; align-content: center; gap: 18px; padding: 24px; background: radial-gradient(circle at 50% 45%, rgb(40 24 10 / .82), rgb(0 0 0 / .9)); cursor: pointer; animation: court-fade-in .25s ease both; }
         .court-session[hidden] { display: none; }
@@ -3172,6 +3186,9 @@
         .bet-box input { width: 80px; padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg-2, transparent); color: inherit; font: inherit; }
         .ball-card .ball-picked { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
         .arena-challenge-form { display: flex; gap: 8px; margin: 16px 0 6px; }
+        .death-song-tool { width: 100%; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line, #2a2a33); border-radius: 10px; background: color-mix(in srgb, #8b0a1a 10%, transparent); }
+        .death-song-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+        .death-song-pick .button { display: inline-flex; align-items: center; cursor: pointer; }
         .arena-challenge-form input { flex: 1; min-width: 0; }
         .arena-note { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
         .wanted-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 12px 0; }
@@ -3668,6 +3685,11 @@
         .chrome-picker-info small { display: block; font-size: 11px; color: #c9b0b6; }
         .chrome-picker-info .chrome-cost { color: #e79aa6; letter-spacing: .04em; }
         .chrome-btn { padding: 7px 14px; border-radius: 8px; border: 0; cursor: pointer; font: 700 12.5px/1 inherit; letter-spacing: .03em; background: linear-gradient(180deg, #00c8ff, #0a93d6); color: #041018; box-shadow: 0 0 12px rgba(0,200,255,.35); }
+        .chrome-picker-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+        .chrome-stack { display: inline-flex; align-items: center; gap: 4px; padding: 2px; border-radius: 8px; background: rgba(0,0,0,.35); box-shadow: inset 0 0 0 1px rgba(255,180,74,.35); }
+        .chrome-stack-btn { width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 6px; cursor: pointer; font: 800 15px/1 inherit; background: rgba(255,180,74,.18); color: #ffd79a; }
+        .chrome-stack-btn:disabled { opacity: .35; cursor: default; }
+        .chrome-stack-count { min-width: 24px; text-align: center; font: 800 12.5px/1 inherit; color: #ffd79a; }
         .chrome-btn:hover { filter: brightness(1.1); }
         .chrome-btn:disabled { background: rgba(255,255,255,.1); color: #9aa0a8; box-shadow: none; cursor: default; }
         .chrome-btn.ghost { background: rgba(255,60,86,.16); color: #ff9aa4; box-shadow: inset 0 0 0 1px rgba(255,60,86,.5); }
@@ -5942,14 +5964,51 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             toastTimeout = setTimeout(() => { toast.hidden = true; }, 5500);
         }
 
-        function setAvatar(element, name, picture) {
+        // Where each member has nudged their picture inside its round frame,
+        // keyed by lowercase name. Fed from the roster and from profile fetches.
+        const avatarPositions = new Map();
+        function rememberAvatarPos(name, pos) {
+            if (!name) return;
+            const key = String(name).toLowerCase();
+            if (pos && typeof pos === 'object') avatarPositions.set(key, { x: pos.x, y: pos.y, zoom: pos.zoom });
+            else avatarPositions.delete(key);
+        }
+        // What to send for an avatar position: null when it's centered, un-zoomed
+        // or there's no picture, otherwise the clamped {x, y, zoom}.
+        function avatarPosPayload(picture, pos) {
+            if (!picture || !pos) return null;
+            const x = Math.round(pos.x), y = Math.round(pos.y), zoom = Math.round((pos.zoom || 1) * 100) / 100;
+            if (x === 50 && y === 50 && zoom === 1) return null;
+            return { x, y, zoom };
+        }
+        function applyAvatarPos(image, pos) {
+            if (pos && typeof pos === 'object') {
+                image.style.objectPosition = `${pos.x}% ${pos.y}%`;
+                image.style.transform = pos.zoom && pos.zoom !== 1 ? `scale(${pos.zoom})` : '';
+            } else {
+                image.style.objectPosition = '';
+                image.style.transform = '';
+            }
+        }
+        function setAvatar(element, name, picture, pos) {
             element.replaceChildren();
             element.style.background = '';
             if (picture) {
+                const position = pos !== undefined ? pos : avatarPositions.get(String(name || '').toLowerCase());
                 const image = document.createElement('img');
                 image.src = picture;
                 image.alt = '';
-                element.append(image);
+                applyAvatarPos(image, position);
+                if (position && position.zoom && position.zoom !== 1) {
+                    // Zoom can spill past the frame, so clip it with an inner wrapper
+                    // that sits inside the avatar; decorations stay outside it.
+                    const clip = document.createElement('span');
+                    clip.className = 'avatar-photo';
+                    clip.append(image);
+                    element.append(clip);
+                } else {
+                    element.append(image);
+                }
             } else {
                 element.textContent = initials(name);
                 element.style.background = colorFor(name);
@@ -6022,6 +6081,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
         function updateOwnProfile(profile) {
             appState.profile = profile;
+            rememberAvatarPos(profile.username, profile.avatarPos);
             if (typeof updateMediaLock === 'function') updateMediaLock();
             if (typeof applyMaintenance === 'function') applyMaintenance();
             const avatar = document.getElementById('profile-avatar');
@@ -9208,6 +9268,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 appState.members = { online: users, offline: offlineUsers };
                 appState.memberProfiles = new Map([...users, ...offlineUsers]
                     .map(user => [String(user.username || user.name).toLowerCase(), user]));
+                for (const user of [...users, ...offlineUsers]) rememberAvatarPos(user.username || user.name, user.avatarPos);
                 renderMemberLists();
                 refreshMessageAvatars();
                 refreshMessageRoles();
@@ -9800,6 +9861,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
         function renderProfile(profile, requestedUsername) {
             stopProfileMusic();
+            rememberAvatarPos(profile.username, profile.avatarPos);
             document.getElementById('profile-dialog').classList.remove('editor-open');
             const content = document.getElementById('profile-dialog-content');
             const ownProfile = profile.username.toLowerCase() === appState.user.name.toLowerCase();
@@ -10059,9 +10121,25 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             content.append(card);
         }
 
-        async function prepareProfileImage(file, width, height, maxBytes) {
+        function readFileAsDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(new Error('Could not read that file.'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function prepareProfileImage(file, width, height, maxBytes, gifMaxBytes) {
+            // Animated GIFs are kept whole so they still move; they're only framed
+            // by object-fit and the reposition handle, not re-encoded to a still.
+            if (file.type === 'image/gif') {
+                const cap = gifMaxBytes || maxBytes * 4;
+                if (file.size > cap) throw new Error(`That GIF is too large. Choose one up to ${Math.round(cap / 1024 / 1024 * 10) / 10} MB.`);
+                return readFileAsDataUrl(file);
+            }
             if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-                throw new Error('Choose a PNG, JPEG, or WebP image.');
+                throw new Error('Choose a PNG, JPEG, WebP, or GIF image.');
             }
             if (file.size > 12 * 1024 * 1024) throw new Error('Choose an image smaller than 12 MB.');
             const bitmap = await createImageBitmap(file);
@@ -10143,15 +10221,17 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             setAvatar(preview, profile.username, profile.avatar);
             const file = document.createElement('input');
             file.type = 'file';
-            file.accept = 'image/png,image/jpeg,image/webp';
+            file.accept = 'image/png,image/jpeg,image/webp,image/gif';
             file.setAttribute('aria-label', 'Choose a profile picture');
             let selectedAvatar = profile.avatar;
             file.addEventListener('change', async () => {
                 const picked = file.files[0];
                 if (!picked) return;
                 try {
-                    selectedAvatar = await prepareProfileImage(picked, 256, 256, 256 * 1024);
-                    setAvatar(preview, profile.username, selectedAvatar);
+                    selectedAvatar = await prepareProfileImage(picked, 256, 256, 256 * 1024, 2 * 1024 * 1024);
+                    // A fresh picture starts centered and un-zoomed.
+                    selectedAvatarPos = { x: 50, y: 50, zoom: 1 };
+                    syncPosEditor();
                     refreshPreview();
                     error.textContent = '';
                 } catch (failure) {
@@ -10160,18 +10240,95 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             });
             avatarRow.append(preview, file);
             avatarLabel.append(avatarRow);
+
+            // Drag-to-reposition and zoom the picture inside its round frame.
+            let selectedAvatarPos = profile.avatarPos && typeof profile.avatarPos === 'object'
+                ? { x: profile.avatarPos.x, y: profile.avatarPos.y, zoom: profile.avatarPos.zoom || 1 }
+                : { x: 50, y: 50, zoom: 1 };
+            const posWrap = document.createElement('div');
+            posWrap.className = 'avatar-pos';
+            const posFrame = document.createElement('div');
+            posFrame.className = 'avatar-pos-frame';
+            const posImg = document.createElement('img');
+            posImg.alt = '';
+            posFrame.append(posImg);
+            const posControls = document.createElement('div');
+            posControls.className = 'avatar-pos-controls';
+            const zoom = document.createElement('input');
+            zoom.type = 'range'; zoom.min = '1'; zoom.max = '3'; zoom.step = '0.05';
+            zoom.setAttribute('aria-label', 'Zoom profile picture');
+            const zoomLabel = document.createElement('span');
+            zoomLabel.className = 'avatar-pos-zoom';
+            const resetPos = document.createElement('button');
+            resetPos.type = 'button'; resetPos.className = 'profile-music-remove'; resetPos.textContent = 'Recenter';
+            const posHint = document.createElement('div');
+            posHint.className = 'profile-edit-note';
+            posHint.textContent = 'Drag the picture to reposition it, and zoom in with the slider.';
+            posControls.append(zoom, zoomLabel, resetPos);
+            posWrap.append(posFrame, posControls, posHint);
+            function paintPos() {
+                posImg.style.objectPosition = `${selectedAvatarPos.x}% ${selectedAvatarPos.y}%`;
+                posImg.style.transform = selectedAvatarPos.zoom !== 1 ? `scale(${selectedAvatarPos.zoom})` : '';
+                zoom.value = String(selectedAvatarPos.zoom);
+                zoomLabel.textContent = `${selectedAvatarPos.zoom.toFixed(2)}×`;
+                setAvatar(preview, profile.username, selectedAvatar, selectedAvatar ? selectedAvatarPos : undefined);
+            }
+            function syncPosEditor() {
+                if (selectedAvatar) {
+                    posWrap.style.display = '';
+                    posImg.src = selectedAvatar;
+                    paintPos();
+                } else {
+                    posWrap.style.display = 'none';
+                }
+            }
+            zoom.addEventListener('input', () => { selectedAvatarPos.zoom = Math.round(Number(zoom.value) * 100) / 100; paintPos(); });
+            resetPos.addEventListener('click', () => { selectedAvatarPos = { x: 50, y: 50, zoom: 1 }; paintPos(); });
+            let dragging = false, lastX = 0, lastY = 0;
+            const onDrag = event => {
+                if (!dragging) return;
+                const point = event.touches ? event.touches[0] : event;
+                const rect = posFrame.getBoundingClientRect();
+                // A drag of the frame's width shifts the anchor across its full range.
+                selectedAvatarPos.x = Math.max(0, Math.min(100, selectedAvatarPos.x - (point.clientX - lastX) / rect.width * 100));
+                selectedAvatarPos.y = Math.max(0, Math.min(100, selectedAvatarPos.y - (point.clientY - lastY) / rect.height * 100));
+                lastX = point.clientX; lastY = point.clientY;
+                paintPos();
+                event.preventDefault();
+            };
+            const startDrag = event => {
+                dragging = true;
+                const point = event.touches ? event.touches[0] : event;
+                lastX = point.clientX; lastY = point.clientY;
+            };
+            const endDrag = () => { dragging = false; };
+            posFrame.addEventListener('mousedown', startDrag);
+            posFrame.addEventListener('touchstart', startDrag, { passive: true });
+            window.addEventListener('mousemove', onDrag);
+            window.addEventListener('touchmove', onDrag, { passive: false });
+            window.addEventListener('mouseup', endDrag);
+            window.addEventListener('touchend', endDrag);
+            document.getElementById('profile-dialog').addEventListener('close', () => {
+                window.removeEventListener('mousemove', onDrag);
+                window.removeEventListener('touchmove', onDrag);
+                window.removeEventListener('mouseup', endDrag);
+                window.removeEventListener('touchend', endDrag);
+            }, { once: true });
+            avatarLabel.append(posWrap);
+            syncPosEditor();
+
             const bannerLabel = document.createElement('label');
             bannerLabel.textContent = 'Profile banner';
             const bannerFile = document.createElement('input');
             bannerFile.type = 'file';
-            bannerFile.accept = 'image/png,image/jpeg,image/webp';
+            bannerFile.accept = 'image/png,image/jpeg,image/webp,image/gif';
             bannerFile.setAttribute('aria-label', 'Choose a profile banner');
             let selectedBanner = profile.banner || null;
             bannerFile.addEventListener('change', async () => {
                 const picked = bannerFile.files[0];
                 if (!picked) return;
                 try {
-                    selectedBanner = await prepareProfileImage(picked, 1200, 360, 512 * 1024);
+                    selectedBanner = await prepareProfileImage(picked, 1200, 360, 512 * 1024, 4 * 1024 * 1024);
                     removeBanner.disabled = false;
                     bannerNote.textContent = 'New banner ready to save.';
                     refreshPreview();
@@ -10470,6 +10627,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                         await adminAction(profile.username, 'profile', {
                             bio: bio.value,
                             avatar: selectedAvatar,
+                            avatarPos: avatarPosPayload(selectedAvatar, selectedAvatarPos),
                             music: selectedMusic,
                             status: profile.status,
                             banner: selectedBanner,
@@ -10485,6 +10643,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                             body: JSON.stringify({
                                 bio: bio.value,
                                 avatar: selectedAvatar,
+                                avatarPos: avatarPosPayload(selectedAvatar, selectedAvatarPos),
                                 music: selectedMusic,
                                 status: appState.profile.status,
                                 banner: selectedBanner,
@@ -14057,7 +14216,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         let tipTarget = null;
         function openTip(profile) {
             tipTarget = profile.username;
-            const tips = funState.data?.tips || { sentToday: 0, dailyLimit: 200, min: 5, max: 100 };
+            const tips = funState.data?.tips || { sentToday: 0, dailyLimit: 1000, min: 5, max: 100 };
             const left = Math.max(0, tips.dailyLimit - tips.sentToday);
             document.getElementById('tip-title').textContent = `Tip XP to ${displayName(profile.username)}`;
             document.getElementById('tip-hint').textContent = `Send ${tips.min}–${tips.max} XP from your balance. You can tip ${left} more XP today.`;
@@ -17486,6 +17645,58 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             return parts;
         }
 
+        // Developer tool: set/clear the song that plays while Solo the Sinner has its final battle.
+        function renderDeathSongTool() {
+            const wrap = el('div', 'death-song-tool');
+            wrap.append(el('h3', 'arena-section-title', '😈 Solo’s death song'));
+            const status = el('p', 'arena-note', 'Checking…');
+            const picker = el('label', 'death-song-pick');
+            const file = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*' });
+            file.style.display = 'none';
+            picker.append(Object.assign(document.createElement('span'), { className: 'button', textContent: 'Upload song' }), file);
+            const remove = plusButton('Remove', async () => {
+                try { await request('/api/arena/death-song', { method: 'DELETE' }); refresh(); } catch (error) { showToast(error.message); }
+            }, '', 'trash');
+            const refresh = async () => {
+                try {
+                    const info = await request('/api/arena/death-song');
+                    status.textContent = info.set
+                        ? `Set · plays for ${Math.round(info.seconds)}s. The final battle lasts the song (up to 200s).`
+                        : 'No song set. Solo falls and stays down until you add one.';
+                    remove.hidden = !info.set;
+                } catch { status.textContent = 'Could not load the song status.'; }
+            };
+            file.addEventListener('change', async () => {
+                const chosen = file.files?.[0];
+                if (!chosen) return;
+                if (chosen.size > 6 * 1024 * 1024) { showToast('That file is over 6MB. Pick a smaller clip.'); file.value = ''; return; }
+                status.textContent = 'Uploading…';
+                try {
+                    const data = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = () => reject(new Error('Could not read that file.'));
+                        reader.readAsDataURL(chosen);
+                    });
+                    const seconds = await new Promise(resolve => {
+                        const audio = new Audio();
+                        audio.preload = 'metadata';
+                        audio.onloadedmetadata = () => resolve(isFinite(audio.duration) ? audio.duration : 140);
+                        audio.onerror = () => resolve(140);
+                        audio.src = data;
+                    });
+                    await request('/api/arena/death-song', { method: 'POST', body: JSON.stringify({ data, seconds: Math.round(seconds) }) });
+                    showToast('Death song set.');
+                    refresh();
+                } catch (error) { showToast(error.message); status.textContent = 'Upload failed.'; }
+                file.value = '';
+            });
+            const actions = el('div', 'death-song-actions');
+            actions.append(picker, remove);
+            wrap.append(status, actions);
+            refresh();
+            return wrap;
+        }
         function renderArena() {
             const data = arenaState.data;
             const body = document.getElementById('arena-body');
@@ -17565,6 +17776,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     }, '', 'zap');
                     practice.append(psychoGo);
                 }
+                // Developers set the death song that plays during Solo the Sinner's final battle.
+                if (appState.profile?.role === 'developer') practice.append(renderDeathSongTool());
                 panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), form,
                     el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'),
                     el('p', 'arena-note', 'Up against someone with a dev ball? Type /challenge @name squad and up to 3 others can join you from chat. It’s 4 vs 1 in a bigger arena. Everyone in the squad gets 150 health and extra damage, but the dev ball hits 1.5x harder.'),
@@ -18356,6 +18569,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             battleView.floats = [];
             battleView.trails = battleFighters(battle).map(() => []);
             battleView.ended = false;
+            battleView.drawError = false;
             // Worked out once per fight instead of every frame: each ball's abilities and side.
             battleView.meta = battleFighters(battle).map((fighter, ball) => ({
                 type: fighter.ball,
@@ -18371,11 +18585,25 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const pixels = Math.round(Math.max(1, battleCache.width) * Math.min(2, window.devicePixelRatio || 1));
             battleFloor(battle.fight.size, pixels);
             for (const meta of battleView.meta) battleSprite(meta.type, meta.team, pixels / battle.fight.size, meta.avatar);
-            // The frame where each ball goes down, so it can pop out of the arena.
+            // The frame where each ball goes down for good, so it can pop out of the arena.
+            // A ball that comes back (Solo's rebirth revives everyone) is alive at the end, so it never pops.
+            const frames = battle.fight.frames;
             battleView.downAt = battleFighters(battle).map((_, ball) => {
-                const index = battle.fight.frames.findIndex(frame => frame.b[ball][2] <= 0);
-                return index < 0 ? Infinity : index;
+                let lastAlive = -1;
+                for (let f = frames.length - 1; f >= 0; f--) { if (frames[f].b[ball][2] > 0) { lastAlive = f; break; } }
+                return lastAlive < 0 ? 0 : lastAlive >= frames.length - 1 ? Infinity : lastAlive + 1;
             });
+            // Solo the Sinner's last stand: find the frozen cinematic frames, and arm the death song.
+            battleView.death = null;
+            battleView.songStarted = false;
+            if (battleView.song) { try { battleView.song.pause(); } catch {} battleView.song = null; }
+            const deathStart = frames.findIndex(frame => frame.d);
+            if (deathStart >= 0) {
+                let deathEnd = deathStart;
+                while (deathEnd + 1 < frames.length && frames[deathEnd + 1].d) deathEnd++;
+                const mark = frames[deathStart].d;
+                battleView.death = { start: deathStart, end: deathEnd, x: mark.x, y: mark.y, i: mark.i };
+            }
             for (const index of [0, 1]) document.getElementById(`battle-side-${index}`).replaceChildren();
             battleSide(0, null);
             battleSide(1, null);
@@ -18429,7 +18657,22 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             // The frame's timestamp can be a hair before the fight started.
             const position = Math.max(0, ((now - battleView.startedAt) / 1000) * battle.fight.fps);
             const done = position >= frames.length - 1;
-            drawBattle(Math.min(position, frames.length - 1), done ? (now - battleView.startedAt) / 1000 - (frames.length - 1) / battle.fight.fps : 0);
+            // Solo the Sinner's death song: starts as the arena freezes and Solo falls.
+            if (battleView.death && !battleView.songStarted && position >= battleView.death.start && battle.deathSong) {
+                battleView.songStarted = true;
+                try {
+                    const song = new Audio(battle.deathSong);
+                    song.volume = 0.85;
+                    song.play().catch(() => {});
+                    battleView.song = song;
+                } catch {}
+            }
+            // One bad draw (a stray value) must never freeze the whole fight, so keep the loop alive.
+            try {
+                drawBattle(Math.min(position, frames.length - 1), done ? (now - battleView.startedAt) / 1000 - (frames.length - 1) / battle.fight.fps : 0);
+            } catch (error) {
+                if (!battleView.drawError) { battleView.drawError = true; console.warn('Fight draw error:', error); }
+            }
             if (done && !battleView.ended) {
                 battleView.ended = true;
                 showBattleResult();
@@ -18464,6 +18707,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         document.getElementById('battle-viewer').addEventListener('close', () => {
             cancelAnimationFrame(battleView.raf);
             clearInterval(battleView.countdownTimer);
+            if (battleView.song) { try { battleView.song.pause(); } catch {} battleView.song = null; }
             battleView.id = null;
         });
 
@@ -18646,10 +18890,25 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 canvas.height = pixels;
             }
             const ctx = canvas.getContext('2d', { alpha: false });
-            ctx.setTransform(pixels / size, 0, 0, pixels / size, 0, 0);
             const frames = battle.fight.frames;
             const index = Math.floor(position);
             const mix = position - index;
+            // Death cinematic: zoom the camera in on where Solo fell while its picture rebuilds.
+            const death = battleView.death;
+            let cinematic = 0; // 0 = normal, else 0..1 progress through the freeze
+            let zoom = 1, camX = size / 2, camY = size / 2;
+            if (death && position >= death.start && position <= death.end + 0.001) {
+                const span = Math.max(1, death.end - death.start);
+                cinematic = Math.min(1, Math.max(0, (position - death.start) / span));
+                zoom = cinematic < 0.2 ? 1 + 1.6 * (cinematic / 0.2)
+                    : cinematic > 0.85 ? 1 + 1.6 * (1 - (cinematic - 0.85) / 0.15)
+                        : 2.6;
+                const half = size / (2 * zoom);
+                camX = Math.min(size - half, Math.max(half, death.x));
+                camY = Math.min(size - half, Math.max(half, death.y));
+            }
+            const camScale = (pixels / size) * zoom;
+            ctx.setTransform(camScale, 0, 0, camScale, pixels / 2 - camX * camScale, pixels / 2 - camY * camScale);
             const from = frames[index];
             const to = frames[Math.min(index + 1, frames.length - 1)];
             // New hits since the last drawn frame become floating numbers.
@@ -18668,6 +18927,12 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
             // Arena floor.
             ctx.drawImage(battleFloor(size, pixels), 0, 0, size, size);
+            // The arena goes dark around the fallen while Solo rebuilds itself.
+            if (cinematic > 0) {
+                const dark = Math.min(0.72, cinematic * 1.4);
+                ctx.fillStyle = `rgba(4,0,6,${dark})`;
+                ctx.fillRect(0, 0, size, size);
+            }
 
             const lerp = (a, b) => a + (b - a) * mix;
             const fighters = battleFighters(battle);
@@ -18714,7 +18979,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     continue;
                 }
                 if (kind === 16) {
-                    const fuse = Math.max(0, extra / 100) / 0.8;
+                    // Meteors can be dropped with a longer fuse than 0.8s (Solo, Erebus), so keep this in 0..1.
+                    const fuse = Math.min(1, Math.max(0, extra / 100) / 0.8);
                     ctx.strokeStyle = 'rgba(255,90,60,.75)';
                     ctx.lineWidth = 2;
                     ctx.setLineDash([6, 5]);
@@ -18980,6 +19246,27 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     ctx.beginPath(); ctx.ellipse(0, 0, 5, 12, 0, 0, Math.PI * 2); ctx.fill();
                     ctx.restore();
                     stampGlow(ctx, glowSprite('rgba(255,180,60,.9)', 'rgba(220,60,0,.5)'), x, y, 30, alpha);
+                    continue;
+                }
+                if (kind === 51) {
+                    // Prism's rainbow beam: a wide sweeping laser from the ball out to the arena edge.
+                    const angle = extra / 100;
+                    const dx = Math.cos(angle), dy = Math.sin(angle);
+                    const ex = x + dx * 900, ey = y + dy * 900;
+                    const grad = ctx.createLinearGradient(x, y, ex, ey);
+                    grad.addColorStop(0, 'rgba(255,0,80,.9)');
+                    grad.addColorStop(0.25, 'rgba(255,200,0,.85)');
+                    grad.addColorStop(0.5, 'rgba(0,230,120,.85)');
+                    grad.addColorStop(0.75, 'rgba(0,160,255,.85)');
+                    grad.addColorStop(1, 'rgba(180,80,255,.8)');
+                    ctx.lineCap = 'round';
+                    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 16;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+                    ctx.strokeStyle = grad; ctx.lineWidth = 9;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+                    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+                    ctx.lineCap = 'butt';
                     continue;
                 }
                 if (kind === 30) {
@@ -19249,6 +19536,49 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
             balls.forEach((ball, i) => {
                 if (ball.flags & 512) return; // still waiting to come in
+                // Solo the Sinner's rebuild: during the freeze its picture reassembles from shards.
+                if (cinematic > 0 && death && i === death.i) {
+                    const p = cinematic;
+                    const sprite = battleSprite(ball.type, ball.team, camScale, meta[i].avatar);
+                    const drawn = Math.max(30, ball.r) * (66 / 50);
+                    // A dark crater glow where it fell.
+                    stampGlow(ctx, glowSprite('rgba(180,10,30,.9)', 'rgba(60,0,10,.6)'), death.x, death.y, 60 + 40 * Math.sin(now / 200), 0.5 + 0.4 * p);
+                    // Shards flying inward and fading into the full picture.
+                    const shards = 16;
+                    for (let s = 0; s < shards; s++) {
+                        const ang = (s / shards) * Math.PI * 2 + now / 900;
+                        const dist = (1 - p) * (90 + (s % 4) * 22);
+                        const sx = death.x + Math.cos(ang) * dist;
+                        const sy = death.y + Math.sin(ang) * dist;
+                        ctx.save();
+                        ctx.globalAlpha = 0.35 + 0.5 * p;
+                        ctx.translate(sx, sy);
+                        ctx.rotate(ang + now / 400);
+                        ctx.fillStyle = '#b40a1e';
+                        ctx.fillRect(-4, -4, 8, 8);
+                        ctx.restore();
+                    }
+                    // The picture fading in, brightest as it finishes.
+                    ctx.globalAlpha = Math.min(1, p * 1.2);
+                    ctx.drawImage(sprite, death.x - drawn, death.y - drawn, drawn * 2, drawn * 2);
+                    ctx.globalAlpha = 1;
+                    if (p > 0.6) {
+                        ctx.strokeStyle = `rgba(255,${Math.round(60 + 120 * (p - 0.6))},80,${(p - 0.6) / 0.4})`;
+                        ctx.lineWidth = 3;
+                        ctx.beginPath(); ctx.arc(death.x, death.y, drawn + 6, 0, Math.PI * 2); ctx.stroke();
+                    }
+                    // A final title as it finishes rebuilding.
+                    if (p > 0.55) {
+                        ctx.save();
+                        ctx.globalAlpha = Math.min(1, (p - 0.55) / 0.3);
+                        ctx.fillStyle = '#ff3b57';
+                        ctx.font = `bold ${Math.round(26 / zoom)}px system-ui, sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.fillText('SOLO THE SINNER RETURNS', camX, camY - size / (2.4 * zoom));
+                        ctx.restore();
+                    }
+                    return;
+                }
                 const enemy = nearestFoe(ball) || balls.find(other => other.team !== ball.team);
                 // A ball pops out once it's knocked out; on a timeout the losing side pops at the end.
                 const downFrame = battleView.downAt?.[i] ?? Infinity;
@@ -20492,19 +20822,35 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     meta.append(el('strong', '', item.name), el('small', '', chromeBuffText(item.buffs)),
                         el('small', 'chrome-cost', `${item.capacity} load · ${item.psycho} psycho`));
                     info.append(meta);
+                    const actions = el('div', 'chrome-picker-actions');
+                    if (equipped) {
+                        const count = (me.stacks && me.stacks[slotId]) || 1;
+                        const maxStack = me.maxStack || 3;
+                        const stacker = el('div', 'chrome-stack');
+                        const minus = el('button', 'chrome-stack-btn', '−'); minus.type = 'button'; minus.disabled = count <= 1;
+                        minus.addEventListener('click', () => equipChrome(slotId, item.id, count - 1));
+                        const label = el('span', 'chrome-stack-count', `×${count}`);
+                        const plus = el('button', 'chrome-stack-btn', '+'); plus.type = 'button'; plus.disabled = count >= maxStack;
+                        plus.addEventListener('click', () => equipChrome(slotId, item.id, count + 1));
+                        stacker.append(minus, label, plus);
+                        actions.append(stacker);
+                    }
                     const action = el('button', 'chrome-btn', equipped ? 'Unequip' : 'Equip');
                     action.type = 'button';
                     action.addEventListener('click', () => equipChrome(slotId, equipped ? null : item.id));
-                    row.append(info, action);
+                    actions.append(action);
+                    row.append(info, actions);
                     picker.append(row);
                 }
             }
             return picker;
         }
 
-        async function equipChrome(slot, id) {
+        async function equipChrome(slot, id, count) {
             try {
-                chromeUi.data.me = await request('/api/chrome/equip', { method: 'POST', body: JSON.stringify({ slot, id }) });
+                const body = { slot, id };
+                if (count !== undefined) body.count = count;
+                chromeUi.data.me = await request('/api/chrome/equip', { method: 'POST', body: JSON.stringify(body) });
                 renderChrome();
             } catch (error) { showToast(error.message); }
         }
@@ -22707,7 +23053,10 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 const result = await request('/api/court');
                 courtState.loaded = true;
                 courtState.myCase = result.myCase;
-                for (const item of [...(result.cases || []), result.myCase, result.offer, result.appealable].filter(Boolean)) courtRemember(item);
+                courtState.history = result.history || [];
+                courtState.declined = result.declined || null;
+                courtState.courtMember = Boolean(result.courtMember);
+                for (const item of [...(result.cases || []), ...(result.history || []), result.myCase, result.offer, result.appealable, result.declined].filter(Boolean)) courtRemember(item);
                 if (result.offer) queueCourtAlert('offer', result.offer);
                 for (const call of result.calls || []) queueCourtAlert('call', call);
                 renderCourtBanner();
@@ -22998,9 +23347,52 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 }).catch(error => body.replaceChildren(el('p', 'court-empty', error.message)));
                 return;
             }
-            const cases = [...courtState.cases.values()].filter(item => item.status !== 'offered' && item.status !== 'expired')
+            const sections = [];
+            // Your own record: a case you declined but can still accept, and your past cases.
+            if (courtState.declined) {
+                const d = courtState.declined;
+                const card = el('div', 'court-declined');
+                card.append(el('strong', '', `You turned down case #${d.id}`),
+                    el('span', '', `${courtCharge(d)}${d.reason ? ` · ${d.reason}` : ''}`),
+                    el('small', '', 'Changed your mind? You can still take it to court.'));
+                const accept = el('button', '', 'Accept it now');
+                accept.type = 'button';
+                accept.addEventListener('click', async () => {
+                    accept.disabled = true;
+                    try {
+                        const result = await request(`/api/court/${d.id}/accept`, { method: 'POST', body: '{}' });
+                        if (result.case) courtRemember(result.case);
+                        document.getElementById('court-dialog').close();
+                        if (result.channel) await goToChannel(result.channel);
+                        refreshCourt();
+                    } catch (error) { accept.disabled = false; showToast(error.message); }
+                });
+                card.append(accept);
+                sections.push(card);
+            }
+            if ((courtState.history || []).length) {
+                const wrap = el('div', 'court-infractions');
+                wrap.append(el('h3', 'court-infractions-title', 'Your infractions'));
+                const hist = el('ul', 'court-list');
+                for (const item of courtState.history) {
+                    const li = document.createElement('li');
+                    const top = el('div', 'court-list-top');
+                    const status = item.status === 'closed' ? `${item.verdict} by ${item.ruledBy || 'the court'}`
+                        : item.status === 'declined' ? 'Declined' : item.status === 'open' ? (item.inSession ? 'In session' : 'Waiting') : item.status;
+                    top.append(el('strong', '', `${item.supreme ? 'Supreme Court ' : ''}#${item.id}`),
+                        el('span', `court-banner-state${item.verdict ? ` ${item.verdict}` : ''}`, status));
+                    li.append(top, el('span', '', `${courtCharge(item)}${item.reason ? ` · ${item.reason}` : ''}`),
+                        el('small', '', new Date(item.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })));
+                    hist.append(li);
+                }
+                wrap.append(hist);
+                sections.push(wrap);
+            }
+            const cases = [...courtState.cases.values()].filter(item => item.status !== 'offered' && item.status !== 'expired'
+                && !(courtState.history || []).some(h => h.id === item.id))
                 .sort((a, b) => b.id - a.id).slice(0, 60);
-            if (!cases.length) return body.replaceChildren(el('p', 'court-empty', 'No court cases yet. When someone appeals a staff action, it shows up here.'));
+            if (!cases.length && !sections.length) return body.replaceChildren(el('p', 'court-empty', 'No court cases yet. When someone appeals a staff action, it shows up here.'));
+            if (courtState.courtMember && cases.length) sections.push(el('h3', 'court-infractions-title', 'All cases'));
             const list = el('ul', 'court-list');
             for (const item of cases) {
                 const li = document.createElement('li');
@@ -23028,7 +23420,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 }
                 list.append(li);
             }
-            body.replaceChildren(list);
+            if (cases.length) sections.push(list);
+            body.replaceChildren(...sections);
         }
         document.querySelectorAll('[data-court-tab]').forEach(button => button.addEventListener('click', () => {
             courtState.tab = button.dataset.courtTab;

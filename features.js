@@ -393,7 +393,8 @@ function createExtras() {
         settings: {
             maintenance: { enabled: false, message: '', lockChat: false, startedAt: null, by: null },
             qotd: { enabled: false, channelId: 'general', lastPostedDay: null, lastMessageId: null, index: 0, queue: [] },
-            birthdays: { enabled: true, channelId: 'general', postedDay: null }
+            birthdays: { enabled: true, channelId: 'general', postedDay: null },
+            deathSong: null
         },
         appeals: { items: [], nextId: 1 },
         scheduled: { messages: [], announcements: [], nextId: 1 },
@@ -411,6 +412,10 @@ function normalizeExtras(raw) {
         }
     }
     if (!Array.isArray(extras.settings.qotd.queue)) extras.settings.qotd.queue = [];
+    // Solo the Sinner's death song survives reloads.
+    if (settings.deathSong && typeof settings.deathSong === 'object' && typeof settings.deathSong.data === 'string') {
+        extras.settings.deathSong = { data: settings.deathSong.data, seconds: Number(settings.deathSong.seconds) || 0, at: Number(settings.deathSong.at) || Date.now() };
+    }
     if (raw.appeals && Array.isArray(raw.appeals.items)) {
         extras.appeals.items = raw.appeals.items.filter(item => item && Number.isSafeInteger(item.id));
         extras.appeals.nextId = Math.max(Number(raw.appeals.nextId) || 1, ...extras.appeals.items.map(item => item.id + 1), 1);

@@ -621,3 +621,51 @@ test('arena: Indigo Demise, Gridlock and Malgor are dev bosses with unique abili
     const indi = arena.simulateBattle('indigo', 'titan', 3);
     assert.ok(indi.frames.some(f => f.o.some(o => o[0] === 47)), 'Indigo throws blue scythes');
 });
+
+test('arena: Sable, Lovefool, Prism and Emberflux are dev balls with unique abilities', () => {
+    const arena = require('../orbit-arena.js');
+    const newBalls = ['sable', 'lovefool', 'prism', 'emberflux'];
+    const others = Object.entries(arena.BALLS)
+        .filter(([id]) => !newBalls.includes(id))
+        .flatMap(([, b]) => b.abilities || []);
+    for (const id of newBalls) {
+        const ball = arena.BALLS[id];
+        assert.ok(ball, `${id} exists`);
+        assert.ok(ball.devOnly, `${id} is dev-only`);
+        assert.ok(ball.abilities.length >= 3, `${id} has ${ball.abilities.length} abilities`);
+        for (const ability of ball.abilities) assert.ok(!others.includes(ability), `${ability} should be unique to the new balls`);
+        const fight = arena.simulateBattle(id, 'titan', 9);
+        assert.ok(fight.frames.length > 0, `${id} produces frames`);
+        assert.ok([0, 1].includes(fight.winner), `${id} fight resolves`);
+    }
+    // Prism's rainbow beam (kind 51) sweeps during its fight.
+    const pr = arena.simulateBattle('prism', 'titan', 7);
+    assert.ok(pr.frames.some(f => f.o.some(o => o[0] === 51)), 'Prism sweeps its rainbow beam');
+});
+
+test('arena: Solo the Sinner is reborn once with a death song and the final battle fills it', () => {
+    const arena = require('../orbit-arena.js');
+    const squad = ['blade', 'archer', 'frost', 'medic', 'titan', 'leech'].map(t => ({ type: t, hp: 200, power: 2.2 }));
+    // With a death song, Solo falls, everyone is reborn, and the fight runs for the song's length.
+    const withSong = arena.simulateFight([squad, [{ type: 'solosinned', hp: 700, power: 0.62 }]], 5, { size: 560, maxSeconds: 90, deathSong: { seconds: 140 } });
+    const deathFrames = withSong.frames.filter(f => f.d);
+    assert.ok(deathFrames.length > 0, 'a death cinematic is baked in');
+    const mark = deathFrames[0].d;
+    assert.ok(Number.isFinite(mark.x) && Number.isFinite(mark.y) && mark.i >= 0, 'the death mark carries a spot and ball');
+    const secs = withSong.frames.length / withSong.fps;
+    assert.ok(secs > 120 && secs < 220, `final battle runs about a song's length, got ${Math.round(secs)}s`);
+    // Everyone is at full health again right after the cinematic.
+    const lastDeath = withSong.frames.lastIndexOf(deathFrames[deathFrames.length - 1]);
+    const afterRebirth = withSong.frames[lastDeath + 1];
+    assert.ok(afterRebirth.b.every(b => b[2] > 1), 'everyone is revived after the cinematic');
+    // Without a death song, Solo just fights normally — no rebirth.
+    const noSong = arena.simulateFight([squad, [{ type: 'solosinned', hp: 700, power: 0.62 }]], 5, { size: 560, maxSeconds: 90 });
+    assert.ok(!noSong.frames.some(f => f.d), 'no rebirth without a song');
+    // Over many fights the squad wins sometimes and loses sometimes.
+    let squadWins = 0;
+    for (let s = 0; s < 24; s++) {
+        const f = arena.simulateFight([squad, [{ type: 'solosinned', hp: 700, power: 0.62 }]], s * 7 + 1, { size: 560, maxSeconds: 90, deathSong: { seconds: 140 } });
+        if (f.winner === 0) squadWins++;
+    }
+    assert.ok(squadWins > 2 && squadWins < 22, `Solo is killable sometimes, squad won ${squadWins}/24`);
+});
