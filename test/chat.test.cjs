@@ -2277,7 +2277,12 @@ test('a big GIF banner or a broken picture never stops the site from starting', 
     const accounts = JSON.parse(await fs.readFile(userStorePath, 'utf8'));
     for (const account of accounts) {
         if (account.username === 'GifFan') account.banner = `data:image/gif;base64,${gif.toString('base64')}`;
-        if (account.username === 'Broken') account.avatar = 'data:image/png;base64,bm90IGEgcG5n';
+        if (account.username === 'Broken') {
+            account.avatar = 'data:image/png;base64,bm90IGEgcG5n';
+            account.status = 'not-a-status';
+            account.decoration = 'not-a-decoration';
+            account.bio = 42;
+        }
     }
     await fs.writeFile(userStorePath, JSON.stringify(accounts));
 
@@ -2285,5 +2290,9 @@ test('a big GIF banner or a broken picture never stops the site from starting', 
     const server = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath, state });
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     assert.ok(state.accounts.get('giffan').banner.startsWith('data:image/gif'));
-    assert.equal(state.accounts.get('broken').avatar, null);
+    const broken = state.accounts.get('broken');
+    assert.equal(broken.avatar, null);
+    assert.equal(broken.status, 'online');
+    assert.equal(broken.decoration, 'none');
+    assert.equal(broken.bio, '');
 });

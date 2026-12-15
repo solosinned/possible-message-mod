@@ -886,28 +886,23 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
             delete account.decorationImage;
             migrated = true;
         }
-        // A picture, banner or song that no longer passes the checks is dropped with a
-        // warning, so one bad upload can never stop the whole site from starting.
-        for (const [field, ok] of [
-            ['avatar', value => validAvatar(value)],
-            ['banner', value => validProfileImage(value, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES)],
-            ['music', value => validMusic(value)]
+        // Any profile field that no longer passes the checks is reset to a safe default
+        // with a warning, so one bad value can never stop the whole site from starting.
+        for (const [field, ok, fallback] of [
+            ['avatar', value => value === null || validAvatar(value), null],
+            ['banner', value => value === null || validProfileImage(value, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES), null],
+            ['music', value => value === null || validMusic(value), null],
+            ['bio', value => typeof value === 'string' && value.length <= MAX_BIO_LENGTH, ''],
+            ['status', value => PROFILE_STATUSES.has(value), 'online'],
+            ['decoration', value => PROFILE_DECORATIONS.has(value), 'none'],
+            ['profileEffect', value => PROFILE_EFFECTS.has(value), 'none'],
+            ['onboarding', value => validOnboarding(value), { completed: false, steps: [], interests: [], notifications: 'mentions' }]
         ]) {
-            if (account[field] !== null && account[field] !== undefined && !ok(account[field])) {
-                console.warn(`Removed an invalid ${field} from ${account.username || 'an account'} while loading accounts.`);
-                account[field] = null;
+            if (!ok(account[field])) {
+                console.warn(`Reset an invalid ${field} on ${account.username || 'an account'} while loading accounts.`);
+                account[field] = fallback;
                 migrated = true;
             }
-        }
-        if (typeof account.bio !== 'string' || account.bio.length > MAX_BIO_LENGTH
-            || (account.avatar !== null && !validAvatar(account.avatar))
-            || (account.music !== null && !validMusic(account.music))
-            || !PROFILE_STATUSES.has(account.status)
-            || (account.banner !== null && !validProfileImage(account.banner, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES))
-            || !PROFILE_DECORATIONS.has(account.decoration)
-            || !PROFILE_EFFECTS.has(account.profileEffect)
-            || !validOnboarding(account.onboarding)) {
-            throw new Error(`Account store at ${userStorePath} contains invalid profile data.`);
         }
         if (!Array.isArray(account.warnings) || account.warnings.some(warning =>
             !warning || typeof warning.reason !== 'string' || typeof warning.by !== 'string'
