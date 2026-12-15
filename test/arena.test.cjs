@@ -622,6 +622,27 @@ test('arena: Indigo Demise, Gridlock and Malgor are dev bosses with unique abili
     assert.ok(indi.frames.some(f => f.o.some(o => o[0] === 47)), 'Indigo throws blue scythes');
 });
 
+test('arena: Sable, Lovefool, Prism and Emberflux are dev balls with unique abilities', () => {
+    const arena = require('../orbit-arena.js');
+    const newBalls = ['sable', 'lovefool', 'prism', 'emberflux'];
+    const others = Object.entries(arena.BALLS)
+        .filter(([id]) => !newBalls.includes(id))
+        .flatMap(([, b]) => b.abilities || []);
+    for (const id of newBalls) {
+        const ball = arena.BALLS[id];
+        assert.ok(ball, `${id} exists`);
+        assert.ok(ball.devOnly, `${id} is dev-only`);
+        assert.ok(ball.abilities.length >= 3, `${id} has ${ball.abilities.length} abilities`);
+        for (const ability of ball.abilities) assert.ok(!others.includes(ability), `${ability} should be unique to the new balls`);
+        const fight = arena.simulateBattle(id, 'titan', 9);
+        assert.ok(fight.frames.length > 0, `${id} produces frames`);
+        assert.ok([0, 1].includes(fight.winner), `${id} fight resolves`);
+    }
+    // Prism's rainbow beam (kind 51) sweeps during its fight.
+    const pr = arena.simulateBattle('prism', 'titan', 7);
+    assert.ok(pr.frames.some(f => f.o.some(o => o[0] === 51)), 'Prism sweeps its rainbow beam');
+});
+
 test('arena: Solo the Sinner is reborn once with a death song and the final battle fills it', () => {
     const arena = require('../orbit-arena.js');
     const squad = ['blade', 'archer', 'frost', 'medic', 'titan', 'leech'].map(t => ({ type: t, hp: 200, power: 2.2 }));
