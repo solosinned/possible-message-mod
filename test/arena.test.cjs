@@ -688,3 +688,9 @@ test('arena: Solo the Sinner is reborn when beaten, and the final battle fills t
     for (let seed = 0; seed < 24; seed++) if (fight(seed * 7 + 1).winner === 0) squadWins++;
     assert.ok(squadWins > 1 && squadWins < 22, `Solo is killable sometimes, squad won ${squadWins}/24`);
 });
+
+test('arena: the fight info sent to viewers carries the death song link', () => {
+    const summary = arena.battleSummary({ id: 'x', players: [], winner: 0, deathSong: '/media/arena/death-song', at: 1, endsAt: 2 });
+    assert.equal(summary.deathSong, '/media/arena/death-song');
+    assert.equal(arena.battleSummary({ id: 'y', players: [], winner: 1, at: 1, endsAt: 2 }).deathSong, null);
+});

@@ -175,6 +175,13 @@ function bladeEnds(ball) {
 // Runs a whole fight and returns its frames and the winning side (0 or 1).
 // Each side is a list of balls: { type, hp, power }. Most fights are one ball a side;
 // a squad fight puts up to four on the challengers' side.
+// Every ability cooldown clock, ticked once per step for each fighter.
+const TIMER_KEYS = ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion', 'reckoning', 'wraithswarm', 'gravemaw', 'ruinmeteor', 'finalhymn', 'overclock', 'revolver2', 'burstpistol', 'scattergun', 'cyberskeleton', 'blinkaway', 'mend', 'heartspikes', 'heartburst', 'prismbeam', 'prismshield', 'prismraid', 'flameshot', 'emberorbit', 'cinderfield'];
+// Clocks named differently from the ability that uses them.
+const TIMER_OWNER = { mines: 'sapper', shell: 'turtle', hook: 'grappler' };
+// A fighter's clocks all exist from the start, so the object keeps one fast shape.
+const freshTimers = () => { const timers = { gun: 0, poisonTick: 0, burnTick: 0 }; for (const key of TIMER_KEYS) timers[key] = 0; return timers; };
+
 function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong } = {}) {
     const SIZE = ARENA_SIZE_OPTION;
     const random = seededRandom(seed);
@@ -188,7 +195,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             const hp = member.hp || BALLS[type].hp || 80;
             const y = members.length === 1 ? SIZE / 2 + (random() - 0.5) * 100 : ((slot + 0.5) / members.length) * SIZE;
             balls.push({
-                index: balls.length, team, type, has, power: member.power || 1, timers: {},
+                index: balls.length, team, type, has, power: member.power || 1, timers: freshTimers(), tickKeys: TIMER_KEYS.filter(key => has.has(TIMER_OWNER[key] || key)),
                 x: team === 0 ? 90 : SIZE - 90, y,
                 vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed,
                 speed, r: members.length > 2 ? 26 : 30, hp, maxHp: hp,
@@ -435,7 +442,9 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (!alive(ball)) continue;
             const enemy = nearestEnemy(ball);
             if (!enemy) break;
-            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion', 'reckoning', 'wraithswarm', 'gravemaw', 'ruinmeteor', 'finalhymn', 'overclock', 'revolver2', 'burstpistol', 'scattergun', 'cyberskeleton', 'blinkaway', 'mend', 'heartspikes', 'heartburst', 'prismbeam', 'prismshield', 'prismraid', 'flameshot', 'emberorbit', 'cinderfield']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
+            const timers = ball.timers;
+            const tickKeys = ball.tickKeys;
+            for (let k = 0; k < tickKeys.length; k++) { const key = tickKeys[k]; timers[key] = (timers[key] || 0) + STEP; }
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
@@ -2093,6 +2102,7 @@ function battleSummary(battle) {
         bounty: battle.bounty,
         practice: Boolean(battle.practice),
         boss: battle.boss || null,
+        deathSong: battle.deathSong || null,
         at: battle.at,
         endsAt: battle.endsAt
     };
@@ -2838,7 +2848,10 @@ async function battleRoute(ctx, match) {
     if (request.method !== 'GET') return false;
     const battle = arenaMemory(state).battles.get(match[1]);
     if (!battle) throw httpError(404, 'That fight is too old to watch.');
-    d.sendJson(ctx.response, 200, { battle: { ...battleSummary(battle), fight: battle.fight, balls: roster(null, true) } });
+    const build = () => JSON.stringify({ battle: { ...battleSummary(battle), fight: battle.fight, balls: roster(null, true) } });
+    // Everyone watching gets the same replay, so it's built and compressed once.
+    if (d.sendSharedJson) d.sendSharedJson(ctx.response, battle, build);
+    else d.sendJson(ctx.response, 200, JSON.parse(build()));
     return true;
 }
 

@@ -431,6 +431,25 @@ function compressBody(request, body) {
     if (encoding === 'gzip') return { bytes: zlib.gzipSync(bytes, { level: 5 }), encoding };
     return { bytes, encoding: null };
 }
+// Sends the same large JSON to many viewers (like a fight replay), building and
+// compressing it only once per encoding.
+const sharedBodies = new WeakMap();
+function sendSharedJson(response, holder, build) {
+    let cached = sharedBodies.get(holder);
+    if (!cached) { cached = { body: Buffer.from(build()), encoded: {} }; sharedBodies.set(holder, cached); }
+    const encoding = cached.body.length < 1400 ? null : acceptedEncoding(response.req);
+    if (encoding && !cached.encoded[encoding]) cached.encoded[encoding] = compressBody(response.req, cached.body).bytes;
+    const bytes = encoding ? cached.encoded[encoding] : cached.body;
+    response.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Vary': 'Accept-Encoding',
+        'Content-Length': bytes.length,
+        ...(encoding ? { 'Content-Encoding': encoding } : {})
+    });
+    response.end(bytes);
+}
 const STATIC_FILES = new Map();
 
 // Small files the PWA needs (service worker and icons), read once and cached.
@@ -2625,7 +2644,7 @@ async function createChatServer({
             state.clubIndexVersion = null;
         }
     };
-    state.arenaDeps = { ...state.funDeps, mediaUrl, isFixer: account => OWNER_TOOL_ROLES.has(account.role) };
+    state.arenaDeps = { ...state.funDeps, mediaUrl, sendSharedJson, isFixer: account => OWNER_TOOL_ROLES.has(account.role) };
     serverEvents.resume(state, state.funDeps);
     calendar.attach(state, state.funDeps);
     // Make sure today's events exist from the first request, not 20s later.
