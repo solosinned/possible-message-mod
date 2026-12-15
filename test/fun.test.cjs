@@ -159,6 +159,8 @@ test('members can tip XP with a daily limit, delivered as a gift', async t => {
     assert.equal((await alice.post('/api/fun/tip', { username: 'Bobby', amount: 500 })).status, 400);
     assert.equal((await alice.post('/api/fun/tip', { username: 'Bobby', amount: 100, note: 'thanks!' })).status, 200);
     assert.equal((await alice.post('/api/fun/tip', { username: 'Bobby', amount: 100 })).status, 200);
+    // At the 1000 XP daily cap, another tip is refused.
+    state.accounts.get('alice').tips.sent = 1000;
     assert.equal((await alice.post('/api/fun/tip', { username: 'Bobby', amount: 5 })).status, 429, 'daily limit');
     assert.equal(state.accounts.get('alice').spentXp, 200);
     const gifts = (await bob.get('/api/me/plus')).json.gifts;
