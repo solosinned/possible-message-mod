@@ -3236,6 +3236,10 @@
         .battle-side.right .battle-hp span { transform-origin: right center; }
         .battle-hp span.low { background: linear-gradient(90deg, #e5484d, #ff8b70); }
         .battle-stage { position: relative; margin: 0 16px; overflow: hidden; border-radius: 14px; aspect-ratio: 1; }
+        .battle-sound-prompt { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; padding: 8px 14px; border: 1px solid #c21a2e; border-radius: 999px; background: rgba(24, 0, 6, .88); color: #fff; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 0 18px rgba(194, 26, 46, .55); animation: battle-sound-pulse 1.2s ease-in-out infinite; }
+        .battle-sound-prompt[hidden] { display: none; }
+        @keyframes battle-sound-pulse { 50% { box-shadow: 0 0 30px rgba(194, 26, 46, .9); } }
+        @media (prefers-reduced-motion: reduce) { .battle-sound-prompt { animation: none; } }
         .battle-stage canvas { display: block; width: 100%; height: 100%; }
         .battle-countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 74px; font-weight: 900; color: #fff; text-shadow: 0 6px 30px rgba(0,0,0,.6); pointer-events: none; }
         .battle-countdown.pop { animation: battle-pop .5s cubic-bezier(.2,1.6,.4,1); }
@@ -4819,6 +4823,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             <canvas id="battle-canvas" width="360" height="360" aria-label="Ball fight"></canvas>
             <div class="battle-countdown" id="battle-countdown" aria-hidden="true" hidden></div>
             <div class="battle-banner" id="battle-banner" role="status" hidden></div>
+            <button type="button" class="battle-sound-prompt" id="battle-sound-prompt" hidden>🔊 Tap to hear the death song</button>
         </div>
         <div class="battle-bottom">
             <span class="battle-title" id="battle-title"></span>
@@ -18596,13 +18601,17 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             // Solo the Sinner's last stand: find the frozen cinematic frames, and arm the death song.
             battleView.death = null;
             battleView.songStarted = false;
-            if (battleView.song) { try { battleView.song.pause(); } catch {} battleView.song = null; }
+            battleView.songToken = (battleView.songToken || 0) + 1;
+            stopDeathSong();
+            battleView.songLoad = null;
             const deathStart = frames.findIndex(frame => frame.d);
             if (deathStart >= 0) {
                 let deathEnd = deathStart;
                 while (deathEnd + 1 < frames.length && frames[deathEnd + 1].d) deathEnd++;
                 const mark = frames[deathStart].d;
                 battleView.death = { start: deathStart, end: deathEnd, x: mark.x, y: mark.y, i: mark.i };
+                // Fetch and decode the song now, so it's ready the moment Solo falls.
+                if (battle.deathSong) battleView.songLoad = loadDeathSong(battle.deathSong);
             }
             for (const index of [0, 1]) document.getElementById(`battle-side-${index}`).replaceChildren();
             battleSide(0, null);
@@ -18650,6 +18659,104 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 battleView.raf = requestAnimationFrame(battleLoop);
             }, 550);
         }
+        // Solo's death song plays through the page's sound engine. The first click anywhere on
+        // the page unlocks it, so it isn't blocked when it starts half a minute into a fight
+        // (a plain audio element started that late usually is).
+        function deathSongContext() {
+            const Context = window.AudioContext || window.webkitAudioContext;
+            if (!Context) return null;
+            appState.pingAudioContext ||= new Context();
+            return appState.pingAudioContext;
+        }
+        function loadDeathSong(url) {
+            const ctx = deathSongContext();
+            if (!ctx) return Promise.resolve(null);
+            return fetch(url, { credentials: 'same-origin' })
+                .then(response => { if (!response.ok) throw new Error('missing'); return response.arrayBuffer(); })
+                .then(data => new Promise((resolve, reject) => ctx.decodeAudioData(data, resolve, reject)))
+                .catch(() => null);
+        }
+        // How far into the song the fight is right now.
+        function deathSongOffset() {
+            const battle = battleView.battle;
+            if (!battle || !battleView.death || !battleView.startedAt) return 0;
+            const position = ((performance.now() - battleView.startedAt) / 1000) * battle.fight.fps;
+            return Math.max(0, (position - battleView.death.start) / battle.fight.fps);
+        }
+        function showSoundPrompt() { document.getElementById('battle-sound-prompt').hidden = false; }
+        function hideSoundPrompt() { document.getElementById('battle-sound-prompt').hidden = true; }
+        function stopDeathSong(fade = 0) {
+            const song = battleView.song;
+            battleView.song = null;
+            hideSoundPrompt();
+            if (!song) return;
+            try {
+                if (song.source) {
+                    const now = song.gain.context.currentTime;
+                    const end = now + Math.max(0.05, fade);
+                    song.gain.gain.cancelScheduledValues(now);
+                    song.gain.gain.setValueAtTime(Math.max(0.0001, song.gain.gain.value), now);
+                    song.gain.gain.exponentialRampToValueAtTime(0.0001, end);
+                    song.source.stop(end + 0.05);
+                } else if (song.audio) {
+                    const audio = song.audio;
+                    if (!fade) { audio.pause(); return; }
+                    const from = audio.volume;
+                    const began = performance.now();
+                    const step = () => {
+                        const k = Math.min(1, (performance.now() - began) / (fade * 1000));
+                        audio.volume = from * (1 - k);
+                        if (k < 1) requestAnimationFrame(step); else audio.pause();
+                    };
+                    step();
+                }
+            } catch {}
+        }
+        async function startDeathSong() {
+            const battle = battleView.battle;
+            if (!battle?.deathSong || battleView.song) return;
+            const token = battleView.songToken;
+            const live = () => token === battleView.songToken && document.getElementById('battle-viewer').open && !battleView.ended;
+            const ctx = deathSongContext();
+            if (ctx && ctx.state !== 'running') { try { await ctx.resume(); } catch {} }
+            const buffer = await (battleView.songLoad || (battleView.songLoad = loadDeathSong(battle.deathSong)));
+            if (!live() || battleView.song) return;
+            const offset = deathSongOffset();
+            if (ctx && ctx.state === 'running' && buffer) {
+                if (offset >= buffer.duration) return;
+                const source = ctx.createBufferSource();
+                const gain = ctx.createGain();
+                source.buffer = buffer;
+                gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.85, ctx.currentTime + 0.6);
+                source.connect(gain).connect(ctx.destination);
+                source.start(0, offset);
+                battleView.song = { source, gain };
+                hideSoundPrompt();
+                return;
+            }
+            // No sound engine or the browser is still holding sound back: try a plain audio
+            // element, and if that's blocked too, ask for one tap.
+            try {
+                const audio = new Audio(battle.deathSong);
+                audio.volume = 0.85;
+                audio.addEventListener('loadedmetadata', () => { try { audio.currentTime = deathSongOffset(); } catch {} }, { once: true });
+                await audio.play();
+                if (!live()) { audio.pause(); return; }
+                battleView.song = { audio };
+                hideSoundPrompt();
+            } catch {
+                if (live()) showSoundPrompt();
+            }
+        }
+        document.getElementById('battle-sound-prompt').addEventListener('click', () => {
+            hideSoundPrompt();
+            const ctx = deathSongContext();
+            // Resume inside the tap itself, which is what lets the browser play sound.
+            if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+            startDeathSong();
+        });
+
         function battleLoop(now) {
             const battle = battleView.battle;
             if (!battle || !document.getElementById('battle-viewer').open) return;
@@ -18660,12 +18767,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             // Solo the Sinner's death song: starts as the arena freezes and Solo falls.
             if (battleView.death && !battleView.songStarted && position >= battleView.death.start && battle.deathSong) {
                 battleView.songStarted = true;
-                try {
-                    const song = new Audio(battle.deathSong);
-                    song.volume = 0.85;
-                    song.play().catch(() => {});
-                    battleView.song = song;
-                } catch {}
+                startDeathSong();
             }
             // One bad draw (a stray value) must never freeze the whole fight, so keep the loop alive.
             try {
@@ -18675,6 +18777,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             }
             if (done && !battleView.ended) {
                 battleView.ended = true;
+                stopDeathSong(2.5);
                 showBattleResult();
             }
             if (!done || (now - battleView.startedAt) / 1000 < (frames.length - 1) / battle.fight.fps + 1.5) {
@@ -18694,6 +18797,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 ? battle.winner === 0
                     ? `${winnerName} claimed the ${battle.bounty.amount.toLocaleString()} XP bounty!`
                     : `${winnerName} escaped. The bounty is still up.`
+                : battle.fight.timeout && battleView.death ? `The song ended with ${winnerName} still standing.`
                 : battle.fight.timeout ? `Time ran out. ${winnerName} had more health left.` : `${loserName} was knocked out.`;
             banner.replaceChildren(el('strong', '', `${winnerName} wins!`), el('span', '', detail));
             banner.hidden = false;
@@ -18707,7 +18811,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         document.getElementById('battle-viewer').addEventListener('close', () => {
             cancelAnimationFrame(battleView.raf);
             clearInterval(battleView.countdownTimer);
-            if (battleView.song) { try { battleView.song.pause(); } catch {} battleView.song = null; }
+            battleView.songToken = (battleView.songToken || 0) + 1;
+            stopDeathSong();
             battleView.id = null;
         });
 
@@ -19582,6 +19687,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 const enemy = nearestFoe(ball) || balls.find(other => other.team !== ball.team);
                 // A ball pops out once it's knocked out; on a timeout the losing side pops at the end.
                 const downFrame = battleView.downAt?.[i] ?? Infinity;
+                // Knocked out for now but back later (Solo's final battle): gone until it respawns.
+                if (ball.hp <= 0 && position < downFrame) return;
                 const since = position >= downFrame ? (position - downFrame) / battle.fight.fps + afterEnd
                     : afterEnd > 0 && ball.team !== battle.winner ? afterEnd : 0;
                 const shrink = since > 0 || position >= downFrame ? Math.max(0, 1 - since / 0.7) : 1;
