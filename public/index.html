@@ -3671,6 +3671,11 @@
         .chrome-picker-info small { display: block; font-size: 11px; color: #c9b0b6; }
         .chrome-picker-info .chrome-cost { color: #e79aa6; letter-spacing: .04em; }
         .chrome-btn { padding: 7px 14px; border-radius: 8px; border: 0; cursor: pointer; font: 700 12.5px/1 inherit; letter-spacing: .03em; background: linear-gradient(180deg, #00c8ff, #0a93d6); color: #041018; box-shadow: 0 0 12px rgba(0,200,255,.35); }
+        .chrome-picker-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+        .chrome-stack { display: inline-flex; align-items: center; gap: 4px; padding: 2px; border-radius: 8px; background: rgba(0,0,0,.35); box-shadow: inset 0 0 0 1px rgba(255,180,74,.35); }
+        .chrome-stack-btn { width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 6px; cursor: pointer; font: 800 15px/1 inherit; background: rgba(255,180,74,.18); color: #ffd79a; }
+        .chrome-stack-btn:disabled { opacity: .35; cursor: default; }
+        .chrome-stack-count { min-width: 24px; text-align: center; font: 800 12.5px/1 inherit; color: #ffd79a; }
         .chrome-btn:hover { filter: brightness(1.1); }
         .chrome-btn:disabled { background: rgba(255,255,255,.1); color: #9aa0a8; box-shadow: none; cursor: default; }
         .chrome-btn.ghost { background: rgba(255,60,86,.16); color: #ff9aa4; box-shadow: inset 0 0 0 1px rgba(255,60,86,.5); }
@@ -14060,7 +14065,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         let tipTarget = null;
         function openTip(profile) {
             tipTarget = profile.username;
-            const tips = funState.data?.tips || { sentToday: 0, dailyLimit: 200, min: 5, max: 100 };
+            const tips = funState.data?.tips || { sentToday: 0, dailyLimit: 1000, min: 5, max: 100 };
             const left = Math.max(0, tips.dailyLimit - tips.sentToday);
             document.getElementById('tip-title').textContent = `Tip XP to ${displayName(profile.username)}`;
             document.getElementById('tip-hint').textContent = `Send ${tips.min}–${tips.max} XP from your balance. You can tip ${left} more XP today.`;
@@ -20666,19 +20671,35 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     meta.append(el('strong', '', item.name), el('small', '', chromeBuffText(item.buffs)),
                         el('small', 'chrome-cost', `${item.capacity} load · ${item.psycho} psycho`));
                     info.append(meta);
+                    const actions = el('div', 'chrome-picker-actions');
+                    if (equipped) {
+                        const count = (me.stacks && me.stacks[slotId]) || 1;
+                        const maxStack = me.maxStack || 3;
+                        const stacker = el('div', 'chrome-stack');
+                        const minus = el('button', 'chrome-stack-btn', '−'); minus.type = 'button'; minus.disabled = count <= 1;
+                        minus.addEventListener('click', () => equipChrome(slotId, item.id, count - 1));
+                        const label = el('span', 'chrome-stack-count', `×${count}`);
+                        const plus = el('button', 'chrome-stack-btn', '+'); plus.type = 'button'; plus.disabled = count >= maxStack;
+                        plus.addEventListener('click', () => equipChrome(slotId, item.id, count + 1));
+                        stacker.append(minus, label, plus);
+                        actions.append(stacker);
+                    }
                     const action = el('button', 'chrome-btn', equipped ? 'Unequip' : 'Equip');
                     action.type = 'button';
                     action.addEventListener('click', () => equipChrome(slotId, equipped ? null : item.id));
-                    row.append(info, action);
+                    actions.append(action);
+                    row.append(info, actions);
                     picker.append(row);
                 }
             }
             return picker;
         }
 
-        async function equipChrome(slot, id) {
+        async function equipChrome(slot, id, count) {
             try {
-                chromeUi.data.me = await request('/api/chrome/equip', { method: 'POST', body: JSON.stringify({ slot, id }) });
+                const body = { slot, id };
+                if (count !== undefined) body.count = count;
+                chromeUi.data.me = await request('/api/chrome/equip', { method: 'POST', body: JSON.stringify(body) });
                 renderChrome();
             } catch (error) { showToast(error.message); }
         }
