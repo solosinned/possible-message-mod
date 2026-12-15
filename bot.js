@@ -2760,6 +2760,20 @@ async function createChatServer({
             return;
         }
         if (pathname.startsWith('/media/')) {
+            // Solo the Sinner's death song plays during its final battle, for everyone watching.
+            if (pathname === '/media/arena/death-song') {
+                const song = state.extras?.settings?.deathSong;
+                const parsed = song?.data && song.data.match(/^data:([^;]+);base64,(.*)$/);
+                if (!parsed) {
+                    response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+                    response.end('Not found');
+                    return;
+                }
+                const buffer = Buffer.from(parsed[2], 'base64');
+                response.writeHead(200, { 'Content-Type': parsed[1], 'Content-Length': buffer.length, 'Cache-Control': 'private, max-age=60' });
+                response.end(request.method === 'HEAD' ? undefined : buffer);
+                return;
+            }
             if (session && serveMessageImage(state, request, response, pathname, session.userId, state.accounts.get(session.userId)?.role)) return;
             if (session && serveAccountMedia(state, request, response, pathname)) return;
             response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -3352,6 +3366,43 @@ async function createChatServer({
             return;
         }
 
+        // Solo the Sinner's death song: a developer sets the track that plays during its final battle.
+        if (pathname === '/api/arena/death-song') {
+            const current = state.extras.settings.deathSong;
+            if (request.method === 'GET') {
+                sendJson(response, 200, { set: Boolean(current), seconds: current?.seconds || 0 });
+                return;
+            }
+            if (!signedInAccount || signedInAccount.role !== 'developer') {
+                sendJson(response, 403, { error: 'Developer access is required.' });
+                return;
+            }
+            if (request.method === 'DELETE') {
+                state.extras.settings.deathSong = null;
+                try { await saveExtras(state); } catch {}
+                sendJson(response, 200, { set: false });
+                return;
+            }
+            if (request.method === 'POST') {
+                let body;
+                try { body = await readJson(request); } catch { sendJson(response, 400, { error: 'Bad request.' }); return; }
+                if (!validMusic(body.data)) {
+                    sendJson(response, 400, { error: 'That file isn’t a valid audio clip under 6MB.' });
+                    return;
+                }
+                const seconds = Math.round(Number(body.seconds) || 0);
+                if (!(seconds > 0) || seconds > 600) {
+                    sendJson(response, 400, { error: 'The song length looks off. Try the upload again.' });
+                    return;
+                }
+                state.extras.settings.deathSong = { data: body.data, seconds, at: Date.now() };
+                try { await saveExtras(state); } catch {}
+                sendJson(response, 200, { set: true, seconds });
+                return;
+            }
+            sendJson(response, 405, { error: 'Method not allowed.' });
+            return;
+        }
         if (pathname.startsWith('/api/arena')) {
             if (await arena.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }

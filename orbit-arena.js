@@ -34,7 +34,7 @@ const AEGIS_CAP = 18;
 // Solo the Sinner (the developer's ball) gets a bigger, stronger squad to make it a fair fight.
 const SQUAD_RULES = {
     default: { size: SQUAD_SIZE, hp: SQUAD_HP, power: SQUAD_POWER, devPower: SQUAD_DEV_POWER, arena: SQUAD_ARENA },
-    solosinned: { size: 6, hp: 310, power: 2.55, devPower: 0.58, arena: 560, maxSeconds: 90 }
+    solosinned: { size: 6, hp: 200, devHp: 700, power: 2.2, devPower: 0.62, arena: 560, maxSeconds: 90 }
 };
 function squadRules(ball) {
     return SQUAD_RULES[ball] || SQUAD_RULES.default;
@@ -47,6 +47,16 @@ const RAID_ENEMY_HP = 30;
 const RAID_ARENA = 480;
 const RAID_MAX_SECONDS = 240;
 const GENERAL_NAME = 'General Grant';
+// Solo the Sinner's last stand: when it first falls, the arena freezes for a
+// cinematic, everyone is reborn at full health and a final battle rages for the
+// length of the death song.
+const DEATH_ACT_ONE = 35;       // seconds of the prelude before Solo falls
+const DEATH_CINEMATIC = 5;      // seconds the freeze/rebuild cinematic holds
+const DEATH_HP = 900;           // Solo's health when it returns
+const DEATH_FINALE = 12;        // last seconds of the song where anyone can actually fall
+const DEATH_SONG_MIN = 30;
+const DEATH_SONG_CAP = 200;
+const DEATH_SONG_DEFAULT = 140;
 
 const BALLS = {
     blade: { name: 'Blade', icon: '🗡️', color: '#e5484d', contact: 4, blurb: 'A sword spins around it. Every hit makes it spin faster.' },
@@ -86,7 +96,7 @@ const BALLS = {
     singularity: { name: 'Singularity', icon: '🕳️', color: '#6e56cf', contact: 10, hp: 520, devOnly: true, abilities: ['well', 'meteor', 'horizon'], blurb: 'Developer only. 520 health. Opens black holes that drag enemies in and crush them, calls down meteors where enemies are heading, and slows anyone who gets close.' },
     hydra: { name: 'Hydra', icon: '🐉', color: '#2fbf71', contact: 11, hp: 440, devOnly: true, abilities: ['venom', 'spit', 'regrow'], blurb: 'Developer only. 480 health. Every hit stacks poison, it spits three acid globs at a time, and three times a fight it regrows: healing, growing bigger and hitting harder.' },
     chronos: { name: 'Chronos', icon: '⏳', color: '#d4a72c', contact: 10, hp: 540, devOnly: true, abilities: ['timestop', 'afterimage', 'deflect', 'sands'], blurb: 'Developer only. 500 health. Stops time for every enemy, leaves echoes of itself that hurt to touch, sends arrows, bullets and rockets back where they came from, and drains health from anyone nearby.' },
-    solosinned: { name: 'Solo the Sinner', icon: '😈', color: '#8b0a1a', contact: 12, hp: 1200, devOnly: true, abilities: ['sinshift', 'brand', 'shackle', 'tithe', 'sinhaste', 'hellbolt', 'leechaura', 'scythe', 'bloodrain', 'wrathnova', 'crimsondash', 'wrathfury', 'bloodlance', 'penance', 'hellcross', 'unbound', 'apocalypse', 'soulharvest', 'judgment'], blurb: 'The developer’s own ball. 1200 health, three phases, each with six abilities of its own. Phase I, Temptation: brands enemies until they burst, shackles them, takes a tithe of their health, races faster, rains homing hellfire bolts and leeches life from every hit. Phase II, Wrath: a crimson scythe, blood rain, a shockwave nova, a burning charge, a triple blood lance and far heavier hits. Phase III, Judgment: four spinning beams, a shockwave of stored pain, apocalyptic meteors, a soul-draining aura, unbound body hits and a judgment that leaves it stronger and harder to kill. Each phase shift knocks everyone back.' },
+    solosinned: { name: 'Solo the Sinner', icon: '😈', color: '#8b0a1a', contact: 12, hp: 1200, devOnly: true, abilities: ['sinshift', 'brand', 'shackle', 'tithe', 'sinhaste', 'hellbolt', 'leechaura', 'scythe', 'bloodrain', 'wrathnova', 'crimsondash', 'wrathfury', 'bloodlance', 'penance', 'hellcross', 'unbound', 'apocalypse', 'soulharvest', 'judgment', 'deathphase', 'reckoning', 'wraithswarm', 'gravemaw', 'ruinmeteor', 'finalhymn', 'lastbreath'], blurb: 'The developer’s own ball. 1200 health, three phases, each with six abilities of its own. Phase I, Temptation: brands enemies until they burst, shackles them, takes a tithe of their health, races faster, rains homing hellfire bolts and leeches life from every hit. Phase II, Wrath: a crimson scythe, blood rain, a shockwave nova, a burning charge, a triple blood lance and far heavier hits. Phase III, Judgment: four spinning beams, a shockwave of stored pain, apocalyptic meteors, a soul-draining aura, unbound body hits and a judgment that leaves it stronger and harder to kill. And when it finally falls, it rises once more: the arena freezes, everyone is reborn at full health, and Solo returns for a final battle — a ruin-nova, a swarm of wraiths, a grave-maw that drags everything in, raining meteors and a hymn that heals it from every soul nearby.' },
     zyl: { name: 'Zyl the Sword Master', icon: '⚔️', color: '#5b8def', contact: 10, hp: 440, devOnly: true, abilities: ['katanas', 'airslash', 'parry', 'resolve', 'frenzy'], blurb: 'Developer only. 440 health. Three katanas circle it and cut anything they touch, it throws crescent wind slashes, and every few seconds it parries: a perfect block that cuts back at the attacker. Below half health it steels itself (takes less, hits harder). Below a quarter it unleashes six katanas and slashes twice as fast.' },
     omega: { name: 'Omega', icon: '✴️', color: '#ff2e63', contact: 11, hp: 560, devOnly: true, abilities: ['laser', 'overshield', 'execute'], blurb: 'Developer only. 560 health. Sweeps a tracking laser beam, carries an overshield that soaks damage and recharges, and finishes off any enemy below 15% health in one hit.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' },
@@ -154,7 +164,7 @@ function bladeEnds(ball) {
 // Runs a whole fight and returns its frames and the winning side (0 or 1).
 // Each side is a list of balls: { type, hp, power }. Most fights are one ball a side;
 // a squad fight puts up to four on the challengers' side.
-function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS } = {}) {
+function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong } = {}) {
     const SIZE = ARENA_SIZE_OPTION;
     const random = seededRandom(seed);
     const balls = [];
@@ -177,7 +187,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 shardReady: {}, poisonStacks: 0, poisonUntil: 0, poisonBy: null, laserUntil: 0, laserAngle: 0,
                 overshield: has.has('overshield') ? OVERSHIELD : 0, overshieldReady: 0, regrowLeft: has.has('regrow') ? [0.6, 0.35, 0.15] : [],
                 phaseUntil: 0, phaseHit: new Set(), moonAngle: 0, moonReady: {}, katanaAngle: 0, katanaReady: {}, parryUntil: 0,
-                sinPhase: 1, shiftUntil: 0, brands: 0, shackled: null, shackleUntil: 0, shackleTick: 0, shackleLine: null, penanceStore: 0, crossAngle: 0, crossReady: {}, crossLine: null,
+                sinPhase: 1, reborn: false, shiftUntil: 0, brands: 0, shackled: null, shackleUntil: 0, shackleTick: 0, shackleLine: null, penanceStore: 0, crossAngle: 0, crossReady: {}, crossLine: null,
                 shellUntil: 0, hookedBoostUntil: 0, tarredUntil: 0, tarReady: 0,
                 // Erebus: two cosmic phases, a movement scramble and one quantum split.
                 erebusPhase: 1, scrambleUntil: 0, scrambleDir: 0, quantumUsed: false, slowedUntil: 0, slowFactor: 1,
@@ -193,10 +203,14 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
     let hits = [];
     let time = 0;
     let winner = null;
+    // Solo the Sinner's rebirth: armed when a death song is set and a ball with the death phase is in the fight.
+    const deathArmed = Boolean(deathSong) && balls.some(ball => ball.has.has('deathphase'));
+    let reborn = false;
+    let deathMark = null;
 
     const alive = ball => ball.hp > 0 && !ball.waiting;
     // Solo the Sinner fights in three phases: above 66% health, 66-33%, and below 33%.
-    const sinPhase = ball => !ball.has.has('sinshift') ? 0 : ball.hp > ball.maxHp * 0.66 ? 1 : ball.hp > ball.maxHp * 0.33 ? 2 : 3;
+    const sinPhase = ball => !ball.has.has('sinshift') ? 0 : ball.reborn ? 4 : ball.hp > ball.maxHp * 0.66 ? 1 : ball.hp > ball.maxHp * 0.33 ? 2 : 3;
     // Erebus fights in two phases: Stellar Instability above half health, Supernova Ascendant below.
     const erePhase = ball => !ball.has.has('erebusshift') ? 0 : ball.hp > ball.maxHp * 0.5 ? 1 : 2;
     const indigoPhaseOf = ball => !ball.has.has('indigoshift') ? 0 : ball.hp > ball.maxHp * 0.684 ? 1 : ball.hp > ball.maxHp * 0.368 ? 2 : 3;
@@ -264,6 +278,9 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         // Solo the Sinner, phase III: judgment, it deals 40% more and the mark on it softens 15% of every hit.
         if (source?.has.has('judgment') && sinPhase(source) === 3) amount *= 1.4;
         if (target.has.has('judgment') && sinPhase(target) === 3) amount *= 0.85;
+        // Solo the Sinner, death phase: last breath, it hits far harder and shrugs off a quarter of all damage.
+        if (source?.has.has('lastbreath') && sinPhase(source) === 4 && kind === 'body') amount *= 1.6;
+        if (target.has.has('lastbreath') && sinPhase(target) === 4) amount *= 0.75;
         if (target.has.has('malgorcore') && target.unstableUntil > time) amount *= 1.35;
         // Zyl below half health: steeled resolve, takes less and hits harder.
         if (target.has.has('resolve') && target.hp < target.maxHp * 0.5) amount *= 0.75;
@@ -336,8 +353,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         return amount;
     };
 
-    const record = () => {
-        frames.push({
+    const record = (mark = null) => {
+        const frame = {
             b: balls.map(ball => [
                 Math.round(ball.x), Math.round(ball.y), Math.round(ball.hp * 10) / 10, Math.round(ball.r * 10) / 10,
                 Math.round(ball.angle * 100),
@@ -365,7 +382,9 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                                             : Math.round((object.life || 0) * 100)
                 ]),
             h: hits
-        });
+        };
+        if (mark) frame.d = mark;
+        frames.push(frame);
         hits = [];
         for (const ball of balls) ball.flash = false;
     };
@@ -390,7 +409,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (!alive(ball)) continue;
             const enemy = nearestEnemy(ball);
             if (!enemy) break;
-            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
+            for (const key of ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion', 'reckoning', 'wraithswarm', 'gravemaw', 'ruinmeteor', 'finalhymn']) ball.timers[key] = (ball.timers[key] || 0) + STEP;
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
@@ -731,6 +750,64 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                             if (taken > 0) {
                                 ball.hp = Math.min(ball.maxHp, ball.hp + taken * 0.6);
                                 objects.push({ kind: 34, x: other.x, y: other.y, x2: ball.x, y2: ball.y, life: 0.3 });
+                            }
+                        }
+                    }
+                }
+                // Death phase, Last Stand: a whole new kit for the final battle.
+                if (phase === 4) {
+                    // Reckoning: a ruinous nova that knocks everything back.
+                    if (has.has('reckoning') && ball.timers.reckoning >= 3.5) {
+                        ball.timers.reckoning = 0;
+                        objects.push({ kind: 8, owner: ball.index, x: ball.x, y: ball.y, radius: ball.r, life: 1, struck: new Set() });
+                        for (const other of enemiesOf(ball)) {
+                            const d = Math.hypot(other.x - ball.x, other.y - ball.y) || 1;
+                            if (d < 260 + other.r) { other.vx = (other.x - ball.x) / d; other.vy = (other.y - ball.y) / d; other.yankUntil = time + 0.35; }
+                        }
+                    }
+                    // Wraith Swarm: a flock of homing wraiths.
+                    if (has.has('wraithswarm') && ball.timers.wraithswarm >= 1.6) {
+                        ball.timers.wraithswarm = 0;
+                        const foes = enemiesOf(ball);
+                        for (let bolt = 0; foes.length && bolt < 4; bolt++) {
+                            const foe = foes[bolt % foes.length];
+                            const aim = Math.atan2(foe.y - ball.y, foe.x - ball.x) + (random() - 0.5) * 0.4;
+                            objects.push({ kind: 40, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim) * 320, vy: Math.sin(aim) * 320, life: 2.2, hurt: 10, homing: true });
+                        }
+                    }
+                    // Grave-Maw: a black hole that drags everything in and gnaws at it.
+                    if (has.has('gravemaw') && ball.timers.gravemaw >= 6) {
+                        ball.timers.gravemaw = 0;
+                        objects.push({ kind: 43, owner: ball.index, x: ball.x, y: ball.y, radius: 24, life: 0.8 });
+                    }
+                    if (has.has('gravemaw')) {
+                        for (const other of enemiesOf(ball)) {
+                            const d = Math.hypot(ball.x - other.x, ball.y - other.y) || 1;
+                            if (d < 360) {
+                                other.vx += ((ball.x - other.x) / d) * 520 * STEP;
+                                other.vy += ((ball.y - other.y) / d) * 520 * STEP;
+                            }
+                        }
+                    }
+                    // Ruin Meteors: fire rains from the sky.
+                    if (has.has('ruinmeteor') && ball.timers.ruinmeteor >= 2.8) {
+                        ball.timers.ruinmeteor = 0;
+                        const foes = enemiesOf(ball);
+                        for (let drop = 0; foes.length && drop < 5; drop++) {
+                            const near = foes[drop % foes.length];
+                            objects.push({ kind: 16, owner: ball.index, x: Math.max(30, Math.min(SIZE - 30, near.x + between(-70, 70))), y: Math.max(30, Math.min(SIZE - 30, near.y + between(-70, 70))), life: 0.9 });
+                        }
+                    }
+                    // Final Hymn: a soul-draining aura that heals Solo from everyone near.
+                    if (has.has('finalhymn') && ball.timers.finalhymn >= 0.8) {
+                        ball.timers.finalhymn = 0;
+                        for (const other of enemiesOf(ball)) {
+                            if (Math.hypot(other.x - ball.x, other.y - ball.y) < 190 + other.r) {
+                                const taken = damage(other, 5, ball, 'finalhymn');
+                                if (taken > 0) {
+                                    ball.hp = Math.min(ball.maxHp, ball.hp + taken * 0.7);
+                                    objects.push({ kind: 34, x: other.x, y: other.y, x2: ball.x, y2: ball.y, life: 0.3 });
+                                }
                             }
                         }
                     }
@@ -1700,6 +1777,42 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         while (objects.filter(object => object.kind === 7).length > 24) objects.splice(objects.findIndex(object => object.kind === 7), 1);
 
         bringInNext();
+        // Solo the Sinner's last stand. Act one is a scripted prelude: nobody can fall,
+        // and when it ends Solo drops, the arena freezes for a cinematic, everyone is
+        // reborn at full health, and a final battle rages for the length of the song.
+        if (deathArmed && !reborn) {
+            // Prelude: hold everyone above nothing so the fight always reaches the fall.
+            for (const ball of balls) if (!ball.waiting && ball.hp < 1) ball.hp = 1;
+            const sinner = balls.find(ball => ball.has.has('deathphase'));
+            if (sinner && time >= DEATH_ACT_ONE) {
+                reborn = true;
+                sinner.hp = 0;
+                for (const ball of balls) { ball.vx = 0; ball.vy = 0; }
+                deathMark = { x: Math.round(sinner.x), y: Math.round(sinner.y), i: sinner.index, hold: DEATH_CINEMATIC };
+                const holdFrames = Math.max(1, Math.round(DEATH_CINEMATIC * (1 / (STEP * RECORD_EVERY))));
+                for (let frame = 0; frame < holdFrames; frame++) record(deathMark);
+                // Reborn: everyone back to full health, Solo returns stronger with a new kit.
+                for (const ball of balls) {
+                    ball.hp = ball.maxHp;
+                    ball.frozenUntil = 0; ball.stunnedUntil = 0; ball.burnUntil = 0;
+                    ball.poisonUntil = 0; ball.poisonStacks = 0; ball.shackled = null; ball.shackleLine = null;
+                    ball.waiting = false;
+                }
+                sinner.reborn = true;
+                sinner.maxHp = DEATH_HP;
+                sinner.hp = DEATH_HP;
+                sinner.sinPhase = 4;
+                const songSeconds = Math.max(DEATH_SONG_MIN, Math.min(DEATH_SONG_CAP, deathSong?.seconds || DEATH_SONG_DEFAULT));
+                // The song starts over the cinematic, so the final battle fills the rest of it.
+                maxSeconds = time + Math.max(DEATH_FINALE + 5, songSeconds - DEATH_CINEMATIC);
+                record();
+                continue;
+            }
+        }
+        // During the final battle nobody can actually fall until the song's last seconds.
+        if (reborn && time < maxSeconds - DEATH_FINALE) {
+            for (const ball of balls) if (!ball.waiting && ball.hp < 1) ball.hp = 1;
+        }
         const standing = [0, 1].map(team => balls.some(ball => ball.team === team && ball.hp > 0));
         if (!standing[0] || !standing[1]) {
             winner = !standing[0] && !standing[1] ? (random() < 0.5 ? 0 : 1) : standing[0] ? 0 : 1;
@@ -2000,10 +2113,10 @@ function sideFor(player, { hp, power, speed } = {}) {
 }
 
 // Runs a fight between two sides built by sideFor; armies get the bigger arena and more time.
-function fightSides(left, right, { size, maxSeconds } = {}) {
+function fightSides(left, right, { size, maxSeconds, deathSong } = {}) {
     const army = left.army || right.army;
     const seed = crypto.randomInt(2 ** 31);
-    const options = { size: size || (army ? RAID_ARENA : ARENA_SIZE), maxSeconds: maxSeconds || (army ? RAID_MAX_SECONDS : MAX_SECONDS) };
+    const options = { size: size || (army ? RAID_ARENA : ARENA_SIZE), maxSeconds: maxSeconds || (army ? RAID_MAX_SECONDS : MAX_SECONDS), deathSong };
     const fight = simulateFight([left.members, right.members], seed, options);
     // Enough to replay the exact same fight later without keeping every frame.
     Object.defineProperty(fight, 'recipe', { value: { sides: [left.members, right.members], seed, options }, enumerable: false });
@@ -2035,14 +2148,18 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
         left = squadFighters
             ? { members: squadFighters.map((member, index) => ({ type: member.ball, ...withChrome(team[index], member.ball, levelBoost(member.level, member.ball, { hp: rules.hp, power: rules.power })) })), fighters: squadFighters, army: 0 }
             : sideFor(players[0], withChrome(challenger, players[0].ball, levelBoost(players[0].level, players[0].ball)));
-        right = sideFor(players[1], withChrome(target, players[1].ball, squadFighters ? { power: rules.devPower } : levelBoost(players[1].level, players[1].ball)));
+        right = sideFor(players[1], withChrome(target, players[1].ball, squadFighters ? { power: rules.devPower, hp: rules.devHp } : levelBoost(players[1].level, players[1].ball)));
     }
+    // Solo the Sinner's death song, if a developer has set one: drives the final-battle length and plays during it.
+    const deathSongCfg = state.extras?.settings?.deathSong;
+    const deathSong = (deathSongCfg && (players[1].ball === 'solosinned' || players[0].ball === 'solosinned'))
+        ? { seconds: deathSongCfg.seconds } : undefined;
     const book = betId ? betBook(state, betId) : null;
     if (book?.status === 'open') {
         book.status = 'locked';
         d.liveSend(state, null, 'arenaBets', betView(state, book));
     }
-    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds } : {});
+    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds, deathSong } : { deathSong });
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const battle = {
         id: crypto.randomBytes(6).toString('hex'),
@@ -2056,6 +2173,7 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
         at: now,
         endsAt: now + duration + 2500,
         bounty: bounty ? { id: bounty.id, amount: bounty.amount, target: target.username } : null,
+        deathSong: deathSong ? '/media/arena/death-song' : null,
         channel: channelId
     };
     memory.battles.set(battle.id, battle);

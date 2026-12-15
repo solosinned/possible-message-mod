@@ -621,3 +621,30 @@ test('arena: Indigo Demise, Gridlock and Malgor are dev bosses with unique abili
     const indi = arena.simulateBattle('indigo', 'titan', 3);
     assert.ok(indi.frames.some(f => f.o.some(o => o[0] === 47)), 'Indigo throws blue scythes');
 });
+
+test('arena: Solo the Sinner is reborn once with a death song and the final battle fills it', () => {
+    const arena = require('../orbit-arena.js');
+    const squad = ['blade', 'archer', 'frost', 'medic', 'titan', 'leech'].map(t => ({ type: t, hp: 200, power: 2.2 }));
+    // With a death song, Solo falls, everyone is reborn, and the fight runs for the song's length.
+    const withSong = arena.simulateFight([squad, [{ type: 'solosinned', hp: 700, power: 0.62 }]], 5, { size: 560, maxSeconds: 90, deathSong: { seconds: 140 } });
+    const deathFrames = withSong.frames.filter(f => f.d);
+    assert.ok(deathFrames.length > 0, 'a death cinematic is baked in');
+    const mark = deathFrames[0].d;
+    assert.ok(Number.isFinite(mark.x) && Number.isFinite(mark.y) && mark.i >= 0, 'the death mark carries a spot and ball');
+    const secs = withSong.frames.length / withSong.fps;
+    assert.ok(secs > 120 && secs < 220, `final battle runs about a song's length, got ${Math.round(secs)}s`);
+    // Everyone is at full health again right after the cinematic.
+    const lastDeath = withSong.frames.lastIndexOf(deathFrames[deathFrames.length - 1]);
+    const afterRebirth = withSong.frames[lastDeath + 1];
+    assert.ok(afterRebirth.b.every(b => b[2] > 1), 'everyone is revived after the cinematic');
+    // Without a death song, Solo just fights normally — no rebirth.
+    const noSong = arena.simulateFight([squad, [{ type: 'solosinned', hp: 700, power: 0.62 }]], 5, { size: 560, maxSeconds: 90 });
+    assert.ok(!noSong.frames.some(f => f.d), 'no rebirth without a song');
+    // Over many fights the squad wins sometimes and loses sometimes.
+    let squadWins = 0;
+    for (let s = 0; s < 24; s++) {
+        const f = arena.simulateFight([squad, [{ type: 'solosinned', hp: 700, power: 0.62 }]], s * 7 + 1, { size: 560, maxSeconds: 90, deathSong: { seconds: 140 } });
+        if (f.winner === 0) squadWins++;
+    }
+    assert.ok(squadWins > 2 && squadWins < 22, `Solo is killable sometimes, squad won ${squadWins}/24`);
+});

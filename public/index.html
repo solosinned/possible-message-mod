@@ -3172,6 +3172,9 @@
         .bet-box input { width: 80px; padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg-2, transparent); color: inherit; font: inherit; }
         .ball-card .ball-picked { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
         .arena-challenge-form { display: flex; gap: 8px; margin: 16px 0 6px; }
+        .death-song-tool { width: 100%; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line, #2a2a33); border-radius: 10px; background: color-mix(in srgb, #8b0a1a 10%, transparent); }
+        .death-song-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+        .death-song-pick .button { display: inline-flex; align-items: center; cursor: pointer; }
         .arena-challenge-form input { flex: 1; min-width: 0; }
         .arena-note { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
         .wanted-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 12px 0; }
@@ -17486,6 +17489,58 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             return parts;
         }
 
+        // Developer tool: set/clear the song that plays while Solo the Sinner has its final battle.
+        function renderDeathSongTool() {
+            const wrap = el('div', 'death-song-tool');
+            wrap.append(el('h3', 'arena-section-title', '😈 Solo’s death song'));
+            const status = el('p', 'arena-note', 'Checking…');
+            const picker = el('label', 'death-song-pick');
+            const file = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*' });
+            file.style.display = 'none';
+            picker.append(Object.assign(document.createElement('span'), { className: 'button', textContent: 'Upload song' }), file);
+            const remove = plusButton('Remove', async () => {
+                try { await request('/api/arena/death-song', { method: 'DELETE' }); refresh(); } catch (error) { showToast(error.message); }
+            }, '', 'trash');
+            const refresh = async () => {
+                try {
+                    const info = await request('/api/arena/death-song');
+                    status.textContent = info.set
+                        ? `Set · plays for ${Math.round(info.seconds)}s. The final battle lasts the song (up to 200s).`
+                        : 'No song set. Solo falls and stays down until you add one.';
+                    remove.hidden = !info.set;
+                } catch { status.textContent = 'Could not load the song status.'; }
+            };
+            file.addEventListener('change', async () => {
+                const chosen = file.files?.[0];
+                if (!chosen) return;
+                if (chosen.size > 6 * 1024 * 1024) { showToast('That file is over 6MB. Pick a smaller clip.'); file.value = ''; return; }
+                status.textContent = 'Uploading…';
+                try {
+                    const data = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = () => reject(new Error('Could not read that file.'));
+                        reader.readAsDataURL(chosen);
+                    });
+                    const seconds = await new Promise(resolve => {
+                        const audio = new Audio();
+                        audio.preload = 'metadata';
+                        audio.onloadedmetadata = () => resolve(isFinite(audio.duration) ? audio.duration : 140);
+                        audio.onerror = () => resolve(140);
+                        audio.src = data;
+                    });
+                    await request('/api/arena/death-song', { method: 'POST', body: JSON.stringify({ data, seconds: Math.round(seconds) }) });
+                    showToast('Death song set.');
+                    refresh();
+                } catch (error) { showToast(error.message); status.textContent = 'Upload failed.'; }
+                file.value = '';
+            });
+            const actions = el('div', 'death-song-actions');
+            actions.append(picker, remove);
+            wrap.append(status, actions);
+            refresh();
+            return wrap;
+        }
         function renderArena() {
             const data = arenaState.data;
             const body = document.getElementById('arena-body');
@@ -17565,6 +17620,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     }, '', 'zap');
                     practice.append(psychoGo);
                 }
+                // Developers set the death song that plays during Solo the Sinner's final battle.
+                if (appState.profile?.role === 'developer') practice.append(renderDeathSongTool());
                 panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), form,
                     el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'),
                     el('p', 'arena-note', 'Up against someone with a dev ball? Type /challenge @name squad and up to 3 others can join you from chat. It’s 4 vs 1 in a bigger arena. Everyone in the squad gets 150 health and extra damage, but the dev ball hits 1.5x harder.'),
@@ -18372,11 +18429,25 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const pixels = Math.round(Math.max(1, battleCache.width) * Math.min(2, window.devicePixelRatio || 1));
             battleFloor(battle.fight.size, pixels);
             for (const meta of battleView.meta) battleSprite(meta.type, meta.team, pixels / battle.fight.size, meta.avatar);
-            // The frame where each ball goes down, so it can pop out of the arena.
+            // The frame where each ball goes down for good, so it can pop out of the arena.
+            // A ball that comes back (Solo's rebirth revives everyone) is alive at the end, so it never pops.
+            const frames = battle.fight.frames;
             battleView.downAt = battleFighters(battle).map((_, ball) => {
-                const index = battle.fight.frames.findIndex(frame => frame.b[ball][2] <= 0);
-                return index < 0 ? Infinity : index;
+                let lastAlive = -1;
+                for (let f = frames.length - 1; f >= 0; f--) { if (frames[f].b[ball][2] > 0) { lastAlive = f; break; } }
+                return lastAlive < 0 ? 0 : lastAlive >= frames.length - 1 ? Infinity : lastAlive + 1;
             });
+            // Solo the Sinner's last stand: find the frozen cinematic frames, and arm the death song.
+            battleView.death = null;
+            battleView.songStarted = false;
+            if (battleView.song) { try { battleView.song.pause(); } catch {} battleView.song = null; }
+            const deathStart = frames.findIndex(frame => frame.d);
+            if (deathStart >= 0) {
+                let deathEnd = deathStart;
+                while (deathEnd + 1 < frames.length && frames[deathEnd + 1].d) deathEnd++;
+                const mark = frames[deathStart].d;
+                battleView.death = { start: deathStart, end: deathEnd, x: mark.x, y: mark.y, i: mark.i };
+            }
             for (const index of [0, 1]) document.getElementById(`battle-side-${index}`).replaceChildren();
             battleSide(0, null);
             battleSide(1, null);
@@ -18430,6 +18501,16 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             // The frame's timestamp can be a hair before the fight started.
             const position = Math.max(0, ((now - battleView.startedAt) / 1000) * battle.fight.fps);
             const done = position >= frames.length - 1;
+            // Solo the Sinner's death song: starts as the arena freezes and Solo falls.
+            if (battleView.death && !battleView.songStarted && position >= battleView.death.start && battle.deathSong) {
+                battleView.songStarted = true;
+                try {
+                    const song = new Audio(battle.deathSong);
+                    song.volume = 0.85;
+                    song.play().catch(() => {});
+                    battleView.song = song;
+                } catch {}
+            }
             // One bad draw (a stray value) must never freeze the whole fight, so keep the loop alive.
             try {
                 drawBattle(Math.min(position, frames.length - 1), done ? (now - battleView.startedAt) / 1000 - (frames.length - 1) / battle.fight.fps : 0);
@@ -18470,6 +18551,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         document.getElementById('battle-viewer').addEventListener('close', () => {
             cancelAnimationFrame(battleView.raf);
             clearInterval(battleView.countdownTimer);
+            if (battleView.song) { try { battleView.song.pause(); } catch {} battleView.song = null; }
             battleView.id = null;
         });
 
@@ -18652,10 +18734,25 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 canvas.height = pixels;
             }
             const ctx = canvas.getContext('2d', { alpha: false });
-            ctx.setTransform(pixels / size, 0, 0, pixels / size, 0, 0);
             const frames = battle.fight.frames;
             const index = Math.floor(position);
             const mix = position - index;
+            // Death cinematic: zoom the camera in on where Solo fell while its picture rebuilds.
+            const death = battleView.death;
+            let cinematic = 0; // 0 = normal, else 0..1 progress through the freeze
+            let zoom = 1, camX = size / 2, camY = size / 2;
+            if (death && position >= death.start && position <= death.end + 0.001) {
+                const span = Math.max(1, death.end - death.start);
+                cinematic = Math.min(1, Math.max(0, (position - death.start) / span));
+                zoom = cinematic < 0.2 ? 1 + 1.6 * (cinematic / 0.2)
+                    : cinematic > 0.85 ? 1 + 1.6 * (1 - (cinematic - 0.85) / 0.15)
+                        : 2.6;
+                const half = size / (2 * zoom);
+                camX = Math.min(size - half, Math.max(half, death.x));
+                camY = Math.min(size - half, Math.max(half, death.y));
+            }
+            const camScale = (pixels / size) * zoom;
+            ctx.setTransform(camScale, 0, 0, camScale, pixels / 2 - camX * camScale, pixels / 2 - camY * camScale);
             const from = frames[index];
             const to = frames[Math.min(index + 1, frames.length - 1)];
             // New hits since the last drawn frame become floating numbers.
@@ -18674,6 +18771,12 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
             // Arena floor.
             ctx.drawImage(battleFloor(size, pixels), 0, 0, size, size);
+            // The arena goes dark around the fallen while Solo rebuilds itself.
+            if (cinematic > 0) {
+                const dark = Math.min(0.72, cinematic * 1.4);
+                ctx.fillStyle = `rgba(4,0,6,${dark})`;
+                ctx.fillRect(0, 0, size, size);
+            }
 
             const lerp = (a, b) => a + (b - a) * mix;
             const fighters = battleFighters(battle);
@@ -19256,6 +19359,49 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
             balls.forEach((ball, i) => {
                 if (ball.flags & 512) return; // still waiting to come in
+                // Solo the Sinner's rebuild: during the freeze its picture reassembles from shards.
+                if (cinematic > 0 && death && i === death.i) {
+                    const p = cinematic;
+                    const sprite = battleSprite(ball.type, ball.team, camScale, meta[i].avatar);
+                    const drawn = Math.max(30, ball.r) * (66 / 50);
+                    // A dark crater glow where it fell.
+                    stampGlow(ctx, glowSprite('rgba(180,10,30,.9)', 'rgba(60,0,10,.6)'), death.x, death.y, 60 + 40 * Math.sin(now / 200), 0.5 + 0.4 * p);
+                    // Shards flying inward and fading into the full picture.
+                    const shards = 16;
+                    for (let s = 0; s < shards; s++) {
+                        const ang = (s / shards) * Math.PI * 2 + now / 900;
+                        const dist = (1 - p) * (90 + (s % 4) * 22);
+                        const sx = death.x + Math.cos(ang) * dist;
+                        const sy = death.y + Math.sin(ang) * dist;
+                        ctx.save();
+                        ctx.globalAlpha = 0.35 + 0.5 * p;
+                        ctx.translate(sx, sy);
+                        ctx.rotate(ang + now / 400);
+                        ctx.fillStyle = '#b40a1e';
+                        ctx.fillRect(-4, -4, 8, 8);
+                        ctx.restore();
+                    }
+                    // The picture fading in, brightest as it finishes.
+                    ctx.globalAlpha = Math.min(1, p * 1.2);
+                    ctx.drawImage(sprite, death.x - drawn, death.y - drawn, drawn * 2, drawn * 2);
+                    ctx.globalAlpha = 1;
+                    if (p > 0.6) {
+                        ctx.strokeStyle = `rgba(255,${Math.round(60 + 120 * (p - 0.6))},80,${(p - 0.6) / 0.4})`;
+                        ctx.lineWidth = 3;
+                        ctx.beginPath(); ctx.arc(death.x, death.y, drawn + 6, 0, Math.PI * 2); ctx.stroke();
+                    }
+                    // A final title as it finishes rebuilding.
+                    if (p > 0.55) {
+                        ctx.save();
+                        ctx.globalAlpha = Math.min(1, (p - 0.55) / 0.3);
+                        ctx.fillStyle = '#ff3b57';
+                        ctx.font = `bold ${Math.round(26 / zoom)}px system-ui, sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.fillText('SOLO THE SINNER RETURNS', camX, camY - size / (2.4 * zoom));
+                        ctx.restore();
+                    }
+                    return;
+                }
                 const enemy = nearestFoe(ball) || balls.find(other => other.team !== ball.team);
                 // A ball pops out once it's knocked out; on a timeout the losing side pops at the end.
                 const downFrame = battleView.downAt?.[i] ?? Infinity;
