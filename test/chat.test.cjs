@@ -272,6 +272,14 @@ test('serves the chat app with security headers and no external chat integration
     assert.match(page, /id="notification-panel"/);
     assert.match(page, /id="announcement-alert"/);
     assert.match(page, /id="announcement-form"/);
+    assert.match(page, /id="backup-link-open"/);
+    assert.match(page, /id="backup-link-open-chat"/);
+    assert.match(page, /id="backup-link-output"/);
+    assert.match(page, /id="backup-link-blocker"/);
+    assert.match(page, /Generate a DNS backup link/);
+    assert.match(page, /<option value="goguardian">GoGuardian<\/option>/);
+    assert.match(page, /https:\/\/esakura-lol\.translate\.goog\//);
+    assert.match(page, /orbit_blocker/);
     assert.match(page, /id="announcement-category"/);
     assert.match(page, /id="announcement-image"/);
     assert.match(page, /id="announcement-alert-image"/);

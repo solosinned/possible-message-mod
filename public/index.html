@@ -446,7 +446,7 @@
         .report-review-actions button, .voice-controls button,
         .profile-actions button, .profile-edit-form button:not(.profile-effect-option),
         .profile-card-head > button, .vortex-settings button,
-        .announcement-buttons button, .moderation-buttons button,
+        .announcement-buttons button, .announcement-buttons a, .moderation-buttons button,
         .onboarding-channels button, .onboarding-footer button,
         .notification-tools button, .admin-controls button,
         .event-calendar, .profile-music-toggle, .profile-music-remove,
@@ -462,7 +462,7 @@
         .report-review-actions button:hover, .voice-controls button:hover:not(:disabled),
         .profile-actions button:hover:not(:disabled), .profile-edit-form button:not(.profile-effect-option):hover,
         .profile-card-head > button:hover, .vortex-settings button:hover:not(:disabled),
-        .announcement-buttons button:hover, .moderation-buttons button:hover,
+        .announcement-buttons button:hover, .announcement-buttons a:hover, .moderation-buttons button:hover,
         .onboarding-channels button:hover, .onboarding-footer button:hover,
         .notification-tools button:hover, .admin-controls button:hover,
         .event-calendar:hover, .profile-music-toggle:hover, .profile-music-remove:hover,
@@ -489,7 +489,7 @@
         /* Text fields share one look too */
         .field,
         .feature-dialog-form input, .feature-dialog-form textarea,
-        .announcement-form input, .announcement-form textarea, .announcement-category,
+        .announcement-form input, .announcement-form textarea, .announcement-form select, .announcement-category,
         .moderation-form select, .moderation-form textarea,
         .profile-edit-form textarea, .profile-edit-form select, .profile-edit-form input[type="file"],
         .member-filters input, .member-filters select, .admin-controls select,
@@ -501,7 +501,7 @@
             transition: border-color .14s ease, box-shadow .14s ease;
         }
         .feature-dialog-form input:focus, .feature-dialog-form textarea:focus,
-        .announcement-form input:focus, .announcement-form textarea:focus, .announcement-category:focus,
+        .announcement-form input:focus, .announcement-form textarea:focus, .announcement-form select:focus, .announcement-category:focus,
         .moderation-form select:focus, .moderation-form textarea:focus,
         .profile-edit-form textarea:focus, .profile-edit-form select:focus,
         .member-filters input:focus, .member-filters select:focus, .admin-controls select:focus,
@@ -1749,6 +1749,7 @@
         .join-secondary { display: block; margin: 16px auto 0; padding: 2px 4px; border: 0; border-radius: var(--r-xs); color: var(--accent-text); background: transparent; font-size: var(--t-md); }
         .join-secondary:hover { text-decoration: underline; text-underline-offset: 3px; }
         .join-secondary[hidden] { display: none; }
+        .backup-link-output { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .join-error { min-height: 18px; margin-top: 12px; color: var(--danger); font-size: var(--t-md); text-align: center; }
         .join-error:empty { margin-top: 0; min-height: 0; }
         .join-error.success { color: var(--success); }
@@ -4247,6 +4248,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     <button id="channel-create-open" type="button" data-icon="plus">Create private channel</button>
                     <button id="channel-join-open" type="button" data-icon="link">Join with invite</button>
                     <button id="onboarding-open" type="button" data-icon="compass">Getting started</button>
+                    <button id="backup-link-open-chat" type="button" data-icon="link">Generate DNS backup link</button>
                     <button id="leaderboard-open" type="button" data-icon="trophy">Leaderboard</button>
                     <button id="events-open" type="button" data-icon="zap">Events</button>
                     <button id="clubs-open" type="button" data-icon="users">Clubs</button>
@@ -4591,6 +4593,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             <div class="join-divider">or</div>
             <button class="vortex-auth-button" id="vortex-auth-button" type="button">Continue with Vortex</button>
             <button class="join-secondary" id="forgot-password" type="button">Forgot password?</button>
+            <button class="join-secondary" id="backup-link-open" type="button">Generate a DNS backup link</button>
             <div class="join-error" id="join-error" role="alert"></div>
             <section class="appeal-panel" id="appeal-panel" hidden>
                 <h2>Your account is banned</h2>
@@ -4606,6 +4609,30 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             <img src="https://aiwebsitedetector.com/api/badge?domain=esakura.lol&amp;style=orden" alt="AI Website Analysis — esakura.lol" width="180" height="240" loading="lazy" onerror="this.parentElement.hidden = true" />
         </a>
     </section>
+    <dialog class="announcement-dialog" id="backup-link-dialog" aria-labelledby="backup-link-title">
+        <form class="announcement-form" id="backup-link-form">
+            <h2 id="backup-link-title">Generate a DNS backup link</h2>
+            <p>Select your school blocker to generate a different DNS hostname for Orbit. No external hostname can guarantee that every school network will allow it.</p>
+            <label for="backup-link-blocker">School blocker
+                <select id="backup-link-blocker">
+                    <option value="goguardian">GoGuardian</option>
+                    <option value="lightspeed">Lightspeed</option>
+                    <option value="securly">Securly</option>
+                    <option value="blocksi">Blocksi</option>
+                    <option value="other">Other / unknown</option>
+                </select>
+            </label>
+            <label for="backup-link-output">Your backup link
+                <input class="backup-link-output" id="backup-link-output" type="url" readonly>
+            </label>
+            <div class="announcement-buttons">
+                <button type="button" data-close-dialog="backup-link-dialog">Close</button>
+                <button id="backup-link-regenerate" type="button">Generate new</button>
+                <button id="backup-link-copy" type="button">Copy link</button>
+                <a class="primary" id="backup-link-target" target="_blank" rel="noopener noreferrer">Open link</a>
+            </div>
+        </form>
+    </dialog>
     <section class="incoming-call" id="incoming-call" role="alertdialog" aria-labelledby="incoming-call-title" aria-describedby="incoming-call-sub" hidden>
         <span class="avatar incoming-call-avatar" id="incoming-call-avatar"></span>
         <div class="incoming-call-copy">
@@ -12803,6 +12830,45 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         document.getElementById('register-tab').addEventListener('click', () => setAuthMode('register'));
         document.getElementById('vortex-auth-button').addEventListener('click', () => {
             window.location.href = '/auth/vortex?intent=login';
+        });
+        function generateDnsLink(blocker) {
+            const nonce = Array.from(
+                crypto.getRandomValues(new Uint8Array(6)),
+                byte => byte.toString(16).padStart(2, '0')
+            ).join('');
+            const dnsLink = new URL('https://esakura-lol.translate.goog/');
+            dnsLink.searchParams.set('_x_tr_sl', 'auto');
+            dnsLink.searchParams.set('_x_tr_tl', 'en');
+            dnsLink.searchParams.set('_x_tr_hl', 'en');
+            dnsLink.searchParams.set('orbit_backup', nonce);
+            dnsLink.searchParams.set('orbit_blocker', blocker);
+            return dnsLink.href;
+        }
+
+        function refreshBackupLink() {
+            const blocker = document.getElementById('backup-link-blocker').value;
+            const link = generateDnsLink(blocker);
+            document.getElementById('backup-link-output').value = link;
+            document.getElementById('backup-link-target').href = link;
+        }
+
+        function openBackupLinkDialog() {
+            refreshBackupLink();
+            document.getElementById('backup-link-dialog').showModal();
+        }
+        document.getElementById('backup-link-open').addEventListener('click', openBackupLinkDialog);
+        document.getElementById('backup-link-open-chat').addEventListener('click', openBackupLinkDialog);
+        document.getElementById('backup-link-regenerate').addEventListener('click', refreshBackupLink);
+        document.getElementById('backup-link-blocker').addEventListener('change', refreshBackupLink);
+        document.getElementById('backup-link-copy').addEventListener('click', async () => {
+            const output = document.getElementById('backup-link-output');
+            try {
+                await navigator.clipboard.writeText(output.value);
+                showToast('Backup link copied.');
+            } catch {
+                output.select();
+                showToast('Copy the selected backup link.');
+            }
         });
         document.getElementById('forgot-password').addEventListener('click', async event => {
             const button = event.currentTarget;

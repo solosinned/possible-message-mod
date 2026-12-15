@@ -2,6 +2,8 @@
 
 Orbit is a small, multi-channel chat site. The live site is [esakura.lol](https://esakura.lol). Create an account with a username, email address, and password, then sign in with either your username or email.
 
+The sign-in screen can generate a DNS backup link when the regular `esakura.lol` address is blocked. It creates a different translated DNS hostname and adds a fresh cache-busting value. Users can select their school blocker for the generated link. External translated hostnames may not support every chat feature, and no alternate hostname can guarantee that every school network will allow it.
+
 ## Run locally
 
 1. Install Node.js 20 or later.
