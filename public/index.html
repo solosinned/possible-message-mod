@@ -1062,6 +1062,8 @@
         /* avatars */
         .avatar { position: relative; display: grid; flex: 0 0 auto; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: #5b5b66; font-size: var(--t-base); font-weight: 600; }
         .avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+        .avatar-photo { position: absolute; inset: 0; z-index: 1; border-radius: inherit; overflow: hidden; }
+        .avatar-photo img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; transform-origin: center; }
         .avatar img.avatar-decoration-art { position: absolute; z-index: 2; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); max-width: none; border-radius: 0; object-fit: contain; pointer-events: none; }
         .avatar.decoration-orbit::after, .avatar.decoration-halo::after, .avatar.decoration-aurora::after { position: absolute; z-index: 2; pointer-events: none; }
         .avatar.decoration-orbit::after { inset: -4px; border: 2px solid var(--accent); border-radius: 50%; content: ""; transform: rotate(-24deg) scaleX(1.13); }
@@ -1838,6 +1840,14 @@
         .avatar-upload { display: flex; align-items: center; gap: 12px; }
         .avatar-upload .avatar { width: 52px; height: 52px; font-size: 20px; }
         .avatar-upload input { min-width: 0; flex: 1; }
+        .avatar-pos { display: flex; align-items: center; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+        .avatar-pos-frame { position: relative; width: 96px; height: 96px; border-radius: 50%; overflow: hidden; flex: 0 0 auto; cursor: grab; touch-action: none; background: #15151b; box-shadow: inset 0 0 0 2px rgba(255,255,255,.18), 0 0 0 4px rgba(0,0,0,.25); }
+        .avatar-pos-frame:active { cursor: grabbing; }
+        .avatar-pos-frame img { width: 100%; height: 100%; object-fit: cover; transform-origin: center; pointer-events: none; -webkit-user-drag: none; user-select: none; }
+        .avatar-pos-frame::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); pointer-events: none; }
+        .avatar-pos-controls { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 160px; }
+        .avatar-pos-controls input[type="range"] { flex: 1; min-width: 90px; }
+        .avatar-pos-zoom { font-size: var(--t-sm); color: var(--muted); min-width: 40px; }
         .profile-form-error { min-height: 16px; color: var(--danger); font-size: var(--t-md); }
         .profile-edit-buttons { display: flex; justify-content: flex-end; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
         @media (max-width: 720px) {
@@ -5950,14 +5960,51 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             toastTimeout = setTimeout(() => { toast.hidden = true; }, 5500);
         }
 
-        function setAvatar(element, name, picture) {
+        // Where each member has nudged their picture inside its round frame,
+        // keyed by lowercase name. Fed from the roster and from profile fetches.
+        const avatarPositions = new Map();
+        function rememberAvatarPos(name, pos) {
+            if (!name) return;
+            const key = String(name).toLowerCase();
+            if (pos && typeof pos === 'object') avatarPositions.set(key, { x: pos.x, y: pos.y, zoom: pos.zoom });
+            else avatarPositions.delete(key);
+        }
+        // What to send for an avatar position: null when it's centered, un-zoomed
+        // or there's no picture, otherwise the clamped {x, y, zoom}.
+        function avatarPosPayload(picture, pos) {
+            if (!picture || !pos) return null;
+            const x = Math.round(pos.x), y = Math.round(pos.y), zoom = Math.round((pos.zoom || 1) * 100) / 100;
+            if (x === 50 && y === 50 && zoom === 1) return null;
+            return { x, y, zoom };
+        }
+        function applyAvatarPos(image, pos) {
+            if (pos && typeof pos === 'object') {
+                image.style.objectPosition = `${pos.x}% ${pos.y}%`;
+                image.style.transform = pos.zoom && pos.zoom !== 1 ? `scale(${pos.zoom})` : '';
+            } else {
+                image.style.objectPosition = '';
+                image.style.transform = '';
+            }
+        }
+        function setAvatar(element, name, picture, pos) {
             element.replaceChildren();
             element.style.background = '';
             if (picture) {
+                const position = pos !== undefined ? pos : avatarPositions.get(String(name || '').toLowerCase());
                 const image = document.createElement('img');
                 image.src = picture;
                 image.alt = '';
-                element.append(image);
+                applyAvatarPos(image, position);
+                if (position && position.zoom && position.zoom !== 1) {
+                    // Zoom can spill past the frame, so clip it with an inner wrapper
+                    // that sits inside the avatar; decorations stay outside it.
+                    const clip = document.createElement('span');
+                    clip.className = 'avatar-photo';
+                    clip.append(image);
+                    element.append(clip);
+                } else {
+                    element.append(image);
+                }
             } else {
                 element.textContent = initials(name);
                 element.style.background = colorFor(name);
@@ -6030,6 +6077,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
         function updateOwnProfile(profile) {
             appState.profile = profile;
+            rememberAvatarPos(profile.username, profile.avatarPos);
             if (typeof updateMediaLock === 'function') updateMediaLock();
             if (typeof applyMaintenance === 'function') applyMaintenance();
             const avatar = document.getElementById('profile-avatar');
@@ -9216,6 +9264,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 appState.members = { online: users, offline: offlineUsers };
                 appState.memberProfiles = new Map([...users, ...offlineUsers]
                     .map(user => [String(user.username || user.name).toLowerCase(), user]));
+                for (const user of [...users, ...offlineUsers]) rememberAvatarPos(user.username || user.name, user.avatarPos);
                 renderMemberLists();
                 refreshMessageAvatars();
                 refreshMessageRoles();
@@ -9808,6 +9857,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
         function renderProfile(profile, requestedUsername) {
             stopProfileMusic();
+            rememberAvatarPos(profile.username, profile.avatarPos);
             document.getElementById('profile-dialog').classList.remove('editor-open');
             const content = document.getElementById('profile-dialog-content');
             const ownProfile = profile.username.toLowerCase() === appState.user.name.toLowerCase();
@@ -10159,7 +10209,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 if (!picked) return;
                 try {
                     selectedAvatar = await prepareProfileImage(picked, 256, 256, 256 * 1024);
-                    setAvatar(preview, profile.username, selectedAvatar);
+                    // A fresh picture starts centered and un-zoomed.
+                    selectedAvatarPos = { x: 50, y: 50, zoom: 1 };
+                    syncPosEditor();
                     refreshPreview();
                     error.textContent = '';
                 } catch (failure) {
@@ -10168,6 +10220,83 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             });
             avatarRow.append(preview, file);
             avatarLabel.append(avatarRow);
+
+            // Drag-to-reposition and zoom the picture inside its round frame.
+            let selectedAvatarPos = profile.avatarPos && typeof profile.avatarPos === 'object'
+                ? { x: profile.avatarPos.x, y: profile.avatarPos.y, zoom: profile.avatarPos.zoom || 1 }
+                : { x: 50, y: 50, zoom: 1 };
+            const posWrap = document.createElement('div');
+            posWrap.className = 'avatar-pos';
+            const posFrame = document.createElement('div');
+            posFrame.className = 'avatar-pos-frame';
+            const posImg = document.createElement('img');
+            posImg.alt = '';
+            posFrame.append(posImg);
+            const posControls = document.createElement('div');
+            posControls.className = 'avatar-pos-controls';
+            const zoom = document.createElement('input');
+            zoom.type = 'range'; zoom.min = '1'; zoom.max = '3'; zoom.step = '0.05';
+            zoom.setAttribute('aria-label', 'Zoom profile picture');
+            const zoomLabel = document.createElement('span');
+            zoomLabel.className = 'avatar-pos-zoom';
+            const resetPos = document.createElement('button');
+            resetPos.type = 'button'; resetPos.className = 'profile-music-remove'; resetPos.textContent = 'Recenter';
+            const posHint = document.createElement('div');
+            posHint.className = 'profile-edit-note';
+            posHint.textContent = 'Drag the picture to reposition it, and zoom in with the slider.';
+            posControls.append(zoom, zoomLabel, resetPos);
+            posWrap.append(posFrame, posControls, posHint);
+            function paintPos() {
+                posImg.style.objectPosition = `${selectedAvatarPos.x}% ${selectedAvatarPos.y}%`;
+                posImg.style.transform = selectedAvatarPos.zoom !== 1 ? `scale(${selectedAvatarPos.zoom})` : '';
+                zoom.value = String(selectedAvatarPos.zoom);
+                zoomLabel.textContent = `${selectedAvatarPos.zoom.toFixed(2)}×`;
+                setAvatar(preview, profile.username, selectedAvatar, selectedAvatar ? selectedAvatarPos : undefined);
+            }
+            function syncPosEditor() {
+                if (selectedAvatar) {
+                    posWrap.style.display = '';
+                    posImg.src = selectedAvatar;
+                    paintPos();
+                } else {
+                    posWrap.style.display = 'none';
+                }
+            }
+            zoom.addEventListener('input', () => { selectedAvatarPos.zoom = Math.round(Number(zoom.value) * 100) / 100; paintPos(); });
+            resetPos.addEventListener('click', () => { selectedAvatarPos = { x: 50, y: 50, zoom: 1 }; paintPos(); });
+            let dragging = false, lastX = 0, lastY = 0;
+            const onDrag = event => {
+                if (!dragging) return;
+                const point = event.touches ? event.touches[0] : event;
+                const rect = posFrame.getBoundingClientRect();
+                // A drag of the frame's width shifts the anchor across its full range.
+                selectedAvatarPos.x = Math.max(0, Math.min(100, selectedAvatarPos.x - (point.clientX - lastX) / rect.width * 100));
+                selectedAvatarPos.y = Math.max(0, Math.min(100, selectedAvatarPos.y - (point.clientY - lastY) / rect.height * 100));
+                lastX = point.clientX; lastY = point.clientY;
+                paintPos();
+                event.preventDefault();
+            };
+            const startDrag = event => {
+                dragging = true;
+                const point = event.touches ? event.touches[0] : event;
+                lastX = point.clientX; lastY = point.clientY;
+            };
+            const endDrag = () => { dragging = false; };
+            posFrame.addEventListener('mousedown', startDrag);
+            posFrame.addEventListener('touchstart', startDrag, { passive: true });
+            window.addEventListener('mousemove', onDrag);
+            window.addEventListener('touchmove', onDrag, { passive: false });
+            window.addEventListener('mouseup', endDrag);
+            window.addEventListener('touchend', endDrag);
+            document.getElementById('profile-dialog').addEventListener('close', () => {
+                window.removeEventListener('mousemove', onDrag);
+                window.removeEventListener('touchmove', onDrag);
+                window.removeEventListener('mouseup', endDrag);
+                window.removeEventListener('touchend', endDrag);
+            }, { once: true });
+            avatarLabel.append(posWrap);
+            syncPosEditor();
+
             const bannerLabel = document.createElement('label');
             bannerLabel.textContent = 'Profile banner';
             const bannerFile = document.createElement('input');
@@ -10478,6 +10607,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                         await adminAction(profile.username, 'profile', {
                             bio: bio.value,
                             avatar: selectedAvatar,
+                            avatarPos: avatarPosPayload(selectedAvatar, selectedAvatarPos),
                             music: selectedMusic,
                             status: profile.status,
                             banner: selectedBanner,
@@ -10493,6 +10623,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                             body: JSON.stringify({
                                 bio: bio.value,
                                 avatar: selectedAvatar,
+                                avatarPos: avatarPosPayload(selectedAvatar, selectedAvatarPos),
                                 music: selectedMusic,
                                 status: appState.profile.status,
                                 banner: selectedBanner,

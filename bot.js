@@ -315,6 +315,25 @@ function parseMemberGlow(value) {
     return { glow: { effect: value.effect, color: value.color.toLowerCase() } };
 }
 
+// Where to anchor an avatar inside its round frame, so members can nudge and zoom
+// their picture. x and y are object-position percentages (0..100), zoom 1..3.
+// A centered, un-zoomed picture (the default) stores nothing.
+function parseAvatarPos(value) {
+    if (value === null || value === undefined) return null;
+    if (typeof value !== 'object') return null;
+    const clamp = (n, lo, hi, dflt) => {
+        const num = Number(n);
+        if (!Number.isFinite(num)) return dflt;
+        return Math.max(lo, Math.min(hi, num));
+    };
+    const x = Math.round(clamp(value.x, 0, 100, 50));
+    const y = Math.round(clamp(value.y, 0, 100, 50));
+    const zoom = Math.round(clamp(value.zoom, 1, 3, 1) * 100) / 100;
+    // Nothing to store if it's just a centered, full-frame picture.
+    if (x === 50 && y === 50 && zoom === 1) return null;
+    return { x, y, zoom };
+}
+
 const PROFILE_EFFECTS = new Set([
     'none',
     'aurora',
@@ -793,6 +812,7 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
         }
         account.bio ??= '';
         account.avatar ??= null;
+        account.avatarPos ??= null;
         account.music ??= null;
         account.status ??= 'online';
         account.banner ??= null;
@@ -1033,6 +1053,7 @@ function publicProfile(account, self = false) {
         username: account.username,
         bio: account.bio,
         avatar: mediaUrl(account, 'avatar'),
+        avatarPos: account.avatarPos || null,
         music: mediaUrl(account, 'music'),
         status: account.status === 'invisible' && !self ? 'online' : account.status,
         role: account.role || 'member',
@@ -4502,7 +4523,8 @@ async function createChatServer({
                             sendJson(response, 400, { error: 'Custom avatar decorations are not supported. Choose a preset instead.' });
                             return;
                         }
-                        Object.assign(target, { bio, avatar, music, status, banner, decoration, profileEffect });
+                        const avatarPos = body.avatarPos === undefined ? (target.avatarPos ?? null) : parseAvatarPos(body.avatarPos);
+                        Object.assign(target, { bio, avatar, avatarPos, music, status, banner, decoration, profileEffect });
                     } else if (action === 'mute' || action === 'ghost' || action === 'timeout') {
                         const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
                         const minutes = Number(body.minutes);
@@ -4974,6 +4996,9 @@ async function createChatServer({
                         return;
                     }
                     extra.readReceipts = body.readReceipts;
+                }
+                if (body.avatarPos !== undefined) {
+                    extra.avatarPos = parseAvatarPos(body.avatarPos);
                 }
                 if (body.showcase !== undefined) {
                     if (body.showcase === null) {
