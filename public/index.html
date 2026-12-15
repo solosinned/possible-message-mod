@@ -4252,7 +4252,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     <button id="channel-create-open" type="button" data-icon="plus">Create private channel</button>
                     <button id="channel-join-open" type="button" data-icon="link">Join with invite</button>
                     <button id="onboarding-open" type="button" data-icon="compass">Getting started</button>
-                    <button id="backup-link-open-chat" type="button" data-icon="link">Generate DNS backup link</button>
+                    <button id="backup-link-open-chat" type="button" data-icon="link">Generate cache-busted link</button>
                     <button id="leaderboard-open" type="button" data-icon="trophy">Leaderboard</button>
                     <button id="events-open" type="button" data-icon="zap">Events</button>
                     <button id="clubs-open" type="button" data-icon="users">Clubs</button>
@@ -4597,7 +4597,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             <div class="join-divider">or</div>
             <button class="vortex-auth-button" id="vortex-auth-button" type="button">Continue with Vortex</button>
             <button class="join-secondary" id="forgot-password" type="button">Forgot password?</button>
-            <button class="join-secondary" id="backup-link-open" type="button">Generate a DNS backup link</button>
+            <button class="join-secondary" id="backup-link-open" type="button">Generate a cache-busted link</button>
             <div class="join-error" id="join-error" role="alert"></div>
             <section class="appeal-panel" id="appeal-panel" hidden>
                 <h2>Your account is banned</h2>
@@ -4615,17 +4615,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
     </section>
     <dialog class="announcement-dialog" id="backup-link-dialog" aria-labelledby="backup-link-title">
         <form class="announcement-form" id="backup-link-form">
-            <h2 id="backup-link-title">Generate a DNS backup link</h2>
-            <p>Select your school blocker to generate a different DNS hostname for Orbit. No external hostname can guarantee that every school network will allow it.</p>
-            <label for="backup-link-blocker">School blocker
-                <select id="backup-link-blocker">
-                    <option value="goguardian">GoGuardian</option>
-                    <option value="lightspeed">Lightspeed</option>
-                    <option value="securly">Securly</option>
-                    <option value="blocksi">Blocksi</option>
-                    <option value="other">Other / unknown</option>
-                </select>
-            </label>
+            <h2 id="backup-link-title">Generate a cache-busted link</h2>
+            <p>This creates a fresh esakura.lol URL with a cache-busting value. It does not bypass a school filter that blocks esakura.lol.</p>
             <label for="backup-link-output">Your backup link
                 <input class="backup-link-output" id="backup-link-output" type="url" readonly>
             </label>
@@ -12836,23 +12827,18 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         document.getElementById('vortex-auth-button').addEventListener('click', () => {
             window.location.href = '/auth/vortex?intent=login';
         });
-        function generateDnsLink(blocker) {
+        function generateCacheBustedLink() {
             const nonce = Array.from(
                 crypto.getRandomValues(new Uint8Array(6)),
                 byte => byte.toString(16).padStart(2, '0')
             ).join('');
-            const dnsLink = new URL('https://esakura-lol.translate.goog/');
-            dnsLink.searchParams.set('_x_tr_sl', 'auto');
-            dnsLink.searchParams.set('_x_tr_tl', 'en');
-            dnsLink.searchParams.set('_x_tr_hl', 'en');
-            dnsLink.searchParams.set('orbit_backup', nonce);
-            dnsLink.searchParams.set('orbit_blocker', blocker);
-            return dnsLink.href;
+            const link = new URL('https://esakura.lol/');
+            link.searchParams.set('orbit_backup', nonce);
+            return link.href;
         }
 
         function refreshBackupLink() {
-            const blocker = document.getElementById('backup-link-blocker').value;
-            const link = generateDnsLink(blocker);
+            const link = generateCacheBustedLink();
             document.getElementById('backup-link-output').value = link;
             document.getElementById('backup-link-target').href = link;
         }
@@ -12864,7 +12850,6 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         document.getElementById('backup-link-open').addEventListener('click', openBackupLinkDialog);
         document.getElementById('backup-link-open-chat').addEventListener('click', openBackupLinkDialog);
         document.getElementById('backup-link-regenerate').addEventListener('click', refreshBackupLink);
-        document.getElementById('backup-link-blocker').addEventListener('change', refreshBackupLink);
         document.getElementById('backup-link-copy').addEventListener('click', async () => {
             const output = document.getElementById('backup-link-output');
             try {

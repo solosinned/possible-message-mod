@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
+const { webcrypto } = require('node:crypto');
 const { createSupabaseClients, SupabaseStore } = require('../supabase-store.js');
 const {
     getUserStorePath,
@@ -275,11 +276,10 @@ test('serves the chat app with security headers and no external chat integration
     assert.match(page, /id="backup-link-open"/);
     assert.match(page, /id="backup-link-open-chat"/);
     assert.match(page, /id="backup-link-output"/);
-    assert.match(page, /id="backup-link-blocker"/);
-    assert.match(page, /Generate a DNS backup link/);
-    assert.match(page, /<option value="goguardian">GoGuardian<\/option>/);
-    assert.match(page, /https:\/\/esakura-lol\.translate\.goog\//);
-    assert.match(page, /orbit_blocker/);
+    assert.match(page, /Generate a cache-busted link/);
+    assert.match(page, /https:\/\/esakura\.lol\//);
+    assert.match(page, /orbit_backup/);
+    assert.doesNotMatch(page, /translate\.goog|translate\.google/);
     assert.match(page, /id="announcement-category"/);
     assert.match(page, /id="announcement-image"/);
     assert.match(page, /id="announcement-alert-image"/);
@@ -348,6 +348,47 @@ test('serves the chat app with security headers and no external chat integration
     assert.doesNotMatch(page, /Upload your own avatar decoration/);
     assert.match(page, /prefers-reduced-motion: reduce/);
     assert.doesNotMatch(page, /https?:\/\/(?!www\.w3\.org\/2000\/svg|www\.youtube-nocookie\.com['/]|w\.soundcloud\.com['/]|aiwebsitedetector\.com\/)/);
+});
+
+test('generates fresh cache-busted regular links', async t => {
+    const baseUrl = await startServer(t);
+    const page = await (await fetch(baseUrl)).text();
+    const match = page.match(/function generateCacheBustedLink\(\) \{[\s\S]*?\n        \}/);
+    assert.ok(match);
+    const generate = new Function('crypto', `${match[0]}; return generateCacheBustedLink;`)(webcrypto);
+    const first = new URL(generate());
+    const second = new URL(generate());
+
+    assert.equal(first.hostname, 'esakura.lol');
+    assert.ok(first.searchParams.get('orbit_backup'));
+    assert.notEqual(first.searchParams.get('orbit_backup'), second.searchParams.get('orbit_backup'));
+    assert.doesNotMatch(first.href, /translate\.goog|translate\.google/);
+});
+
+test('serves a compressed, revalidatable chat page', async t => {
+    const baseUrl = await startServer(t);
+    const response = await fetch(baseUrl, {
+        headers: { 'Accept-Encoding': 'br' }
+    });
+
+    assert.equal(response.headers.get('content-encoding'), 'br');
+    assert.match(response.headers.get('vary'), /Accept-Encoding/);
+    assert.match(response.headers.get('etag'), /^"/);
+    assert.equal(response.headers.get('cache-control'), 'no-cache');
+
+    const gzip = await fetch(baseUrl, {
+        headers: { 'Accept-Encoding': 'gzip' }
+    });
+    assert.equal(gzip.headers.get('content-encoding'), 'gzip');
+    assert.notEqual(gzip.headers.get('etag'), response.headers.get('etag'));
+
+    const revalidated = await fetch(baseUrl, {
+        headers: {
+            'Accept-Encoding': 'br',
+            'If-None-Match': response.headers.get('etag')
+        }
+    });
+    assert.equal(revalidated.status, 304);
 });
 
 test('loads every Supabase row in pages despite row caps and statement timeouts', async () => {
