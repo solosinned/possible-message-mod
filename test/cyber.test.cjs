@@ -181,3 +181,28 @@ test('you cannot pull when it is not your turn', async t => {
     const offTurn = started.json.table.turn === 'Mia' ? bob : mia;
     assert.equal((await offTurn.post('/api/cyber/roulette/pull', { id })).status, 409, 'off-turn pull blocked');
 });
+
+test('developers can give and take eddies; members cannot', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const mia = await join(baseUrl, 'Mia');
+    state.accounts.get('devon').role = 'developer';
+
+    const give = await dev.post('/api/cyber/grant', { username: 'Mia', amount: 500 });
+    assert.equal(give.status, 200);
+    assert.equal(give.json.eddies, 500);
+    assert.equal(cyber.eddies(state.accounts.get('mia')), 500);
+
+    const take = await dev.post('/api/cyber/grant', { username: 'Mia', amount: -200 });
+    assert.equal(take.status, 200);
+    assert.equal(cyber.eddies(state.accounts.get('mia')), 300);
+
+    // A regular member can't hand out eddies.
+    assert.equal((await mia.post('/api/cyber/grant', { username: 'Devon', amount: 100 })).status, 403);
+    // Unknown target and zero amount are rejected.
+    assert.equal((await dev.post('/api/cyber/grant', { username: 'Ghost', amount: 100 })).status, 404);
+    assert.equal((await dev.post('/api/cyber/grant', { username: 'Mia', amount: 0 })).status, 400);
+    // Taking more than they hold floors at zero, never negative.
+    await dev.post('/api/cyber/grant', { username: 'Mia', amount: -100000 });
+    assert.equal(cyber.eddies(state.accounts.get('mia')), 0);
+});

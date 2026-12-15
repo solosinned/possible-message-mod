@@ -348,7 +348,7 @@ async function handle(ctx) {
     if (!pathname.startsWith('/api/cyber')) return false;
     state.cyberDeps = deps; // let the tick reach liveSend / saveAccountsNow
     const sendJson = (status, body) => deps.sendJson(response, status, body);
-    if (!account) return sendJson(401, { error: 'Sign in first.' });
+    if (!account) { sendJson(401, { error: 'Sign in first.' }); return true; }
     const now = Date.now();
     const uid = account.username.toLowerCase();
     const store = cyberStore(state);
@@ -364,19 +364,23 @@ async function handle(ctx) {
         [/^\/api\/cyber\/roulette\/join$/, rouletteJoinRoute],
         [/^\/api\/cyber\/roulette\/leave$/, rouletteLeaveRoute],
         [/^\/api\/cyber\/roulette\/start$/, rouletteStartRoute],
-        [/^\/api\/cyber\/roulette\/pull$/, roulettePullRoute]
+        [/^\/api\/cyber\/roulette\/pull$/, roulettePullRoute],
+        [/^\/api\/cyber\/grant$/, grantRoute]
     ];
     for (const [pattern, route] of routes) {
         if (!pattern.test(pathname)) continue;
         try {
             if (await route() !== false) return true;
-            return sendJson(405, { error: 'Method not allowed.' });
+            sendJson(405, { error: 'Method not allowed.' });
+            return true;
         } catch (error) {
             if (!error.statusCode) console.error(`${pathname} failed: ${error.stack || error.message}`);
-            return sendJson(error.statusCode || 500, { error: error.statusCode ? error.message : 'Something went wrong. Please try again.' });
+            sendJson(error.statusCode || 500, { error: error.statusCode ? error.message : 'Something went wrong. Please try again.' });
+            return true;
         }
     }
-    return sendJson(404, { error: 'Not found.' });
+    sendJson(404, { error: 'Not found.' });
+    return true;
 
     // --- routes ---
     function overview() {
@@ -424,6 +428,24 @@ async function handle(ctx) {
         addCred(account, BREACH_REWARD_CRED);
         await deps.saveAccountsNow([uid]);
         return sendJson(200, { ok: true, eddies: eddies(account), cred: credRank(account), reward: { eddies: BREACH_REWARD_EDDIES, cred: BREACH_REWARD_CRED } });
+    }
+
+    // Developers / owners hand out eddies (the Night City currency) to a member.
+    async function grantRoute() {
+        if (request.method !== 'POST') return false;
+        if (!deps.isFixer(account)) throw httpError(403, 'Only developers can hand out eddies.');
+        const data = await deps.readJson(request).catch(() => ({}));
+        const name = String(data.username || '').trim().toLowerCase();
+        const target = name ? state.accounts.get(name) : null;
+        if (!target) throw httpError(404, 'No member by that name.');
+        const amount = Math.floor(Number(data.amount));
+        if (!Number.isFinite(amount) || amount === 0) throw httpError(400, 'Enter how many eddies to give.');
+        if (amount > 0) grantEddies(target, amount);
+        else { target.eddies = Math.max(0, eddies(target) + amount); }
+        await deps.saveAccountsNow([name]);
+        deps.recordAudit?.(state, { actor: account.username, action: amount > 0 ? 'eddies.give' : 'eddies.take', target: target.username, details: `€$${amount}` });
+        deps.liveSend(state, [name], 'eddiesGranted', { amount, eddies: eddies(target), by: account.username });
+        return sendJson(200, { ok: true, username: target.username, eddies: eddies(target), amount });
     }
 
     async function gigRoute() {
