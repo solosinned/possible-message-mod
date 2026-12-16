@@ -99,6 +99,7 @@ const BALLS = {
     musketeer: { name: 'Musketeer', icon: '💂', color: '#2f4f8f', contact: 2, hidden: true, abilities: ['musket', 'bayonet'], blurb: 'Raid only. A musket that fires every 6 seconds for 20–30 damage, and a bayonet that reaches a bit farther than a sword for 10.' },
     general: { name: 'General Grant', icon: '🎖️', color: '#7a5c2e', contact: 4, hp: 100, devOnly: true, abilities: ['revolver', 'bayonet'], blurb: 'Developer only, and the raid boss. 100 health (80–120 in raids), a revolver that fires every 8 seconds for 20–40 damage, and a bayonet that reaches past a sword for 10.' },
     drone: { name: 'MAXTAC Drone', icon: '🛸', color: '#39d0ff', contact: 2, hp: 50, hidden: true, abilities: ['dronegun'], blurb: 'MAXTAC backup. A small gun drone that fires bursts at the cyberpsycho.' },
+    nemesis: { name: 'Nemesis', icon: '☠️', color: '#c81d25', contact: 17, hp: 9999, hidden: true, abilities: ['rockets', 'slam', 'bomber'], blurb: 'Training only. An unkillable bot that hits like a truck — nothing you do can dent it. Last as long as you can.' },
     // The strongest dev balls: four apiece, with abilities nothing else has.
     singularity: { name: 'Singularity', icon: '🕳️', color: '#6e56cf', contact: 10, hp: 520, devOnly: true, abilities: ['well', 'meteor', 'horizon'], blurb: 'Developer only. 520 health. Opens black holes that drag enemies in and crush them, calls down meteors where enemies are heading, and slows anyone who gets close.' },
     hydra: { name: 'Hydra', icon: '🐉', color: '#2fbf71', contact: 11, hp: 440, devOnly: true, abilities: ['venom', 'spit', 'regrow'], blurb: 'Developer only. 480 health. Every hit stacks poison, it spits three acid globs at a time, and three times a fight it regrows: healing, growing bigger and hitting harder.' },
@@ -108,10 +109,10 @@ const BALLS = {
     omega: { name: 'Omega', icon: '✴️', color: '#ff2e63', contact: 11, hp: 560, devOnly: true, abilities: ['laser', 'overshield', 'execute'], blurb: 'Developer only. 560 health. Sweeps a tracking laser beam, carries an overshield that soaks damage and recharges, and finishes off any enemy below 15% health in one hit.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' },
     erebus: { name: 'Erebus', icon: '🌌', color: '#4c2a8f', contact: 10, hp: 620, devOnly: true, abilities: ['erebusshift', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'quantumsplit', 'timedilation'], blurb: 'Developer only. 620 health, a cosmic boss in two phases. Phase I, Stellar Instability: a gravity pulse that drags everyone in, solar-flare shockwaves, an orbit breaker that scrambles a ball’s movement, ricocheting star fragments, a nebula veil that slows anyone inside, and a constellation lock that calls down a beam on a marked spot. At half health it collapses into a dense core. Phase II, Supernova Ascendant: huge supernova blasts, a black-hole event horizon, a photon dash that leaves a trail of light, meteor swarms, quantum-split clones and a time-dilation field that slows everyone caught in it.' },
-    indigo: { name: 'Indigo Demise', icon: '🔷', color: '#1b2a78', contact: 6, hp: 950, devOnly: true, abilities: ['indigoshift', 'bluescythe', 'cobaltring', 'demisechain', 'frostmist'], blurb: 'Developer only. 950 health across three phases. Blue Sovereign: mini spinning blue scythes fly at enemies and freeze them. Cobalt Wrath: a frost ring pulses out around it. Final Stand: chains drag enemies in, a freezing aura drains them and mends it, and every phase shift blasts everyone back in cold.' },
+    indigo: { name: 'Indigo Demise', icon: '🔷', color: '#1b2a78', contact: 9, hp: 1150, devOnly: true, abilities: ['indigoshift', 'glacialguard', 'bluescythe', 'icelance', 'cobaltring', 'blizzard', 'demisechain', 'frostmist'], blurb: 'Developer only. 1150 health across three phases, and it shrugs off a fifth of every hit while above half health. Blue Sovereign: spinning blue scythes and a heavy ice lance that pierce and freeze. Cobalt Wrath: a frost ring pulses out and a blizzard of homing ice shards rains down. Final Stand: chains drag enemies in, a freezing aura drains them and mends it, and every phase shift blasts everyone back in cold.' },
     gridlock: { name: 'Gridlock', icon: '🕹️', color: '#a21caf', contact: 7, hp: 450, devOnly: true, abilities: ['gridshift', 'chasecars', 'neonaura', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell'], blurb: 'Developer only. 450 health in two phases. Overdrive: mini cars peel off and chase, a purple-pink aura burns anything close, and the floor lights up in squares that explode. Meltdown: sweeping laser crosses, a glitch that freezes and shakes enemies in place, and bullet storms in rings, spirals and lines.' },
     malgor: { name: 'Malgor the Dread', icon: '👁️', color: '#6b1220', contact: 11, hp: 820, devOnly: true, abilities: ['malgorcore', 'weightmalice', 'shocksmash', 'eyelock', 'dominion'], blurb: 'Developer only. 820 health. A dread tyrant, impossibly heavy: a gravity well drags enemies in while it bears down on its target. Its shockwave smash shatters shields, slows and flings enemies far; its burning eye locks a target and scrambles their steering; and its dominion chains up to three enemies, then slings them violently outward. Its one flaw: overheat its core with a missed smash and it turns unstable, taking far more damage.' },
-    sable: { name: 'Sable', icon: '🦾', color: '#16e0bd', contact: 6, hp: 250, devOnly: true, abilities: ['overclock', 'revolver2', 'burstpistol', 'scattergun', 'cyberskeleton'], blurb: 'Developer only. 250 health, a Night City edgerunner. Overclock kicks in every few seconds — it blurs into afterimages and moves at double speed. Its heavy revolver lands a slow, hard shot; its machine pistol spits a burst of lock-on rounds; and its scattergun blasts a spread of pellets that leave bleed. One roll at the start of each fight: it either glitches out for a moment, or jacks into a chrome skeleton — healed up, faster, and firing twice as quick.' },
+    sable: { name: 'Sable', icon: '🦾', color: '#16e0bd', contact: 8, hp: 340, devOnly: true, abilities: ['overclock', 'revolver2', 'burstpistol', 'scattergun', 'smartgun', 'monowire', 'secondheart', 'cyberskeleton'], blurb: 'Developer only. 340 health, a Night City edgerunner. Overclock kicks in every few seconds — it blurs into afterimages and moves at double speed. Its heavy revolver lands a slow, hard shot; its machine pistol spits a burst of lock-on rounds; its smartgun empties a volley of homing rounds; its scattergun blasts a spread of pellets that leave bleed; and a monowire whips the nearest foes and slows them. A subdermal second heart revives it once, mid-fight, with a blast that throws everyone back. One roll at the start of each fight: it either glitches out for a moment, or jacks into a chrome skeleton — healed up, faster, and firing twice as quick.' },
     lovefool: { name: 'Lovefool', icon: '💘', color: '#ff6fae', contact: 5, hp: 300, devOnly: true, abilities: ['blinkaway', 'mend', 'heartspikes', 'heartburst'], blurb: 'Developer only. 300 health, a heartbreaker that never lets you close. Every few seconds it blinks away from whoever it is fighting, it mends itself a little over time, and it fires lock-on heart spikes that chase their target. When cornered it bursts a ring of hearts that knocks everyone back.' },
     prism: { name: 'Prism', icon: '🌈', color: '#9b5de5', contact: 8, hp: 420, devOnly: true, abilities: ['prismbeam', 'prismshield', 'prismraid', 'spectrum'], blurb: 'Developer only. 420 health, pure light. Its prism beam sweeps a rainbow laser across the arena; its refract shield flares every so often to bounce incoming attacks straight back; and its prism raid rains blinding light beams from above. Below half health it splits into the full spectrum and hits harder. (Meant for fights against Solo the Sinner.)' },
     emberflux: { name: 'Emberflux', icon: '🔥', color: '#ff4d2e', contact: 6, hp: 300, devOnly: true, abilities: ['emberorbit', 'flameshot', 'pyredrain', 'cinderfield'], blurb: 'Developer only. 300 health, wreathed in eternal flames. Rings of fire orbit it and loose at enemies; a flame that hits poisons its target, heals Emberflux and saps the victim’s damage the more it stacks; a flame that misses pools on the ground, burning anyone who rolls through it. The longer a fight runs, the more its fire wears the enemy down.' }
@@ -176,7 +177,7 @@ function bladeEnds(ball) {
 // Each side is a list of balls: { type, hp, power }. Most fights are one ball a side;
 // a squad fight puts up to four on the challengers' side.
 // Every ability cooldown clock, ticked once per step for each fighter.
-const TIMER_KEYS = ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion', 'lure', 'envyhex', 'devilsdeal', 'hellchains', 'infernopillar', 'crescendo', 'gavel', 'verdict', 'purgatory', 'blacksun', 'gravehands', 'doppel', 'bloodmoon', 'rift', 'siphon', 'deathbell', 'overclock', 'revolver2', 'burstpistol', 'scattergun', 'cyberskeleton', 'blinkaway', 'mend', 'heartspikes', 'heartburst', 'prismbeam', 'prismshield', 'prismraid', 'flameshot', 'emberorbit', 'cinderfield'];
+const TIMER_KEYS = ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion', 'lure', 'envyhex', 'devilsdeal', 'hellchains', 'infernopillar', 'crescendo', 'gavel', 'verdict', 'purgatory', 'blacksun', 'gravehands', 'doppel', 'bloodmoon', 'rift', 'siphon', 'deathbell', 'overclock', 'revolver2', 'burstpistol', 'scattergun', 'smartgun', 'monowire', 'icelance', 'blizzard', 'cyberskeleton', 'blinkaway', 'mend', 'heartspikes', 'heartburst', 'prismbeam', 'prismshield', 'prismraid', 'flameshot', 'emberorbit', 'cinderfield'];
 // Clocks named differently from the ability that uses them.
 const TIMER_OWNER = { mines: 'sapper', shell: 'turtle', hook: 'grappler' };
 // A fighter's clocks all exist from the start, so the object keeps one fast shape.
@@ -212,7 +213,9 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 erebusPhase: 1, scrambleUntil: 0, scrambleDir: 0, quantumUsed: false, slowedUntil: 0, slowFactor: 1,
                 indigoPhase: 1, gridPhase: 1, auraTick: 0, heat: 0, unstableUntil: 0, dominionUntil: 0, dominionHeld: [],
                 // Sable's one-time chrome roll, and a reflect flash for Prism.
-                skeleton: false, skeletonRolled: false, overclockUntil: 0, reflectUntil: 0,
+                skeleton: false, skeletonRolled: false, overclockUntil: 0, reflectUntil: 0, secondHeartUsed: false,
+                // The Nemesis practice bot: can't be hurt, just there to be survived.
+                invincible: Boolean(member.invincible),
                 // Raid enemies wait off the field and come in one at a time.
                 waiting: Boolean(member.reserve)
             });
@@ -258,6 +261,11 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
 
     const damage = (target, amount, source, kind) => {
         if (!alive(target) || amount <= 0) return 0;
+        // The Nemesis practice bot shrugs off everything — you're meant to just survive it.
+        if (target.invincible) {
+            spark(target.x, target.y - target.r);
+            return 0;
+        }
         if (source?.has.has('frost') && kind === 'body' && target.frozenUntil > time) amount *= 1.8;
         if (target.shieldUntil > time) {
             spark(target.x, target.y - target.r);
@@ -282,6 +290,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         // Solo the Sinner's Hex of Envy: a hexed fighter's hits land 40% softer.
         if (source?.hexedUntil > time) amount *= 0.6;
         if (target.has.has('plating')) amount *= 0.66;
+        // Indigo Demise's glacial guard: a fifth off every hit while it's above half health.
+        if (target.has.has('glacialguard') && target.hp > target.maxHp * 0.45) amount *= 0.78;
         // Gambler: every bump is a roll of the dice.
         if (source?.has.has('gambler') && kind === 'body') {
             const roll = random();
@@ -363,6 +373,20 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     damage(other, 18, target, 'undying');
                     other.vx = (other.x - target.x) / d; other.vy = (other.y - target.y) / d; other.yankUntil = time + 0.35;
                 }
+            }
+        }
+        // Sable's subdermal second heart: once, a lethal hit instead leaves it at just under half
+        // health, briefly shielded, with a blast that throws everyone near it back.
+        if (target.has.has('secondheart') && !target.secondHeartUsed && target.hp < target.maxHp * 0.12) {
+            target.secondHeartUsed = true;
+            target.hp = Math.round(target.maxHp * 0.48);
+            target.shieldUntil = time + 1.2;
+            target.overclockUntil = time + 2.4;
+            objects.push({ kind: 41, owner: target.index, x: target.x, y: target.y, radius: target.r, life: 1, struck: new Set(), hurt: 0 });
+            objects.push({ kind: 8, owner: target.index, x: target.x, y: target.y, radius: target.r, life: 1, struck: new Set() });
+            for (const other of enemiesOf(target)) {
+                const d = Math.hypot(other.x - target.x, other.y - target.y) || 1;
+                if (d < 220 + other.r) { other.vx = (other.x - target.x) / d; other.vy = (other.y - target.y) / d; other.yankUntil = time + 0.35; }
             }
         }
         // Hydra regrows three times: a burst of health, a bit bigger and a bit stronger.
@@ -1085,7 +1109,21 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
                     const spreads = phase >= 2 ? [-0.35, 0, 0.35] : [-0.2, 0.2];
                     for (const turn of spreads) {
-                        objects.push({ kind: 47, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim + turn) * 360, vy: Math.sin(aim + turn) * 360, life: 2.6, hurt: 10, homing: phase >= 2 });
+                        objects.push({ kind: 47, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim + turn) * 360, vy: Math.sin(aim + turn) * 360, life: 2.6, hurt: 12, homing: phase >= 2 });
+                    }
+                }
+                if (has.has('icelance') && ball.timers.icelance >= 2.6) {
+                    ball.timers.icelance = 0;
+                    const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
+                    objects.push({ kind: 47, owner: ball.index, x: ball.x + Math.cos(aim) * ball.r, y: ball.y + Math.sin(aim) * ball.r, vx: Math.cos(aim) * 520, vy: Math.sin(aim) * 520, life: 2.2, hurt: 18, homing: false });
+                }
+                if (phase >= 2 && has.has('blizzard') && ball.timers.blizzard >= 3.8) {
+                    ball.timers.blizzard = 0;
+                    const foes = enemiesOf(ball);
+                    for (let shard = 0; foes.length && shard < 4; shard++) {
+                        const foe = foes[shard % foes.length];
+                        const aim = Math.atan2(foe.y - ball.y, foe.x - ball.x) + (random() - 0.5) * 0.8;
+                        objects.push({ kind: 47, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim) * 300, vy: Math.sin(aim) * 300, life: 2.8, hurt: 9, homing: true });
                     }
                 }
                 if (phase >= 2 && has.has('cobaltring') && ball.timers.cobaltring >= 2.6) {
@@ -1281,6 +1319,26 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     const foe = foes[shot % foes.length];
                     const aim = Math.atan2(foe.y - ball.y, foe.x - ball.x) + (random() - 0.5) * 0.3;
                     objects.push({ kind: 40, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim) * 380, vy: Math.sin(aim) * 380, life: 1.6, hurt: 6.5, homing: true });
+                }
+            }
+            if (has.has('smartgun') && ball.timers.smartgun >= (ball.skeleton ? 3 : 5)) {
+                ball.timers.smartgun = 0;
+                const foes = enemiesOf(ball);
+                for (let round = 0; foes.length && round < 5; round++) {
+                    const foe = foes[round % foes.length];
+                    const aim = Math.atan2(foe.y - ball.y, foe.x - ball.x) + (random() - 0.5) * 0.5;
+                    objects.push({ kind: 40, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim) * 420, vy: Math.sin(aim) * 420, life: 2, hurt: 8.5, homing: true });
+                }
+            }
+            if (has.has('monowire') && ball.timers.monowire >= (ball.skeleton ? 2.4 : 3.4)) {
+                ball.timers.monowire = 0;
+                const foes = enemiesOf(ball)
+                    .filter(foe => Math.hypot(foe.x - ball.x, foe.y - ball.y) < 240)
+                    .sort((p, q) => Math.hypot(p.x - ball.x, p.y - ball.y) - Math.hypot(q.x - ball.x, q.y - ball.y));
+                for (const foe of foes.slice(0, 2)) {
+                    damage(foe, 12, ball, 'monowire');
+                    foe.slowedUntil = time + 0.9; foe.slowFactor = 0.6;
+                    objects.push({ kind: 34, x: ball.x, y: ball.y, x2: foe.x, y2: foe.y, life: 0.3 });
                 }
             }
             if (has.has('scattergun') && ball.timers.scattergun >= (ball.skeleton ? 9 : 13)) {
@@ -2439,10 +2497,11 @@ function battleSummary(battle) {
         id: battle.id,
         players: battle.players,
         squad: battle.squad || null,
-        fighters: battle.raid || battle.armies || battle.squad || battle.cyberpsycho ? battle.fighters : undefined,
+        fighters: battle.raid || battle.armies || battle.squad || battle.cyberpsycho || battle.nemesis ? battle.fighters : undefined,
         armies: battle.armies || null,
         raid: battle.raid || null,
         cyberpsycho: battle.cyberpsycho || false,
+        nemesis: battle.nemesis || false,
         winner: battle.winner,
         bounty: battle.bounty,
         practice: Boolean(battle.practice),
@@ -2798,15 +2857,20 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
 
 // Practice fights against the Orbit bot: instant, private, and nothing is at stake.
 const BOT_NAME = 'Orbit';
-function practiceBattle(ctx, account, botBall, force = false) {
+function practiceBattle(ctx, account, botBall, force = false, nemesis = false) {
     const { state, deps: d } = ctx;
     const memory = arenaMemory(state);
     const ids = Object.keys(BALLS).filter(id => !BALLS[id].devOnly && !BALLS[id].hidden);
-    const ball = canUseBall(account, botBall) ? botBall : ids[crypto.randomInt(ids.length)];
-    const players = [fighter(account, d), { username: BOT_NAME, ball, avatar: null, bot: true }];
-    const cyberpsycho = ball !== 'general' && (force || rollCyberpsycho(account));
-    let left, right;
-    if (cyberpsycho) {
+    const ball = nemesis ? 'nemesis' : (canUseBall(account, botBall) ? botBall : ids[crypto.randomInt(ids.length)]);
+    const players = [fighter(account, d), { username: nemesis ? 'NEMESIS' : BOT_NAME, ball, avatar: null, bot: true }];
+    const cyberpsycho = !nemesis && ball !== 'general' && (force || rollCyberpsycho(account));
+    let left, right, fightOpts;
+    if (nemesis) {
+        // An unkillable bot that hits hard: you take your normal ball + chrome in and try to last.
+        left = sideFor(players[0], withChrome(account, players[0].ball));
+        right = { members: [{ type: 'nemesis', hp: 9999, power: 1.9, invincible: true }], fighters: [players[1]], army: 0 };
+        fightOpts = { maxSeconds: 60 };
+    } else if (cyberpsycho) {
         players[0].cyberpsycho = true;
         players[1].maxtac = true;
         const cstats = withChrome(account, players[0].ball);
@@ -2817,7 +2881,7 @@ function practiceBattle(ctx, account, botBall, force = false) {
         left = sideFor(players[0], withChrome(account, players[0].ball));
         right = sideFor(players[1]);
     }
-    const { fight, fighters, armies } = fightSides(left, right);
+    const { fight, fighters, armies } = fightSides(left, right, fightOpts);
     const now = Date.now();
     const battle = {
         id: crypto.randomBytes(6).toString('hex'),
@@ -2827,6 +2891,7 @@ function practiceBattle(ctx, account, botBall, force = false) {
         winner: fight.winner,
         fight,
         cyberpsycho,
+        nemesis,
         at: now,
         endsAt: now + Math.ceil((fight.frames.length / fight.fps) * 1000) + 2500,
         bounty: null,
@@ -3024,7 +3089,7 @@ async function challengeRoute(ctx) {
     if (wanted === BOT_NAME.toLowerCase() && !state.accounts.has(wanted)) {
         // Developers can force a cyberpsycho practice bout to try it out.
         const canForce = ['developer', 'owner', 'coowner'].includes(account.role);
-        const battle = practiceBattle(ctx, account, body.botBall, canForce && Boolean(body.cyberpsycho));
+        const battle = practiceBattle(ctx, account, body.botBall, canForce && Boolean(body.cyberpsycho), Boolean(body.nemesis));
         d.sendJson(ctx.response, 200, { battle: battleSummary(battle), practice: true });
         return true;
     }

@@ -367,6 +367,7 @@ test('arena: squads of up to four can take on a dev ball', async t => {
 test('arena: the new dev balls have abilities of their own', () => {
     const used = new Map();
     for (const [id, ball] of Object.entries(arena.BALLS)) {
+        if (ball.hidden) continue; // hidden bot-only balls (Nemesis, drones, raid enemies) reuse abilities by design
         if (['tempest', 'inferno', 'eclipse', 'overclock', 'dreadnought', 'general', 'singularity', 'hydra', 'chronos', 'omega'].includes(id)) continue;
         for (const ability of ball.abilities || [id]) used.set(ability, id);
     }
@@ -599,7 +600,7 @@ test('arena: boss of the week takes shared damage and pays everyone who hit it',
 test('arena: Indigo Demise, Gridlock and Malgor are dev bosses with unique abilities', () => {
     const arena = require('../orbit-arena.js');
     const newBosses = ['indigo', 'gridlock', 'malgor'];
-    const expectedHp = { indigo: 950, gridlock: 450, malgor: 820 };
+    const expectedHp = { indigo: 1150, gridlock: 450, malgor: 820 };
     const others = Object.entries(arena.BALLS)
         .filter(([id]) => !newBosses.includes(id))
         .flatMap(([, b]) => b.abilities || []);
