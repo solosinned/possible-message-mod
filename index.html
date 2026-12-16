@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>DNS Link Builder</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            font-family: system-ui, sans-serif;
+            color: #eef2f8;
+            background: #101318;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            display: grid;
+            min-height: 100vh;
+            margin: 0;
+            padding: 24px;
+            place-items: center;
+        }
+
+        main {
+            width: min(100%, 480px);
+            padding: 28px;
+            border: 1px solid #2c333d;
+            border-radius: 14px;
+            background: #181d24;
+            box-shadow: 0 18px 50px #0005;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 1.5rem;
+        }
+
+        p {
+            margin: 0 0 24px;
+            color: #aab4c2;
+            line-height: 1.5;
+        }
+
+        form,
+        label {
+            display: grid;
+            gap: 10px;
+        }
+
+        form {
+            gap: 18px;
+        }
+
+        label {
+            color: #d7dee8;
+            font-size: .9rem;
+            font-weight: 600;
+        }
+
+        input,
+        select,
+        button {
+            width: 100%;
+            min-height: 44px;
+            padding: 10px 12px;
+            border: 1px solid #3a4451;
+            border-radius: 8px;
+            color: #eef2f8;
+            background: #11161c;
+            font: inherit;
+        }
+
+        .output-field {
+            display: grid;
+            gap: 10px;
+        }
+
+        .output-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .output-row input {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .output-row button {
+            width: auto;
+            min-width: 92px;
+            border-color: #3a4451;
+            background: #252d38;
+        }
+
+        .output-row button:hover:not(:disabled) {
+            background: #303b49;
+        }
+
+        .output-row .view-json {
+            display: inline-flex;
+            width: auto;
+            min-width: 0;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 11px;
+            border: 1px solid #3a4451;
+            border-radius: 8px;
+            color: #eef2f8;
+            background: #252d38;
+            font-size: .85rem;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .view-json:hover {
+            background: #303b49;
+        }
+
+        .view-json svg {
+            width: 17px;
+            height: 17px;
+            flex: 0 0 17px;
+            fill: none;
+            stroke: currentColor;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-width: 1.8;
+        }
+
+        .history {
+            display: grid;
+            gap: 10px;
+        }
+
+        .history h2 {
+            margin: 0;
+            color: #d7dee8;
+            font-size: .9rem;
+        }
+
+        .history-list {
+            display: grid;
+            gap: 8px;
+            max-height: 220px;
+            margin: 0;
+            padding: 0;
+            overflow-y: auto;
+            list-style: none;
+        }
+
+        .history-link {
+            min-height: 40px;
+            border-color: #3a4451;
+            background: #11161c;
+            color: #b9c9ff;
+            font-size: .82rem;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+            text-align: left;
+        }
+
+        .history-link:hover {
+            background: #252d38;
+        }
+
+        .status {
+            min-height: 1.2em;
+            margin: 0;
+            color: #f0a3a3;
+            font-size: .85rem;
+        }
+
+        button:disabled {
+            cursor: not-allowed;
+            opacity: .55;
+        }
+
+        input:focus,
+        select:focus,
+        button:focus-visible {
+            outline: 2px solid #8b9cff;
+            outline-offset: 2px;
+        }
+
+        button {
+            border-color: #667cff;
+            background: #5268e8;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #6277f0;
+        }
+
+        #output {
+            color: #b9c9ff;
+        }
+
+        @media (max-width: 520px) {
+            main {
+                padding: 22px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>DNS Link Builder</h1>
+        <p>Build a DNS-over-HTTPS lookup link.</p>
+        <form id="builder">
+            <label for="domain">Domain
+                <input id="domain" name="domain" type="text" placeholder="example.com" autocomplete="off" enterkeyhint="go" spellcheck="false" required>
+            </label>
+            <label for="host">DNS host
+                <select id="host" name="host">
+                    <option value="dns.google">dns.google</option>
+                    <option value="cloudflare-dns.com/dns-query">cloudflare-dns.com/dns-query</option>
+                    <option value="dns.quad9.net">dns.quad9.net</option>
+                </select>
+            </label>
+            <label for="recordType">Record type
+                <select id="recordType" name="recordType">
+                    <option value="A">A</option>
+                    <option value="AAAA">AAAA</option>
+                    <option value="CNAME">CNAME</option>
+                    <option value="MX">MX</option>
+                    <option value="TXT">TXT</option>
+                </select>
+            </label>
+            <button type="submit">Build</button>
+            <div class="output-field">
+                <label for="output">Output link</label>
+                <div class="output-row">
+                    <input id="output" name="output" type="url" readonly placeholder="Your DNS link will appear here">
+                    <button id="copy" type="button" disabled>Copy</button>
+                    <a id="view-json" class="view-json" target="_blank" rel="noopener noreferrer" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M14 3h7v7"></path>
+                            <path d="m10 14 11-11"></path>
+                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                        </svg>
+                        <span>View JSON</span>
+                    </a>
+                </div>
+            </div>
+            <section class="history" aria-labelledby="history-title">
+                <h2 id="history-title">Recent links</h2>
+                <ul id="history-list" class="history-list"></ul>
+                <button id="clear-history" type="button">Clear history</button>
+            </section>
+            <p id="status" class="status" role="status" aria-live="polite"></p>
+        </form>
+    </main>
+    <script>
+        const form = document.getElementById('builder');
+        const domainInput = document.getElementById('domain');
+        const hostSelect = document.getElementById('host');
+        const recordTypeSelect = document.getElementById('recordType');
+        const output = document.getElementById('output');
+        const copyButton = document.getElementById('copy');
+        const viewJsonLink = document.getElementById('view-json');
+        const historyList = document.getElementById('history-list');
+        const clearHistoryButton = document.getElementById('clear-history');
+        const status = document.getElementById('status');
+        const historyKey = 'dns-link-builder-history';
+        let history = [];
+        let copyTimer;
+
+        function renderHistory() {
+            historyList.replaceChildren();
+            for (const link of history) {
+                const row = document.createElement('li');
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'history-link';
+                button.textContent = link;
+                button.addEventListener('click', () => {
+                    output.value = link;
+                    copyButton.disabled = false;
+                    viewJsonLink.href = link;
+                    viewJsonLink.hidden = false;
+                });
+                row.append(button);
+                historyList.append(row);
+            }
+        }
+
+        try {
+            const savedHistory = JSON.parse(localStorage.getItem(historyKey) || '[]');
+            if (Array.isArray(savedHistory)) {
+                history = savedHistory.filter(link => typeof link === 'string').slice(0, 20);
+            }
+        } catch {
+            status.textContent = 'Could not load saved link history.';
+        }
+        renderHistory();
+
+        clearHistoryButton.addEventListener('click', () => {
+            history = [];
+            renderHistory();
+            try {
+                localStorage.removeItem(historyKey);
+                status.textContent = '';
+            } catch {
+                status.textContent = 'Could not clear saved link history in this browser.';
+            }
+        });
+
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            const domain = domainInput.value.trim().replace(/\.$/, '').toLowerCase();
+            const labels = domain.split('.');
+            const validDomain = domain.length <= 253 && labels.length >= 2
+                && labels.every(label => label.length > 0 && label.length <= 63
+                    && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label));
+
+            if (!validDomain) {
+                domainInput.setCustomValidity('Enter a valid domain name.');
+                domainInput.reportValidity();
+                return;
+            }
+
+            domainInput.setCustomValidity('');
+            const params = new URLSearchParams({ name: domain, type: recordTypeSelect.value });
+            output.value = `https://${hostSelect.value}/resolve?${params}`;
+            copyButton.disabled = false;
+            viewJsonLink.href = output.value;
+            viewJsonLink.hidden = false;
+            history.unshift(output.value);
+            history = history.slice(0, 20);
+            renderHistory();
+            try {
+                localStorage.setItem(historyKey, JSON.stringify(history));
+                status.textContent = '';
+            } catch {
+                status.textContent = 'Could not save link history in this browser.';
+            }
+        });
+
+        domainInput.addEventListener('input', () => domainInput.setCustomValidity(''));
+
+        copyButton.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(output.value);
+                copyButton.textContent = 'Copied';
+            } catch {
+                copyButton.textContent = 'Copy failed';
+            }
+            clearTimeout(copyTimer);
+            copyTimer = setTimeout(() => {
+                copyButton.textContent = 'Copy';
+            }, 1500);
+        });
+
+    </script>
+</body>
+</html>
