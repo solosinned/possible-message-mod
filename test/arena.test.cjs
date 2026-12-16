@@ -645,8 +645,11 @@ test('arena: Sable, Lovefool, Prism and Emberflux are dev balls with unique abil
 
 test('arena: Solo the Sinner is reborn when beaten, and the final battle fills the song with real knockouts', () => {
     const arena = require('../orbit-arena.js');
-    const squad = ['blade', 'archer', 'frost', 'medic', 'titan', 'leech'].map(t => ({ type: t, hp: 200, power: 3.2 }));
-    const fight = seed => arena.simulateFight([squad, [{ type: 'solosinned', hp: 700, power: 0.62 }]], seed, { size: 560, maxSeconds: 150, deathSong: { seconds: 140 } });
+    // The same numbers a real squad fight against Solo uses.
+    const rules = arena.squadRules('solosinned');
+    const squad = ['blade', 'archer', 'frost', 'medic', 'titan', 'leech'].map(t => ({ type: t, hp: rules.hp, power: rules.power }));
+    const soloMember = { type: 'solosinned', hp: rules.devHp, power: rules.devPower };
+    const fight = seed => arena.simulateFight([squad, [soloMember]], seed, { size: rules.arena, maxSeconds: rules.maxSeconds, deathSong: { seconds: 140 } });
     const solo = 6;
     // Solo has to actually be beaten for the death scene; find fights where the squad did it.
     const reborn = [];
@@ -681,7 +684,7 @@ test('arena: Solo the Sinner is reborn when beaten, and the final battle fills t
     assert.ok(finals[Math.floor(finals.length / 2)] > 90, `the final battle usually fills most of the song, got ${finals.map(Math.round)}`);
     assert.ok(respawned > 0, 'fallen fighters respawn during the final battle');
     // Without a death song, Solo just fights normally - no rebirth.
-    const noSong = arena.simulateFight([squad, [{ type: 'solosinned', hp: 700, power: 0.62 }]], 5, { size: 560, maxSeconds: 150 });
+    const noSong = arena.simulateFight([squad, [soloMember]], 5, { size: rules.arena, maxSeconds: rules.maxSeconds });
     assert.ok(!noSong.frames.some(f => f.d), 'no rebirth without a song');
     // Over many fights the squad wins sometimes and loses sometimes.
     let squadWins = 0;

@@ -34,7 +34,7 @@ const AEGIS_CAP = 18;
 // Solo the Sinner (the developer's ball) gets a bigger, stronger squad to make it a fair fight.
 const SQUAD_RULES = {
     default: { size: SQUAD_SIZE, hp: SQUAD_HP, power: SQUAD_POWER, devPower: SQUAD_DEV_POWER, arena: SQUAD_ARENA },
-    solosinned: { size: 6, hp: 200, devHp: 700, power: 3.2, devPower: 0.62, arena: 560, maxSeconds: 150 }
+    solosinned: { size: 6, hp: 200, devHp: 700, power: 3.2, devPower: 0.5, arena: 560, maxSeconds: 150 }
 };
 function squadRules(ball) {
     return SQUAD_RULES[ball] || SQUAD_RULES.default;
@@ -55,10 +55,10 @@ const DEATH_HP_PER_SECOND = 22; // Solo's health when it returns, per second of 
 // The final battle is paced to the song instead of anyone being unkillable: Solo starts
 // out hard to hurt and holding back, and both ramp up so the fight comes to a head as
 // the song ends. Anyone can fall at any point.
-const DEATH_GUARD_START = 0.16; // share of damage Solo takes at the start of the song...
+const DEATH_GUARD_START = 0.2;  // share of damage Solo takes at the start of the song...
 const DEATH_GUARD_END = 1.0;    // ...and by the end
-const DEATH_FURY_START = 0.42;  // share of damage Solo deals at the start of the song...
-const DEATH_FURY_END = 0.95;    // ...and by the end
+const DEATH_FURY_START = 0.3;   // share of damage Solo deals at the start of the song...
+const DEATH_FURY_END = 0.8;     // ...and by the end
 const DEATH_RESPAWN = 6;        // seconds before a fallen squad member rises again in the final battle
 const DEATH_RESPAWN_HP = 0.6;   // share of health they come back with
 const DEATH_SONG_MIN = 30;
@@ -103,7 +103,7 @@ const BALLS = {
     singularity: { name: 'Singularity', icon: '🕳️', color: '#6e56cf', contact: 10, hp: 520, devOnly: true, abilities: ['well', 'meteor', 'horizon'], blurb: 'Developer only. 520 health. Opens black holes that drag enemies in and crush them, calls down meteors where enemies are heading, and slows anyone who gets close.' },
     hydra: { name: 'Hydra', icon: '🐉', color: '#2fbf71', contact: 11, hp: 440, devOnly: true, abilities: ['venom', 'spit', 'regrow'], blurb: 'Developer only. 480 health. Every hit stacks poison, it spits three acid globs at a time, and three times a fight it regrows: healing, growing bigger and hitting harder.' },
     chronos: { name: 'Chronos', icon: '⏳', color: '#d4a72c', contact: 10, hp: 540, devOnly: true, abilities: ['timestop', 'afterimage', 'deflect', 'sands'], blurb: 'Developer only. 500 health. Stops time for every enemy, leaves echoes of itself that hurt to touch, sends arrows, bullets and rockets back where they came from, and drains health from anyone nearby.' },
-    solosinned: { name: 'Solo the Sinner', icon: '😈', color: '#8b0a1a', contact: 12, hp: 1200, devOnly: true, abilities: ['sinshift', 'brand', 'shackle', 'tithe', 'sinhaste', 'hellbolt', 'leechaura', 'scythe', 'bloodrain', 'wrathnova', 'crimsondash', 'wrathfury', 'bloodlance', 'penance', 'hellcross', 'unbound', 'apocalypse', 'soulharvest', 'judgment', 'deathphase', 'reckoning', 'wraithswarm', 'gravemaw', 'ruinmeteor', 'finalhymn', 'lastbreath'], blurb: 'The developer’s own ball. 1200 health, three phases, each with six abilities of its own. Phase I, Temptation: brands enemies until they burst, shackles them, takes a tithe of their health, races faster, rains homing hellfire bolts and leeches life from every hit. Phase II, Wrath: a crimson scythe, blood rain, a shockwave nova, a burning charge, a triple blood lance and far heavier hits. Phase III, Judgment: four spinning beams, a shockwave of stored pain, apocalyptic meteors, a soul-draining aura, unbound body hits and a judgment that leaves it stronger and harder to kill. And when it is finally beaten, it rises once more: the arena freezes, everyone is reborn at full health, and Solo returns for a final battle that lasts the whole death song, where fallen fighters rise again until the music ends — a ruin-nova, a swarm of wraiths, a grave-maw that drags everything in, raining meteors and a hymn that heals it from every soul nearby.' },
+    solosinned: { name: 'Solo the Sinner', icon: '😈', color: '#8b0a1a', contact: 12, hp: 1200, devOnly: true, abilities: ['sinshift', 'brand', 'shackle', 'tithe', 'sinhaste', 'hellbolt', 'leechaura', 'lure', 'envyhex', 'devilsdeal', 'scythe', 'bloodrain', 'wrathnova', 'crimsondash', 'wrathfury', 'bloodlance', 'hellchains', 'infernopillar', 'crescendo', 'penance', 'hellcross', 'unbound', 'apocalypse', 'soulharvest', 'judgment', 'gavel', 'verdict', 'purgatory', 'deathphase', 'lastbreath', 'requiem', 'blacksun', 'gravehands', 'doppel', 'bloodmoon', 'rift', 'siphon', 'deathbell', 'undying'], blurb: 'The developer’s own ball. 1200 health, three phases with nine abilities each, and a death phase with a whole kit of its own. Phase I, Temptation: brands that burst, shackles, a tithe, sin-haste, homing hellfire, a life-leeching aura, a golden lure that drags foes in before it bursts, a hex of envy that weakens their hits, and the devil’s deal (usually a curse). Phase II, Wrath: a crimson scythe, blood rain, a shockwave nova, a burning charge, a triple blood lance, heavier blows, hellchains that bind foes together and burn them, eruptions of inferno pillars, and a crescendo that turns every hit it takes into a storm of blades. Phase III, Judgment: four spinning beams, a shockwave of stored pain, apocalyptic meteors, a soul-draining aura, unbound body hits, judgment, a gavel that slams the strongest foe, a verdict on anyone close to death, and a ring of purgatory fire that walls everyone in. And when it is finally beaten, it rises once more for a final battle that lasts the whole death song: eight phantom greatswords circle it, a black sun collapses on the whole arena, grave hands burst from the floor, shadow doubles tear across the field, blood-moon crescents spiral out, abyssal rifts split the arena, soul-siphon obelisks drain the living, a death knell slows everyone it passes, and once, it simply refuses to fall.' },
     zyl: { name: 'Zyl the Sword Master', icon: '⚔️', color: '#5b8def', contact: 10, hp: 440, devOnly: true, abilities: ['katanas', 'airslash', 'parry', 'resolve', 'frenzy'], blurb: 'Developer only. 440 health. Three katanas circle it and cut anything they touch, it throws crescent wind slashes, and every few seconds it parries: a perfect block that cuts back at the attacker. Below half health it steels itself (takes less, hits harder). Below a quarter it unleashes six katanas and slashes twice as fast.' },
     omega: { name: 'Omega', icon: '✴️', color: '#ff2e63', contact: 11, hp: 560, devOnly: true, abilities: ['laser', 'overshield', 'execute'], blurb: 'Developer only. 560 health. Sweeps a tracking laser beam, carries an overshield that soaks damage and recharges, and finishes off any enemy below 15% health in one hit.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' },
@@ -176,7 +176,7 @@ function bladeEnds(ball) {
 // Each side is a list of balls: { type, hp, power }. Most fights are one ball a side;
 // a squad fight puts up to four on the challengers' side.
 // Every ability cooldown clock, ticked once per step for each fighter.
-const TIMER_KEYS = ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion', 'reckoning', 'wraithswarm', 'gravemaw', 'ruinmeteor', 'finalhymn', 'overclock', 'revolver2', 'burstpistol', 'scattergun', 'cyberskeleton', 'blinkaway', 'mend', 'heartspikes', 'heartburst', 'prismbeam', 'prismshield', 'prismraid', 'flameshot', 'emberorbit', 'cinderfield'];
+const TIMER_KEYS = ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion', 'lure', 'envyhex', 'devilsdeal', 'hellchains', 'infernopillar', 'crescendo', 'gavel', 'verdict', 'purgatory', 'blacksun', 'gravehands', 'doppel', 'bloodmoon', 'rift', 'siphon', 'deathbell', 'overclock', 'revolver2', 'burstpistol', 'scattergun', 'cyberskeleton', 'blinkaway', 'mend', 'heartspikes', 'heartburst', 'prismbeam', 'prismshield', 'prismraid', 'flameshot', 'emberorbit', 'cinderfield'];
 // Clocks named differently from the ability that uses them.
 const TIMER_OWNER = { mines: 'sapper', shell: 'turtle', hook: 'grappler' };
 // A fighter's clocks all exist from the start, so the object keeps one fast shape.
@@ -206,6 +206,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 overshield: has.has('overshield') ? OVERSHIELD : 0, overshieldReady: 0, regrowLeft: has.has('regrow') ? [0.6, 0.35, 0.15] : [],
                 phaseUntil: 0, phaseHit: new Set(), moonAngle: 0, moonReady: {}, katanaAngle: 0, katanaReady: {}, parryUntil: 0,
                 sinPhase: 1, reborn: false, shiftUntil: 0, brands: 0, shackled: null, shackleUntil: 0, shackleTick: 0, shackleLine: null, penanceStore: 0, crossAngle: 0, crossReady: {}, crossLine: null,
+                hexedUntil: 0, rage: 0, undyingUsed: false, requiemAngle: 0, requiemReady: {}, requiemRing: null, crescentSpin: 0, moonBurst: 0, moonTick: 0,
                 shellUntil: 0, hookedBoostUntil: 0, tarredUntil: 0, tarReady: 0,
                 // Erebus: two cosmic phases, a movement scramble and one quantum split.
                 erebusPhase: 1, scrambleUntil: 0, scrambleDir: 0, quantumUsed: false, slowedUntil: 0, slowFactor: 1,
@@ -278,6 +279,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         // Raid weapons deal exactly the damage they roll.
         amount *= (['bullet', 'bayonet'].includes(kind) ? 1 : 1.3) * (source ? source.power : 1);
         if (source?.has.has('timestop') && source.timeStopUntil > time) amount *= 1.5;
+        // Solo the Sinner's Hex of Envy: a hexed fighter's hits land 40% softer.
+        if (source?.hexedUntil > time) amount *= 0.6;
         if (target.has.has('plating')) amount *= 0.66;
         // Gambler: every bump is a roll of the dice.
         if (source?.has.has('gambler') && kind === 'body') {
@@ -337,6 +340,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         target.flash = true;
         // Penance (phase III): half of every hit Solo takes is stored up to throw back.
         if (target.has.has('penance') && sinPhase(target) === 3) target.penanceStore += amount * 0.5;
+        // Crescendo (phase II): every hit Solo takes builds rage for its next blade storm.
+        if (target.has.has('crescendo') && sinPhase(target) === 2 && amount > 0) target.rage = Math.min(24, target.rage + 1);
         addHit(target, amount);
         // Eclipse cheats death once: dropping low rewinds it to 60% health.
         if (target.has.has('rewind') && !target.rewound && target.hp < target.maxHp * 0.3) {
@@ -344,6 +349,21 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             target.rewindAt = time;
             target.hp = target.maxHp * 0.6;
             objects.push({ kind: 10, x: target.x, y: target.y, life: 0.6 });
+        }
+        // Solo the Sinner, death phase: Undying. Once in the final battle, it refuses to fall,
+        // bursting back up with a quarter of its health and blasting everyone near away.
+        if (target.has.has('undying') && sinPhase(target) === 4 && !target.undyingUsed && target.hp < target.maxHp * 0.15) {
+            target.undyingUsed = true;
+            target.hp = Math.min(target.maxHp, target.hp + target.maxHp * 0.25);
+            target.shieldUntil = time + 1.5;
+            objects.push({ kind: 68, owner: target.index, x: target.x, y: target.y, life: 1.2 });
+            for (const other of enemiesOf(target)) {
+                const d = Math.hypot(other.x - target.x, other.y - target.y) || 1;
+                if (d < 210 + other.r) {
+                    damage(other, 18, target, 'undying');
+                    other.vx = (other.x - target.x) / d; other.vy = (other.y - target.y) / d; other.yankUntil = time + 0.35;
+                }
+            }
         }
         // Hydra regrows three times: a burst of health, a bit bigger and a bit stronger.
         while (target.regrowLeft.length && target.hp > 0 && target.hp < target.maxHp * target.regrowLeft[0]) {
@@ -399,19 +419,22 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     | (ball.shellUntil > time ? 8192 : 0) | (ball.tarredUntil > time ? 16384 : 0) | (ball.parryUntil > time ? 32768 : 0)
                     | (ball.has.has('frenzy') && ball.hp < ball.maxHp * 0.25 ? 65536 : 0)
                     | (ball.brands > 0 ? 131072 : 0) | (ball.shiftUntil > time ? 262144 : 0)
-                    | (sinPhase(ball) === 2 ? 524288 : sinPhase(ball) === 3 ? 1048576 : 0)
+                    | (sinPhase(ball) === 2 ? 524288 : sinPhase(ball) === 3 ? 1048576 : sinPhase(ball) === 4 ? 2097152 : 0)
+                    | (ball.hexedUntil > time ? 4194304 : 0)
             ]),
-            o: objects.map(object => object.kind === 6 || object.kind === 11 || object.kind === 19 || object.kind === 28 || object.kind === 33 || object.kind === 34
+            o: objects.map(object => object.kind === 6 || object.kind === 11 || object.kind === 19 || object.kind === 28 || object.kind === 33 || object.kind === 34 || object.kind === 54 || object.kind === 64 || object.kind === 65
                 ? [object.kind, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
                 : [
                     object.kind, Math.round(object.x), Math.round(object.y),
-                    object.kind === 1 || object.kind === 12 || object.kind === 14 || object.kind === 17 || object.kind === 24 || object.kind === 31 || object.kind === 40 || object.kind === 47 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
-                        : object.kind === 30 || object.kind === 35 || object.kind === 38 || object.kind === 51 ? Math.round(object.angle * 100)
+                    object.kind === 1 || object.kind === 12 || object.kind === 14 || object.kind === 17 || object.kind === 24 || object.kind === 31 || object.kind === 40 || object.kind === 47 || object.kind === 56 || object.kind === 62 || object.kind === 63 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
+                        : object.kind === 30 || object.kind === 35 || object.kind === 38 || object.kind === 51 || object.kind === 69 ? Math.round(object.angle * 100)
                         : object.kind === 2 ? Math.round(object.fuse * 100)
                             : object.kind === 4 || object.kind === 18 ? object.owner
-                                : object.kind === 8 || object.kind === 37 || object.kind === 41 || object.kind === 43 || object.kind === 45 ? Math.round(object.radius)
+                                : object.kind === 8 || object.kind === 37 || object.kind === 41 || object.kind === 43 || object.kind === 45 || object.kind === 59 || object.kind === 67 ? Math.round(object.radius)
                                     : object.kind === 48 ? (object.armed ? 1 : 0)
                                         : object.kind === 49 ? object.axis
+                                        // The devil's card: its life, plus 1000 for a blessing or 2000 for a curse once it flips.
+                                        : object.kind === 53 ? Math.round(Math.max(0, object.life) * 100) + (object.outcome === 'bless' ? 1000 : object.outcome === 'curse' ? 2000 : 0)
                                             : Math.round((object.life || 0) * 100)
                 ]),
             h: hits
@@ -659,6 +682,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     ball.shiftUntil = time + 1.4;
                     ball.brands = 0;
                     objects.push({ kind: 39, x: ball.x, y: ball.y, life: 1.2 });
+                    if (phase === 2) Object.assign(ball.timers, { hellchains: 2.5, infernopillar: 1.5, crescendo: 0 });
+                    if (phase === 3) Object.assign(ball.timers, { gavel: 3.5, verdict: 2, purgatory: 5 });
                     for (const other of enemiesOf(ball)) {
                         const distance = Math.hypot(other.x - ball.x, other.y - ball.y) || 1;
                         if (distance > 320) continue;
@@ -789,33 +814,77 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                         }
                     }
                 }
-                // Death phase, Last Stand: a whole new kit for the final battle.
+                // Phase I, Temptation: a golden lure, a hex of envy and the devil's deal.
+                if (phase === 1 && has.has('lure') && ball.timers.lure >= 5.5) {
+                    ball.timers.lure = 0;
+                    const foes = enemiesOf(ball);
+                    let x = 0, y = 0;
+                    for (const foe of foes) { x += foe.x; y += foe.y; }
+                    if (foes.length) objects.push({ kind: 52, owner: ball.index, x: x / foes.length, y: y / foes.length, life: 1.5, burst: false });
+                }
+                if (phase === 1 && has.has('envyhex') && ball.timers.envyhex >= 6) {
+                    ball.timers.envyhex = 0;
+                    const foes = enemiesOf(ball).sort((p, q) => Math.hypot(p.x - ball.x, p.y - ball.y) - Math.hypot(q.x - ball.x, q.y - ball.y));
+                    for (const foe of foes.slice(0, 2)) foe.hexedUntil = time + 3;
+                }
+                if (phase === 1 && has.has('devilsdeal') && ball.timers.devilsdeal >= 7) {
+                    ball.timers.devilsdeal = 0;
+                    const foes = enemiesOf(ball);
+                    if (foes.length) {
+                        const mark = foes[Math.floor(random() * foes.length)];
+                        objects.push({ kind: 53, owner: ball.index, target: mark.index, x: mark.x, y: mark.y - mark.r - 18, life: 1.4, outcome: null });
+                    }
+                }
+                // Phase II, Wrath: hellchains, inferno pillars and a crescendo of blades.
+                if (phase === 2 && has.has('hellchains') && ball.timers.hellchains >= 5) {
+                    ball.timers.hellchains = 0;
+                    const foes = enemiesOf(ball).sort((p, q) => Math.hypot(p.x - ball.x, p.y - ball.y) - Math.hypot(q.x - ball.x, q.y - ball.y)).slice(0, 4);
+                    // Chain the foes to each other; a lone foe gets chained to Solo itself.
+                    const links = foes.length > 1 ? foes.slice(1).map((foe, i) => [foes[i], foe]) : foes.map(foe => [foe, ball]);
+                    for (const [first, second] of links) {
+                        objects.push({ kind: 54, owner: ball.index, a: first.index, b: second.index, x: first.x, y: first.y, x2: second.x, y2: second.y, life: 2.5, tick: 0 });
+                    }
+                }
+                if (phase === 2 && has.has('infernopillar') && ball.timers.infernopillar >= 4) {
+                    ball.timers.infernopillar = 0;
+                    for (const [ox, oy] of [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]]) {
+                        objects.push({ kind: 55, owner: ball.index, x: Math.max(20, Math.min(SIZE - 20, enemy.x + ox)), y: Math.max(20, Math.min(SIZE - 20, enemy.y + oy)), life: 1.2, erupted: false });
+                    }
+                }
+                if (phase === 2 && has.has('crescendo') && ball.timers.crescendo >= 6) {
+                    ball.timers.crescendo = 0;
+                    const blades = 6 + Math.floor(ball.rage / 2);
+                    ball.rage = 0;
+                    const offset = random() * Math.PI * 2;
+                    for (let blade = 0; blade < blades; blade++) {
+                        const angle = offset + (blade / blades) * Math.PI * 2;
+                        objects.push({ kind: 56, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(angle) * 380, vy: Math.sin(angle) * 380, life: 1.6, hurt: 6 });
+                    }
+                }
+                // Phase III, Judgment: a gavel for the strongest, a verdict on the dying, and a ring of purgatory fire.
+                if (phase === 3 && has.has('gavel') && ball.timers.gavel >= 6) {
+                    ball.timers.gavel = 0;
+                    let strongest = null;
+                    for (const foe of enemiesOf(ball)) if (!strongest || foe.hp > strongest.hp) strongest = foe;
+                    if (strongest) objects.push({ kind: 57, owner: ball.index, target: strongest.index, x: strongest.x, y: strongest.y, life: 1.2, slammed: false });
+                }
+                if (phase === 3 && has.has('verdict') && ball.timers.verdict >= 5) {
+                    ball.timers.verdict = 0;
+                    for (const foe of enemiesOf(ball)) {
+                        if (foe.hp >= foe.maxHp * 0.35) continue;
+                        damage(foe, 12, ball, 'verdict');
+                        objects.push({ kind: 58, owner: ball.index, target: foe.index, x: foe.x, y: foe.y, life: 0.8 });
+                    }
+                }
+                if (phase === 3 && has.has('purgatory') && ball.timers.purgatory >= 9) {
+                    ball.timers.purgatory = 0;
+                    objects.push({ kind: 59, owner: ball.index, x: ball.x, y: ball.y, radius: 40, life: 3.2, ready: {} });
+                }
+                // Death phase, the final battle: a whole kit that only exists for the length of the song.
+                // (Requiem's greatswords spin with the other orbiting blades; Undying and Last Breath are in damage.)
                 if (phase === 4) {
-                    // Reckoning: a ruinous nova that knocks everything back.
-                    if (has.has('reckoning') && ball.timers.reckoning >= 3.5) {
-                        ball.timers.reckoning = 0;
-                        objects.push({ kind: 8, owner: ball.index, x: ball.x, y: ball.y, radius: ball.r, life: 1, struck: new Set() });
-                        for (const other of enemiesOf(ball)) {
-                            const d = Math.hypot(other.x - ball.x, other.y - ball.y) || 1;
-                            if (d < 260 + other.r) { other.vx = (other.x - ball.x) / d; other.vy = (other.y - ball.y) / d; other.yankUntil = time + 0.35; }
-                        }
-                    }
-                    // Wraith Swarm: a flock of homing wraiths.
-                    if (has.has('wraithswarm') && ball.timers.wraithswarm >= 1.6) {
-                        ball.timers.wraithswarm = 0;
-                        const foes = enemiesOf(ball);
-                        for (let bolt = 0; foes.length && bolt < 4; bolt++) {
-                            const foe = foes[bolt % foes.length];
-                            const aim = Math.atan2(foe.y - ball.y, foe.x - ball.x) + (random() - 0.5) * 0.4;
-                            objects.push({ kind: 40, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim) * 320, vy: Math.sin(aim) * 320, life: 2.2, hurt: 10, homing: true });
-                        }
-                    }
-                    // Grave-Maw: a black hole that drags everything in and gnaws at it.
-                    if (has.has('gravemaw') && ball.timers.gravemaw >= 6) {
-                        ball.timers.gravemaw = 0;
-                        objects.push({ kind: 43, owner: ball.index, x: ball.x, y: ball.y, radius: 24, life: 0.8 });
-                    }
-                    if (has.has('gravemaw')) {
+                    // Requiem's vortex: the circling greatswords drag every foe nearby into their reach.
+                    if (has.has('requiem')) {
                         for (const other of enemiesOf(ball)) {
                             const d = Math.hypot(ball.x - other.x, ball.y - other.y) || 1;
                             if (d < 360) {
@@ -824,27 +893,72 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                             }
                         }
                     }
-                    // Ruin Meteors: fire rains from the sky.
-                    if (has.has('ruinmeteor') && ball.timers.ruinmeteor >= 2.8) {
-                        ball.timers.ruinmeteor = 0;
+                    // Black Sun: a dead star swells over the middle of the arena, then collapses on every foe.
+                    if (has.has('blacksun') && ball.timers.blacksun >= 10) {
+                        ball.timers.blacksun = 0;
+                        objects.push({ kind: 60, owner: ball.index, x: SIZE / 2, y: SIZE / 2, life: 2, collapsed: false });
+                    }
+                    // Grave Hands: the floor cracks where foes are heading, then hands burst up and hold them.
+                    if (has.has('gravehands') && ball.timers.gravehands >= 3.2) {
+                        ball.timers.gravehands = 0;
                         const foes = enemiesOf(ball);
-                        for (let drop = 0; foes.length && drop < 5; drop++) {
-                            const near = foes[drop % foes.length];
-                            objects.push({ kind: 16, owner: ball.index, x: Math.max(30, Math.min(SIZE - 30, near.x + between(-70, 70))), y: Math.max(30, Math.min(SIZE - 30, near.y + between(-70, 70))), life: 0.9 });
+                        for (let hand = 0; foes.length && hand < 3; hand++) {
+                            const foe = foes[Math.floor(random() * foes.length)];
+                            objects.push({ kind: 61, owner: ball.index, x: Math.max(20, Math.min(SIZE - 20, foe.x + foe.vx * 0.45)), y: Math.max(20, Math.min(SIZE - 20, foe.y + foe.vy * 0.45)), life: 1.1, grabbed: false });
                         }
                     }
-                    // Final Hymn: a soul-draining aura that heals Solo from everyone near.
-                    if (has.has('finalhymn') && ball.timers.finalhymn >= 0.8) {
-                        ball.timers.finalhymn = 0;
-                        for (const other of enemiesOf(ball)) {
-                            if (Math.hypot(other.x - ball.x, other.y - ball.y) < 190 + other.r) {
-                                const taken = damage(other, 5, ball, 'finalhymn');
-                                if (taken > 0) {
-                                    ball.hp = Math.min(ball.maxHp, ball.hp + taken * 0.7);
-                                    objects.push({ kind: 34, x: other.x, y: other.y, x2: ball.x, y2: ball.y, life: 0.3 });
-                                }
+                    // Doppelganger: two shadow copies of Solo tear across the arena.
+                    if (has.has('doppel') && ball.timers.doppel >= 8) {
+                        ball.timers.doppel = 0;
+                        const foes = enemiesOf(ball);
+                        const first = Math.floor(random() * foes.length);
+                        for (let copy = 0; foes.length && copy < 2; copy++) {
+                            const foe = foes[(first + copy) % foes.length];
+                            const aim = Math.atan2(foe.y - ball.y, foe.x - ball.x) + (copy ? 0.18 : -0.18);
+                            objects.push({ kind: 62, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim) * 520, vy: Math.sin(aim) * 520, life: 1.6, struck: new Set() });
+                        }
+                    }
+                    // Blood Moon: a double spiral of crescents, two at a time.
+                    if (has.has('bloodmoon') && ball.timers.bloodmoon >= 4) {
+                        ball.timers.bloodmoon = 0;
+                        ball.moonBurst = 5;
+                        ball.moonTick = 0.16;
+                    }
+                    if (ball.moonBurst > 0) {
+                        ball.moonTick += STEP;
+                        if (ball.moonTick >= 0.16) {
+                            ball.moonTick = 0;
+                            ball.moonBurst -= 1;
+                            ball.crescentSpin += 0.55;
+                            for (const turn of [0, Math.PI]) {
+                                const angle = ball.crescentSpin + turn;
+                                objects.push({ kind: 63, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(angle) * 300, vy: Math.sin(angle) * 300, life: 2, hurt: 5 });
                             }
                         }
+                    }
+                    // Abyssal Rift: cracks split the arena through foes, then tear open.
+                    if (has.has('rift') && ball.timers.rift >= 6.5) {
+                        ball.timers.rift = 0;
+                        const foes = enemiesOf(ball);
+                        const marks = foes.length > 1 ? [enemy, foes[Math.floor(random() * foes.length)]] : [enemy];
+                        for (const mark of marks) {
+                            const angle = Math.atan2(mark.y - ball.y, mark.x - ball.x) + Math.PI / 2 + (random() - 0.5) * 0.8;
+                            const dx = Math.cos(angle) * SIZE;
+                            const dy = Math.sin(angle) * SIZE;
+                            objects.push({ kind: 64, owner: ball.index, x: mark.x - dx, y: mark.y - dy, x2: mark.x + dx, y2: mark.y + dy, life: 1.3, torn: false });
+                        }
+                    }
+                    // Soul Siphon: three obelisks rise and drain the nearest foe into Solo.
+                    if (has.has('siphon') && ball.timers.siphon >= 8) {
+                        ball.timers.siphon = 0;
+                        for (let stone = 0; stone < 3; stone++) {
+                            objects.push({ kind: 66, owner: ball.index, x: between(60, SIZE - 60), y: between(60, SIZE - 60), life: 4.5, tick: 0 });
+                        }
+                    }
+                    // Death Knell: a slow toll rolls out, hurting and slowing everyone it passes.
+                    if (has.has('deathbell') && ball.timers.deathbell >= 6) {
+                        ball.timers.deathbell = 0;
+                        objects.push({ kind: 67, owner: ball.index, x: ball.x, y: ball.y, radius: ball.r, life: 2, struck: new Set() });
                     }
                 }
             }
@@ -1526,6 +1640,31 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             }
         }
 
+        // Solo the Sinner, death phase: Requiem, eight phantom greatswords circle it.
+        for (const ball of balls) {
+            if (!ball.has.has('requiem')) continue;
+            if (!alive(ball) || sinPhase(ball) !== 4) {
+                if (ball.requiemRing) { ball.requiemRing.life = 0; ball.requiemRing = null; }
+                continue;
+            }
+            ball.requiemAngle += 2.2 * STEP;
+            if (!ball.requiemRing) { ball.requiemRing = { kind: 69, owner: ball.index, x: ball.x, y: ball.y, angle: 0, life: 1 }; objects.push(ball.requiemRing); }
+            Object.assign(ball.requiemRing, { x: ball.x, y: ball.y, angle: ball.requiemAngle, life: 1 });
+            const foes = enemiesOf(ball);
+            for (let sword = 0; sword < 8; sword++) {
+                const angle = ball.requiemAngle + sword * Math.PI / 4;
+                const cos = Math.cos(angle);
+                const sin = Math.sin(angle);
+                for (const foe of foes) {
+                    if (time < (ball.requiemReady[foe.index] || 0)) continue;
+                    if (segmentDistance(foe.x, foe.y, ball.x + cos * 62, ball.y + sin * 62, ball.x + cos * 128, ball.y + sin * 128) < foe.r + 5) {
+                        ball.requiemReady[foe.index] = time + 0.4;
+                        damage(foe, 3.5, ball, 'requiem');
+                    }
+                }
+            }
+        }
+
         // Zyl's katanas: three circle it, six once it's below a quarter health.
         for (const ball of balls) {
             if (!ball.has.has('katanas')) continue;
@@ -1937,6 +2076,209 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 object.life -= STEP;
                 const locked = balls[object.target];
                 if (locked) { object.x = locked.x; object.y = locked.y; }
+            } else if (object.kind === 52) {
+                // Solo's golden lure drags every foe nearby toward it, then bursts.
+                object.life -= STEP;
+                for (const enemy of owner ? enemiesOf(owner) : []) {
+                    const dx = object.x - enemy.x;
+                    const dy = object.y - enemy.y;
+                    const reach = Math.hypot(dx, dy) || 1;
+                    if (reach < 260) { enemy.vx += (dx / reach) * 430 * STEP; enemy.vy += (dy / reach) * 430 * STEP; }
+                }
+                if (!object.burst && object.life <= 0.3) {
+                    object.burst = true;
+                    for (const enemy of owner ? enemiesOf(owner) : []) {
+                        if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r + 70) damage(enemy, 14, owner, 'lure');
+                    }
+                }
+            } else if (object.kind === 53) {
+                // The devil's deal: a card hangs over a foe, then flips. It's usually a curse.
+                object.life -= STEP;
+                const marked = balls[object.target];
+                if (marked) { object.x = marked.x; object.y = marked.y - marked.r - 18; }
+                if (!object.outcome && object.life <= 0.6) {
+                    object.outcome = random() < 0.75 ? 'curse' : 'bless';
+                    if (marked && alive(marked)) {
+                        if (object.outcome === 'curse') {
+                            damage(marked, 18, owner, 'deal');
+                            if (!marked.has.has('plating')) marked.stunnedUntil = Math.max(marked.stunnedUntil, time + 0.9);
+                        } else {
+                            marked.hp = Math.min(marked.maxHp, marked.hp + 6);
+                        }
+                    }
+                }
+            } else if (object.kind === 54) {
+                // Hellchains: bound foes are dragged together and burn while the chain holds.
+                object.life -= STEP;
+                const first = balls[object.a];
+                const second = balls[object.b];
+                if (!first || !second || !alive(first) || !alive(second)) { object.life = 0; continue; }
+                object.x = first.x; object.y = first.y; object.x2 = second.x; object.y2 = second.y;
+                const dx = second.x - first.x;
+                const dy = second.y - first.y;
+                const reach = Math.hypot(dx, dy) || 1;
+                const ownTeam = owner ? owner.team : -1;
+                if (first.team !== ownTeam) { first.vx += (dx / reach) * 380 * STEP; first.vy += (dy / reach) * 380 * STEP; }
+                if (second.team !== ownTeam) { second.vx -= (dx / reach) * 380 * STEP; second.vy -= (dy / reach) * 380 * STEP; }
+                object.tick += STEP;
+                if (object.tick >= 0.5) {
+                    object.tick = 0;
+                    if (first.team !== ownTeam) damage(first, 2.5, owner, 'hellchains');
+                    if (second.team !== ownTeam) damage(second, 2.5, owner, 'hellchains');
+                }
+            } else if (object.kind === 55) {
+                // Inferno pillar: a glowing seal, then a column of fire that sets foes alight.
+                object.life -= STEP;
+                if (!object.erupted && object.life <= 0.6) {
+                    object.erupted = true;
+                    for (const enemy of owner ? enemiesOf(owner) : []) {
+                        if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r + 30) {
+                            damage(enemy, 9, owner, 'inferno');
+                            enemy.burnUntil = time + 2.5;
+                            enemy.burnBy = owner;
+                        }
+                    }
+                }
+            } else if (object.kind === 56 || object.kind === 63) {
+                // Crescendo blades and blood-moon crescents fly straight and break on the first foe they hit.
+                object.x += object.vx * STEP;
+                object.y += object.vy * STEP;
+                object.life -= STEP;
+                const struck = owner && enemiesOf(owner).find(enemy => Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r + 6);
+                if (struck) {
+                    damage(struck, object.hurt, owner, object.kind === 56 ? 'crescendo' : 'bloodmoon');
+                    object.life = 0;
+                } else if (object.x < -20 || object.y < -20 || object.x > SIZE + 20 || object.y > SIZE + 20) {
+                    object.life = 0;
+                }
+            } else if (object.kind === 57) {
+                // Judgment's gavel tracks the strongest foe, locks on, then slams down.
+                object.life -= STEP;
+                const marked = balls[object.target];
+                if (marked && object.life > 0.7) { object.x = marked.x; object.y = marked.y; }
+                if (!object.slammed && object.life <= 0.4) {
+                    object.slammed = true;
+                    for (const enemy of owner ? enemiesOf(owner) : []) {
+                        if (Math.hypot(enemy.x - object.x, enemy.y - object.y) < enemy.r + 62) {
+                            damage(enemy, 24, owner, 'gavel');
+                            if (!enemy.has.has('plating')) enemy.stunnedUntil = Math.max(enemy.stunnedUntil, time + 0.8);
+                        }
+                    }
+                    objects.push({ kind: 3, x: object.x, y: object.y, life: 0.4 });
+                }
+            } else if (object.kind === 58) {
+                // The verdict's mark stays on the condemned for a moment.
+                object.life -= STEP;
+                const marked = balls[object.target];
+                if (marked) { object.x = marked.x; object.y = marked.y; }
+            } else if (object.kind === 59) {
+                // Purgatory: a ring of fire walls foes in (or out). Touching it burns and throws them back.
+                object.life -= STEP;
+                object.radius = Math.min(200, object.radius + 400 * STEP);
+                if (object.radius >= 200) {
+                    for (const enemy of owner ? enemiesOf(owner) : []) {
+                        const dx = enemy.x - object.x;
+                        const dy = enemy.y - object.y;
+                        const d = Math.hypot(dx, dy) || 1;
+                        if (Math.abs(d - object.radius) >= enemy.r + 8) continue;
+                        const side = d < object.radius ? -1 : 1;
+                        enemy.vx = (dx / d) * side;
+                        enemy.vy = (dy / d) * side;
+                        if (time >= (object.ready[enemy.index] || 0)) {
+                            object.ready[enemy.index] = time + 0.3;
+                            damage(enemy, 3, owner, 'purgatory');
+                        }
+                    }
+                }
+            } else if (object.kind === 60) {
+                // The black sun drags everyone toward it as it swells, then collapses on every foe at once.
+                object.life -= STEP;
+                for (const enemy of owner ? enemiesOf(owner) : []) {
+                    if (object.collapsed) break;
+                    const dx = object.x - enemy.x;
+                    const dy = object.y - enemy.y;
+                    const reach = Math.hypot(dx, dy) || 1;
+                    enemy.vx += (dx / reach) * 260 * STEP;
+                    enemy.vy += (dy / reach) * 260 * STEP;
+                }
+                if (!object.collapsed && object.life <= 0.5) {
+                    object.collapsed = true;
+                    for (const enemy of owner ? enemiesOf(owner) : []) {
+                        damage(enemy, 10, owner, 'blacksun');
+                        if (!enemy.has.has('plating')) enemy.stunnedUntil = Math.max(enemy.stunnedUntil, time + 0.5);
+                    }
+                }
+            } else if (object.kind === 61) {
+                // Grave hands: a crack in the floor, then hands burst up and hold whoever is standing there.
+                object.life -= STEP;
+                if (!object.grabbed && object.life <= 0.6) {
+                    object.grabbed = true;
+                    for (const enemy of owner ? enemiesOf(owner) : []) {
+                        if (Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r + 32) {
+                            damage(enemy, 9, owner, 'gravehands');
+                            if (!enemy.has.has('plating')) enemy.stunnedUntil = Math.max(enemy.stunnedUntil, time + 1.1);
+                        }
+                    }
+                }
+            } else if (object.kind === 62) {
+                // Solo's shadow doubles tear across the arena, slamming into each foe once.
+                object.x += object.vx * STEP;
+                object.y += object.vy * STEP;
+                object.life -= STEP;
+                for (const enemy of owner ? enemiesOf(owner) : []) {
+                    if (object.struck.has(enemy.index)) continue;
+                    const d = Math.hypot(object.x - enemy.x, object.y - enemy.y) || 1;
+                    if (d < enemy.r + 22) {
+                        object.struck.add(enemy.index);
+                        damage(enemy, 12, owner, 'doppel');
+                        enemy.vx = (enemy.x - object.x) / d;
+                        enemy.vy = (enemy.y - object.y) / d;
+                        enemy.yankUntil = time + 0.3;
+                    }
+                }
+                if (object.x < -40 || object.y < -40 || object.x > SIZE + 40 || object.y > SIZE + 40) object.life = 0;
+            } else if (object.kind === 64 || object.kind === 65) {
+                // An abyssal rift: a hairline crack across the arena, then it tears wide open.
+                object.life -= STEP;
+                if (!object.torn && object.life <= 0.55) {
+                    object.torn = true;
+                    object.kind = 65;
+                    for (const enemy of owner ? enemiesOf(owner) : []) {
+                        if (segmentDistance(enemy.x, enemy.y, object.x, object.y, object.x2, object.y2) < enemy.r + 18) damage(enemy, 15, owner, 'rift');
+                    }
+                }
+            } else if (object.kind === 66) {
+                // Soul-siphon obelisks drain the nearest foe and feed Solo.
+                object.life -= STEP;
+                object.tick += STEP;
+                if (object.tick >= 0.5 && owner) {
+                    object.tick = 0;
+                    let near = null;
+                    let best = 230;
+                    for (const enemy of enemiesOf(owner)) {
+                        const d = Math.hypot(enemy.x - object.x, enemy.y - object.y) - enemy.r;
+                        if (d < best) { best = d; near = enemy; }
+                    }
+                    if (near) {
+                        const taken = damage(near, 2.5, owner, 'siphon');
+                        if (taken > 0 && alive(owner)) owner.hp = Math.min(owner.maxHp, owner.hp + taken * 0.4);
+                        objects.push({ kind: 34, x: near.x, y: near.y, x2: object.x, y2: object.y, life: 0.3 });
+                    }
+                }
+            } else if (object.kind === 67) {
+                // The death knell rolls out, hurting and slowing everyone it passes.
+                object.life -= STEP;
+                object.radius = Math.min(330, object.radius + 230 * STEP);
+                for (const enemy of owner ? enemiesOf(owner) : []) {
+                    if (object.struck.has(enemy.index)) continue;
+                    if (Math.abs(Math.hypot(enemy.x - object.x, enemy.y - object.y) - object.radius) < enemy.r + 6) {
+                        object.struck.add(enemy.index);
+                        damage(enemy, 8, owner, 'deathbell');
+                        enemy.slowedUntil = time + 1.6;
+                        enemy.slowFactor = 0.5;
+                    }
+                }
+                if (object.radius >= 330) object.life = 0;
             } else {
                 object.life -= STEP;
             }
@@ -1969,6 +2311,9 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 }
                 sinner.reborn = true;
                 sinner.sinPhase = 4;
+                Object.assign(sinner.timers, { deathbell: 5.7, bloodmoon: 2.5, gravehands: 0.7, rift: 2.5, doppel: 2.5, siphon: 1, blacksun: 1 });
+                sinner.undyingUsed = false;
+                sinner.moonBurst = 0;
                 const songSeconds = Math.max(DEATH_SONG_MIN, Math.min(DEATH_SONG_CAP, deathSong?.seconds || DEATH_SONG_DEFAULT));
                 // The song starts over the cinematic, so the final battle fills the rest of it.
                 finalStart = time;
@@ -3158,6 +3503,7 @@ module.exports = {
     arenaMemory,
     battleSummary,
     roster,
+    squadRules,
     ARENA_SIZE,
     BALLS,
     DEFAULT_BALL,
