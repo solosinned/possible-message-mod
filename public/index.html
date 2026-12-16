@@ -4264,6 +4264,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     <button id="cyber-open" type="button" data-icon="cpu">Night City</button>
                     <button id="secrets-open" type="button" data-icon="search">Secret hunt</button>
                     <button id="highlights-open" type="button" data-icon="play">Fight highlights</button>
+                    <button id="support-open" type="button" data-icon="heart">Support the server</button>
                     <button id="timemachine-open" type="button" data-icon="clock" hidden>Time machine</button>
                     <button id="holiday-open" type="button" data-icon="gift" hidden>Holiday events</button>
                 </div>
@@ -15140,6 +15141,12 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 footer.textContent = `You: Level ${me.level} · ${(leaderboardPeriod === 'weekly' ? me.weeklyXp : me.xp).toLocaleString()} XP${rank ? ` · #${rank}` : ''}${me.streak ? ` · 🔥 ${me.streak}-day streak` : ''}`;
             }
         }
+        // Support the server: opens the owner's Ko-fi page in a new tab.
+        const SUPPORT_URL = 'https://ko-fi.com/solosinned';
+        document.getElementById('support-open')?.addEventListener('click', () => {
+            setChannelDrawer(false);
+            window.open(SUPPORT_URL, '_blank', 'noopener,noreferrer');
+        });
         document.getElementById('leaderboard-open').addEventListener('click', async () => {
             setChannelDrawer(false);
             document.getElementById('leaderboard-dialog').showModal();
