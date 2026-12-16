@@ -17831,7 +17831,11 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 const practiceGo = plusButton('Practice vs Orbit', async () => {
                     await challengeMember('Orbit', null, botPick.value).catch(error => showToast(error.message));
                 }, 'primary', 'play');
-                practice.append(botPick, practiceGo);
+                const nemesisGo = plusButton('☠️ Fight the Nemesis', async () => {
+                    await challengeMember('Orbit', null, null, false, { nemesis: true }).catch(error => showToast(error.message));
+                }, '', 'skull');
+                nemesisGo.title = 'An unkillable bot that hits like a truck. You can’t win — just see how long you last.';
+                practice.append(botPick, practiceGo, nemesisGo);
                 // Developers can force a cyberpsycho rampage against Orbit to try the mode out.
                 if (['developer', 'owner', 'coowner'].includes(appState.profile?.role)) {
                     const psychoGo = plusButton('🔴 Cyberpsycho test', async () => {
@@ -18691,6 +18695,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 ? `🔴 ${a.username} went cyberpsycho · MAXTAC on ${b.username}`
                 : battle.bounty
                 ? `🎯 ${battle.bounty.amount.toLocaleString()} XP bounty on ${battle.bounty.target}`
+                : battle.nemesis ? '☠️ NEMESIS · an unkillable bot — survive as long as you can'
                 : battle.practice ? 'Practice fight · nothing at stake'
                     : battle.raid ? `Raid · ${battle.raid.enemies} musketeers stand before ${b.username}`
                         : battle.squad?.length ? `Squad of ${battle.squad.length} vs ${b.username}` : `${a.username} vs ${b.username}`;
