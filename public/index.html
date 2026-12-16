@@ -19129,8 +19129,10 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
             // Objects: 1 arrow, 2 bomb, 3 explosion, 4 mini ball, 5 spark,
             // 6 lightning, 7 fire, 8 fire nova, 10 teleport puff, 15 black hole, 16 meteor,
-            // 17 acid glob, 18 echo, 19 laser, 20 time stop, 21 regrow, 25 mine, 26 boomerang, 27 jackpot, 28 hook, 29 tar, 30 katana, 31 wind slash.
+            // 17 acid glob, 18 echo, 19 laser, 20 time stop, 21 regrow, 25 mine, 26 boomerang, 27 jackpot, 28 hook, 29 tar, 30 katana, 31 wind slash,
+            // 52-69 Solo the Sinner's lure, deal, hellchains, pillars, crescendo, gavel, verdict, purgatory and its death-phase kit.
             const now = performance.now();
+            const callouts = []; // big ability names, drawn last so nothing covers them
             for (const [kind, x, y, extra, extra2] of from.o) {
                 if (kind === 15) {
                     const life = Math.max(0, extra / 100) / 2.5;
@@ -19402,6 +19404,372 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     if (axis === 0) ctx.fillRect(0, y - 12, size, 24); else ctx.fillRect(x - 12, 0, 24, size);
                     ctx.fillStyle = 'rgba(255,255,255,.9)';
                     if (axis === 0) ctx.fillRect(0, y - 2, size, 4); else ctx.fillRect(x - 2, 0, 4, size);
+                    continue;
+                }
+                if (kind === 52) {
+                    // Solo's golden lure: a pulsing bait orb that drags foes in, then bursts.
+                    const life = Math.max(0, extra / 100);
+                    if (life > 0.3) {
+                        ctx.strokeStyle = 'rgba(255,200,80,.18)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 9]);
+                        ctx.beginPath(); ctx.arc(x, y, 260, 0, Math.PI * 2); ctx.stroke();
+                        ctx.setLineDash([]);
+                        for (let ring = 0; ring < 3; ring++) {
+                            const t = 1 - ((now / 700 + ring / 3) % 1);
+                            ctx.strokeStyle = `rgba(255,210,100,${0.5 * (1 - t)})`; ctx.lineWidth = 2;
+                            ctx.beginPath(); ctx.arc(x, y, 20 + t * 220, 0, Math.PI * 2); ctx.stroke();
+                        }
+                        stampGlow(ctx, glowSprite('rgba(255,240,170,.95)', 'rgba(255,170,40,.55)'), x, y, 26, 1);
+                        ctx.fillStyle = '#ffe08a';
+                        ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+                    } else {
+                        const burst = 1 - life / 0.3;
+                        ctx.fillStyle = `rgba(255,200,80,${0.45 * (1 - burst)})`;
+                        ctx.beginPath(); ctx.arc(x, y, 30 + burst * 50, 0, Math.PI * 2); ctx.fill();
+                        ctx.strokeStyle = `rgba(255,240,170,${1 - burst})`; ctx.lineWidth = 4;
+                        ctx.stroke();
+                    }
+                    continue;
+                }
+                if (kind === 53) {
+                    // The devil's deal: a card spins over its mark, then flips to a curse (red) or a blessing (gold).
+                    const outcome = extra >= 2000 ? 'curse' : extra >= 1000 ? 'bless' : null;
+                    const life = Math.max(0, (extra % 1000) / 100);
+                    const turn = outcome ? 1 : Math.cos(now / 90);
+                    const fade = outcome ? Math.min(1, life / 0.3) : 1;
+                    if (outcome === 'curse') stampGlow(ctx, glowSprite('rgba(255,60,80,.8)', 'rgba(120,0,20,.5)'), x, y, 32, fade);
+                    if (outcome === 'bless') stampGlow(ctx, glowSprite('rgba(255,240,170,.85)', 'rgba(220,170,40,.45)'), x, y, 32, fade);
+                    ctx.save();
+                    ctx.translate(x, y); ctx.scale(Math.max(0.08, Math.abs(turn)), 1);
+                    ctx.globalAlpha = fade;
+                    ctx.fillStyle = outcome === 'curse' ? '#5a0612' : outcome === 'bless' ? '#d9a521' : '#1b0d14';
+                    ctx.strokeStyle = outcome === 'bless' ? '#fff1b8' : '#e0283c'; ctx.lineWidth = 2;
+                    ctx.fillRect(-11, -15, 22, 30); ctx.strokeRect(-11, -15, 22, 30);
+                    ctx.fillStyle = outcome === 'bless' ? '#fff8dc' : '#ff4d5e';
+                    ctx.font = 'bold 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText(outcome === 'curse' ? '✖' : outcome === 'bless' ? '✦' : '?', 0, 1);
+                    ctx.restore();
+                    continue;
+                }
+                if (kind === 54) {
+                    // Hellchains: red-hot chains binding foes together.
+                    const length = Math.hypot(extra - x, extra2 - y) || 1;
+                    const ux = (extra - x) / length, uy = (extra2 - y) / length;
+                    const along = Math.atan2(uy, ux);
+                    ctx.strokeStyle = 'rgba(255,90,20,.3)'; ctx.lineWidth = 10;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2); ctx.stroke();
+                    ctx.strokeStyle = '#2a1210'; ctx.lineWidth = 3;
+                    ctx.stroke();
+                    ctx.strokeStyle = `rgba(255,140,40,${0.6 + 0.4 * Math.sin(now / 70)})`; ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    for (let link = 6, n = 0; link < length - 4; link += 11, n++) {
+                        const lx = x + ux * link, ly = y + uy * link;
+                        const tilt = n % 2 ? Math.PI / 2 : 0;
+                        ctx.moveTo(lx + Math.cos(along + tilt) * 6, ly + Math.sin(along + tilt) * 6);
+                        ctx.ellipse(lx, ly, 6, 3, along + tilt, 0, Math.PI * 2);
+                    }
+                    ctx.stroke();
+                    continue;
+                }
+                if (kind === 55) {
+                    // Inferno pillar: a glowing seal, then a roaring column of fire.
+                    const life = Math.max(0, extra / 100);
+                    if (life > 0.6) {
+                        const charge = Math.min(1, (1.2 - life) / 0.6);
+                        ctx.fillStyle = `rgba(255,80,0,${0.12 + charge * 0.18})`;
+                        ctx.beginPath(); ctx.arc(x, y, 30, 0, Math.PI * 2); ctx.fill();
+                        ctx.strokeStyle = `rgba(255,120,30,${0.4 + charge * 0.5})`; ctx.lineWidth = 2;
+                        ctx.stroke();
+                        ctx.beginPath(); ctx.arc(x, y, 30 * charge, 0, Math.PI * 2); ctx.stroke();
+                    } else {
+                        const fade = life / 0.6;
+                        const height = 70 + (1 - fade) * 40;
+                        const flicker = Math.sin(now / 40 + x) * 3;
+                        const grad = ctx.createLinearGradient(x, y + 10, x, y - height);
+                        grad.addColorStop(0, `rgba(255,240,180,${fade})`);
+                        grad.addColorStop(0.4, `rgba(255,120,20,${0.85 * fade})`);
+                        grad.addColorStop(1, 'rgba(160,0,10,0)');
+                        stampGlow(ctx, glowSprite('rgba(255,200,90,.9)', 'rgba(255,60,0,.5)'), x, y, 36, fade);
+                        ctx.fillStyle = grad;
+                        ctx.beginPath();
+                        ctx.moveTo(x - 22, y + 8);
+                        ctx.quadraticCurveTo(x - 26 + flicker, y - height * 0.5, x + flicker, y - height);
+                        ctx.quadraticCurveTo(x + 26 - flicker, y - height * 0.5, x + 22, y + 8);
+                        ctx.closePath(); ctx.fill();
+                    }
+                    continue;
+                }
+                if (kind === 56) {
+                    // Crescendo: a crimson shard flying outward.
+                    const angle = extra / 100;
+                    const c = Math.cos(angle), sn = Math.sin(angle);
+                    ctx.strokeStyle = 'rgba(255,60,80,.35)'; ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.moveTo(x - c * 8, y - sn * 8); ctx.lineTo(x - c * 24, y - sn * 24); ctx.stroke();
+                    ctx.fillStyle = '#ff3b50';
+                    ctx.beginPath();
+                    ctx.moveTo(x + c * 12, y + sn * 12);
+                    ctx.lineTo(x - c * 8 - sn * 4, y - sn * 8 + c * 4);
+                    ctx.lineTo(x - c * 8 + sn * 4, y - sn * 8 - c * 4);
+                    ctx.closePath(); ctx.fill();
+                    continue;
+                }
+                if (kind === 57) {
+                    // Judgment's gavel: a golden reticle on the strongest foe, then a crushing slam.
+                    const life = Math.max(0, extra / 100);
+                    if (life > 0.4) {
+                        const drop = Math.min(1, (1.2 - life) / 0.8);
+                        ctx.strokeStyle = `rgba(255,215,120,${0.5 + drop * 0.4})`; ctx.lineWidth = 2.5;
+                        ctx.beginPath(); ctx.arc(x, y, 62, 0, Math.PI * 2); ctx.stroke();
+                        ctx.setLineDash([5, 6]);
+                        ctx.beginPath(); ctx.arc(x, y, 62 * (1 - drop * 0.6), 0, Math.PI * 2); ctx.stroke();
+                        ctx.setLineDash([]);
+                        ctx.fillStyle = `rgba(30,10,0,${0.25 + drop * 0.35})`;
+                        ctx.beginPath(); ctx.ellipse(x, y, 30 * (0.5 + drop * 0.5), 12 * (0.5 + drop * 0.5), 0, 0, Math.PI * 2); ctx.fill();
+                        // The gavel itself, coming down.
+                        ctx.save();
+                        ctx.translate(x, y - 22 - (1 - drop) * 100); ctx.rotate(-0.6 + drop * 0.6);
+                        ctx.fillStyle = '#6b3d1e'; ctx.fillRect(-3.5, -48, 7, 40);
+                        ctx.fillStyle = '#c8962e'; ctx.fillRect(-22, -10, 44, 20);
+                        ctx.fillStyle = '#ffe6a8'; ctx.fillRect(-22, -10, 6, 20); ctx.fillRect(16, -10, 6, 20);
+                        ctx.restore();
+                    } else {
+                        const fade = life / 0.4;
+                        ctx.strokeStyle = `rgba(255,220,140,${fade})`; ctx.lineWidth = 6;
+                        ctx.beginPath(); ctx.arc(x, y, 62 + (1 - fade) * 40, 0, Math.PI * 2); ctx.stroke();
+                        callouts.push(['GUILTY', x, y - 74 < 28 ? y + 92 + (1 - fade) * 14 : y - 74 - (1 - fade) * 14, fade, 20, '255,230,160', '40,20,0']);
+                    }
+                    continue;
+                }
+                if (kind === 58) {
+                    // Verdict: a crimson X burned over the condemned.
+                    const fade = Math.min(1, Math.max(0, extra / 100) / 0.8);
+                    const arm = 26 + (1 - fade) * 8;
+                    ctx.lineCap = 'round';
+                    ctx.strokeStyle = `rgba(255,40,60,${fade})`; ctx.lineWidth = 7;
+                    ctx.beginPath();
+                    ctx.moveTo(x - arm, y - arm); ctx.lineTo(x + arm, y + arm);
+                    ctx.moveTo(x + arm, y - arm); ctx.lineTo(x - arm, y + arm);
+                    ctx.stroke();
+                    ctx.strokeStyle = `rgba(255,220,220,${fade})`; ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.lineCap = 'butt';
+                    continue;
+                }
+                if (kind === 59) {
+                    // Purgatory: a ring-shaped wall of fire.
+                    const radius = extra;
+                    ctx.strokeStyle = 'rgba(200,30,0,.35)'; ctx.lineWidth = 22;
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke();
+                    ctx.strokeStyle = `rgba(255,140,30,${0.75 + 0.2 * Math.sin(now / 60)})`; ctx.lineWidth = 5;
+                    ctx.stroke();
+                    // Flame tongues licking up along the wall.
+                    ctx.fillStyle = 'rgba(255,190,80,.75)';
+                    ctx.beginPath();
+                    const tongues = Math.max(8, Math.round(radius / 9));
+                    for (let t = 0; t < tongues; t++) {
+                        const a = (t / tongues) * Math.PI * 2 + now / 900;
+                        const lick = 6 + 6 * Math.abs(Math.sin(now / 110 + t * 1.7));
+                        const fx = x + Math.cos(a) * radius, fy = y + Math.sin(a) * radius;
+                        ctx.moveTo(fx - 4, fy); ctx.lineTo(fx, fy - lick); ctx.lineTo(fx + 4, fy); ctx.closePath();
+                    }
+                    ctx.fill();
+                    continue;
+                }
+                if (kind === 60) {
+                    // The black sun swells over the arena, dragging everything in, then collapses.
+                    const life = Math.max(0, extra / 100);
+                    if (life > 0.5) {
+                        const swell = Math.min(1, (2 - life) / 1.5);
+                        const core = 20 + swell * 70;
+                        stampGlow(ctx, glowSprite('rgba(255,60,40,.85)', 'rgba(120,0,20,.55)'), x, y, core * 2.1, 0.55 + swell * 0.4);
+                        // Streaks of light being pulled into it.
+                        ctx.strokeStyle = 'rgba(255,170,150,.35)'; ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        for (let streak = 0; streak < 12; streak++) {
+                            const a = streak * 2.4;
+                            const t = (now / 900 + streak / 12) % 1;
+                            const near = core + (size * 0.7) * (1 - t);
+                            ctx.moveTo(x + Math.cos(a) * near, y + Math.sin(a) * near);
+                            ctx.lineTo(x + Math.cos(a) * (near + 30), y + Math.sin(a) * (near + 30));
+                        }
+                        ctx.stroke();
+                        // A slow-turning corona of rays.
+                        ctx.strokeStyle = `rgba(255,80,60,${0.3 + swell * 0.3})`; ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        for (let ray = 0; ray < 12; ray++) {
+                            const a = ray * Math.PI / 6 + now / 1600;
+                            ctx.moveTo(x + Math.cos(a) * core * 1.1, y + Math.sin(a) * core * 1.1);
+                            ctx.lineTo(x + Math.cos(a) * core * 1.7, y + Math.sin(a) * core * 1.7);
+                        }
+                        ctx.stroke();
+                        ctx.fillStyle = '#050003';
+                        ctx.beginPath(); ctx.arc(x, y, core, 0, Math.PI * 2); ctx.fill();
+                        ctx.strokeStyle = 'rgba(255,120,90,.9)'; ctx.lineWidth = 2.5;
+                        ctx.stroke();
+                    } else {
+                        // The collapse: the sun implodes to a point and a shockwave tears across the arena.
+                        const fade = life / 0.5;
+                        ctx.fillStyle = `rgba(90,0,15,${0.24 * fade})`;
+                        ctx.fillRect(0, 0, size, size);
+                        stampGlow(ctx, glowSprite('rgba(255,130,100,.85)', 'rgba(160,0,20,.5)'), x, y, 40 + 70 * fade, fade);
+                        ctx.fillStyle = '#050003';
+                        ctx.beginPath(); ctx.arc(x, y, 90 * fade * fade, 0, Math.PI * 2); ctx.fill();
+                        ctx.strokeStyle = `rgba(255,70,60,${fade})`; ctx.lineWidth = 12;
+                        ctx.beginPath(); ctx.arc(x, y, 30 + (1 - fade) * size * 0.75, 0, Math.PI * 2); ctx.stroke();
+                        ctx.strokeStyle = `rgba(255,225,210,${fade})`; ctx.lineWidth = 3;
+                        ctx.stroke();
+                    }
+                    continue;
+                }
+                if (kind === 61) {
+                    // Grave hands: the floor cracks, then bony hands burst up and grab.
+                    const life = Math.max(0, extra / 100);
+                    ctx.fillStyle = 'rgba(10,0,8,.55)';
+                    ctx.beginPath(); ctx.ellipse(x, y + 4, 32, 14, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = 'rgba(150,20,45,.85)'; ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    for (let crack = 0; crack < 6; crack++) {
+                        const a = crack * 1.05 + 0.3;
+                        ctx.moveTo(x, y + 4); ctx.lineTo(x + Math.cos(a) * 34, y + 4 + Math.sin(a) * 15);
+                    }
+                    ctx.stroke();
+                    if (life <= 0.6) {
+                        const rise = Math.min(1, (0.6 - life) / 0.15) * Math.min(1, life / 0.25);
+                        ctx.strokeStyle = '#e8dccb'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        for (const side of [-1, 1]) {
+                            const hx = x + side * 14, base = y + 6, palm = base - 24 * rise;
+                            ctx.moveTo(hx, base); ctx.lineTo(hx, palm);
+                            for (let finger = -2; finger <= 2; finger++) {
+                                ctx.moveTo(hx, palm);
+                                ctx.lineTo(hx + finger * 4 * rise, palm - (12 - Math.abs(finger) * 2) * rise);
+                            }
+                        }
+                        ctx.stroke();
+                        ctx.lineCap = 'butt';
+                    }
+                    continue;
+                }
+                if (kind === 62) {
+                    // Shadow double: a dark, see-through copy of Solo streaking across the arena.
+                    const angle = extra / 100;
+                    const soloAt = meta.findIndex(m => m.type === 'solosinned');
+                    const r = soloAt >= 0 ? balls[soloAt].r : 30;
+                    ctx.strokeStyle = 'rgba(40,0,10,.35)'; ctx.lineWidth = r * 1.4; ctx.lineCap = 'round';
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(angle) * 70, y - Math.sin(angle) * 70); ctx.stroke();
+                    ctx.lineCap = 'butt';
+                    if (soloAt >= 0) {
+                        const owner = meta[soloAt];
+                        const drawn = r * (66 / 50);
+                        ctx.globalAlpha = 0.45;
+                        ctx.drawImage(battleSprite(owner.type, owner.team, pixels / size, owner.avatar), x - drawn, y - drawn, drawn * 2, drawn * 2);
+                        ctx.globalAlpha = 1;
+                    }
+                    ctx.strokeStyle = 'rgba(255,40,60,.7)'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(x, y, r + 2, 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 63) {
+                    // Blood moon: a crimson crescent spinning outward.
+                    const angle = extra / 100;
+                    stampGlow(ctx, glowSprite('rgba(255,80,90,.7)', 'rgba(150,0,20,.4)'), x, y, 16, 0.8);
+                    ctx.fillStyle = '#c4102a';
+                    ctx.beginPath();
+                    ctx.arc(x, y, 10, angle - Math.PI / 2, angle + Math.PI / 2);
+                    ctx.arc(x - Math.cos(angle) * 5, y - Math.sin(angle) * 5, 8, angle + Math.PI / 2, angle - Math.PI / 2, true);
+                    ctx.closePath(); ctx.fill();
+                    continue;
+                }
+                if (kind === 64 || kind === 65) {
+                    // Abyssal rift: a hairline crack across the arena, then it tears wide open.
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2);
+                    if (kind === 64) {
+                        ctx.strokeStyle = `rgba(190,60,255,${0.45 + 0.35 * Math.sin(now / 45)})`; ctx.lineWidth = 1.5;
+                        ctx.setLineDash([14, 6, 4, 6]);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    } else {
+                        ctx.strokeStyle = 'rgba(120,0,160,.4)'; ctx.lineWidth = 34;
+                        ctx.stroke();
+                        ctx.strokeStyle = '#07000c'; ctx.lineWidth = 16;
+                        ctx.stroke();
+                        ctx.strokeStyle = 'rgba(255,70,120,.9)'; ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+                    continue;
+                }
+                if (kind === 66) {
+                    // Soul-siphon obelisk: a black monolith with a glowing rune (its drain beams are tithe streaks).
+                    const life = Math.max(0, extra / 100);
+                    const rise = Math.min(1, (4.5 - life) / 0.4) * Math.min(1, life / 0.4);
+                    ctx.strokeStyle = `rgba(200,40,90,${0.14 * rise})`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 10]);
+                    ctx.beginPath(); ctx.arc(x, y, 230, 0, Math.PI * 2); ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = 'rgba(0,0,0,.35)';
+                    ctx.beginPath(); ctx.ellipse(x, y + 6, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
+                    const tall = 42 * rise;
+                    ctx.fillStyle = '#12060c';
+                    ctx.beginPath();
+                    ctx.moveTo(x - 9, y + 4); ctx.lineTo(x - 6, y + 4 - tall); ctx.lineTo(x, y - 8 - tall); ctx.lineTo(x + 6, y + 4 - tall); ctx.lineTo(x + 9, y + 4);
+                    ctx.closePath(); ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,60,110,.85)'; ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    stampGlow(ctx, glowSprite('rgba(255,120,170,.9)', 'rgba(170,0,60,.5)'), x, y + 4 - tall * 0.6, 14, (0.6 + 0.4 * Math.sin(now / 120 + x)) * rise);
+                    continue;
+                }
+                if (kind === 67) {
+                    // The death knell: a slow, ghostly toll rolling outward.
+                    const radius = extra;
+                    const fade = Math.max(0, 1 - radius / 330);
+                    ctx.strokeStyle = `rgba(160,170,200,${0.55 * fade + 0.15})`; ctx.lineWidth = 8;
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke();
+                    ctx.strokeStyle = `rgba(230,235,255,${0.8 * fade + 0.1})`; ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(x, y, Math.max(0, radius - 12), 0, Math.PI * 2);
+                    ctx.moveTo(x + Math.max(0, radius - 24), y);
+                    ctx.arc(x, y, Math.max(0, radius - 24), 0, Math.PI * 2);
+                    ctx.stroke();
+                    continue;
+                }
+                if (kind === 68) {
+                    // Undying: Solo refuses to fall. A pillar of crimson light and a blast ring.
+                    const fade = Math.max(0, extra / 100) / 1.2;
+                    const grow = 1 - fade;
+                    ctx.fillStyle = `rgba(255,80,100,${0.22 * fade})`;
+                    ctx.fillRect(x - 18, 0, 36, size);
+                    stampGlow(ctx, glowSprite('rgba(255,230,200,.95)', 'rgba(220,0,40,.6)'), x, y, 60 + grow * 60, fade);
+                    ctx.strokeStyle = `rgba(255,50,70,${fade})`; ctx.lineWidth = 10;
+                    ctx.beginPath(); ctx.arc(x, y, 30 + grow * 190, 0, Math.PI * 2); ctx.stroke();
+                    // Above Solo, or below it when it's up against the top wall.
+                    callouts.push(['UNDYING', x, y - 96 < 34 ? y + 118 + grow * 24 : y - 96 - grow * 24, fade, 26, '255,235,240', '40,0,8']);
+                    continue;
+                }
+                if (kind === 69) {
+                    // Requiem: eight phantom greatswords circling Solo.
+                    const angle = extra / 100;
+                    ctx.strokeStyle = 'rgba(200,30,60,.14)'; ctx.lineWidth = 60;
+                    ctx.beginPath(); ctx.arc(x, y, 95, 0, Math.PI * 2); ctx.stroke();
+                    const blades = new Path2D(), guards = new Path2D();
+                    for (let sword = 0; sword < 8; sword++) {
+                        const a = angle + sword * Math.PI / 4;
+                        const c = Math.cos(a), sn = Math.sin(a);
+                        const px = -sn, py = c;
+                        blades.moveTo(x + c * 72 + px * 5, y + sn * 72 + py * 5);
+                        blades.lineTo(x + c * 118 + px * 4, y + sn * 118 + py * 4);
+                        blades.lineTo(x + c * 128, y + sn * 128);
+                        blades.lineTo(x + c * 118 - px * 4, y + sn * 118 - py * 4);
+                        blades.lineTo(x + c * 72 - px * 5, y + sn * 72 - py * 5);
+                        blades.closePath();
+                        guards.moveTo(x + c * 72 + px * 12, y + sn * 72 + py * 12);
+                        guards.lineTo(x + c * 72 - px * 12, y + sn * 72 - py * 12);
+                        guards.moveTo(x + c * 62, y + sn * 62);
+                        guards.lineTo(x + c * 72, y + sn * 72);
+                    }
+                    ctx.fillStyle = 'rgba(255,210,220,.8)';
+                    ctx.fill(blades);
+                    ctx.strokeStyle = 'rgba(200,20,50,.9)'; ctx.lineWidth = 1.5;
+                    ctx.stroke(blades);
+                    ctx.strokeStyle = '#3b0a14'; ctx.lineWidth = 4;
+                    ctx.stroke(guards);
                     continue;
                 }
                 if (kind === 50) {
@@ -19838,6 +20206,10 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     ctx.lineWidth = 4;
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 14, 0, Math.PI * 2); ctx.stroke();
                 }
+                if (ball.flags & 2097152) {
+                    // Solo's final phase: a slow crimson heartbeat glowing under it.
+                    stampGlow(ctx, glowSprite('rgba(255,40,60,.7)', 'rgba(60,0,10,.5)'), ball.x, ball.y, r * 2.2, 0.5 + 0.35 * Math.sin(now / 160));
+                }
                 // Body, outline and icon, stamped from the cached sprite.
                 const sprite = battleSprite(ball.type, ball.team, pixels / size, meta[i].avatar);
                 const drawn = r * (66 / 50);
@@ -19870,6 +20242,40 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                         ctx.strokeStyle = 'rgba(255,60,70,.8)'; ctx.lineWidth = 2;
                         ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 8, 0, Math.PI * 2); ctx.stroke();
                     }
+                }
+                if (ball.flags & 2097152) {
+                    // Solo's final phase: a black ring and a crown of black spikes.
+                    const beat = 0.5 + 0.5 * Math.sin(now / 160);
+                    ctx.strokeStyle = '#050003'; ctx.lineWidth = 6;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 7, 0, Math.PI * 2); ctx.stroke();
+                    ctx.strokeStyle = `rgba(255,50,70,${0.6 + 0.4 * beat})`; ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.fillStyle = '#0a0004';
+                    ctx.beginPath();
+                    for (let spike = 0; spike < 7; spike++) {
+                        const a = -Math.PI / 2 + (spike - 3) * 0.32;
+                        const base = r + 6, tip = r + 18 + (spike === 3 ? 8 : 0) + 3 * Math.sin(now / 120 + spike);
+                        ctx.moveTo(ball.x + Math.cos(a - 0.12) * base, ball.y + Math.sin(a - 0.12) * base);
+                        ctx.lineTo(ball.x + Math.cos(a) * tip, ball.y + Math.sin(a) * tip);
+                        ctx.lineTo(ball.x + Math.cos(a + 0.12) * base, ball.y + Math.sin(a + 0.12) * base);
+                        ctx.closePath();
+                    }
+                    ctx.fill();
+                    ctx.strokeStyle = `rgba(255,60,80,${0.5 + 0.4 * beat})`; ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+                if (ball.flags & 4194304) {
+                    // Hex of envy: a sickly green swirl, and an eye watching over the hexed.
+                    ctx.strokeStyle = 'rgba(110,230,90,.75)'; ctx.lineWidth = 2.5;
+                    for (let arm = 0; arm < 2; arm++) {
+                        const start = now / 220 + arm * Math.PI;
+                        ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 5, start, start + 2); ctx.stroke();
+                    }
+                    const eye = ball.y - r - 12;
+                    ctx.fillStyle = 'rgba(160,255,120,.9)';
+                    ctx.beginPath(); ctx.ellipse(ball.x, eye, 9, 5, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#0b2a08';
+                    ctx.beginPath(); ctx.ellipse(ball.x, eye, 2.2, 4.5, 0, 0, Math.PI * 2); ctx.fill();
                 }
                 if (ball.flags & 262144) {
                     // Phase shift: Solo can't be hurt, and the next phase is named above it.
@@ -20033,6 +20439,18 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 ctx.strokeText(`-${float.amount}`, float.x, float.y - float.age * 0.7);
                 ctx.fillText(`-${float.amount}`, float.x, float.y - float.age * 0.7);
             }
+            // Big ability callouts (GUILTY, UNDYING) go over everything else.
+            ctx.lineJoin = 'round';
+            ctx.textAlign = 'center';
+            for (const [text, lx, ly, alpha, px, fill, edge] of callouts) {
+                const cx = Math.max(px * 2.6, Math.min(size - px * 2.6, lx)); // keep the word inside the arena walls
+                ctx.font = `900 ${px}px system-ui, sans-serif`;
+                ctx.lineWidth = 6; ctx.strokeStyle = `rgba(${edge},${alpha})`;
+                ctx.strokeText(text, cx, ly);
+                ctx.fillStyle = `rgba(${fill},${alpha})`;
+                ctx.fillText(text, cx, ly);
+            }
+            ctx.lineJoin = 'miter';
         }
         function shadeColor(hex, amount) {
             const value = parseInt(hex.slice(1), 16);
