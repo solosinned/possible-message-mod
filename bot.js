@@ -404,6 +404,10 @@ const PAGE = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8
 // The page is big, so it's compressed once at startup and revalidated by ETag.
 const PAGE_BYTES = Buffer.from(PAGE);
 const PAGE_ETAG = `"${crypto.createHash('sha1').update(PAGE_BYTES).digest('base64url')}"`;
+// The gzip and brotli copies are different bytes under the same URL, so each
+// gets its own ETag; otherwise a shared cache could hand a client a body in an
+// encoding it didn't ask for.
+const pageEtagFor = encoding => encoding ? `${PAGE_ETAG.slice(0, -1)}-${encoding}"` : PAGE_ETAG;
 let pageEncodings = null;
 function pageEncoded() {
     pageEncodings ||= {
@@ -2714,19 +2718,20 @@ async function createChatServer({
         if (request.method === 'GET' && pathname === '/') {
             const deviceCookie = alts.ensureDeviceCookie(request);
             if (deviceCookie) response.setHeader('Set-Cookie', deviceCookie);
+            const encoding = acceptedEncoding(request);
+            const etag = pageEtagFor(encoding);
             const baseHeaders = {
                 'Content-Type': 'text/html; charset=utf-8',
                 'Cache-Control': 'no-cache',
-                'ETag': PAGE_ETAG,
+                'ETag': etag,
                 'Vary': 'Accept-Encoding',
                 'X-Content-Type-Options': 'nosniff'
             };
-            if (String(request.headers['if-none-match'] || '').split(/\s*,\s*/).includes(PAGE_ETAG)) {
+            if (String(request.headers['if-none-match'] || '').split(/\s*,\s*/).includes(etag)) {
                 response.writeHead(304, baseHeaders);
                 response.end();
                 return;
             }
-            const encoding = acceptedEncoding(request);
             const bytes = encoding ? pageEncoded()[encoding] : PAGE_BYTES;
             response.writeHead(200, { ...baseHeaders, 'Content-Length': bytes.length, ...(encoding ? { 'Content-Encoding': encoding } : {}) });
             response.end(bytes);

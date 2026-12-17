@@ -953,7 +953,7 @@ test('the page and member list are compressed and revalidated so polling stays c
     assert.match(await page.text(), /<html/);
     const etag = page.headers.get('etag');
     assert.ok(etag);
-    assert.equal((await fetch(baseUrl, { headers: { 'If-None-Match': etag } })).status, 304);
+    assert.equal((await fetch(baseUrl, { headers: { 'Accept-Encoding': 'br', 'If-None-Match': etag } })).status, 304);
 
     const first = await fetch(`${baseUrl}/api/users`, { headers: { Cookie: alice.cookie } });
     const usersEtag = first.headers.get('etag');
