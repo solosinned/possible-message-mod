@@ -29,11 +29,11 @@ async function join(baseUrl, username) {
     });
     assert.equal(response.status, 201);
     const cookie = response.headers.get('set-cookie').split(';')[0];
-    return async (method, url) => {
+    return async (method, url, payload) => {
         const result = await fetch(`${baseUrl}${url}`, {
             method,
             headers: { 'Content-Type': 'application/json', Cookie: cookie },
-            body: method === 'POST' ? '{}' : undefined
+            body: method === 'POST' ? JSON.stringify(payload || {}) : undefined
         });
         return { status: result.status, json: await result.json() };
     };
@@ -107,6 +107,40 @@ test('serves generated mirror hosts and rejects made-up ones', async t => {
     assert.equal((await getWithHost(port, host)).status, 404, 'a banned member’s mirrors stop working');
 });
 
+test('picks among several configured domains and keeps one weekly cap across them', async t => {
+    process.env.MIRROR_DOMAINS = 'esakura.lol=Main, esakura.pages.dev=Cloudflare';
+    t.after(() => { delete process.env.MIRROR_DOMAINS; });
+    const { baseUrl, port, state } = await startServer(t);
+    const api = await join(baseUrl, 'Dana');
+
+    const info = await api('GET', '/api/mirrors');
+    assert.deepEqual(info.json.domains, [
+        { domain: 'esakura.lol', label: 'Main' },
+        { domain: 'esakura.pages.dev', label: 'Cloudflare' }
+    ]);
+
+    const made = await api('POST', '/api/mirrors', { domain: 'esakura.pages.dev' });
+    assert.equal(made.status, 200);
+    assert.match(made.json.links[0].url, /^https:\/\/[a-z][a-z2-9]{7}\.esakura\.pages\.dev\/$/);
+    assert.equal(made.json.links[0].label, 'Cloudflare');
+
+    // An unknown or missing domain falls back to the first configured one.
+    const fallback = await api('POST', '/api/mirrors', { domain: 'evil.example' });
+    assert.match(fallback.json.links[0].url, /\.esakura\.lol\/$/);
+    assert.equal(made.json.remaining, 2);
+    assert.equal(fallback.json.remaining, 1);
+
+    // The cap is shared across domains: a third link, then blocked.
+    assert.equal((await api('POST', '/api/mirrors', { domain: 'esakura.pages.dev' })).status, 200);
+    assert.equal((await api('POST', '/api/mirrors')).status, 429);
+
+    // Both domains' generated hosts are served; made-up ones on either 404.
+    const hosts = state.accounts.get('dana').mirrorLinks.map(link => `${link.label}.${link.domain}`);
+    for (const host of hosts) assert.equal((await getWithHost(port, host)).status, 200);
+    assert.equal((await getWithHost(port, 'nope12ab.esakura.pages.dev')).status, 404);
+    assert.equal((await getWithHost(port, 'esakura.pages.dev')).status, 200, 'a mirror domain root is untouched');
+});
+
 test('reports mirror links as off when no mirror domain is configured', async t => {
     process.env.MIRROR_DOMAIN = '';
     t.after(() => { delete process.env.MIRROR_DOMAIN; });
@@ -114,7 +148,7 @@ test('reports mirror links as off when no mirror domain is configured', async t 
     const api = await join(baseUrl, 'Cara');
     assert.equal((await api('GET', '/api/mirrors')).json.enabled, false);
     assert.equal((await api('POST', '/api/mirrors')).status, 503);
-    assert.equal(mirrors.mirrorLabel({ headers: { host: 'abc.esakura.lol' } }), null);
+    assert.equal(mirrors.mirrorMatch('abc.esakura.lol', mirrors.mirrorDomains()), null);
 });
 
 test('requires sign-in to see or make mirror links', async t => {

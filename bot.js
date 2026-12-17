@@ -5863,8 +5863,10 @@ async function createChatServer({
                 return;
             }
             try {
+                const body = await readJson(request).catch(() => ({}));
                 const result = await mirrors.generate(state, signedInAccount,
-                    (account, changes) => updateAccountFields(state, account, changes, userStorePath));
+                    (account, changes) => updateAccountFields(state, account, changes, userStorePath),
+                    typeof body.domain === 'string' ? body.domain : undefined);
                 sendJson(response, 200, result);
             } catch (error) {
                 if (!error.status) throw error;

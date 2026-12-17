@@ -2320,6 +2320,9 @@
         .plus-section-title { margin: 4px 0 0; color: var(--fg-2); font-size: var(--t-sm); font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
         .plus-copy-field { display: flex; gap: 8px; }
         .mirror-url { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+        .mirror-picker { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; color: var(--fg-2); font-size: var(--t-md); }
+        .mirror-picker-label { font-weight: 500; }
+        .mirror-picker select { min-height: 30px; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-md); }
         .plus-copy-field input { flex: 1; min-width: 0; min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); outline: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--t-sm) !important; }
         .plus-stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
         .plus-stat { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); }
@@ -25505,8 +25508,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
         async function makeMirror() {
             const body = document.getElementById('mirrors-body');
+            const domain = document.getElementById('mirror-domain-select')?.value;
             try {
-                const result = await request('/api/mirrors', { method: 'POST', body: '{}' });
+                const result = await request('/api/mirrors', { method: 'POST', body: JSON.stringify(domain ? { domain } : {}) });
                 renderMirrors(body, result);
                 if (result.links[0]) {
                     await navigator.clipboard?.writeText(result.links[0].url).catch(() => {});
@@ -25534,7 +25538,21 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 next.append(el('strong', '', formatDate(result.nextAvailableAt)), el('span', '', 'next link available'));
                 stats.append(next);
             }
+            const domains = result.domains || [];
             const actions = el('div', 'plus-actions');
+            if (domains.length > 1) {
+                const picker = el('label', 'mirror-picker');
+                picker.append(el('span', 'mirror-picker-label', 'Domain'));
+                const select = el('select');
+                select.id = 'mirror-domain-select';
+                for (const option of domains) {
+                    const node = el('option', '', option.label);
+                    node.value = option.domain;
+                    select.append(node);
+                }
+                picker.append(select);
+                actions.append(picker);
+            }
             const make = plusButton('Make a mirror link', makeMirror, 'primary', 'plus');
             make.disabled = result.remaining <= 0;
             actions.append(make);
@@ -25547,8 +25565,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             for (const link of result.links) {
                 const row = el('li', 'plus-row');
                 const main = el('div', 'plus-row-main');
+                const madeText = `Made ${formatDate(link.createdAt)}`;
                 main.append(el('span', 'plus-row-title mirror-url', link.url.replace(/^https:\/\/|\/$/g, '')),
-                    el('span', 'plus-row-sub', `Made ${formatDate(link.createdAt)}`));
+                    el('span', 'plus-row-sub', domains.length > 1 ? `${link.label} · ${madeText}` : madeText));
                 row.append(main, plusButton('Copy', async () => {
                     await navigator.clipboard.writeText(link.url);
                     showToast('Mirror link copied.');
