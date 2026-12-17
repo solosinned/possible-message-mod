@@ -347,7 +347,7 @@ test('serves the chat app with security headers and no external chat integration
     assert.match(page, /profile-rank-label/);
     assert.doesNotMatch(page, /Upload your own avatar decoration/);
     assert.match(page, /prefers-reduced-motion: reduce/);
-    assert.doesNotMatch(page, /https?:\/\/(?!www\.w3\.org\/2000\/svg|www\.youtube-nocookie\.com['/]|w\.soundcloud\.com['/]|aiwebsitedetector\.com\/)/);
+    assert.doesNotMatch(page, /https?:\/\/(?!www\.w3\.org\/2000\/svg|www\.youtube-nocookie\.com['/]|w\.soundcloud\.com['/]|aiwebsitedetector\.com\/|ko-fi\.com\/|esakura\.lol['/])/);
 });
 
 test('generates fresh cache-busted regular links', async t => {
