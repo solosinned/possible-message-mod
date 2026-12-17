@@ -16542,12 +16542,12 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             view.replaceChildren(wrap);
         }
 
-        async function openDevDm(convo) {
+        async function openDevDm(convo, full = false) {
             const view = document.getElementById('admin-view-dms');
             view.replaceChildren(el('div', 'admin-empty', 'Loading…'));
             let data;
             try {
-                data = await request(`/api/admin/dms/${encodeURIComponent(convo.key)}`);
+                data = await request(`/api/admin/dms/${encodeURIComponent(convo.key)}${full ? '?full=1' : ''}`);
             } catch (error) {
                 view.replaceChildren(el('div', 'admin-empty', error.message || 'Could not open this conversation.'));
                 return;
@@ -16558,7 +16558,18 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             back.addEventListener('click', renderDevDmList);
             const head = el('div', 'dev-dm-thread-head');
             head.append(back, el('strong', '', data.users.join('  ·  ')));
-            wrap.append(head, el('p', 'arena-note', 'Read-only. Showing up to the last 200 messages.'));
+            const note = full
+                ? `Read-only. Showing all ${data.total.toLocaleString()} messages.`
+                : data.hasMore
+                    ? `Read-only. Showing the last 200 of ${data.total.toLocaleString()} messages.`
+                    : 'Read-only.';
+            wrap.append(head, el('p', 'arena-note', note));
+            if (data.hasMore) {
+                const loadAll = el('button', 'btn', `Load all ${data.total.toLocaleString()} messages`);
+                loadAll.type = 'button';
+                loadAll.addEventListener('click', () => { loadAll.disabled = true; loadAll.textContent = 'Loading…'; openDevDm(convo, true); });
+                wrap.append(loadAll);
+            }
             const log = el('div', 'dev-dm-log');
             if (!data.messages.length) log.append(el('div', 'admin-empty', 'No messages.'));
             for (const message of data.messages) {

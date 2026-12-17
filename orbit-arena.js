@@ -105,7 +105,7 @@ const BALLS = {
     hydra: { name: 'Hydra', icon: '🐉', color: '#2fbf71', contact: 11, hp: 440, devOnly: true, abilities: ['venom', 'spit', 'regrow'], blurb: 'Developer only. 480 health. Every hit stacks poison, it spits three acid globs at a time, and three times a fight it regrows: healing, growing bigger and hitting harder.' },
     chronos: { name: 'Chronos', icon: '⏳', color: '#d4a72c', contact: 10, hp: 540, devOnly: true, abilities: ['timestop', 'afterimage', 'deflect', 'sands'], blurb: 'Developer only. 500 health. Stops time for every enemy, leaves echoes of itself that hurt to touch, sends arrows, bullets and rockets back where they came from, and drains health from anyone nearby.' },
     solosinned: { name: 'Solo the Sinner', icon: '😈', color: '#8b0a1a', contact: 12, hp: 1200, devOnly: true, abilities: ['sinshift', 'brand', 'shackle', 'tithe', 'sinhaste', 'hellbolt', 'leechaura', 'lure', 'envyhex', 'devilsdeal', 'scythe', 'bloodrain', 'wrathnova', 'crimsondash', 'wrathfury', 'bloodlance', 'hellchains', 'infernopillar', 'crescendo', 'penance', 'hellcross', 'unbound', 'apocalypse', 'soulharvest', 'judgment', 'gavel', 'verdict', 'purgatory', 'deathphase', 'lastbreath', 'requiem', 'blacksun', 'gravehands', 'doppel', 'bloodmoon', 'rift', 'siphon', 'deathbell', 'undying'], blurb: 'The developer’s own ball. 1200 health, three phases with nine abilities each, and a death phase with a whole kit of its own. Phase I, Temptation: brands that burst, shackles, a tithe, sin-haste, homing hellfire, a life-leeching aura, a golden lure that drags foes in before it bursts, a hex of envy that weakens their hits, and the devil’s deal (usually a curse). Phase II, Wrath: a crimson scythe, blood rain, a shockwave nova, a burning charge, a triple blood lance, heavier blows, hellchains that bind foes together and burn them, eruptions of inferno pillars, and a crescendo that turns every hit it takes into a storm of blades. Phase III, Judgment: four spinning beams, a shockwave of stored pain, apocalyptic meteors, a soul-draining aura, unbound body hits, judgment, a gavel that slams the strongest foe, a verdict on anyone close to death, and a ring of purgatory fire that walls everyone in. And when it is finally beaten, it rises once more for a final battle that lasts the whole death song: eight phantom greatswords circle it, a black sun collapses on the whole arena, grave hands burst from the floor, shadow doubles tear across the field, blood-moon crescents spiral out, abyssal rifts split the arena, soul-siphon obelisks drain the living, a death knell slows everyone it passes, and once, it simply refuses to fall.' },
-    zyl: { name: 'Zyl the Sword Master', icon: '⚔️', color: '#5b8def', contact: 10, hp: 440, devOnly: true, abilities: ['katanas', 'airslash', 'parry', 'resolve', 'frenzy'], blurb: 'Developer only. 440 health. Three katanas circle it and cut anything they touch, it throws crescent wind slashes, and every few seconds it parries: a perfect block that cuts back at the attacker. Below half health it steels itself (takes less, hits harder). Below a quarter it unleashes six katanas and slashes twice as fast.' },
+    zyl: { name: 'Zyl the Sword Master', icon: '⚔️', color: '#5b8def', contact: 14, hp: 720, devOnly: true, abilities: ['katanas', 'airslash', 'parry', 'resolve', 'frenzy', 'bladestorm', 'bladedash', 'vorpal'], blurb: 'Developer only. 720 health and a master of the blade. Four katanas circle it and cut anything they touch (seven in a frenzy). It throws crescent wind slashes, every few seconds it bladedashes straight through a foe, and every few seconds it parries: a perfect block that cuts back at the attacker. A bladestorm erupts from it on a timer, flinging eight slashes out in every direction. Its blade is vorpal — a cut finishes anyone nearly down. Below half health it steels itself (takes a third less, hits far harder). Below 40% it enters a frenzy: more katanas, slashing twice as fast.' },
     omega: { name: 'Omega', icon: '✴️', color: '#ff2e63', contact: 11, hp: 560, devOnly: true, abilities: ['laser', 'overshield', 'execute'], blurb: 'Developer only. 560 health. Sweeps a tracking laser beam, carries an overshield that soaks damage and recharges, and finishes off any enemy below 15% health in one hit.' },
     eclipse: { name: 'Eclipse', icon: '🌑', color: '#5b3f99', contact: 10, hp: 390, devOnly: true, abilities: ['blink', 'shards', 'rewind'], blurb: 'Developer only. 390 health. Teleports behind its target, has three shards orbiting it, and cheats death once by rewinding to 60% health.' },
     erebus: { name: 'Erebus', icon: '🌌', color: '#4c2a8f', contact: 10, hp: 620, devOnly: true, abilities: ['erebusshift', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'quantumsplit', 'timedilation'], blurb: 'Developer only. 620 health, a cosmic boss in two phases. Phase I, Stellar Instability: a gravity pulse that drags everyone in, solar-flare shockwaves, an orbit breaker that scrambles a ball’s movement, ricocheting star fragments, a nebula veil that slows anyone inside, and a constellation lock that calls down a beam on a marked spot. At half health it collapses into a dense core. Phase II, Supernova Ascendant: huge supernova blasts, a black-hole event horizon, a photon dash that leaves a trail of light, meteor swarms, quantum-split clones and a time-dilation field that slows everyone caught in it.' },
@@ -177,7 +177,7 @@ function bladeEnds(ball) {
 // Each side is a list of balls: { type, hp, power }. Most fights are one ball a side;
 // a squad fight puts up to four on the challengers' side.
 // Every ability cooldown clock, ticked once per step for each fighter.
-const TIMER_KEYS = ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion', 'lure', 'envyhex', 'devilsdeal', 'hellchains', 'infernopillar', 'crescendo', 'gavel', 'verdict', 'purgatory', 'blacksun', 'gravehands', 'doppel', 'bloodmoon', 'rift', 'siphon', 'deathbell', 'overclock', 'revolver2', 'burstpistol', 'scattergun', 'smartgun', 'monowire', 'icelance', 'blizzard', 'cyberskeleton', 'blinkaway', 'mend', 'heartspikes', 'heartburst', 'prismbeam', 'prismshield', 'prismraid', 'flameshot', 'emberorbit', 'cinderfield'];
+const TIMER_KEYS = ['guardian', 'bomber', 'archer', 'chain', 'static', 'dash', 'trail', 'nova', 'blink', 'burn', 'reflex', 'whip', 'rockets', 'slam', 'well', 'meteor', 'spit', 'timestop', 'afterimage', 'sands', 'laser', 'decree', 'phase', 'barrage', 'mines', 'boomerang', 'shell', 'hook', 'tar', 'airslash', 'parry', 'bladestorm', 'bladedash', 'shackle', 'tithe', 'scythe', 'bloodrain', 'penance', 'hellbolt', 'wrathnova', 'crimsondash', 'bloodlance', 'apocalypse', 'soulharvest', 'gravitypulse', 'solarflare', 'orbitbreaker', 'starfragment', 'nebulaveil', 'constellationlock', 'supernova', 'eventhorizon', 'photondash', 'meteorswarm', 'timedilation', 'dronegun', 'bluescythe', 'cobaltring', 'demisechain', 'chasecars', 'floorgrid', 'sweeplaser', 'glitchfreeze', 'bullethell', 'shocksmash', 'eyelock', 'dominion', 'lure', 'envyhex', 'devilsdeal', 'hellchains', 'infernopillar', 'crescendo', 'gavel', 'verdict', 'purgatory', 'blacksun', 'gravehands', 'doppel', 'bloodmoon', 'rift', 'siphon', 'deathbell', 'overclock', 'revolver2', 'burstpistol', 'scattergun', 'smartgun', 'monowire', 'icelance', 'blizzard', 'cyberskeleton', 'blinkaway', 'mend', 'heartspikes', 'heartburst', 'prismbeam', 'prismshield', 'prismraid', 'flameshot', 'emberorbit', 'cinderfield'];
 // Clocks named differently from the ability that uses them.
 const TIMER_OWNER = { mines: 'sapper', shell: 'turtle', hook: 'grappler' };
 // A fighter's clocks all exist from the start, so the object keeps one fast shape.
@@ -328,9 +328,14 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (source?.has.has('deathphase')) amount *= DEATH_FURY_START + (DEATH_FURY_END - DEATH_FURY_START) * p;
         }
         if (target.has.has('malgorcore') && target.unstableUntil > time) amount *= 1.35;
-        // Zyl below half health: steeled resolve, takes less and hits harder.
-        if (target.has.has('resolve') && target.hp < target.maxHp * 0.5) amount *= 0.75;
-        if (source?.has.has('resolve') && source.hp < source.maxHp * 0.5) amount *= 1.3;
+        // Zyl below half health: steeled resolve, takes a third less and hits far harder.
+        if (target.has.has('resolve') && target.hp < target.maxHp * 0.5) amount *= 0.66;
+        if (source?.has.has('resolve') && source.hp < source.maxHp * 0.5) amount *= 1.45;
+        // Zyl's vorpal blade: a sword strike finishes anyone nearly down.
+        if (source?.has.has('vorpal') && source !== target && ['body', 'katana', 'slash', 'sword'].includes(kind) && target.hp - amount < target.maxHp * 0.18 && target.hp - amount > 0) {
+            amount = target.hp;
+            objects.push({ kind: 3, x: target.x, y: target.y, life: 0.4 });
+        }
         if (source?.has.has('redline') && source.hp < source.maxHp * 0.4) amount *= 1.4;
         // Omega's overshield soaks hits first and recharges after a few quiet seconds.
         if (target.has.has('overshield')) {
@@ -441,7 +446,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     | (ball.stunnedUntil > time ? 256 : 0) | (ball.waiting ? 512 : 0)
                     | (ball.poisonUntil > time ? 1024 : 0) | (ball.overshield > 0 ? 2048 : 0) | (ball.phaseUntil > time ? 4096 : 0)
                     | (ball.shellUntil > time ? 8192 : 0) | (ball.tarredUntil > time ? 16384 : 0) | (ball.parryUntil > time ? 32768 : 0)
-                    | (ball.has.has('frenzy') && ball.hp < ball.maxHp * 0.25 ? 65536 : 0)
+                    | (ball.has.has('frenzy') && ball.hp < ball.maxHp * 0.4 ? 65536 : 0)
                     | (ball.brands > 0 ? 131072 : 0) | (ball.shiftUntil > time ? 262144 : 0)
                     | (sinPhase(ball) === 2 ? 524288 : sinPhase(ball) === 3 ? 1048576 : sinPhase(ball) === 4 ? 2097152 : 0)
                     | (ball.hexedUntil > time ? 4194304 : 0)
@@ -1272,18 +1277,36 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 }
             }
             // Zyl: crescent wind slashes, twice as fast and doubled below a quarter health.
-            const frenzy = has.has('frenzy') && ball.hp < ball.maxHp * 0.25;
-            if (has.has('airslash') && ball.timers.airslash >= (frenzy ? 0.75 : 1.5)) {
+            const frenzy = has.has('frenzy') && ball.hp < ball.maxHp * 0.4;
+            if (has.has('airslash') && ball.timers.airslash >= (frenzy ? 0.6 : 1.2)) {
                 ball.timers.airslash = 0;
                 const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
-                for (const spread of frenzy ? [-0.2, 0.2] : [0]) {
+                for (const spread of frenzy ? [-0.28, 0, 0.28] : [-0.12, 0.12]) {
                     const angle = aim + spread;
-                    objects.push({ kind: 31, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(angle) * 430, vy: Math.sin(angle) * 430, life: 1.6, struck: new Set() });
+                    objects.push({ kind: 31, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(angle) * 460, vy: Math.sin(angle) * 460, life: 1.6, struck: new Set() });
                 }
             }
-            if (has.has('parry') && ball.timers.parry >= 3.8) {
+            if (has.has('parry') && ball.timers.parry >= (frenzy ? 2.4 : 3.2)) {
                 ball.timers.parry = 0;
-                ball.parryUntil = time + 0.8;
+                ball.parryUntil = time + 1;
+            }
+            // Zyl's bladestorm: a ring of eight wind slashes bursts out in every direction.
+            if (has.has('bladestorm') && ball.timers.bladestorm >= (frenzy ? 3 : 4.5)) {
+                ball.timers.bladestorm = 0;
+                for (let i = 0; i < 8; i++) {
+                    const angle = ball.katanaAngle + (i / 8) * Math.PI * 2;
+                    objects.push({ kind: 31, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(angle) * 400, vy: Math.sin(angle) * 400, life: 1.5, struck: new Set() });
+                }
+                objects.push({ kind: 41, owner: ball.index, x: ball.x, y: ball.y, radius: ball.r, life: 0.5, struck: new Set(), hurt: 0 });
+            }
+            // Zyl's bladedash: a lightning lunge straight through the nearest foe, cutting a slash in its wake.
+            if (has.has('bladedash') && ball.timers.bladedash >= (frenzy ? 2.2 : 3.4)) {
+                ball.timers.bladedash = 0;
+                const aim = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
+                ball.vx = Math.cos(aim) * ball.speed * 3.4;
+                ball.vy = Math.sin(aim) * ball.speed * 3.4;
+                ball.dashUntil = time + 0.28;
+                objects.push({ kind: 31, owner: ball.index, x: ball.x, y: ball.y, vx: Math.cos(aim) * 520, vy: Math.sin(aim) * 520, life: 1.4, struck: new Set() });
             }
             // Sable: a Night City edgerunner with a one-time chrome roll and three guns.
             if (has.has('cyberskeleton') && !ball.skeletonRolled && time >= 3.5) {
@@ -1730,14 +1753,14 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 if (ball.katanas) { ball.katanas.forEach(katana => { katana.life = 0; }); ball.katanas = null; }
                 continue;
             }
-            const count = ball.has.has('frenzy') && ball.hp < ball.maxHp * 0.25 ? 6 : 3;
+            const count = ball.has.has('frenzy') && ball.hp < ball.maxHp * 0.4 ? 7 : 4;
             ball.katanas ||= [];
             while (ball.katanas.length < count) {
                 const katana = { kind: 30, owner: ball.index, x: ball.x, y: ball.y, life: 1, angle: 0 };
                 objects.push(katana);
                 ball.katanas.push(katana);
             }
-            ball.katanaAngle += (count === 6 ? 4.4 : 3.3) * STEP;
+            ball.katanaAngle += (count === 7 ? 5 : 3.6) * STEP;
             ball.katanas.forEach((katana, index) => {
                 const angle = ball.katanaAngle + (index / count) * Math.PI * 2;
                 katana.angle = angle;
@@ -1749,7 +1772,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     if (time < (ball.katanaReady[key] || 0)) continue;
                     if (Math.hypot(enemy.x - katana.x, enemy.y - katana.y) < enemy.r + 10) {
                         ball.katanaReady[key] = time + 0.35;
-                        damage(enemy, 5, ball, 'katana');
+                        damage(enemy, 8, ball, 'katana');
                         spark(katana.x, katana.y);
                     }
                 }

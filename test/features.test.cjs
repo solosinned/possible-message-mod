@@ -567,6 +567,22 @@ test('developers can read who is in calls and peek at DMs (read-only), others ca
     const thread = await dev.get(`/api/admin/dms/${encodeURIComponent(convo.key)}`);
     assert.equal(thread.status, 200);
     assert.deepEqual(thread.json.messages.map(message => message.text), ['secret hello', 'secret reply']);
+    assert.equal(thread.json.total, 2);
+    assert.equal(thread.json.hasMore, false);
+
+    // With more than 200 messages, the peek caps at the last 200 but can load the full history on request.
+    const bulk = state.directMessages.get(convo.key);
+    for (let i = 0; i < 260; i += 1) {
+        bulk.push({ id: state.nextDirectMessageId++, author: 'Alice', content: `bulk ${i}`, kind: 'user', createdAt: new Date().toISOString(), senderId: 'alice', recipientId: 'bobby' });
+    }
+    const capped = await dev.get(`/api/admin/dms/${encodeURIComponent(convo.key)}`);
+    assert.equal(capped.json.messages.length, 200);
+    assert.equal(capped.json.total, 262);
+    assert.equal(capped.json.hasMore, true);
+    const everything = await dev.get(`/api/admin/dms/${encodeURIComponent(convo.key)}?full=1`);
+    assert.equal(everything.json.messages.length, 262);
+    assert.equal(everything.json.hasMore, false);
+    assert.equal(everything.json.messages[0].text, 'secret hello');
 
     // There is no write endpoint: posting to the peek route is not allowed.
     assert.equal((await dev.post(`/api/admin/dms/${convo.key}`, { text: 'hi' })).status, 404);

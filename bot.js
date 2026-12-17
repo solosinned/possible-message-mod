@@ -4393,9 +4393,9 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'Invalid conversation.' });
                     return;
                 }
-                const messages = (state.directMessages.get(key) || [])
-                    .filter(message => !message.deleted)
-                    .slice(-200)
+                const full = new URL(request.url || '/', 'http://localhost').searchParams.get('full') === '1';
+                const kept = (state.directMessages.get(key) || []).filter(message => !message.deleted);
+                const messages = (full ? kept : kept.slice(-200))
                     .map(message => ({
                         id: message.id,
                         from: state.accounts.get(message.senderId)?.username || message.senderId,
@@ -4407,7 +4407,9 @@ async function createChatServer({
                 sendJson(response, 200, {
                     key,
                     users: [state.accounts.get(a)?.username || a, state.accounts.get(b)?.username || b],
-                    messages
+                    messages,
+                    total: kept.length,
+                    hasMore: !full && kept.length > messages.length
                 });
                 return;
             }
