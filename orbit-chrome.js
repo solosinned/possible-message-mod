@@ -38,9 +38,9 @@ const MAX_STACK = 3;
 
 // The ripperdoc wrote the firmware, so the limits don't bite them: they can run
 // every implant at full power with no overload or cyberpsychosis nerf. Only the
-// ripperdoc themselves (the developer) gets this — owners, co-owners and everyone
-// else buy from the shop and live with the normal load and cyberpsychosis limits.
-const IMMUNE_ROLES = new Set(['developer']);
+// developer and the owner get this — co-owners and everyone else buy from the
+// shop and live with the normal load and cyberpsychosis limits.
+const IMMUNE_ROLES = new Set(['developer', 'owner']);
 function immune(account) {
     return !!account && IMMUNE_ROLES.has(account.role);
 }
