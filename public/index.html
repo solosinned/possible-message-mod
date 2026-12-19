@@ -1780,6 +1780,16 @@
         .profile-card-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: -36px; }
         .profile-card-head > button { margin-bottom: 4px; min-height: 30px; font-size: var(--t-sm); }
         .profile-avatar-wrap { position: relative; flex: 0 0 auto; }
+        .music-viz-canvas { position: absolute; z-index: 2; pointer-events: none; }
+        .music-viz-canvas.music-viz-card { z-index: 5; border-radius: inherit; }
+        .profile-avatar-wrap .avatar.viz-beat { transition: transform 60ms linear; will-change: transform; }
+        .music-viz-options { display: grid; gap: 8px; width: 100%; }
+        .music-viz-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .music-viz-row select { min-width: 0; flex: 1 1 140px; }
+        .music-viz-row input[type="color"] { width: 40px; height: 30px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); }
+        .music-viz-hint { color: var(--muted); font-size: var(--t-sm); }
+        .music-viz-check { display: inline-flex; align-items: center; gap: 6px; color: var(--fg-2); font-size: var(--t-sm); white-space: nowrap; }
+        .music-viz-options > .profile-music-remove { justify-self: start; }
         .profile-card-avatar { width: 76px; height: 76px; border: 5px solid var(--raised); font-size: 26px; box-sizing: content-box; }
         .profile-card-name { margin-top: 12px; font-size: var(--t-xl); font-weight: 700; letter-spacing: -.02em; }
         .rank-icon { display: block; flex: 0 0 auto; width: 14px; height: 14px; }
@@ -10031,6 +10041,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     }
                 });
                 updateMusicControl();
+                attachMusicViz(avatar, audio, profile.musicViz, card);
                 musicWrap.append(musicIcon, musicStatus, toggle, audio);
                 body.append(musicWrap);
                 audio.play().catch(error => {
@@ -10540,7 +10551,75 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 musicName.textContent = 'No music selected';
                 removeMusic.disabled = true;
             });
-            musicBlock.append(musicFile, musicName, removeMusic);
+            // Visualizer: how the border around your picture moves while your music plays.
+            let selectedViz = profile.musicViz ? { ...profile.musicViz } : null;
+            const vizOptions = el('div', 'music-viz-options');
+            const vizStyle = document.createElement('select');
+            vizStyle.setAttribute('aria-label', 'Music visualizer style');
+            for (const [value, label] of [['', 'No visualizer'], ...MUSIC_VIZ_STYLES]) vizStyle.append(new Option(label, value));
+            const vizPalette = document.createElement('select');
+            vizPalette.setAttribute('aria-label', 'Music visualizer colors');
+            for (const [value, label] of MUSIC_VIZ_PALETTES) vizPalette.append(new Option(label, value));
+            const vizColorA = Object.assign(document.createElement('input'), { type: 'color', value: selectedViz?.colors?.[0] || '#ff2a6d' });
+            const vizColorB = Object.assign(document.createElement('input'), { type: 'color', value: selectedViz?.colors?.[1] || '#05d9e8' });
+            vizColorA.setAttribute('aria-label', 'First visualizer color');
+            vizColorB.setAttribute('aria-label', 'Second visualizer color');
+            const vizPlace = document.createElement('select');
+            vizPlace.setAttribute('aria-label', 'Where the visualizer shows');
+            for (const [value, label] of [['avatar', 'Around my picture'], ['card', 'Around my whole profile'], ['both', 'Both']]) vizPlace.append(new Option(label, value));
+            vizPlace.value = selectedViz?.placement || 'avatar';
+            const vizIntensity = document.createElement('select');
+            vizIntensity.setAttribute('aria-label', 'Visualizer intensity');
+            for (const [value, label] of [['low', 'Subtle'], ['medium', 'Normal'], ['high', 'Extreme']]) vizIntensity.append(new Option(label, value));
+            vizIntensity.value = selectedViz?.intensity || 'medium';
+            const vizBeatLabel = el('label', 'music-viz-check');
+            const vizBeat = Object.assign(document.createElement('input'), { type: 'checkbox', checked: selectedViz?.beatFx !== false });
+            vizBeatLabel.append(vizBeat, document.createTextNode(' Beat shockwaves & sparks'));
+            // Test with your own song: the preview follows the real music instead of the sample beat.
+            const vizTest = document.createElement('button');
+            vizTest.type = 'button';
+            vizTest.className = 'profile-music-remove';
+            vizTest.textContent = '▶ Test with my music';
+            const testAudio = document.createElement('audio');
+            testAudio.className = 'profile-music-audio';
+            testAudio.volume = 0.6;
+            let testSrc = null, testAnalyser = null;
+            const previewLevels = musicVizLevels(() => (!testAudio.paused ? testAnalyser : null));
+            testAudio.addEventListener('pause', () => { vizTest.textContent = '▶ Test with my music'; });
+            testAudio.addEventListener('ended', () => { vizTest.textContent = '▶ Test with my music'; });
+            vizTest.addEventListener('click', async () => {
+                if (!testAudio.paused) { testAudio.pause(); return; }
+                if (!selectedMusic) { showToast('Add your profile music first.'); return; }
+                if (testSrc !== selectedMusic) { testSrc = selectedMusic; testAudio.src = selectedMusic; }
+                try { await testAudio.play(); } catch { showToast('Couldn’t play that music here.'); return; }
+                vizTest.textContent = '❚❚ Stop test';
+                testAnalyser = await musicVizAnalyser(testAudio);
+                if (!selectedViz) { vizStyle.value = 'bars'; syncViz(); }
+            });
+            vizStyle.value = selectedViz?.style || '';
+            vizPalette.value = selectedViz?.palette || 'accent';
+            const vizStyleRow = el('div', 'music-viz-row');
+            vizStyleRow.append(vizStyle, vizPlace);
+            const vizFxRow = el('div', 'music-viz-row');
+            vizFxRow.append(vizIntensity, vizBeatLabel);
+            const vizColorRow = el('div', 'music-viz-row');
+            vizColorRow.append(vizPalette, vizColorA, vizColorB);
+            const vizHint = el('div', 'music-viz-hint', 'Moves to the beat while your music plays: around your picture, your whole profile, or both. The preview uses a sample beat until you test it with your own song.');
+            let stopPreviewViz = null;
+            const syncViz = () => {
+                const custom = vizPalette.value === 'custom';
+                vizColorA.hidden = vizColorB.hidden = !custom;
+                vizColorRow.hidden = vizPlace.hidden = vizFxRow.hidden = !vizStyle.value;
+                selectedViz = vizStyle.value
+                    ? { style: vizStyle.value, palette: vizPalette.value, placement: vizPlace.value, intensity: vizIntensity.value, beatFx: vizBeat.checked, colors: custom ? [vizColorA.value, vizColorB.value] : null }
+                    : null;
+                if (stopPreviewViz) { stopPreviewViz(); stopPreviewViz = null; }
+                if (selectedViz && previewAvatar?.isConnected) stopPreviewViz = startMusicVizFor(previewAvatar, previewCard, selectedViz, previewLevels);
+            };
+            [vizStyle, vizPalette, vizPlace, vizIntensity, vizBeat].forEach(input => input.addEventListener('change', syncViz));
+            [vizColorA, vizColorB].forEach(input => input.addEventListener('input', syncViz));
+            vizOptions.append(vizStyleRow, vizColorRow, vizFxRow, vizTest, testAudio, vizHint);
+            musicBlock.append(musicFile, musicName, removeMusic, vizOptions);
             musicLabel.append(musicBlock);
             const bioLabel = document.createElement('label');
             bioLabel.textContent = 'Bio';
@@ -10649,6 +10728,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             buttons.append(cancel, save);
             const communityFields = adminEditing ? null : buildCommunityFields(profile);
             editorFields.append(avatarLabel, bannerLabel, decorationLabel, musicLabel, bioLabel);
+            requestAnimationFrame(syncViz);
             if (communityFields) editorFields.append(communityFields.element);
             editorLayout.append(editorFields, previewPanel);
             form.append(title, editorLayout, error, buttons);
@@ -10683,6 +10763,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                                 avatar: selectedAvatar,
                                 avatarPos: avatarPosPayload(selectedAvatar, selectedAvatarPos),
                                 music: selectedMusic,
+                                musicViz: selectedViz,
                                 status: appState.profile.status,
                                 banner: selectedBanner,
                                 decoration: decorationSelect.value,
@@ -14182,6 +14263,479 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             fragment.append(renderGuestbook(profile, ownProfile));
             appendPlusProfile(fragment, profile);
             return fragment;
+        }
+
+        // Profile-music visualizer: the border around someone's picture (or their whole profile) moves to their song.
+        const MUSIC_VIZ_STYLES = [['pulse', 'Pulse rings'], ['bars', 'Equalizer bars'], ['wave', 'Waveform'], ['orbit', 'Comets'], ['flame', 'Flames'], ['spikes', 'Crystal spikes'], ['aurora', 'Aurora'], ['lightning', 'Lightning'], ['stardust', 'Stardust'], ['neon', 'Neon tube']];
+        const MUSIC_VIZ_PALETTES = [['accent', 'Theme color'], ['rainbow', 'Rainbow'], ['fire', 'Fire'], ['ice', 'Ice'], ['neon', 'Neon'], ['blood', 'Blood red'], ['gold', 'Gold'], ['sunset', 'Sunset'], ['toxic', 'Toxic'], ['vapor', 'Vaporwave'], ['ocean', 'Ocean'], ['custom', 'Custom colors']];
+        const MUSIC_VIZ_COLORS = {
+            fire: ['#ff2a00', '#ff7a00', '#ffe066'], ice: ['#1f6bff', '#5bd2ff', '#f0fbff'], neon: ['#ff2fd6', '#9d4dff', '#2ff3ff'],
+            blood: ['#5c000e', '#d4122e', '#ff6b7d'], gold: ['#9a6400', '#e8ac2a', '#fff3b0'], sunset: ['#ff3c6e', '#ff8a3d', '#ffd86b'],
+            toxic: ['#00c853', '#39ff14', '#e1ff3d'], vapor: ['#ff71ce', '#b967ff', '#01cdfe'], ocean: ['#0353a4', '#0096c7', '#90e0ef']
+        };
+        const MUSIC_VIZ_INTENSITY = { low: 0.6, medium: 1, high: 1.5 };
+        const musicVizAudio = { context: null };
+        const hexRgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
+        const clamp01 = value => Math.max(0, Math.min(1, value));
+        // Hooks the song up to an analyser when the browser allows it (same-site audio, sound unlocked).
+        // Otherwise the border still moves, to a steady made-up beat.
+        async function musicVizAnalyser(audio) {
+            if (audio.vizAnalyser) return audio.vizAnalyser;
+            try {
+                const src = audio.currentSrc || audio.src || '';
+                if (!src.startsWith('data:') && new URL(src, location.href).origin !== location.origin) return null;
+                const Context = window.AudioContext || window.webkitAudioContext;
+                if (!Context) return null;
+                musicVizAudio.context ||= new Context();
+                const context = musicVizAudio.context;
+                if (context.state !== 'running') await context.resume().catch(() => {});
+                // Never route the song through a locked context: that would silence it.
+                if (context.state !== 'running') return null;
+                const source = context.createMediaElementSource(audio);
+                const analyser = context.createAnalyser();
+                analyser.fftSize = 512;
+                analyser.smoothingTimeConstant = 0.55;
+                source.connect(analyser);
+                analyser.connect(context.destination);
+                audio.vizAnalyser = analyser;
+                return analyser;
+            } catch { return null; }
+        }
+        // Reads the song once per frame (shared by every visualizer on it): bass, mids and highs, 64 smoothed
+        // bars with falling peaks, a waveform, and beats detected from sudden jumps in the bass.
+        // With no analyser it plays a steady made-up beat instead.
+        function musicVizLevels(getAnalyser) {
+            const BARS = 64, WAVE = 96;
+            const freq = new Uint8Array(256), time = new Uint8Array(512);
+            const bars = new Float32Array(BARS), peaks = new Float32Array(BARS), wave = new Float32Array(WAVE).fill(0.5);
+            const history = [];
+            const out = { bass: 0, mid: 0, treble: 0, energy: 0, beat: 0, hit: false, bars, peaks, wave, real: false };
+            let lastTs = -1, lastAt = 0, lastBeat = -1e9, lastBeatIndex = -1, prevBass = 0;
+            return ts => {
+                if (ts === lastTs) return out;
+                lastTs = ts;
+                const now = performance.now();
+                const dt = lastAt ? Math.min(0.1, (now - lastAt) / 1000) : 1 / 60;
+                lastAt = now;
+                const analyser = getAnalyser();
+                let bass, mid, treble, hit = false;
+                if (analyser) {
+                    analyser.getByteFrequencyData(freq);
+                    analyser.getByteTimeDomainData(time);
+                    const band = (from, to) => { let sum = 0; for (let i = from; i < to; i++) sum += freq[i]; return sum / (to - from) / 255; };
+                    const rawBass = band(1, 8);
+                    bass = clamp01((rawBass - 0.28) / 0.62);
+                    mid = clamp01(band(8, 60) * 1.4);
+                    treble = clamp01(band(60, 170) * 2.2);
+                    for (let i = 0; i < BARS; i++) {
+                        const target = freq[Math.min(220, 1 + Math.floor(Math.pow(i / BARS, 1.7) * 190))] / 255;
+                        bars[i] += (target - bars[i]) * (target > bars[i] ? 0.65 : 0.16);
+                    }
+                    for (let i = 0; i < WAVE; i++) wave[i] = time[Math.floor((i * 512) / WAVE)] / 255;
+                    // A beat: the bass leaps well above its average over the last ~0.7 seconds.
+                    history.push(rawBass);
+                    if (history.length > 42) history.shift();
+                    const average = history.reduce((sum, value) => sum + value, 0) / history.length;
+                    if (rawBass > average * 1.22 + 0.025 && rawBass > 0.32 && rawBass >= prevBass && now - lastBeat > 240) { hit = true; lastBeat = now; }
+                    prevBass = rawBass;
+                } else {
+                    const t = now / 1000, period = 60 / 124, phase = t % period;
+                    const index = Math.floor(t / period);
+                    if (index !== lastBeatIndex) { hit = lastBeatIndex !== -1; lastBeatIndex = index; }
+                    const kick = Math.exp(-phase * 9);
+                    bass = 0.12 + kick * 0.85;
+                    mid = 0.35 + 0.25 * Math.abs(Math.sin(t * 2.3));
+                    treble = 0.25 + 0.3 * Math.abs(Math.sin(t * 5.1 + 1));
+                    for (let i = 0; i < BARS; i++) {
+                        const target = clamp01(0.08 + kick * (0.85 - (i / BARS) * 0.6) + 0.32 * Math.abs(Math.sin(t * 3.1 + i * 0.55)) * (0.4 + (i / BARS) * 0.6));
+                        bars[i] += (target - bars[i]) * (target > bars[i] ? 0.65 : 0.16);
+                    }
+                    for (let i = 0; i < WAVE; i++) wave[i] = 0.5 + 0.38 * (0.35 + kick) * Math.sin(i * 0.42 + t * 7) * Math.sin(i * 0.13 + t * 1.3);
+                }
+                for (let i = 0; i < BARS; i++) peaks[i] = Math.max(bars[i], peaks[i] - dt * 0.5);
+                out.bass += (bass - out.bass) * (bass > out.bass ? 0.75 : 0.22);
+                out.mid += (mid - out.mid) * 0.3;
+                out.treble += (treble - out.treble) * 0.35;
+                out.energy = clamp01(out.bass * 0.5 + out.mid * 0.32 + out.treble * 0.18);
+                out.beat = Math.max(0, out.beat - dt * 3.2);
+                if (hit) out.beat = 1;
+                out.hit = hit;
+                out.real = Boolean(analyser);
+                return out;
+            };
+        }
+        // Draws one visualizer, either around an avatar (outward from the circle) or along the
+        // edge of a whole profile card (inward from its rounded border).
+        function startMusicViz(target, viz, levels, mode = 'avatar') {
+            const card = mode === 'card';
+            const wrap = card ? target : target.parentElement;
+            if (!wrap || !viz?.style) return () => {};
+            const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            const canvas = document.createElement('canvas');
+            canvas.className = card ? 'music-viz-canvas music-viz-card' : 'music-viz-canvas';
+            canvas.setAttribute('aria-hidden', 'true');
+            wrap.append(canvas);
+            if (!card) target.classList.add('viz-beat');
+            const dialog = card ? target.closest('dialog') : null;
+            const dialogShadow = dialog ? dialog.style.boxShadow : '';
+            // A long card canvas is a lot of pixels: cap its sharpness a little lower.
+            const ratio = Math.min(card ? 1.5 : 2, window.devicePixelRatio || 1);
+            const pad = card ? 0 : 34;
+            const k = MUSIC_VIZ_INTENSITY[viz.intensity] || 1;
+            const beatFx = viz.beatFx !== false;
+            let frame = 0, stopped = false, spin = 0, hue = 0, lastNow = 0;
+            const shockwaves = [], sparks = [], bolts = [];
+            const comets = Array.from({ length: card ? 9 : 5 }, (_, index) => ({ t: index / (card ? 9 : 5), boost: 0 }));
+            const stops = () => {
+                if (viz.palette === 'custom' && viz.colors?.length === 2) return viz.colors;
+                if (MUSIC_VIZ_COLORS[viz.palette]) return MUSIC_VIZ_COLORS[viz.palette];
+                const base = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+                return /^#[0-9a-f]{6}$/i.test(base) ? [base, '#ffffff'] : ['#7c8cff', '#ffffff'];
+            };
+            const palette = stops().map(hexRgb);
+            const colorAt = (t, alpha = 1) => {
+                t = ((t % 1) + 1) % 1;
+                if (viz.palette === 'rainbow') return `hsla(${Math.round(t * 360 + hue) % 360},95%,62%,${alpha})`;
+                // Run the stops forward then back, so the color loops smoothly round a closed edge.
+                const along = t < 0.5 ? t * 2 : 2 - t * 2;
+                const scaled = along * (palette.length - 1);
+                const index = Math.min(palette.length - 2, Math.floor(scaled));
+                const mix = scaled - index;
+                const a = palette[index], b = palette[index + 1];
+                return `rgba(${Math.round(a[0] + (b[0] - a[0]) * mix)},${Math.round(a[1] + (b[1] - a[1]) * mix)},${Math.round(a[2] + (b[2] - a[2]) * mix)},${alpha})`;
+            };
+            // The shape the effect follows: a point on its edge at t (0..1) and the direction effects grow in.
+            let shape = null;
+            const circleShape = (c, R) => ({
+                c, R, length: Math.PI * 2 * R,
+                at: t => { const a = t * Math.PI * 2 - Math.PI / 2; const cos = Math.cos(a), sin = Math.sin(a); return [c + cos * R, c + sin * R, cos, sin]; }
+            });
+            const roundedShape = (w, h, r) => {
+                const inset = 2, x0 = inset, y0 = inset, x1 = w - inset, y1 = h - inset;
+                r = Math.max(0, Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2));
+                const straightW = x1 - x0 - 2 * r, straightH = y1 - y0 - 2 * r, arc = Math.PI * r / 2;
+                const parts = [straightW, arc, straightH, arc, straightW, arc, straightH, arc];
+                const length = parts.reduce((sum, part) => sum + part, 0);
+                return {
+                    length,
+                    at: t => {
+                        let d = ((t % 1) + 1) % 1 * length, i = 0;
+                        while (i < 7 && d > parts[i]) { d -= parts[i]; i++; }
+                        const corner = (cx, cy, from) => { const a = from + (arc ? d / arc : 0) * (Math.PI / 2); const cos = Math.cos(a), sin = Math.sin(a); return [cx + cos * r, cy + sin * r, -cos, -sin]; };
+                        if (i === 0) return [x0 + r + d, y0, 0, 1];
+                        if (i === 1) return corner(x1 - r, y0 + r, -Math.PI / 2);
+                        if (i === 2) return [x1, y0 + r + d, -1, 0];
+                        if (i === 3) return corner(x1 - r, y1 - r, 0);
+                        if (i === 4) return [x1 - r - d, y1, 0, -1];
+                        if (i === 5) return corner(x0 + r, y1 - r, Math.PI / 2);
+                        if (i === 6) return [x0, y1 - r - d, 1, 0];
+                        return corner(x0 + r, y0 + r, Math.PI);
+                    }
+                };
+            };
+            const point = (t, offset) => { const [x, y, nx, ny] = shape.at(t); return [x + nx * offset, y + ny * offset, nx, ny]; };
+            const loop = (samples, offsetAt) => {
+                const line = new Path2D();
+                for (let i = 0; i <= samples; i++) {
+                    const [x, y] = point(i / samples, offsetAt(i, i / samples));
+                    if (i) line.lineTo(x, y); else line.moveTo(x, y);
+                }
+                line.closePath();
+                return line;
+            };
+            // A color that sweeps round the whole edge, so a single stroke can carry the full palette.
+            const sweep = (ctx, width, height, alpha = 1) => {
+                if (!card && ctx.createConicGradient) {
+                    const grad = ctx.createConicGradient(-Math.PI / 2, width / 2, height / 2);
+                    for (let i = 0; i <= 8; i++) grad.addColorStop(i / 8, colorAt(i / 8, alpha));
+                    return grad;
+                }
+                const grad = ctx.createLinearGradient(0, 0, width, height);
+                for (let i = 0; i <= 6; i++) grad.addColorStop(i / 6, colorAt(i / 12, alpha));
+                return grad;
+            };
+            // Neon-style glow without shadowBlur (which is slow): a wide faint stroke, a medium one and a bright core.
+            const glow = (ctx, line, style, width, strength = 1) => {
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.strokeStyle = style;
+                ctx.globalAlpha = 0.1 * strength; ctx.lineWidth = width * 5; ctx.stroke(line);
+                ctx.globalAlpha = 0.22 * strength; ctx.lineWidth = width * 2.4; ctx.stroke(line);
+                ctx.globalAlpha = Math.min(1, 0.95 * strength); ctx.lineWidth = width; ctx.stroke(line);
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = 'source-over';
+            };
+            const emit = (count, speed, life, kind = 'spark') => {
+                const cap = card ? 170 : 90;
+                for (let n = 0; n < count && sparks.length < cap; n++) {
+                    const t = Math.random();
+                    const [x, y, nx, ny] = point(t, card ? 0 : 3);
+                    const v = speed * (0.5 + Math.random());
+                    const side = (Math.random() - 0.5) * v * 0.6;
+                    sparks.push({ x, y, vx: nx * v - ny * side, vy: ny * v + nx * side, life, max: life, t, size: 1 + Math.random() * 2, kind });
+                }
+            };
+            const draw = ts => {
+                if (stopped) return;
+                if (!canvas.isConnected) { stop(); return; }
+                // Hidden (a closed dialog): skip drawing but keep the loop ready.
+                if (!target.getClientRects().length) { frame = requestAnimationFrame(draw); return; }
+                const now = performance.now();
+                const dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 1 / 60;
+                lastNow = now;
+                let width, height;
+                if (card) {
+                    width = target.clientWidth; height = target.clientHeight;
+                    canvas.style.left = canvas.style.top = '0px';
+                } else {
+                    const box = target.getBoundingClientRect();
+                    const host = wrap.getBoundingClientRect();
+                    width = height = Math.round(Math.max(box.width, box.height) + pad * 2);
+                    canvas.style.left = `${box.left - host.left + box.width / 2 - width / 2}px`;
+                    canvas.style.top = `${box.top - host.top + box.height / 2 - height / 2}px`;
+                }
+                if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+                    canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+                    canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
+                    shape = null;
+                }
+                if (!shape) {
+                    shape = card
+                        ? roundedShape(width, height, parseFloat(getComputedStyle(target).borderTopLeftRadius) || 16)
+                        : circleShape(width / 2, (width - pad * 2) / 2 + 1);
+                }
+                const ctx = canvas.getContext('2d');
+                ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+                ctx.clearRect(0, 0, width, height);
+                const L = levels(ts ?? now);
+                const { bass, mid, treble, energy, beat, bars, peaks, wave } = L;
+                // Along a long card edge the same effects are a bit smaller and there are many more of them.
+                const scale = (card ? 0.8 : 1) * k;
+                const base = card ? 0 : 3;
+                const many = Math.max(24, Math.round(shape.length / (card ? 8 : 5.5)));
+                spin += (0.004 + bass * 0.03) * (dt * 60);
+                hue += (12 + energy * 50 + beat * 240) * dt;
+                const levelAt = t => bars[Math.min(63, Math.floor((card ? Math.abs((((t * 2) % 2) + 2) % 2 - 1) : ((t % 1) + 1) % 1) * 64))];
+                const peakAt = t => peaks[Math.min(63, Math.floor((card ? Math.abs((((t * 2) % 2) + 2) % 2 - 1) : ((t % 1) + 1) % 1) * 64))];
+                if (!card) target.style.transform = reduce ? '' : `scale(${(1 + bass * 0.06 * k + beat * 0.035 * k).toFixed(3)})`;
+                if (dialog) dialog.style.boxShadow = `0 0 ${Math.round(18 + bass * 40 * k + beat * 30)}px ${Math.round(2 + beat * 8 * k)}px ${colorAt(hue / 360, 0.28 + bass * 0.3 + beat * 0.25)}`;
+                if (L.hit && beatFx && !reduce) {
+                    shockwaves.push({ age: 0 });
+                    if (shockwaves.length > 4) shockwaves.shift();
+                    emit(Math.round((card ? 26 : 12) * k), card ? 70 : 90, 0.8);
+                    for (const comet of comets) comet.boost = 1;
+                }
+                ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+                // A soft halo under everything, breathing with the bass.
+                {
+                    const halo = loop(card ? 120 : 72, () => base + 2);
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.strokeStyle = sweep(ctx, width, height, 1);
+                    ctx.globalAlpha = (0.08 + bass * 0.16 + beat * 0.1) * Math.min(1, k);
+                    ctx.lineWidth = (card ? 26 : 16) + bass * 16 * k;
+                    ctx.stroke(halo);
+                    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+                }
+                const style = viz.style;
+                if (style === 'pulse') {
+                    for (let ring = 0; ring < 3; ring++) {
+                        const offset = base + (ring * 7 + bass * (12 + ring * 6)) * scale;
+                        glow(ctx, loop(card ? 160 : 90, () => offset), colorAt(ring / 3 + hue / 900), 2 + bass * 2.5 - ring * 0.4, 1 - ring * 0.25);
+                    }
+                } else if (style === 'bars') {
+                    ctx.globalCompositeOperation = 'lighter';
+                    for (let i = 0; i < many; i++) {
+                        const t = i / many + (card ? 0 : spin * 0.05);
+                        const [x, y, nx, ny] = point(t, base);
+                        const length = (2 + levelAt(i / many) * 24) * scale;
+                        const color = colorAt(i / many);
+                        ctx.strokeStyle = color;
+                        ctx.globalAlpha = 0.25; ctx.lineWidth = 7;
+                        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + nx * length, y + ny * length); ctx.stroke();
+                        ctx.globalAlpha = 1; ctx.lineWidth = 2.6;
+                        ctx.stroke();
+                        // A falling peak cap above each bar.
+                        const cap = (3 + peakAt(i / many) * 24) * scale;
+                        ctx.fillStyle = colorAt(i / many + 0.15, 0.9);
+                        ctx.beginPath(); ctx.arc(x + nx * cap, y + ny * cap, 1.6, 0, Math.PI * 2); ctx.fill();
+                    }
+                    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+                } else if (style === 'wave') {
+                    const samples = card ? 240 : wave.length;
+                    for (let layer = 0; layer < 3; layer++) {
+                        const shift = Math.floor(spin * 30) * (layer % 2 ? -1 : 1) + layer * 17;
+                        const amp = (16 + bass * 16) * (1 - layer * 0.28);
+                        const line = loop(samples, i => base + (7 + (wave[(((i + shift) % wave.length) + wave.length) % wave.length] - 0.5) * amp) * scale);
+                        if (layer === 0) {
+                            const band = new Path2D(line);
+                            band.addPath(loop(card ? 120 : 72, () => base));
+                            ctx.fillStyle = sweep(ctx, width, height, 0.12 + bass * 0.12);
+                            ctx.fill(band, 'evenodd');
+                        }
+                        glow(ctx, line, layer === 0 ? sweep(ctx, width, height) : colorAt(layer / 3 + 0.3), 2.2 - layer * 0.5, 1 - layer * 0.3);
+                    }
+                } else if (style === 'orbit') {
+                    glow(ctx, loop(card ? 160 : 90, () => base + 10 * scale), colorAt(0.5), 1, 0.35 + bass * 0.4);
+                    comets.forEach((comet, index) => {
+                        comet.boost = Math.max(0, comet.boost - dt * 1.6);
+                        comet.t += dt * (0.05 + energy * 0.22 + comet.boost * 0.5) * (card ? 0.45 : 1);
+                        const level = levelAt(index / comets.length);
+                        const trail = 14;
+                        for (let j = trail; j >= 0; j--) {
+                            const [x, y] = point(comet.t - j * (card ? 0.0035 : 0.012) * (1 + comet.boost), base + (10 + level * 6) * scale);
+                            const fade = 1 - j / trail;
+                            ctx.globalCompositeOperation = 'lighter';
+                            ctx.fillStyle = colorAt(index / comets.length + j * 0.01, fade * 0.9);
+                            ctx.beginPath(); ctx.arc(x, y, (1 + (2.5 + level * 4) * fade) * Math.min(1.4, k), 0, Math.PI * 2); ctx.fill();
+                            if (j === 0) {
+                                ctx.fillStyle = colorAt(index / comets.length, 0.25);
+                                ctx.beginPath(); ctx.arc(x, y, 9 + level * 7, 0, Math.PI * 2); ctx.fill();
+                            }
+                        }
+                        ctx.globalCompositeOperation = 'source-over';
+                    });
+                } else if (style === 'flame') {
+                    const tongues = card ? Math.round(many * 0.85) : 36;
+                    const flick = now / 85;
+                    ctx.globalCompositeOperation = 'lighter';
+                    for (let layer = 0; layer < 2; layer++) {
+                        for (let i = 0; i < tongues; i++) {
+                            const t = (i + layer * 0.5) / tongues + (card ? 0 : spin * 0.02);
+                            const [x, y, nx, ny] = point(t, base);
+                            const length = (4 + levelAt(i / tongues) * 20 * (1 - layer * 0.45) + Math.abs(Math.sin(flick + i * 1.7 + layer)) * 5) * scale * (1 + beat * 0.3);
+                            const grad = ctx.createLinearGradient(x, y, x + nx * length, y + ny * length);
+                            grad.addColorStop(0, colorAt(layer ? 0.5 : 0, 0.95)); grad.addColorStop(1, colorAt(layer ? 0.5 : 0.25, 0));
+                            ctx.fillStyle = grad;
+                            ctx.save(); ctx.translate(x + nx * length / 2, y + ny * length / 2); ctx.rotate(Math.atan2(ny, nx) + Math.PI / 2);
+                            ctx.beginPath(); ctx.ellipse(0, 0, 3.6 - layer * 1.4, length / 2 + 1, 0, 0, Math.PI * 2); ctx.fill();
+                            ctx.restore();
+                        }
+                    }
+                    ctx.globalCompositeOperation = 'source-over';
+                    // Embers drifting off the flames.
+                    if (!reduce && Math.random() < (0.3 + energy) * k) emit(1, 35, 1.1, 'ember');
+                } else if (style === 'spikes') {
+                    const points = card ? Math.round(many / 2) : 44;
+                    const line = loop(points * 2, (i, t) => i % 2 ? base : base + (6 + levelAt(((i >> 1) % points) / points) * 20 * (1 + beat * 0.35)) * scale);
+                    if (!card) { ctx.fillStyle = sweep(ctx, width, height, 0.25 + bass * 0.3); ctx.fill(line); }
+                    glow(ctx, line, sweep(ctx, width, height), 1.6, 0.9);
+                } else if (style === 'aurora') {
+                    const samples = card ? 160 : 90;
+                    const t0 = now / 1000;
+                    ctx.globalCompositeOperation = 'lighter';
+                    for (let ribbon = 0; ribbon < 3; ribbon++) {
+                        const line = loop(samples, (i, t) => base + (8 + ribbon * 5 + Math.sin(t * Math.PI * 2 * (card ? 6 : 3) + t0 * (0.8 + ribbon * 0.35) + ribbon * 2) * (4 + mid * 10) + bass * 7) * scale);
+                        const band = new Path2D(line);
+                        band.addPath(loop(card ? 100 : 60, () => base));
+                        ctx.fillStyle = sweep(ctx, width, height, 0.08 + energy * 0.12);
+                        ctx.fill(band, 'evenodd');
+                        ctx.strokeStyle = colorAt(ribbon / 3 + t0 * 0.05, 0.45 + treble * 0.3);
+                        ctx.lineWidth = 1.4; ctx.stroke(line);
+                    }
+                    ctx.globalCompositeOperation = 'source-over';
+                    if (!reduce && Math.random() < treble * 0.6 * k) emit(1, 18, 1.4, 'twinkle');
+                } else if (style === 'lightning') {
+                    const samples = card ? 150 : 70;
+                    const jitter = (1.5 + energy * 7) * k;
+                    const line = loop(samples, () => base + 4 * scale + (Math.random() - 0.5) * jitter);
+                    glow(ctx, line, colorAt(hue / 360), 1.3, 0.55 + energy * 0.45);
+                    if (L.hit || (!reduce && Math.random() < treble * 0.08 * k)) {
+                        for (let n = 0; n < (L.hit ? Math.round(4 * k) : 1); n++) {
+                            const t = Math.random();
+                            const [x, y, nx, ny] = point(t, base + 3);
+                            const length = (18 + Math.random() * 26) * scale;
+                            const steps = 6, path = [[x, y]];
+                            for (let s = 1; s <= steps; s++) {
+                                const along = (length * s) / steps, wobble = (Math.random() - 0.5) * 12;
+                                path.push([x + nx * along - ny * wobble, y + ny * along + nx * wobble]);
+                            }
+                            bolts.push({ path, life: 0.18, color: colorAt(t) });
+                        }
+                    }
+                    for (let b = bolts.length - 1; b >= 0; b--) {
+                        const bolt = bolts[b];
+                        bolt.life -= dt;
+                        if (bolt.life <= 0) { bolts.splice(b, 1); continue; }
+                        const line = new Path2D();
+                        bolt.path.forEach(([x, y], index) => index ? line.lineTo(x, y) : line.moveTo(x, y));
+                        glow(ctx, line, bolt.color, 1.4, bolt.life / 0.18);
+                    }
+                } else if (style === 'stardust') {
+                    glow(ctx, loop(card ? 120 : 72, () => base + 3), colorAt(hue / 360), 0.8, 0.25 + bass * 0.35);
+                    if (!reduce) emit(Math.round((card ? 1.6 : 0.7) * (0.4 + energy * 2.4) * k + (Math.random() < 0.5 ? 1 : 0)), 26 + energy * 40, 1.3, 'twinkle');
+                } else if (style === 'neon') {
+                    const line = loop(card ? 160 : 90, () => base + 6 * scale);
+                    // Real neon flickers when the music goes quiet.
+                    const flicker = energy < 0.25 && Math.random() < 0.06 ? 0.25 : 1;
+                    glow(ctx, line, sweep(ctx, width, height), 2 + bass * 1.5, (0.5 + energy * 0.5 + beat * 0.4) * flicker);
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.strokeStyle = `rgba(255,255,255,${0.55 * flicker})`; ctx.lineWidth = 0.9; ctx.stroke(line);
+                    ctx.globalCompositeOperation = 'source-over';
+                    if (beat > 0.05) glow(ctx, loop(card ? 160 : 90, () => base + (6 + 9 * (1 - beat)) * scale), sweep(ctx, width, height), 1.2, beat * 0.8);
+                }
+                // Beat effects: a shockwave out from the edge and a burst of sparks on every beat.
+                if (beatFx) {
+                    for (let s = shockwaves.length - 1; s >= 0; s--) {
+                        const wave = shockwaves[s];
+                        wave.age += dt;
+                        const life = 0.65;
+                        if (wave.age >= life) { shockwaves.splice(s, 1); continue; }
+                        const p = wave.age / life;
+                        const reach = base + (card ? 34 : 30) * (1 - Math.pow(1 - p, 3)) * scale;
+                        glow(ctx, loop(card ? 120 : 72, () => reach), colorAt(hue / 360 + 0.5), 2.2 * (1 - p) + 0.4, (1 - p) * 0.9);
+                    }
+                }
+                if (sparks.length) {
+                    ctx.globalCompositeOperation = 'lighter';
+                    for (let s = sparks.length - 1; s >= 0; s--) {
+                        const spark = sparks[s];
+                        spark.life -= dt;
+                        if (spark.life <= 0) { sparks.splice(s, 1); continue; }
+                        const drag = spark.kind === 'spark' ? 0.9 : 0.97;
+                        spark.vx *= Math.pow(drag, dt * 60); spark.vy *= Math.pow(drag, dt * 60);
+                        spark.x += spark.vx * dt; spark.y += spark.vy * dt;
+                        const fade = spark.life / spark.max;
+                        const twinkle = spark.kind === 'twinkle' ? 0.5 + 0.5 * Math.sin(now / 60 + spark.t * 50) : 1;
+                        ctx.fillStyle = colorAt(spark.t, fade * twinkle);
+                        ctx.beginPath(); ctx.arc(spark.x, spark.y, spark.size * (spark.kind === 'spark' ? fade + 0.3 : 1), 0, Math.PI * 2); ctx.fill();
+                        if (spark.kind === 'spark') {
+                            ctx.strokeStyle = colorAt(spark.t, fade * 0.6); ctx.lineWidth = spark.size;
+                            ctx.beginPath(); ctx.moveTo(spark.x, spark.y); ctx.lineTo(spark.x - spark.vx * 0.04, spark.y - spark.vy * 0.04); ctx.stroke();
+                        }
+                    }
+                    ctx.globalCompositeOperation = 'source-over';
+                }
+                if (!reduce) frame = requestAnimationFrame(draw);
+            };
+            function stop() {
+                stopped = true;
+                cancelAnimationFrame(frame);
+                canvas.remove();
+                if (!card) { target.style.transform = ''; target.classList.remove('viz-beat'); }
+                if (dialog) dialog.style.boxShadow = dialogShadow;
+            }
+            frame = requestAnimationFrame(draw);
+            return stop;
+        }
+        // Starts the visualizer where the member chose: around their picture, along the profile card's edge, or both.
+        function startMusicVizFor(avatar, card, viz, levels) {
+            const where = viz.placement || 'avatar';
+            const stops = [];
+            if (where !== 'card') stops.push(startMusicViz(avatar, viz, levels));
+            if (where !== 'avatar' && card) stops.push(startMusicViz(card, viz, levels, 'card'));
+            return () => stops.forEach(stop => stop());
+        }
+        // Runs the visualizer around a profile for as long as the song plays.
+        function attachMusicViz(avatar, audio, viz, card = null) {
+            if (!viz?.style) return;
+            let stop = null, analyser = null;
+            const levels = musicVizLevels(() => analyser);
+            audio.addEventListener('playing', async () => {
+                analyser = await musicVizAnalyser(audio);
+                if (!stop) stop = startMusicVizFor(avatar, card, viz, levels);
+            });
+            const end = () => { if (stop) { stop(); stop = null; } };
+            audio.addEventListener('pause', end);
+            audio.addEventListener('ended', end);
         }
 
         // Profile anthem: a song that plays (quietly) when someone opens the profile.
@@ -17734,23 +18288,25 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         }
 
         // Developer tool: set/clear the song that plays while Solo the Sinner has its final battle.
-        function renderDeathSongTool() {
+        function renderDeathSongTool(ball = 'solosinned') {
             const wrap = el('div', 'death-song-tool');
-            wrap.append(el('h3', 'arena-section-title', '😈 Solo’s death song'));
+            const who = ball === 'wil' ? 'Wil' : 'Solo';
+            const endpoint = ball === 'wil' ? '/api/arena/death-song?ball=wil' : '/api/arena/death-song';
+            wrap.append(el('h3', 'arena-section-title', ball === 'wil' ? '🗡️ Wil’s death song' : '😈 Solo’s death song'));
             const status = el('p', 'arena-note', 'Checking…');
             const picker = el('label', 'death-song-pick');
             const file = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*' });
             file.style.display = 'none';
             picker.append(Object.assign(document.createElement('span'), { className: 'button', textContent: 'Upload song' }), file);
             const remove = plusButton('Remove', async () => {
-                try { await request('/api/arena/death-song', { method: 'DELETE' }); refresh(); } catch (error) { showToast(error.message); }
+                try { await request(endpoint, { method: 'DELETE' }); refresh(); } catch (error) { showToast(error.message); }
             }, '', 'trash');
             const refresh = async () => {
                 try {
-                    const info = await request('/api/arena/death-song');
+                    const info = await request(endpoint);
                     status.textContent = info.set
                         ? `Set · plays for ${Math.round(info.seconds)}s. The final battle lasts the song (up to 200s).`
-                        : 'No song set. Solo falls and stays down until you add one.';
+                        : `No song set. ${who} falls and stays down until you add one.`;
                     remove.hidden = !info.set;
                 } catch { status.textContent = 'Could not load the song status.'; }
             };
@@ -17773,7 +18329,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                         audio.onerror = () => resolve(140);
                         audio.src = data;
                     });
-                    await request('/api/arena/death-song', { method: 'POST', body: JSON.stringify({ data, seconds: Math.round(seconds) }) });
+                    await request(endpoint, { method: 'POST', body: JSON.stringify({ data, seconds: Math.round(seconds) }) });
                     showToast('Death song set.');
                     refresh();
                 } catch (error) { showToast(error.message); status.textContent = 'Upload failed.'; }
@@ -17869,7 +18425,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     practice.append(psychoGo);
                 }
                 // Developers set the death song that plays during Solo the Sinner's final battle.
-                if (appState.profile?.role === 'developer') practice.append(renderDeathSongTool());
+                if (appState.profile?.role === 'developer') practice.append(renderDeathSongTool(), renderDeathSongTool('wil'));
                 panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), form,
                     el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'),
                     el('p', 'arena-note', 'Up against someone with a dev ball? Type /challenge @name squad and up to 3 others can join you from chat. It’s 4 vs 1 in a bigger arena. Everyone in the squad gets 150 health and extra damage, but the dev ball hits 1.5x harder.'),
@@ -19070,6 +19626,105 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             battleCache.sprites.set(key, sprite);
             return sprite;
         }
+        // What each phased boss calls its phases (4 is the death phase's final battle).
+        const BOSS_PHASE_NAMES = {
+            solosinned: { 1: 'Temptation', 2: 'Wrath', 3: 'Judgment', 4: 'Requiem' },
+            erebus: { 1: 'Stellar Instability', 2: 'Supernova Ascendant' },
+            indigo: { 1: 'Blue Sovereign', 2: 'Cobalt Wrath', 3: 'Final Stand' },
+            gridlock: { 1: 'Overdrive', 2: 'Meltdown' },
+            wil: { 1: 'It shall begin', 2: 'Test your might', 3: 'All shall be rendered to pieces.', 4: 'I won’t seek defeat, even in the end.' }
+        };
+        // Wil's death cinematic: a greatsword falls from above and drives straight through its picture,
+        // the arena cracks, and it burns back to life.
+        function drawWilDeath(ctx, p, sprite, drawn, death, { now, zoom, camX, camY, size }) {
+            const impact = 0.32;
+            const top = camY - size / (2 * zoom) - 40;
+            const after = Math.max(0, p - impact);
+            const shake = p > impact && p < 0.75 ? (1 - after / (0.75 - impact)) * 4 : 0;
+            const ox = death.x + Math.sin(now / 23) * shake, oy = death.y + Math.cos(now / 29) * shake;
+            stampGlow(ctx, glowSprite('rgba(200,10,30,.9)', 'rgba(70,0,10,.6)'), death.x, death.y, 70 + 30 * Math.sin(now / 180), 0.4 + 0.5 * p);
+            // Cracks across the floor after the impact.
+            if (p > impact) {
+                const spread = Math.min(1, after / 0.15);
+                ctx.strokeStyle = `rgba(255,50,70,${0.9 - 0.4 * Math.min(1, after / 0.6)})`; ctx.lineWidth = 2;
+                ctx.beginPath();
+                for (let crack = 0; crack < 9; crack++) {
+                    const a = crack * 0.698 + 0.2;
+                    const reach = (drawn + 30 + (crack % 3) * 26) * spread;
+                    ctx.moveTo(death.x + Math.cos(a) * drawn * 0.8, death.y + Math.sin(a) * drawn * 0.8);
+                    ctx.lineTo(death.x + Math.cos(a + 0.12) * reach * 0.6, death.y + Math.sin(a + 0.12) * reach * 0.6);
+                    ctx.lineTo(death.x + Math.cos(a - 0.05) * reach, death.y + Math.sin(a - 0.05) * reach);
+                }
+                ctx.stroke();
+                ctx.strokeStyle = `rgba(255,90,100,${Math.max(0, 1 - after / 0.25)})`; ctx.lineWidth = 6;
+                ctx.beginPath(); ctx.arc(death.x, death.y, drawn + after * 400, 0, Math.PI * 2); ctx.stroke();
+            }
+            // The picture: dim while it waits for the blade, burning back to full at the end.
+            ctx.globalAlpha = p < impact ? 0.85 : 0.6 + 0.4 * Math.min(1, Math.max(0, (p - 0.7) / 0.3));
+            ctx.drawImage(sprite, ox - drawn, oy - drawn, drawn * 2, drawn * 2);
+            ctx.globalAlpha = 1;
+            // The greatsword: falls fast, then stays buried through the picture until it burns away.
+            const blade = drawn * 2.4;
+            const tipRest = death.y + drawn * 1.05;
+            const fall = Math.min(1, p / impact);
+            const tip = p < impact ? top + (tipRest - top) * fall * fall : tipRest;
+            const fadeSword = p > 0.78 ? Math.max(0, 1 - (p - 0.78) / 0.14) : 1;
+            if (fadeSword > 0) {
+                const sx = death.x + (p > impact ? Math.sin(now / 23) * shake * 0.5 : 0);
+                const hilt = tip - blade;
+                ctx.save();
+                ctx.globalAlpha = fadeSword;
+                if (p < impact) { ctx.fillStyle = 'rgba(255,200,210,.25)'; ctx.fillRect(sx - 6, hilt - 120, 12, 120); }
+                stampGlow(ctx, glowSprite('rgba(255,90,110,.8)', 'rgba(150,0,20,.4)'), sx, tip - blade * 0.4, blade * 0.45, 0.5 * fadeSword);
+                ctx.fillStyle = '#f4f0f2';
+                ctx.beginPath();
+                ctx.moveTo(sx - 8, hilt); ctx.lineTo(sx + 8, hilt);
+                ctx.lineTo(sx + 6, tip - 18); ctx.lineTo(sx, tip); ctx.lineTo(sx - 6, tip - 18);
+                ctx.closePath(); ctx.fill();
+                ctx.strokeStyle = '#b5122a'; ctx.lineWidth = 1.6; ctx.stroke();
+                ctx.strokeStyle = 'rgba(180,10,30,.8)'; ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.moveTo(sx, hilt + 4); ctx.lineTo(sx, tip - 22); ctx.stroke();
+                // Crossguard, grip and pommel.
+                ctx.fillStyle = '#2b0508'; ctx.fillRect(sx - 22, hilt - 6, 44, 8);
+                ctx.fillStyle = '#c4102a'; ctx.fillRect(sx - 22, hilt - 6, 6, 8); ctx.fillRect(sx + 16, hilt - 6, 6, 8);
+                ctx.fillStyle = '#4a0a12'; ctx.fillRect(sx - 4, hilt - 30, 8, 24);
+                ctx.fillStyle = '#ff3b57'; ctx.beginPath(); ctx.arc(sx, hilt - 34, 6, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+            // A white flash on impact.
+            if (p > impact && after < 0.08) {
+                ctx.fillStyle = `rgba(255,240,240,${0.8 * (1 - after / 0.08)})`;
+                ctx.fillRect(camX - size, camY - size, size * 2, size * 2);
+            }
+            // Burning back to life: crimson fire climbing around it as the blade dissolves.
+            if (p > 0.7) {
+                const burn = Math.min(1, (p - 0.7) / 0.3);
+                ctx.fillStyle = `rgba(255,120,40,${0.7 * burn})`;
+                for (let tongue = 0; tongue < 12; tongue++) {
+                    const a = (tongue / 12) * Math.PI * 2 + now / 500;
+                    const tall = 8 + 10 * Math.abs(Math.sin(now / 70 + tongue));
+                    ctx.beginPath(); ctx.ellipse(death.x + Math.cos(a) * (drawn + 6), death.y + Math.sin(a) * (drawn + 6), 4, tall, a + Math.PI / 2, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.strokeStyle = `rgba(255,60,80,${burn})`; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(death.x, death.y, drawn + 4, 0, Math.PI * 2); ctx.stroke();
+            }
+            // Its last words, then its name.
+            if (p > impact + 0.08) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, (p - impact - 0.08) / 0.2);
+                ctx.textAlign = 'center';
+                ctx.font = `italic bold ${Math.round(15 / zoom * 2.6) / 2.6}px Georgia, serif`;
+                ctx.fillStyle = '#ffd5da';
+                ctx.fillText('“I won’t seek defeat, even in the end.”', camX, camY + size / (2.6 * zoom));
+                if (p > 0.72) {
+                    ctx.globalAlpha = Math.min(1, (p - 0.72) / 0.18);
+                    ctx.fillStyle = '#ff3b57';
+                    ctx.font = `bold ${Math.round(26 / zoom)}px system-ui, sans-serif`;
+                    ctx.fillText('WIL RISES', camX, camY - size / (2.4 * zoom));
+                }
+                ctx.restore();
+            }
+        }
         function drawBattle(position, afterEnd = 0) {
             const battle = battleView.battle;
             const canvas = document.getElementById('battle-canvas');
@@ -19765,6 +20420,161 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     callouts.push(['UNDYING', x, y - 96 < 34 ? y + 118 + grow * 24 : y - 96 - grow * 24, fade, 26, '255,235,240', '40,0,8']);
                     continue;
                 }
+                if (kind === 70) {
+                    // Wil's orbiting sword: a crimson greatsword pointing outward.
+                    const angle = extra / 100;
+                    const dx = Math.cos(angle), dy = Math.sin(angle), px = -dy, py = dx;
+                    ctx.fillStyle = '#ffd9de';
+                    ctx.beginPath();
+                    ctx.moveTo(x - dx * 6 + px * 3.5, y - dy * 6 + py * 3.5);
+                    ctx.lineTo(x + dx * 18 + px * 2.5, y + dy * 18 + py * 2.5);
+                    ctx.lineTo(x + dx * 25, y + dy * 25);
+                    ctx.lineTo(x + dx * 18 - px * 2.5, y + dy * 18 - py * 2.5);
+                    ctx.lineTo(x - dx * 6 - px * 3.5, y - dy * 6 - py * 3.5);
+                    ctx.closePath(); ctx.fill();
+                    ctx.strokeStyle = '#c4102a'; ctx.lineWidth = 1.5; ctx.stroke();
+                    ctx.lineCap = 'round';
+                    ctx.strokeStyle = '#2a0408'; ctx.lineWidth = 3.5;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 6 + px * 9, y - dy * 6 + py * 9); ctx.lineTo(x - dx * 6 - px * 9, y - dy * 6 - py * 9); ctx.stroke();
+                    ctx.strokeStyle = '#5a0a14'; ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 6, y - dy * 6); ctx.lineTo(x - dx * 15, y - dy * 15); ctx.stroke();
+                    ctx.lineCap = 'butt';
+                    continue;
+                }
+                if (kind === 71) {
+                    // Wil's rising sword: spins as it ricochets around the arena.
+                    const angle = extra / 100 + now / 70;
+                    const dx = Math.cos(angle), dy = Math.sin(angle);
+                    stampGlow(ctx, glowSprite('rgba(255,120,130,.7)', 'rgba(160,0,20,.35)'), x, y, 24, 0.7);
+                    ctx.lineCap = 'round';
+                    ctx.strokeStyle = '#ffe3e6'; ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 16, y - dy * 16); ctx.lineTo(x + dx * 16, y + dy * 16); ctx.stroke();
+                    ctx.strokeStyle = '#7a0a18'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 8 - dy * 7, y - dy * 8 + dx * 7); ctx.lineTo(x - dx * 8 + dy * 7, y - dy * 8 - dx * 7); ctx.stroke();
+                    ctx.lineCap = 'butt';
+                    continue;
+                }
+                if (kind === 72) {
+                    // Wil's red star: an eight-pointed burst of crimson light growing out of it.
+                    const radius = Math.max(4, extra);
+                    const spin = now / 600;
+                    ctx.fillStyle = 'rgba(220,20,40,.16)';
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath();
+                    for (let point = 0; point < 16; point++) {
+                        const a = spin + (point / 16) * Math.PI * 2;
+                        const reach = point % 2 ? radius * 0.38 : radius;
+                        if (point) ctx.lineTo(x + Math.cos(a) * reach, y + Math.sin(a) * reach);
+                        else ctx.moveTo(x + Math.cos(a) * reach, y + Math.sin(a) * reach);
+                    }
+                    ctx.closePath();
+                    ctx.fillStyle = 'rgba(255,40,60,.32)'; ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,90,100,.9)'; ctx.lineWidth = 2; ctx.stroke();
+                    continue;
+                }
+                if (kind === 73) {
+                    // Wil's blood grapple: a taut crimson chain.
+                    ctx.strokeStyle = 'rgba(120,0,20,.6)'; ctx.lineWidth = 6;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2); ctx.stroke();
+                    ctx.strokeStyle = '#ff3a4f'; ctx.lineWidth = 2.5;
+                    ctx.setLineDash([7, 4]); ctx.lineDashOffset = -now / 20;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2); ctx.stroke();
+                    ctx.setLineDash([]); ctx.lineDashOffset = 0;
+                    continue;
+                }
+                if (kind === 74 || kind === 75) {
+                    // Wil's lasers: a flickering warning line, then a blinding crimson beam.
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2);
+                    if (kind === 74) {
+                        ctx.strokeStyle = `rgba(255,40,60,${0.35 + 0.35 * Math.sin(now / 40)})`; ctx.lineWidth = 2;
+                        ctx.setLineDash([10, 8]); ctx.stroke(); ctx.setLineDash([]);
+                    } else {
+                        ctx.strokeStyle = 'rgba(255,0,40,.35)'; ctx.lineWidth = 26; ctx.stroke();
+                        ctx.strokeStyle = '#ff2a45'; ctx.lineWidth = 10; ctx.stroke();
+                        ctx.strokeStyle = '#fff0f2'; ctx.lineWidth = 3; ctx.stroke();
+                    }
+                    continue;
+                }
+                if (kind === 76 || kind === 77) {
+                    // Wil's callouts: EVADED when it dodges, FUTILE. when it goes for a grab.
+                    const fade = Math.min(1, Math.max(0, extra / 100) / (kind === 76 ? 0.9 : 1.1) * 1.6);
+                    const rise = (1 - fade) * 18;
+                    callouts.push([kind === 76 ? 'EVADED' : 'FUTILE.', x, y - 64 < 34 ? y + 80 + rise : y - 64 - rise, fade, kind === 76 ? 20 : 26, '255,235,238', '60,0,10']);
+                    continue;
+                }
+                if (kind === 78) {
+                    // Wil's blazing border: flames licking up all four walls.
+                    const flicker = 0.75 + 0.25 * Math.sin(now / 70);
+                    for (const [x0, y0, x1, y1] of [[0, 0, 0, 22], [0, size, 0, size - 22], [0, 0, 22, 0], [size, 0, size - 22, 0]]) {
+                        const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+                        grad.addColorStop(0, `rgba(255,120,20,${0.75 * flicker})`);
+                        grad.addColorStop(1, 'rgba(200,0,20,0)');
+                        ctx.fillStyle = grad;
+                        if (x0 === x1) ctx.fillRect(0, Math.min(y0, y1), size, 22);
+                        else ctx.fillRect(Math.min(x0, x1), 0, 22, size);
+                    }
+                    ctx.fillStyle = `rgba(255,190,60,${0.8 * flicker})`;
+                    for (let tongue = 0; tongue < 24; tongue++) {
+                        const along = ((tongue * 97 + now / 6) % size);
+                        const tall = 6 + 6 * Math.abs(Math.sin(now / 90 + tongue));
+                        ctx.beginPath(); ctx.ellipse(along, 3, 3, tall, 0, 0, Math.PI * 2); ctx.fill();
+                        ctx.beginPath(); ctx.ellipse(size - along, size - 3, 3, tall, 0, 0, Math.PI * 2); ctx.fill();
+                        ctx.beginPath(); ctx.ellipse(3, size - along, tall, 3, 0, 0, Math.PI * 2); ctx.fill();
+                        ctx.beginPath(); ctx.ellipse(size - 3, along, tall, 3, 0, 0, Math.PI * 2); ctx.fill();
+                    }
+                    continue;
+                }
+                if (kind === 79) {
+                    // Wil's red circle: a warning on the floor before it bursts into flame.
+                    const radius = extra;
+                    ctx.fillStyle = `rgba(220,0,30,${0.1 + 0.08 * Math.sin(now / 60)})`;
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,40,60,.9)'; ctx.lineWidth = 3;
+                    ctx.setLineDash([12, 8]); ctx.lineDashOffset = now / 25;
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke();
+                    ctx.setLineDash([]); ctx.lineDashOffset = 0;
+                    continue;
+                }
+                if (kind === 80) {
+                    // Wil's hellfire circle: the floor inside it is ablaze.
+                    const radius = extra;
+                    const grad = ctx.createRadialGradient(x, y, radius * 0.1, x, y, radius);
+                    grad.addColorStop(0, 'rgba(255,200,80,.55)');
+                    grad.addColorStop(0.6, 'rgba(255,80,20,.42)');
+                    grad.addColorStop(1, 'rgba(180,0,20,.18)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = 'rgba(255,210,90,.7)';
+                    for (let tongue = 0; tongue < 14; tongue++) {
+                        const a = (tongue / 14) * Math.PI * 2 + now / 900;
+                        const reach = radius * (0.3 + 0.6 * ((tongue * 37) % 10) / 10);
+                        const tall = 5 + 5 * Math.abs(Math.sin(now / 80 + tongue));
+                        ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * reach, y + Math.sin(a) * reach, 3, tall, 0, 0, Math.PI * 2); ctx.fill();
+                    }
+                    ctx.strokeStyle = 'rgba(255,60,40,.8)'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 81) {
+                    // The floor cracking open where one of Wil's swords is about to rise.
+                    const grow = 1 - Math.max(0, extra / 100) / 0.5;
+                    ctx.strokeStyle = `rgba(255,60,70,${0.9 - grow * 0.5})`; ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    for (let crack = 0; crack < 5; crack++) {
+                        const a = crack * 1.257 + 0.3;
+                        ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 18 * grow, y + Math.sin(a) * 18 * grow);
+                    }
+                    ctx.stroke();
+                    continue;
+                }
+                if (kind === 82) {
+                    // Brimstone left behind Wil's dashes: a smouldering ember.
+                    const fade = Math.min(1, Math.max(0, extra / 100) / 1.2);
+                    stampGlow(ctx, glowSprite('rgba(255,170,60,.85)', 'rgba(200,30,0,.4)'), x, y, 18, fade);
+                    ctx.fillStyle = `rgba(60,10,0,${0.7 * fade})`;
+                    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
                 if (kind === 69) {
                     // Requiem: eight phantom greatswords circling Solo.
                     const angle = extra / 100;
@@ -20102,6 +20912,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     const p = cinematic;
                     const sprite = battleSprite(ball.type, ball.team, camScale, meta[i].avatar);
                     const drawn = Math.max(30, ball.r) * (66 / 50);
+                    if (ball.type === 'wil') { drawWilDeath(ctx, p, sprite, drawn, death, { now, zoom, camX, camY, size }); return; }
                     // A dark crater glow where it fell.
                     stampGlow(ctx, glowSprite('rgba(180,10,30,.9)', 'rgba(60,0,10,.6)'), death.x, death.y, 60 + 40 * Math.sin(now / 200), 0.5 + 0.4 * p);
                     // Shards flying inward and fading into the full picture.
@@ -20299,13 +21110,61 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     ctx.fillStyle = '#0b2a08';
                     ctx.beginPath(); ctx.ellipse(ball.x, eye, 2.2, 4.5, 0, 0, Math.PI * 2); ctx.fill();
                 }
-                if (ball.flags & 262144) {
-                    // Phase shift: Solo can't be hurt, and the next phase is named above it.
-                    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
-                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 14, 0, Math.PI * 2); ctx.stroke();
-                    ctx.fillStyle = '#ff4d5e';
-                    ctx.font = 'bold 15px system-ui, sans-serif'; ctx.textAlign = 'center';
-                    ctx.fillText(ball.flags & 1048576 ? 'PHASE III · JUDGMENT' : 'PHASE II · WRATH', ball.x, ball.y - r - 22);
+                if (ball.flags & 268435456) {
+                    // Wil rooted, charging its fire burst.
+                    stampGlow(ctx, glowSprite('rgba(255,190,80,.9)', 'rgba(255,60,0,.5)'), ball.x, ball.y, r + 16 + 6 * Math.sin(now / 40), 0.8);
+                }
+                if (ball.flags & 134217728) {
+                    // Wil's fire haste: flames streaming off it.
+                    ctx.strokeStyle = `rgba(255,140,30,${0.55 + 0.3 * Math.sin(now / 50)})`; ctx.lineWidth = 3;
+                    for (let arm = 0; arm < 3; arm++) {
+                        const start = now / 120 + arm * (Math.PI * 2 / 3);
+                        ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 7, start, start + 1.2); ctx.stroke();
+                    }
+                }
+                if (ball.flags & 536870912) {
+                    // Wil enraged: a deep red pulse around it.
+                    ctx.strokeStyle = `rgba(200,0,20,${0.4 + 0.3 * Math.sin(now / 110)})`; ctx.lineWidth = 5;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 11, 0, Math.PI * 2); ctx.stroke();
+                }
+                if (ball.flags & 67108864) {
+                    // Wil's blood shield: a crimson hexagon shell.
+                    ctx.strokeStyle = 'rgba(255,50,70,.85)'; ctx.lineWidth = 2.5;
+                    ctx.fillStyle = 'rgba(200,0,30,.12)';
+                    ctx.beginPath();
+                    for (let side = 0; side <= 6; side++) {
+                        const a = now / 1500 + side * (Math.PI / 3);
+                        const px = ball.x + Math.cos(a) * (r + 6), py = ball.y + Math.sin(a) * (r + 6);
+                        if (side) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+                    }
+                    ctx.fill(); ctx.stroke();
+                }
+                {
+                    // Phase names: shown as a boss shifts phase, as the fight opens and as a final battle begins.
+                    const phase = (ball.flags >> 23) & 7;
+                    const fps = battle.fight.fps;
+                    const shifting = ball.flags & 262144;
+                    const opening = phase === 1 && position < fps * 2.5;
+                    const finale = phase === 4 && death && position > death.end && position < death.end + fps * 3;
+                    const legacy = !phase && shifting ? (ball.flags & 1048576 ? 3 : 2) : 0;
+                    const names = BOSS_PHASE_NAMES[ball.type] || (legacy ? BOSS_PHASE_NAMES.solosinned : null);
+                    const shown = phase || legacy;
+                    if (names && names[shown] && (shifting || opening || finale)) {
+                        if (shifting) {
+                            ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+                            ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 14, 0, Math.PI * 2); ctx.stroke();
+                        }
+                        const label = `${shown === 4 ? 'FINAL PHASE' : `PHASE ${['', 'I', 'II', 'III'][shown]}`} · ${names[shown].toUpperCase()}`;
+                        ctx.font = `bold ${label.length > 26 ? 12 : 15}px system-ui, sans-serif`; ctx.textAlign = 'center';
+                        const ty = ball.y - r - 22 < 16 ? ball.y + r + 30 : ball.y - r - 22;
+                        // Keep the whole name inside the arena when the boss is up against a wall.
+                        const half = ctx.measureText(label).width / 2 + 6;
+                        const tx = Math.min(size - half, Math.max(half, ball.x));
+                        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,0,4,.85)';
+                        ctx.strokeText(label, tx, ty);
+                        ctx.fillStyle = ball.type === 'wil' || ball.type === 'solosinned' ? '#ff4d5e' : '#ffe08a';
+                        ctx.fillText(label, tx, ty);
+                    }
                 }
                 if (ball.flags & 131072) {
                     // Branded: small crimson marks around an enemy Solo has hit.

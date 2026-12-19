@@ -1085,6 +1085,22 @@ function serveAccountMedia(state, request, response, pathname) {
     return true;
 }
 
+// The profile-music visualizer: how the border around someone's picture moves to their song.
+const MUSIC_VIZ_STYLES = ['pulse', 'bars', 'wave', 'orbit', 'flame', 'spikes', 'aurora', 'lightning', 'stardust', 'neon'];
+const MUSIC_VIZ_INTENSITIES = ['low', 'medium', 'high'];
+const MUSIC_VIZ_PLACEMENTS = ['avatar', 'card', 'both'];
+const MUSIC_VIZ_PALETTES = ['accent', 'rainbow', 'fire', 'ice', 'neon', 'blood', 'gold', 'sunset', 'toxic', 'vapor', 'ocean', 'custom'];
+function parseMusicViz(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    if (!MUSIC_VIZ_STYLES.includes(value.style) || !MUSIC_VIZ_PALETTES.includes(value.palette)) return null;
+    const hex = color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+    if (value.placement !== undefined && !MUSIC_VIZ_PLACEMENTS.includes(value.placement)) return null;
+    if (value.intensity !== undefined && !MUSIC_VIZ_INTENSITIES.includes(value.intensity)) return null;
+    if (value.beatFx !== undefined && typeof value.beatFx !== 'boolean') return null;
+    if (value.palette === 'custom' && !(Array.isArray(value.colors) && value.colors.length === 2 && value.colors.every(hex))) return null;
+    return { style: value.style, palette: value.palette, placement: value.placement || 'avatar', intensity: value.intensity || 'medium', beatFx: value.beatFx !== false, colors: value.palette === 'custom' ? value.colors.map(color => color.toLowerCase()) : null };
+}
+
 // Other people never see "invisible": to them you look like an ordinary offline member.
 function publicProfile(account, self = false) {
     return {
@@ -1099,6 +1115,7 @@ function publicProfile(account, self = false) {
         decoration: account.decoration || 'none',
         profileEffect: account.profileEffect || 'none',
         memberGlow: account.memberGlow || null,
+        musicViz: account.musicViz || null,
         nickname: account.nickname || '',
         timezone: account.timezone || null,
         birthday: account.birthday || null,
@@ -2825,9 +2842,11 @@ async function createChatServer({
             return;
         }
         if (pathname.startsWith('/media/')) {
-            // Solo the Sinner's death song plays during its final battle, for everyone watching.
-            if (pathname === '/media/arena/death-song') {
-                const song = state.extras?.settings?.deathSong;
+            // A death song (Solo the Sinner's, or Wil's at /wil) plays during that ball's final battle, for everyone watching.
+            const deathSongMatch = pathname.match(/^\/media\/arena\/death-song(?:\/(wil))?$/);
+            if (deathSongMatch) {
+                const settings = state.extras?.settings || {};
+                const song = deathSongMatch[1] ? settings.deathSongs?.[deathSongMatch[1]] : settings.deathSong;
                 const parsed = song?.data && song.data.match(/^data:([^;]+);base64,(.*)$/);
                 if (!parsed) {
                     response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -3431,9 +3450,16 @@ async function createChatServer({
             return;
         }
 
-        // Solo the Sinner's death song: a developer sets the track that plays during its final battle.
+        // Death songs: a developer sets the track that plays during a ball's final battle
+        // (Solo the Sinner by default, or Wil with ?ball=wil).
         if (pathname === '/api/arena/death-song') {
-            const current = state.extras.settings.deathSong;
+            const songBall = new URL(request.url || '/', 'http://localhost').searchParams.get('ball') === 'wil' ? 'wil' : 'solosinned';
+            const settings = state.extras.settings;
+            const setSong = value => {
+                if (songBall === 'solosinned') settings.deathSong = value;
+                else settings.deathSongs = { ...(settings.deathSongs && typeof settings.deathSongs === 'object' ? settings.deathSongs : {}), [songBall]: value };
+            };
+            const current = songBall === 'solosinned' ? settings.deathSong : settings.deathSongs?.[songBall];
             if (request.method === 'GET') {
                 sendJson(response, 200, { set: Boolean(current), seconds: current?.seconds || 0 });
                 return;
@@ -3443,7 +3469,7 @@ async function createChatServer({
                 return;
             }
             if (request.method === 'DELETE') {
-                state.extras.settings.deathSong = null;
+                setSong(null);
                 try { await saveExtras(state); } catch {}
                 sendJson(response, 200, { set: false });
                 return;
@@ -3460,7 +3486,7 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'The song length looks off. Try the upload again.' });
                     return;
                 }
-                state.extras.settings.deathSong = { data: body.data, seconds, at: Date.now() };
+                setSong({ data: body.data, seconds, at: Date.now() });
                 try { await saveExtras(state); } catch {}
                 sendJson(response, 200, { set: true, seconds });
                 return;
@@ -5045,6 +5071,14 @@ async function createChatServer({
                 }
                 if (body.avatarPos !== undefined) {
                     extra.avatarPos = parseAvatarPos(body.avatarPos);
+                }
+                if (body.musicViz !== undefined) {
+                    const viz = parseMusicViz(body.musicViz);
+                    if (body.musicViz !== null && !viz) {
+                        sendJson(response, 400, { error: 'Pick a visualizer style and colors from the list.' });
+                        return;
+                    }
+                    extra.musicViz = viz;
                 }
                 if (body.showcase !== undefined) {
                     if (body.showcase === null) {
