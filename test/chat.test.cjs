@@ -515,6 +515,75 @@ test('stores community data and XP in Supabase and restores them after a restart
     assert.equal(restartedState.accounts.get('alice').xp, xp);
 });
 
+test('keeps each feature in its own Supabase row and still loads the older single-row format', async t => {
+    // Older saves kept every feature's data in one 'extra:plus' row.
+    const legacyPlus = { fun: { wallets: { alice: 120 } }, bounties: { items: [], nextId: 4 }, roles: [] };
+    const supabase = createMockSupabaseClients([
+        { id: 'meta:partitioned-v1', data: { version: 1 } },
+        { id: 'extra:plus', data: legacyPlus }
+    ]);
+    const state = createChatState();
+    const baseUrl = await startServer(t, { state, supabaseClients: supabase.clients });
+    assert.deepEqual(state.extras.plus.fun, legacyPlus.fun, 'the older row loads');
+    assert.equal(state.extras.plus.bounties.nextId, 4);
+    const registration = await join(baseUrl, 'Alice');
+    const scheduled = await fetch(`${baseUrl}/api/scheduled`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: registration.cookie },
+        body: JSON.stringify({ channel: 'general', content: 'Later', sendAt: new Date(Date.now() + 3600000).toISOString() })
+    });
+    assert.equal(scheduled.status, 201);
+    const rows = supabase.getStoredRows();
+    assert.ok(!rows.some(row => row.id === 'extra:plus'), 'the single big row is replaced');
+    assert.deepEqual(rows.find(row => row.id === 'extraPlus:fun').data, legacyPlus.fun);
+    assert.equal(rows.find(row => row.id === 'extraPlus:bounties').data.nextId, 4);
+
+    // A change to one feature only re-uploads that feature's row.
+    const batchesBefore = supabase.getUpsertedIdBatches().length;
+    state.extras.plus.fun.wallets.alice = 150;
+    const again = await fetch(`${baseUrl}/api/scheduled`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: registration.cookie },
+        body: JSON.stringify({ channel: 'general', content: 'Later again', sendAt: new Date(Date.now() + 7200000).toISOString() })
+    });
+    assert.equal(again.status, 201);
+    const written = supabase.getUpsertedIdBatches().slice(batchesBefore).flat();
+    assert.ok(written.includes('extraPlus:fun') && written.includes('extra:scheduled'));
+    assert.ok(!written.includes('extraPlus:bounties'), 'unchanged features are not re-sent');
+
+    const restartedState = createChatState();
+    const restartedServer = await createChatServer({
+        host: '127.0.0.1',
+        port: 0,
+        userStorePath: path.join(os.tmpdir(), `supabase-plus-${process.pid}.json`),
+        state: restartedState,
+        supabaseClients: supabase.clients
+    });
+    t.after(() => new Promise(resolve => restartedServer.close(() => resolve())));
+    assert.equal(restartedState.extras.plus.fun.wallets.alice, 150);
+    assert.equal(restartedState.extras.plus.bounties.nextId, 4);
+    assert.equal(restartedState.extras.scheduled.messages.length, 2);
+});
+
+test('profile pictures are served fresh after a change even though decoded files are cached', async t => {
+    const baseUrl = await startServer(t);
+    const registration = await join(baseUrl, 'Alice');
+    const headers = { 'Content-Type': 'application/json', Cookie: registration.cookie };
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pS8AAAAASUVORK5CYII=';
+    const gif = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const fetchAvatar = async () => {
+        const response = await fetch(`${baseUrl}/media/alice/avatar`, { headers: { Cookie: registration.cookie } });
+        return { type: response.headers.get('content-type'), first: Buffer.from(await response.arrayBuffer())[0] };
+    };
+    assert.equal((await fetch(`${baseUrl}/api/profile/me`, { method: 'PUT', headers, body: JSON.stringify({ avatar: png }) })).status, 200);
+    assert.deepEqual(await fetchAvatar(), { type: 'image/png', first: 0x89 });
+    assert.deepEqual(await fetchAvatar(), { type: 'image/png', first: 0x89 }, 'a second request is served from the cache');
+    assert.equal((await fetch(`${baseUrl}/api/profile/me`, { method: 'PUT', headers, body: JSON.stringify({ avatar: gif }) })).status, 200);
+    assert.deepEqual(await fetchAvatar(), { type: 'image/gif', first: 0x47 }, 'the new picture replaces the cached one');
+    assert.equal((await fetch(`${baseUrl}/api/profile/me`, { method: 'PUT', headers, body: JSON.stringify({ avatar: null }) })).status, 200);
+    assert.equal((await fetch(`${baseUrl}/media/alice/avatar`, { headers: { Cookie: registration.cookie } })).status, 404);
+});
+
 test('uses Supabase Auth for passwords and persists account profiles in Postgres', async t => {
     const state = createChatState();
     state.activitySaveDelayMs = 50;

@@ -23,7 +23,8 @@ const PARTITION_PREFIXES = [
     'report:',
     'message:',
     'directMessage:',
-    'extra:'
+    'extra:',
+    'extraPlus:'
 ];
 const EXTRA_SECTIONS = ['settings', 'appeals', 'scheduled', 'stats', 'plus', 'audit', 'emoji'];
 
@@ -193,11 +194,21 @@ function messageRows(state) {
     return rows;
 }
 
+// The 'plus' section holds every game and feature (economy, bounties, cyberware, events...). Each of
+// its parts is its own row, so a change to one feature only re-uploads that feature, not all of them.
 function extraRows(extras) {
     const rows = new Map();
     if (!extras) return rows;
     for (const section of EXTRA_SECTIONS) {
-        if (extras[section] !== undefined) serializedRow(rows, rowId('extra', section), extras[section]);
+        const value = extras[section];
+        if (value === undefined) continue;
+        if (section === 'plus' && value && typeof value === 'object' && !Array.isArray(value)) {
+            for (const [key, part] of Object.entries(value)) {
+                if (part !== undefined) serializedRow(rows, rowId('extraPlus', key), part);
+            }
+        } else {
+            serializedRow(rows, rowId('extra', section), value);
+        }
     }
     return rows;
 }
@@ -244,6 +255,7 @@ function snapshotFromRows(rows) {
     const messages = new Map(Object.entries(snapshot.messages).map(([key, value]) => [key, new Map(value.map(message => [message.id, message]))]));
     const directMessages = new Map(Object.entries(snapshot.directMessages)
         .map(([key, value]) => [key, new Map(value.map(message => [message.id, message]))]));
+    const plusParts = new Map();
 
     for (const row of rows) {
         if (row.id === LEGACY_ROW_ID || typeof row.id !== 'string') continue;
@@ -276,11 +288,19 @@ function snapshotFromRows(rows) {
         } else if (prefix === 'extra' && parts.length === 2) {
             const section = decodeKey(parts[1]);
             if (EXTRA_SECTIONS.includes(section)) snapshot.extras[section] = row.data;
+        } else if (prefix === 'extraPlus' && parts.length === 2) {
+            plusParts.set(decodeKey(parts[1]), row.data);
         } else if (prefix === 'directMessage' && parts.length === 3) {
             const key = decodeKey(parts[1]);
             if (!directMessages.has(key)) directMessages.set(key, new Map());
             directMessages.get(key).set(row.data.id, row.data);
         }
+    }
+
+    // Older saves kept 'plus' in one row; its split parts (newer) win over it.
+    if (plusParts.size) {
+        const older = snapshot.extras.plus && typeof snapshot.extras.plus === 'object' && !Array.isArray(snapshot.extras.plus) ? snapshot.extras.plus : {};
+        snapshot.extras.plus = { ...older, ...Object.fromEntries(plusParts) };
     }
 
     snapshot.accounts = [...accounts].map(([key, account]) => ({
@@ -514,7 +534,8 @@ class SupabaseStore {
     }
 
     saveExtras(state) {
-        return this.savePrefix(extraRows(state.extras), 'extra:');
+        // Built when its turn in the queue comes, so a save that waited picks up every change made meanwhile.
+        return this.enqueue(() => this.writeRows(extraRows(state.extras), { removeMissingPrefixes: ['extra:', 'extraPlus:'] }));
     }
 
     savePrefix(rows, prefix) {

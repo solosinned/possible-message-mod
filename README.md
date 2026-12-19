@@ -69,7 +69,7 @@ The latest 200 channel messages and direct-message history per conversation are 
 - **Safety:** auto-moderation (blocked words, holding back links from accounts under 24 hours old, and a spam auto-mute) in Developer tools → Safety, plus an audit log of staff actions. Members can turn on two-factor sign-in with an authenticator app, see where they're signed in, and sign out other devices.
 - **Live and installable:** chat updates arrive instantly over a live connection, with polling as a fallback. Orbit can be installed as an app and sends push notifications for DMs and mentions.
 
-Community data (settings, appeals, scheduled items and analytics) is stored as `extra:*` rows in Supabase, or in `users.json.extras.json` beside the local account store. Analytics only count activity from when this feature was deployed.
+Community data (settings, appeals, scheduled items and analytics) is stored as `extra:*` rows in Supabase, or in `users.json.extras.json` beside the local account store. Game and feature data (economy, bounties, cyberware, events and the rest) is stored as one `extraPlus:<feature>` row per feature, so a change to one feature only re-uploads that feature. Older saves that kept it all in a single `extra:plus` row load as before and are converted on the next save. Analytics only count activity from when this feature was deployed.
 
 ## Rules and staff applications
 
