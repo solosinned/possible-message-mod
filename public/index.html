@@ -1781,6 +1781,7 @@
         .profile-card-head > button { margin-bottom: 4px; min-height: 30px; font-size: var(--t-sm); }
         .profile-avatar-wrap { position: relative; flex: 0 0 auto; }
         .music-viz-canvas { position: absolute; z-index: 2; pointer-events: none; }
+        .music-viz-canvas.music-viz-card { z-index: 5; border-radius: inherit; }
         .profile-avatar-wrap .avatar.viz-beat { transition: transform 60ms linear; will-change: transform; }
         .music-viz-options { display: grid; gap: 8px; width: 100%; }
         .music-viz-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -10038,7 +10039,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     }
                 });
                 updateMusicControl();
-                attachMusicViz(avatar, audio, profile.musicViz);
+                attachMusicViz(avatar, audio, profile.musicViz, card);
                 musicWrap.append(musicIcon, musicStatus, toggle, audio);
                 body.append(musicWrap);
                 audio.play().catch(error => {
@@ -10561,10 +10562,14 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const vizColorB = Object.assign(document.createElement('input'), { type: 'color', value: selectedViz?.colors?.[1] || '#05d9e8' });
             vizColorA.setAttribute('aria-label', 'First visualizer color');
             vizColorB.setAttribute('aria-label', 'Second visualizer color');
+            const vizPlace = document.createElement('select');
+            vizPlace.setAttribute('aria-label', 'Where the visualizer shows');
+            for (const [value, label] of [['avatar', 'Around my picture'], ['card', 'Around my whole profile'], ['both', 'Both']]) vizPlace.append(new Option(label, value));
+            vizPlace.value = selectedViz?.placement || 'avatar';
             vizStyle.value = selectedViz?.style || '';
             vizPalette.value = selectedViz?.palette || 'accent';
             const vizStyleRow = el('div', 'music-viz-row');
-            vizStyleRow.append(vizStyle);
+            vizStyleRow.append(vizStyle, vizPlace);
             const vizColorRow = el('div', 'music-viz-row');
             vizColorRow.append(vizPalette, vizColorA, vizColorB);
             const vizHint = el('div', 'music-viz-hint', 'Moves to the beat around your picture while your music plays. The preview above uses a sample beat.');
@@ -10572,14 +10577,14 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const syncViz = () => {
                 const custom = vizPalette.value === 'custom';
                 vizColorA.hidden = vizColorB.hidden = !custom;
-                vizColorRow.hidden = !vizStyle.value;
+                vizColorRow.hidden = vizPlace.hidden = !vizStyle.value;
                 selectedViz = vizStyle.value
-                    ? { style: vizStyle.value, palette: vizPalette.value, colors: custom ? [vizColorA.value, vizColorB.value] : null }
+                    ? { style: vizStyle.value, palette: vizPalette.value, placement: vizPlace.value, colors: custom ? [vizColorA.value, vizColorB.value] : null }
                     : null;
                 if (stopPreviewViz) { stopPreviewViz(); stopPreviewViz = null; }
-                if (selectedViz && previewAvatar?.isConnected) stopPreviewViz = startMusicViz(previewAvatar, selectedViz, musicVizLevels(() => null));
+                if (selectedViz && previewAvatar?.isConnected) stopPreviewViz = startMusicVizFor(previewAvatar, previewCard, selectedViz, musicVizLevels(() => null));
             };
-            [vizStyle, vizPalette].forEach(input => input.addEventListener('change', syncViz));
+            [vizStyle, vizPalette, vizPlace].forEach(input => input.addEventListener('change', syncViz));
             [vizColorA, vizColorB].forEach(input => input.addEventListener('input', syncViz));
             vizOptions.append(vizStyleRow, vizColorRow, vizHint);
             musicBlock.append(musicFile, musicName, removeMusic, vizOptions);
@@ -14258,18 +14263,21 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 return analyser;
             } catch { return null; }
         }
-        // Draws one visualizer around an avatar. `levels()` gives { bass, bars: 48 values, wave: 64 values } from 0 to 1.
-        function startMusicViz(avatar, viz, levels) {
-            const wrap = avatar.parentElement;
+        // Draws one visualizer, either around an avatar (outward from the circle) or along the
+        // edge of a whole profile card (inward from its rounded border).
+        // `levels()` gives { bass, bars: 48 values, wave: 64 values } from 0 to 1.
+        function startMusicViz(target, viz, levels, mode = 'avatar') {
+            const card = mode === 'card';
+            const wrap = card ? target : target.parentElement;
             if (!wrap || !viz?.style) return () => {};
             const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
             const canvas = document.createElement('canvas');
-            canvas.className = 'music-viz-canvas';
+            canvas.className = card ? 'music-viz-canvas music-viz-card' : 'music-viz-canvas';
             canvas.setAttribute('aria-hidden', 'true');
             wrap.append(canvas);
-            avatar.classList.add('viz-beat');
+            if (!card) target.classList.add('viz-beat');
             const ratio = Math.min(2, window.devicePixelRatio || 1);
-            const pad = 26;
+            const pad = card ? 0 : 26;
             let frame = 0, stopped = false, spin = 0;
             const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#7c8cff';
             const pair = () => {
@@ -14285,97 +14293,144 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 const mixed = a.map((value, index) => Math.round(value + (b[index] - value) * t));
                 return `rgba(${mixed[0]},${mixed[1]},${mixed[2]},${alpha})`;
             };
+            // The shape the effect follows: a point on its edge at t (0..1) and the direction effects grow in.
+            let shape = null;
+            const circleShape = (c, R) => ({
+                length: Math.PI * 2 * R,
+                at: t => { const a = t * Math.PI * 2 - Math.PI / 2; const cos = Math.cos(a), sin = Math.sin(a); return [c + cos * R, c + sin * R, cos, sin]; }
+            });
+            const roundedShape = (w, h, r) => {
+                const inset = 2, x0 = inset, y0 = inset, x1 = w - inset, y1 = h - inset;
+                r = Math.max(0, Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2));
+                const straightW = x1 - x0 - 2 * r, straightH = y1 - y0 - 2 * r, arc = Math.PI * r / 2;
+                const parts = [straightW, arc, straightH, arc, straightW, arc, straightH, arc];
+                const length = parts.reduce((sum, part) => sum + part, 0);
+                return {
+                    length,
+                    at: t => {
+                        let d = ((t % 1) + 1) % 1 * length, i = 0;
+                        while (i < 7 && d > parts[i]) { d -= parts[i]; i++; }
+                        const corner = (cx, cy, from) => { const a = from + (arc ? d / arc : 0) * (Math.PI / 2); const cos = Math.cos(a), sin = Math.sin(a); return [cx + cos * r, cy + sin * r, -cos, -sin]; };
+                        if (i === 0) return [x0 + r + d, y0, 0, 1];
+                        if (i === 1) return corner(x1 - r, y0 + r, -Math.PI / 2);
+                        if (i === 2) return [x1, y0 + r + d, -1, 0];
+                        if (i === 3) return corner(x1 - r, y1 - r, 0);
+                        if (i === 4) return [x1 - r - d, y1, 0, -1];
+                        if (i === 5) return corner(x0 + r, y1 - r, Math.PI / 2);
+                        if (i === 6) return [x0, y1 - r - d, 1, 0];
+                        return corner(x0 + r, y0 + r, Math.PI);
+                    }
+                };
+            };
+            const point = (t, offset) => { const [x, y, nx, ny] = shape.at(t); return [x + nx * offset, y + ny * offset, nx, ny]; };
+            const path = (ctx, samples, offsetAt) => {
+                ctx.beginPath();
+                for (let i = 0; i <= samples; i++) {
+                    const [x, y] = point(i / samples, offsetAt(i));
+                    if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+                }
+                ctx.closePath();
+            };
             const draw = () => {
                 if (stopped) return;
                 if (!canvas.isConnected) { stop(); return; }
                 // Hidden (a closed dialog): skip drawing but keep the loop ready.
-                if (!avatar.getClientRects().length) { frame = requestAnimationFrame(draw); return; }
-                const box = avatar.getBoundingClientRect();
-                const host = wrap.getBoundingClientRect();
-                const side = Math.round(Math.max(box.width, box.height) + pad * 2);
-                if (canvas.width !== side * ratio) { canvas.width = side * ratio; canvas.height = side * ratio; canvas.style.width = canvas.style.height = `${side}px`; }
-                canvas.style.left = `${box.left - host.left + box.width / 2 - side / 2}px`;
-                canvas.style.top = `${box.top - host.top + box.height / 2 - side / 2}px`;
+                if (!target.getClientRects().length) { frame = requestAnimationFrame(draw); return; }
+                let width, height;
+                if (card) {
+                    width = target.clientWidth; height = target.clientHeight;
+                    canvas.style.left = canvas.style.top = '0px';
+                } else {
+                    const box = target.getBoundingClientRect();
+                    const host = wrap.getBoundingClientRect();
+                    width = height = Math.round(Math.max(box.width, box.height) + pad * 2);
+                    canvas.style.left = `${box.left - host.left + box.width / 2 - width / 2}px`;
+                    canvas.style.top = `${box.top - host.top + box.height / 2 - height / 2}px`;
+                }
+                if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+                    canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+                    canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
+                    shape = null;
+                }
+                if (!shape) {
+                    shape = card
+                        ? roundedShape(width, height, parseFloat(getComputedStyle(target).borderTopLeftRadius) || 16)
+                        : circleShape(width / 2, (width - pad * 2) / 2 + 1);
+                }
                 const ctx = canvas.getContext('2d');
                 ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-                ctx.clearRect(0, 0, side, side);
+                ctx.clearRect(0, 0, width, height);
                 const { bass, bars, wave } = levels();
-                const c = side / 2, R = Math.max(box.width, box.height) / 2 + 1;
+                // Along a long card edge the same effects are a bit smaller and there are many more of them.
+                const scale = card ? 0.8 : 1;
+                const base = card ? 0 : 3;
+                const many = Math.max(24, Math.round(shape.length / (card ? 9 : 6.5)));
                 spin += 0.004 + bass * 0.03;
-                avatar.style.transform = reduce ? '' : `scale(${(1 + bass * 0.07).toFixed(3)})`;
+                if (!card) target.style.transform = reduce ? '' : `scale(${(1 + bass * 0.07).toFixed(3)})`;
                 ctx.lineCap = 'round';
+                const levelAt = t => bars[Math.min(47, Math.floor((card ? Math.abs(((t * 2) % 2) - 1) : t) * 48))];
                 if (viz.style === 'pulse') {
                     for (let ring = 0; ring < 3; ring++) {
                         ctx.strokeStyle = colorAt(ring / 2, 0.9 - ring * 0.28);
                         ctx.lineWidth = 2.5 + bass * (7 - ring * 2);
                         ctx.shadowColor = colorAt(0.5, 0.8); ctx.shadowBlur = 6 + bass * 14;
-                        ctx.beginPath(); ctx.arc(c, c, R + 3 + ring * 6 + bass * (10 + ring * 4), 0, Math.PI * 2); ctx.stroke();
+                        const offset = base + (ring * 6 + bass * (10 + ring * 4)) * scale;
+                        path(ctx, card ? 160 : 90, () => offset);
+                        ctx.stroke();
                     }
                     ctx.shadowBlur = 0;
                 } else if (viz.style === 'bars') {
                     ctx.lineWidth = 3;
-                    for (let i = 0; i < bars.length; i++) {
-                        const angle = (i / bars.length) * Math.PI * 2 - Math.PI / 2 + spin * 0.4;
-                        const length = 2 + bars[i] * 20;
-                        ctx.strokeStyle = colorAt(i / (bars.length - 1));
-                        ctx.beginPath();
-                        ctx.moveTo(c + Math.cos(angle) * (R + 3), c + Math.sin(angle) * (R + 3));
-                        ctx.lineTo(c + Math.cos(angle) * (R + 3 + length), c + Math.sin(angle) * (R + 3 + length));
-                        ctx.stroke();
+                    for (let i = 0; i < many; i++) {
+                        const t = i / many + (card ? 0 : spin * 0.06);
+                        const [x, y, nx, ny] = point(t, base);
+                        const length = (2 + levelAt(i / many) * 20) * scale;
+                        ctx.strokeStyle = colorAt(i / (many - 1));
+                        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + nx * length, y + ny * length); ctx.stroke();
                     }
                 } else if (viz.style === 'wave') {
                     for (let layer = 0; layer < 2; layer++) {
                         ctx.strokeStyle = colorAt(layer, 0.95 - layer * 0.4);
                         ctx.lineWidth = 2.5 - layer;
-                        ctx.beginPath();
-                        for (let i = 0; i <= wave.length; i++) {
-                            const angle = (i / wave.length) * Math.PI * 2 + spin * (layer ? -1 : 1);
-                            const reach = R + 9 + (wave[i % wave.length] - 0.5) * (16 + bass * 14) * (layer ? 0.6 : 1);
-                            const x = c + Math.cos(angle) * reach, y = c + Math.sin(angle) * reach;
-                            if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-                        }
-                        ctx.closePath(); ctx.stroke();
+                        const samples = card ? 220 : wave.length;
+                        const shift = Math.floor(spin * 40) * (layer ? -1 : 1);
+                        path(ctx, samples, i => base + (6 + (wave[((i + shift) % wave.length + wave.length) % wave.length] - 0.5) * (16 + bass * 14) * (layer ? 0.6 : 1)) * scale);
+                        ctx.stroke();
                     }
                 } else if (viz.style === 'orbit') {
-                    const count = 6;
+                    const count = card ? 10 : 6;
+                    const reach = base + 10 * scale;
                     for (let dot = 0; dot < count; dot++) {
-                        const level = bars[Math.floor((dot / count) * bars.length)];
+                        const level = levelAt(dot / count);
                         for (let trail = 0; trail < 5; trail++) {
-                            const angle = spin * 3 + (dot / count) * Math.PI * 2 - trail * 0.09;
-                            const reach = R + 10 + level * 6;
+                            const t = spin * (card ? 0.35 : 0.5) + dot / count - trail * (card ? 0.004 : 0.014);
+                            const [x, y] = point(t, reach + level * 6 * scale);
                             ctx.fillStyle = colorAt(dot / (count - 1), (1 - trail / 5) * 0.95);
-                            ctx.beginPath(); ctx.arc(c + Math.cos(angle) * reach, c + Math.sin(angle) * reach, (2 + level * 5) * (1 - trail / 6), 0, Math.PI * 2); ctx.fill();
+                            ctx.beginPath(); ctx.arc(x, y, (2 + level * 5) * (1 - trail / 6), 0, Math.PI * 2); ctx.fill();
                         }
                     }
                     ctx.strokeStyle = colorAt(0.5, 0.35 + bass * 0.5); ctx.lineWidth = 1.5;
-                    ctx.beginPath(); ctx.arc(c, c, R + 10, 0, Math.PI * 2); ctx.stroke();
+                    path(ctx, card ? 160 : 90, () => reach);
+                    ctx.stroke();
                 } else if (viz.style === 'flame') {
-                    const tongues = 32;
-                    const t = performance.now() / 90;
+                    const tongues = card ? Math.round(many * 0.8) : 32;
+                    const t0 = performance.now() / 90;
                     for (let i = 0; i < tongues; i++) {
-                        const angle = (i / tongues) * Math.PI * 2 + spin * 0.2;
-                        const level = bars[Math.floor((i / tongues) * bars.length)];
-                        const length = 4 + level * 17 + Math.abs(Math.sin(t + i * 1.7)) * 4;
-                        const grad = ctx.createLinearGradient(c + Math.cos(angle) * R, c + Math.sin(angle) * R, c + Math.cos(angle) * (R + length), c + Math.sin(angle) * (R + length));
+                        const [x, y, nx, ny] = point(i / tongues + (card ? 0 : spin * 0.03), base);
+                        const length = (4 + levelAt(i / tongues) * 17 + Math.abs(Math.sin(t0 + i * 1.7)) * 4) * scale;
+                        const grad = ctx.createLinearGradient(x, y, x + nx * length, y + ny * length);
                         grad.addColorStop(0, colorAt(0, 0.95)); grad.addColorStop(1, colorAt(1, 0));
                         ctx.fillStyle = grad;
-                        ctx.save(); ctx.translate(c + Math.cos(angle) * (R + length / 2), c + Math.sin(angle) * (R + length / 2)); ctx.rotate(angle + Math.PI / 2);
+                        ctx.save(); ctx.translate(x + nx * length / 2, y + ny * length / 2); ctx.rotate(Math.atan2(ny, nx) + Math.PI / 2);
                         ctx.beginPath(); ctx.ellipse(0, 0, 3.2, length / 2 + 1, 0, 0, Math.PI * 2); ctx.fill();
                         ctx.restore();
                     }
                 } else if (viz.style === 'spikes') {
-                    const points = 40;
-                    ctx.beginPath();
-                    for (let i = 0; i <= points * 2; i++) {
-                        const angle = (i / (points * 2)) * Math.PI * 2 + spin * 0.6;
-                        const level = bars[Math.floor(((i >> 1) % points / points) * bars.length)];
-                        const reach = i % 2 ? R + 3 : R + 6 + level * 18;
-                        const x = c + Math.cos(angle) * reach, y = c + Math.sin(angle) * reach;
-                        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-                    }
-                    ctx.closePath();
-                    ctx.fillStyle = colorAt(0, 0.35 + bass * 0.4); ctx.fill();
-                    ctx.strokeStyle = colorAt(1, 0.95); ctx.lineWidth = 1.5; ctx.stroke();
+                    const points = card ? Math.round(many / 2) : 40;
+                    path(ctx, points * 2, i => i % 2 ? base : base + (6 + levelAt(((i >> 1) % points) / points) * 18) * scale);
+                    // Around a picture the star is filled; along a card edge only the outline, so the card stays readable.
+                    if (!card) { ctx.fillStyle = colorAt(0, 0.35 + bass * 0.4); ctx.fill(); }
+                    ctx.strokeStyle = colorAt(1, 0.95); ctx.lineWidth = card ? 2 : 1.5; ctx.stroke();
                 }
                 if (!reduce) frame = requestAnimationFrame(draw);
             };
@@ -14383,11 +14438,18 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 stopped = true;
                 cancelAnimationFrame(frame);
                 canvas.remove();
-                avatar.style.transform = '';
-                avatar.classList.remove('viz-beat');
+                if (!card) { target.style.transform = ''; target.classList.remove('viz-beat'); }
             }
             frame = requestAnimationFrame(draw);
             return stop;
+        }
+        // Starts the visualizer where the member chose: around their picture, along the profile card's edge, or both.
+        function startMusicVizFor(avatar, card, viz, levels) {
+            const where = viz.placement || 'avatar';
+            const stops = [];
+            if (where !== 'card') stops.push(startMusicViz(avatar, viz, levels));
+            if (where !== 'avatar' && card) stops.push(startMusicViz(card, viz, levels, 'card'));
+            return () => stops.forEach(stop => stop());
         }
         // Levels from a real analyser, or a steady made-up beat when the song can't be read.
         function musicVizLevels(getAnalyser) {
@@ -14415,13 +14477,13 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             };
         }
         // Runs the visualizer around a profile picture for as long as the song plays.
-        function attachMusicViz(avatar, audio, viz) {
+        function attachMusicViz(avatar, audio, viz, card = null) {
             if (!viz?.style) return;
             let stop = null, analyser = null;
             const levels = musicVizLevels(() => analyser);
             audio.addEventListener('playing', async () => {
                 analyser = await musicVizAnalyser(audio);
-                if (!stop) stop = startMusicViz(avatar, viz, levels);
+                if (!stop) stop = startMusicVizFor(avatar, card, viz, levels);
             });
             const end = () => { if (stop) { stop(); stop = null; } };
             audio.addEventListener('pause', end);

@@ -1087,13 +1087,15 @@ function serveAccountMedia(state, request, response, pathname) {
 
 // The profile-music visualizer: how the border around someone's picture moves to their song.
 const MUSIC_VIZ_STYLES = ['pulse', 'bars', 'wave', 'orbit', 'flame', 'spikes'];
+const MUSIC_VIZ_PLACEMENTS = ['avatar', 'card', 'both'];
 const MUSIC_VIZ_PALETTES = ['accent', 'rainbow', 'fire', 'ice', 'neon', 'blood', 'gold', 'custom'];
 function parseMusicViz(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     if (!MUSIC_VIZ_STYLES.includes(value.style) || !MUSIC_VIZ_PALETTES.includes(value.palette)) return null;
     const hex = color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+    if (value.placement !== undefined && !MUSIC_VIZ_PLACEMENTS.includes(value.placement)) return null;
     if (value.palette === 'custom' && !(Array.isArray(value.colors) && value.colors.length === 2 && value.colors.every(hex))) return null;
-    return { style: value.style, palette: value.palette, colors: value.palette === 'custom' ? value.colors.map(color => color.toLowerCase()) : null };
+    return { style: value.style, palette: value.palette, placement: value.placement || 'avatar', colors: value.palette === 'custom' ? value.colors.map(color => color.toLowerCase()) : null };
 }
 
 // Other people never see "invisible": to them you look like an ordinary offline member.
