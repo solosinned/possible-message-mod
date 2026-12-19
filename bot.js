@@ -1086,16 +1086,19 @@ function serveAccountMedia(state, request, response, pathname) {
 }
 
 // The profile-music visualizer: how the border around someone's picture moves to their song.
-const MUSIC_VIZ_STYLES = ['pulse', 'bars', 'wave', 'orbit', 'flame', 'spikes'];
+const MUSIC_VIZ_STYLES = ['pulse', 'bars', 'wave', 'orbit', 'flame', 'spikes', 'aurora', 'lightning', 'stardust', 'neon'];
+const MUSIC_VIZ_INTENSITIES = ['low', 'medium', 'high'];
 const MUSIC_VIZ_PLACEMENTS = ['avatar', 'card', 'both'];
-const MUSIC_VIZ_PALETTES = ['accent', 'rainbow', 'fire', 'ice', 'neon', 'blood', 'gold', 'custom'];
+const MUSIC_VIZ_PALETTES = ['accent', 'rainbow', 'fire', 'ice', 'neon', 'blood', 'gold', 'sunset', 'toxic', 'vapor', 'ocean', 'custom'];
 function parseMusicViz(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     if (!MUSIC_VIZ_STYLES.includes(value.style) || !MUSIC_VIZ_PALETTES.includes(value.palette)) return null;
     const hex = color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
     if (value.placement !== undefined && !MUSIC_VIZ_PLACEMENTS.includes(value.placement)) return null;
+    if (value.intensity !== undefined && !MUSIC_VIZ_INTENSITIES.includes(value.intensity)) return null;
+    if (value.beatFx !== undefined && typeof value.beatFx !== 'boolean') return null;
     if (value.palette === 'custom' && !(Array.isArray(value.colors) && value.colors.length === 2 && value.colors.every(hex))) return null;
-    return { style: value.style, palette: value.palette, placement: value.placement || 'avatar', colors: value.palette === 'custom' ? value.colors.map(color => color.toLowerCase()) : null };
+    return { style: value.style, palette: value.palette, placement: value.placement || 'avatar', intensity: value.intensity || 'medium', beatFx: value.beatFx !== false, colors: value.palette === 'custom' ? value.colors.map(color => color.toLowerCase()) : null };
 }
 
 // Other people never see "invisible": to them you look like an ordinary offline member.

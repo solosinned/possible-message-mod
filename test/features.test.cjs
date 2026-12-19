@@ -727,9 +727,10 @@ test('profile music visualizer: members pick a style and colors, bad picks are r
     const api = await join(baseUrl, 'BeatFan');
     const ok = await api.put('/api/profile/me', { musicViz: { style: 'bars', palette: 'custom', colors: ['#FF2A6D', '#05d9e8'] } });
     assert.equal(ok.status, 200);
-    assert.deepEqual(ok.json.profile.musicViz, { style: 'bars', palette: 'custom', placement: 'avatar', colors: ['#ff2a6d', '#05d9e8'] });
-    const preset = await api.put('/api/profile/me', { musicViz: { style: 'flame', palette: 'fire', placement: 'card', colors: ['#000000', '#ffffff'] } });
-    assert.deepEqual(preset.json.profile.musicViz, { style: 'flame', palette: 'fire', placement: 'card', colors: null });
+    assert.deepEqual(ok.json.profile.musicViz, { style: 'bars', palette: 'custom', placement: 'avatar', intensity: 'medium', beatFx: true, colors: ['#ff2a6d', '#05d9e8'] });
+    const preset = await api.put('/api/profile/me', { musicViz: { style: 'aurora', palette: 'vapor', placement: 'card', intensity: 'high', beatFx: false, colors: ['#000000', '#ffffff'] } });
+    assert.deepEqual(preset.json.profile.musicViz, { style: 'aurora', palette: 'vapor', placement: 'card', intensity: 'high', beatFx: false, colors: null });
+    assert.equal((await api.put('/api/profile/me', { musicViz: { style: 'neon', palette: 'fire', intensity: 'max' } })).status, 400);
     assert.equal((await api.put('/api/profile/me', { musicViz: { style: 'flame', palette: 'fire', placement: 'everywhere' } })).status, 400);
     assert.equal((await api.put('/api/profile/me', { musicViz: { style: 'laser', palette: 'fire' } })).status, 400);
     assert.equal((await api.put('/api/profile/me', { musicViz: { style: 'wave', palette: 'custom', colors: ['red', '#000000'] } })).status, 400);
