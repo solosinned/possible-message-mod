@@ -698,3 +698,24 @@ test('arena: the fight info sent to viewers carries the death song link', () => 
     assert.equal(summary.deathSong, '/media/arena/death-song');
     assert.equal(arena.battleSummary({ id: 'y', players: [], winner: 1, at: 1, endsAt: 2 }).deathSong, null);
 });
+
+test('arena: Wil is a four-phase dev ball whose death phase rises with its own song', () => {
+    const wil = arena.BALLS.wil;
+    assert.ok(wil && wil.devOnly, 'Wil is dev only');
+    assert.equal(wil.hp, 1000);
+    assert.ok(wil.abilities.includes('unyielding') && !wil.abilities.includes('deathphase'));
+    const squad = ['blade', 'archer', 'frost', 'medic', 'titan', 'leech'].map(type => ({ type, hp: 180, power: 2.7 }));
+    let fight = null;
+    for (let seed = 1; seed < 80 && !fight; seed++) {
+        const result = arena.simulateFight([squad, [{ type: 'wil', hp: 750, power: 0.55 }]], seed, { size: 560, maxSeconds: 150, deathSongs: { wil: { seconds: 40 } } });
+        if (result.deathType === 'wil') fight = result;
+    }
+    assert.ok(fight, 'Wil reached its death phase');
+    const phases = new Set(fight.frames.map(frame => (frame.b[6][5] >> 23) & 7));
+    for (const phase of [1, 2, 3, 4]) assert.ok(phases.has(phase), `phase ${phase} recorded`);
+    const kinds = new Set(fight.frames.flatMap(frame => frame.o.map(object => object[0])));
+    for (const kind of [70, 71, 72, 74, 75, 78]) assert.ok(kinds.has(kind), `Wil object ${kind} drawn`);
+    // No song for Wil: it falls like anyone else, and Solo's song doesn't raise it.
+    const plain = arena.simulateFight([squad, [{ type: 'wil', hp: 750, power: 0.55 }]], 3, { size: 560, maxSeconds: 150, deathSong: { seconds: 40 } });
+    assert.equal(plain.deathType, null);
+});

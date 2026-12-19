@@ -17734,23 +17734,25 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         }
 
         // Developer tool: set/clear the song that plays while Solo the Sinner has its final battle.
-        function renderDeathSongTool() {
+        function renderDeathSongTool(ball = 'solosinned') {
             const wrap = el('div', 'death-song-tool');
-            wrap.append(el('h3', 'arena-section-title', '😈 Solo’s death song'));
+            const who = ball === 'wil' ? 'Wil' : 'Solo';
+            const endpoint = ball === 'wil' ? '/api/arena/death-song?ball=wil' : '/api/arena/death-song';
+            wrap.append(el('h3', 'arena-section-title', ball === 'wil' ? '🗡️ Wil’s death song' : '😈 Solo’s death song'));
             const status = el('p', 'arena-note', 'Checking…');
             const picker = el('label', 'death-song-pick');
             const file = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*' });
             file.style.display = 'none';
             picker.append(Object.assign(document.createElement('span'), { className: 'button', textContent: 'Upload song' }), file);
             const remove = plusButton('Remove', async () => {
-                try { await request('/api/arena/death-song', { method: 'DELETE' }); refresh(); } catch (error) { showToast(error.message); }
+                try { await request(endpoint, { method: 'DELETE' }); refresh(); } catch (error) { showToast(error.message); }
             }, '', 'trash');
             const refresh = async () => {
                 try {
-                    const info = await request('/api/arena/death-song');
+                    const info = await request(endpoint);
                     status.textContent = info.set
                         ? `Set · plays for ${Math.round(info.seconds)}s. The final battle lasts the song (up to 200s).`
-                        : 'No song set. Solo falls and stays down until you add one.';
+                        : `No song set. ${who} falls and stays down until you add one.`;
                     remove.hidden = !info.set;
                 } catch { status.textContent = 'Could not load the song status.'; }
             };
@@ -17773,7 +17775,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                         audio.onerror = () => resolve(140);
                         audio.src = data;
                     });
-                    await request('/api/arena/death-song', { method: 'POST', body: JSON.stringify({ data, seconds: Math.round(seconds) }) });
+                    await request(endpoint, { method: 'POST', body: JSON.stringify({ data, seconds: Math.round(seconds) }) });
                     showToast('Death song set.');
                     refresh();
                 } catch (error) { showToast(error.message); status.textContent = 'Upload failed.'; }
@@ -17869,7 +17871,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     practice.append(psychoGo);
                 }
                 // Developers set the death song that plays during Solo the Sinner's final battle.
-                if (appState.profile?.role === 'developer') practice.append(renderDeathSongTool());
+                if (appState.profile?.role === 'developer') practice.append(renderDeathSongTool(), renderDeathSongTool('wil'));
                 panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), form,
                     el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'),
                     el('p', 'arena-note', 'Up against someone with a dev ball? Type /challenge @name squad and up to 3 others can join you from chat. It’s 4 vs 1 in a bigger arena. Everyone in the squad gets 150 health and extra damage, but the dev ball hits 1.5x harder.'),
@@ -19070,6 +19072,105 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             battleCache.sprites.set(key, sprite);
             return sprite;
         }
+        // What each phased boss calls its phases (4 is the death phase's final battle).
+        const BOSS_PHASE_NAMES = {
+            solosinned: { 1: 'Temptation', 2: 'Wrath', 3: 'Judgment', 4: 'Requiem' },
+            erebus: { 1: 'Stellar Instability', 2: 'Supernova Ascendant' },
+            indigo: { 1: 'Blue Sovereign', 2: 'Cobalt Wrath', 3: 'Final Stand' },
+            gridlock: { 1: 'Overdrive', 2: 'Meltdown' },
+            wil: { 1: 'It shall begin', 2: 'Test your might', 3: 'All shall be rendered to pieces.', 4: 'I won’t seek defeat, even in the end.' }
+        };
+        // Wil's death cinematic: a greatsword falls from above and drives straight through its picture,
+        // the arena cracks, and it burns back to life.
+        function drawWilDeath(ctx, p, sprite, drawn, death, { now, zoom, camX, camY, size }) {
+            const impact = 0.32;
+            const top = camY - size / (2 * zoom) - 40;
+            const after = Math.max(0, p - impact);
+            const shake = p > impact && p < 0.75 ? (1 - after / (0.75 - impact)) * 4 : 0;
+            const ox = death.x + Math.sin(now / 23) * shake, oy = death.y + Math.cos(now / 29) * shake;
+            stampGlow(ctx, glowSprite('rgba(200,10,30,.9)', 'rgba(70,0,10,.6)'), death.x, death.y, 70 + 30 * Math.sin(now / 180), 0.4 + 0.5 * p);
+            // Cracks across the floor after the impact.
+            if (p > impact) {
+                const spread = Math.min(1, after / 0.15);
+                ctx.strokeStyle = `rgba(255,50,70,${0.9 - 0.4 * Math.min(1, after / 0.6)})`; ctx.lineWidth = 2;
+                ctx.beginPath();
+                for (let crack = 0; crack < 9; crack++) {
+                    const a = crack * 0.698 + 0.2;
+                    const reach = (drawn + 30 + (crack % 3) * 26) * spread;
+                    ctx.moveTo(death.x + Math.cos(a) * drawn * 0.8, death.y + Math.sin(a) * drawn * 0.8);
+                    ctx.lineTo(death.x + Math.cos(a + 0.12) * reach * 0.6, death.y + Math.sin(a + 0.12) * reach * 0.6);
+                    ctx.lineTo(death.x + Math.cos(a - 0.05) * reach, death.y + Math.sin(a - 0.05) * reach);
+                }
+                ctx.stroke();
+                ctx.strokeStyle = `rgba(255,90,100,${Math.max(0, 1 - after / 0.25)})`; ctx.lineWidth = 6;
+                ctx.beginPath(); ctx.arc(death.x, death.y, drawn + after * 400, 0, Math.PI * 2); ctx.stroke();
+            }
+            // The picture: dim while it waits for the blade, burning back to full at the end.
+            ctx.globalAlpha = p < impact ? 0.85 : 0.6 + 0.4 * Math.min(1, Math.max(0, (p - 0.7) / 0.3));
+            ctx.drawImage(sprite, ox - drawn, oy - drawn, drawn * 2, drawn * 2);
+            ctx.globalAlpha = 1;
+            // The greatsword: falls fast, then stays buried through the picture until it burns away.
+            const blade = drawn * 2.4;
+            const tipRest = death.y + drawn * 1.05;
+            const fall = Math.min(1, p / impact);
+            const tip = p < impact ? top + (tipRest - top) * fall * fall : tipRest;
+            const fadeSword = p > 0.78 ? Math.max(0, 1 - (p - 0.78) / 0.14) : 1;
+            if (fadeSword > 0) {
+                const sx = death.x + (p > impact ? Math.sin(now / 23) * shake * 0.5 : 0);
+                const hilt = tip - blade;
+                ctx.save();
+                ctx.globalAlpha = fadeSword;
+                if (p < impact) { ctx.fillStyle = 'rgba(255,200,210,.25)'; ctx.fillRect(sx - 6, hilt - 120, 12, 120); }
+                stampGlow(ctx, glowSprite('rgba(255,90,110,.8)', 'rgba(150,0,20,.4)'), sx, tip - blade * 0.4, blade * 0.45, 0.5 * fadeSword);
+                ctx.fillStyle = '#f4f0f2';
+                ctx.beginPath();
+                ctx.moveTo(sx - 8, hilt); ctx.lineTo(sx + 8, hilt);
+                ctx.lineTo(sx + 6, tip - 18); ctx.lineTo(sx, tip); ctx.lineTo(sx - 6, tip - 18);
+                ctx.closePath(); ctx.fill();
+                ctx.strokeStyle = '#b5122a'; ctx.lineWidth = 1.6; ctx.stroke();
+                ctx.strokeStyle = 'rgba(180,10,30,.8)'; ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.moveTo(sx, hilt + 4); ctx.lineTo(sx, tip - 22); ctx.stroke();
+                // Crossguard, grip and pommel.
+                ctx.fillStyle = '#2b0508'; ctx.fillRect(sx - 22, hilt - 6, 44, 8);
+                ctx.fillStyle = '#c4102a'; ctx.fillRect(sx - 22, hilt - 6, 6, 8); ctx.fillRect(sx + 16, hilt - 6, 6, 8);
+                ctx.fillStyle = '#4a0a12'; ctx.fillRect(sx - 4, hilt - 30, 8, 24);
+                ctx.fillStyle = '#ff3b57'; ctx.beginPath(); ctx.arc(sx, hilt - 34, 6, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+            // A white flash on impact.
+            if (p > impact && after < 0.08) {
+                ctx.fillStyle = `rgba(255,240,240,${0.8 * (1 - after / 0.08)})`;
+                ctx.fillRect(camX - size, camY - size, size * 2, size * 2);
+            }
+            // Burning back to life: crimson fire climbing around it as the blade dissolves.
+            if (p > 0.7) {
+                const burn = Math.min(1, (p - 0.7) / 0.3);
+                ctx.fillStyle = `rgba(255,120,40,${0.7 * burn})`;
+                for (let tongue = 0; tongue < 12; tongue++) {
+                    const a = (tongue / 12) * Math.PI * 2 + now / 500;
+                    const tall = 8 + 10 * Math.abs(Math.sin(now / 70 + tongue));
+                    ctx.beginPath(); ctx.ellipse(death.x + Math.cos(a) * (drawn + 6), death.y + Math.sin(a) * (drawn + 6), 4, tall, a + Math.PI / 2, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.strokeStyle = `rgba(255,60,80,${burn})`; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(death.x, death.y, drawn + 4, 0, Math.PI * 2); ctx.stroke();
+            }
+            // Its last words, then its name.
+            if (p > impact + 0.08) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, (p - impact - 0.08) / 0.2);
+                ctx.textAlign = 'center';
+                ctx.font = `italic bold ${Math.round(15 / zoom * 2.6) / 2.6}px Georgia, serif`;
+                ctx.fillStyle = '#ffd5da';
+                ctx.fillText('“I won’t seek defeat, even in the end.”', camX, camY + size / (2.6 * zoom));
+                if (p > 0.72) {
+                    ctx.globalAlpha = Math.min(1, (p - 0.72) / 0.18);
+                    ctx.fillStyle = '#ff3b57';
+                    ctx.font = `bold ${Math.round(26 / zoom)}px system-ui, sans-serif`;
+                    ctx.fillText('WIL RISES', camX, camY - size / (2.4 * zoom));
+                }
+                ctx.restore();
+            }
+        }
         function drawBattle(position, afterEnd = 0) {
             const battle = battleView.battle;
             const canvas = document.getElementById('battle-canvas');
@@ -19765,6 +19866,161 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     callouts.push(['UNDYING', x, y - 96 < 34 ? y + 118 + grow * 24 : y - 96 - grow * 24, fade, 26, '255,235,240', '40,0,8']);
                     continue;
                 }
+                if (kind === 70) {
+                    // Wil's orbiting sword: a crimson greatsword pointing outward.
+                    const angle = extra / 100;
+                    const dx = Math.cos(angle), dy = Math.sin(angle), px = -dy, py = dx;
+                    ctx.fillStyle = '#ffd9de';
+                    ctx.beginPath();
+                    ctx.moveTo(x - dx * 6 + px * 3.5, y - dy * 6 + py * 3.5);
+                    ctx.lineTo(x + dx * 18 + px * 2.5, y + dy * 18 + py * 2.5);
+                    ctx.lineTo(x + dx * 25, y + dy * 25);
+                    ctx.lineTo(x + dx * 18 - px * 2.5, y + dy * 18 - py * 2.5);
+                    ctx.lineTo(x - dx * 6 - px * 3.5, y - dy * 6 - py * 3.5);
+                    ctx.closePath(); ctx.fill();
+                    ctx.strokeStyle = '#c4102a'; ctx.lineWidth = 1.5; ctx.stroke();
+                    ctx.lineCap = 'round';
+                    ctx.strokeStyle = '#2a0408'; ctx.lineWidth = 3.5;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 6 + px * 9, y - dy * 6 + py * 9); ctx.lineTo(x - dx * 6 - px * 9, y - dy * 6 - py * 9); ctx.stroke();
+                    ctx.strokeStyle = '#5a0a14'; ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 6, y - dy * 6); ctx.lineTo(x - dx * 15, y - dy * 15); ctx.stroke();
+                    ctx.lineCap = 'butt';
+                    continue;
+                }
+                if (kind === 71) {
+                    // Wil's rising sword: spins as it ricochets around the arena.
+                    const angle = extra / 100 + now / 70;
+                    const dx = Math.cos(angle), dy = Math.sin(angle);
+                    stampGlow(ctx, glowSprite('rgba(255,120,130,.7)', 'rgba(160,0,20,.35)'), x, y, 24, 0.7);
+                    ctx.lineCap = 'round';
+                    ctx.strokeStyle = '#ffe3e6'; ctx.lineWidth = 4;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 16, y - dy * 16); ctx.lineTo(x + dx * 16, y + dy * 16); ctx.stroke();
+                    ctx.strokeStyle = '#7a0a18'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.moveTo(x - dx * 8 - dy * 7, y - dy * 8 + dx * 7); ctx.lineTo(x - dx * 8 + dy * 7, y - dy * 8 - dx * 7); ctx.stroke();
+                    ctx.lineCap = 'butt';
+                    continue;
+                }
+                if (kind === 72) {
+                    // Wil's red star: an eight-pointed burst of crimson light growing out of it.
+                    const radius = Math.max(4, extra);
+                    const spin = now / 600;
+                    ctx.fillStyle = 'rgba(220,20,40,.16)';
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath();
+                    for (let point = 0; point < 16; point++) {
+                        const a = spin + (point / 16) * Math.PI * 2;
+                        const reach = point % 2 ? radius * 0.38 : radius;
+                        if (point) ctx.lineTo(x + Math.cos(a) * reach, y + Math.sin(a) * reach);
+                        else ctx.moveTo(x + Math.cos(a) * reach, y + Math.sin(a) * reach);
+                    }
+                    ctx.closePath();
+                    ctx.fillStyle = 'rgba(255,40,60,.32)'; ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,90,100,.9)'; ctx.lineWidth = 2; ctx.stroke();
+                    continue;
+                }
+                if (kind === 73) {
+                    // Wil's blood grapple: a taut crimson chain.
+                    ctx.strokeStyle = 'rgba(120,0,20,.6)'; ctx.lineWidth = 6;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2); ctx.stroke();
+                    ctx.strokeStyle = '#ff3a4f'; ctx.lineWidth = 2.5;
+                    ctx.setLineDash([7, 4]); ctx.lineDashOffset = -now / 20;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2); ctx.stroke();
+                    ctx.setLineDash([]); ctx.lineDashOffset = 0;
+                    continue;
+                }
+                if (kind === 74 || kind === 75) {
+                    // Wil's lasers: a flickering warning line, then a blinding crimson beam.
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(extra, extra2);
+                    if (kind === 74) {
+                        ctx.strokeStyle = `rgba(255,40,60,${0.35 + 0.35 * Math.sin(now / 40)})`; ctx.lineWidth = 2;
+                        ctx.setLineDash([10, 8]); ctx.stroke(); ctx.setLineDash([]);
+                    } else {
+                        ctx.strokeStyle = 'rgba(255,0,40,.35)'; ctx.lineWidth = 26; ctx.stroke();
+                        ctx.strokeStyle = '#ff2a45'; ctx.lineWidth = 10; ctx.stroke();
+                        ctx.strokeStyle = '#fff0f2'; ctx.lineWidth = 3; ctx.stroke();
+                    }
+                    continue;
+                }
+                if (kind === 76 || kind === 77) {
+                    // Wil's callouts: EVADED when it dodges, FUTILE. when it goes for a grab.
+                    const fade = Math.min(1, Math.max(0, extra / 100) / (kind === 76 ? 0.9 : 1.1) * 1.6);
+                    const rise = (1 - fade) * 18;
+                    callouts.push([kind === 76 ? 'EVADED' : 'FUTILE.', x, y - 64 < 34 ? y + 80 + rise : y - 64 - rise, fade, kind === 76 ? 20 : 26, '255,235,238', '60,0,10']);
+                    continue;
+                }
+                if (kind === 78) {
+                    // Wil's blazing border: flames licking up all four walls.
+                    const flicker = 0.75 + 0.25 * Math.sin(now / 70);
+                    for (const [x0, y0, x1, y1] of [[0, 0, 0, 22], [0, size, 0, size - 22], [0, 0, 22, 0], [size, 0, size - 22, 0]]) {
+                        const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+                        grad.addColorStop(0, `rgba(255,120,20,${0.75 * flicker})`);
+                        grad.addColorStop(1, 'rgba(200,0,20,0)');
+                        ctx.fillStyle = grad;
+                        if (x0 === x1) ctx.fillRect(0, Math.min(y0, y1), size, 22);
+                        else ctx.fillRect(Math.min(x0, x1), 0, 22, size);
+                    }
+                    ctx.fillStyle = `rgba(255,190,60,${0.8 * flicker})`;
+                    for (let tongue = 0; tongue < 24; tongue++) {
+                        const along = ((tongue * 97 + now / 6) % size);
+                        const tall = 6 + 6 * Math.abs(Math.sin(now / 90 + tongue));
+                        ctx.beginPath(); ctx.ellipse(along, 3, 3, tall, 0, 0, Math.PI * 2); ctx.fill();
+                        ctx.beginPath(); ctx.ellipse(size - along, size - 3, 3, tall, 0, 0, Math.PI * 2); ctx.fill();
+                        ctx.beginPath(); ctx.ellipse(3, size - along, tall, 3, 0, 0, Math.PI * 2); ctx.fill();
+                        ctx.beginPath(); ctx.ellipse(size - 3, along, tall, 3, 0, 0, Math.PI * 2); ctx.fill();
+                    }
+                    continue;
+                }
+                if (kind === 79) {
+                    // Wil's red circle: a warning on the floor before it bursts into flame.
+                    const radius = extra;
+                    ctx.fillStyle = `rgba(220,0,30,${0.1 + 0.08 * Math.sin(now / 60)})`;
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,40,60,.9)'; ctx.lineWidth = 3;
+                    ctx.setLineDash([12, 8]); ctx.lineDashOffset = now / 25;
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke();
+                    ctx.setLineDash([]); ctx.lineDashOffset = 0;
+                    continue;
+                }
+                if (kind === 80) {
+                    // Wil's hellfire circle: the floor inside it is ablaze.
+                    const radius = extra;
+                    const grad = ctx.createRadialGradient(x, y, radius * 0.1, x, y, radius);
+                    grad.addColorStop(0, 'rgba(255,200,80,.55)');
+                    grad.addColorStop(0.6, 'rgba(255,80,20,.42)');
+                    grad.addColorStop(1, 'rgba(180,0,20,.18)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = 'rgba(255,210,90,.7)';
+                    for (let tongue = 0; tongue < 14; tongue++) {
+                        const a = (tongue / 14) * Math.PI * 2 + now / 900;
+                        const reach = radius * (0.3 + 0.6 * ((tongue * 37) % 10) / 10);
+                        const tall = 5 + 5 * Math.abs(Math.sin(now / 80 + tongue));
+                        ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * reach, y + Math.sin(a) * reach, 3, tall, 0, 0, Math.PI * 2); ctx.fill();
+                    }
+                    ctx.strokeStyle = 'rgba(255,60,40,.8)'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke();
+                    continue;
+                }
+                if (kind === 81) {
+                    // The floor cracking open where one of Wil's swords is about to rise.
+                    const grow = 1 - Math.max(0, extra / 100) / 0.5;
+                    ctx.strokeStyle = `rgba(255,60,70,${0.9 - grow * 0.5})`; ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    for (let crack = 0; crack < 5; crack++) {
+                        const a = crack * 1.257 + 0.3;
+                        ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 18 * grow, y + Math.sin(a) * 18 * grow);
+                    }
+                    ctx.stroke();
+                    continue;
+                }
+                if (kind === 82) {
+                    // Brimstone left behind Wil's dashes: a smouldering ember.
+                    const fade = Math.min(1, Math.max(0, extra / 100) / 1.2);
+                    stampGlow(ctx, glowSprite('rgba(255,170,60,.85)', 'rgba(200,30,0,.4)'), x, y, 18, fade);
+                    ctx.fillStyle = `rgba(60,10,0,${0.7 * fade})`;
+                    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
                 if (kind === 69) {
                     // Requiem: eight phantom greatswords circling Solo.
                     const angle = extra / 100;
@@ -20102,6 +20358,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     const p = cinematic;
                     const sprite = battleSprite(ball.type, ball.team, camScale, meta[i].avatar);
                     const drawn = Math.max(30, ball.r) * (66 / 50);
+                    if (ball.type === 'wil') { drawWilDeath(ctx, p, sprite, drawn, death, { now, zoom, camX, camY, size }); return; }
                     // A dark crater glow where it fell.
                     stampGlow(ctx, glowSprite('rgba(180,10,30,.9)', 'rgba(60,0,10,.6)'), death.x, death.y, 60 + 40 * Math.sin(now / 200), 0.5 + 0.4 * p);
                     // Shards flying inward and fading into the full picture.
@@ -20299,13 +20556,61 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     ctx.fillStyle = '#0b2a08';
                     ctx.beginPath(); ctx.ellipse(ball.x, eye, 2.2, 4.5, 0, 0, Math.PI * 2); ctx.fill();
                 }
-                if (ball.flags & 262144) {
-                    // Phase shift: Solo can't be hurt, and the next phase is named above it.
-                    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
-                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 14, 0, Math.PI * 2); ctx.stroke();
-                    ctx.fillStyle = '#ff4d5e';
-                    ctx.font = 'bold 15px system-ui, sans-serif'; ctx.textAlign = 'center';
-                    ctx.fillText(ball.flags & 1048576 ? 'PHASE III · JUDGMENT' : 'PHASE II · WRATH', ball.x, ball.y - r - 22);
+                if (ball.flags & 268435456) {
+                    // Wil rooted, charging its fire burst.
+                    stampGlow(ctx, glowSprite('rgba(255,190,80,.9)', 'rgba(255,60,0,.5)'), ball.x, ball.y, r + 16 + 6 * Math.sin(now / 40), 0.8);
+                }
+                if (ball.flags & 134217728) {
+                    // Wil's fire haste: flames streaming off it.
+                    ctx.strokeStyle = `rgba(255,140,30,${0.55 + 0.3 * Math.sin(now / 50)})`; ctx.lineWidth = 3;
+                    for (let arm = 0; arm < 3; arm++) {
+                        const start = now / 120 + arm * (Math.PI * 2 / 3);
+                        ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 7, start, start + 1.2); ctx.stroke();
+                    }
+                }
+                if (ball.flags & 536870912) {
+                    // Wil enraged: a deep red pulse around it.
+                    ctx.strokeStyle = `rgba(200,0,20,${0.4 + 0.3 * Math.sin(now / 110)})`; ctx.lineWidth = 5;
+                    ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 11, 0, Math.PI * 2); ctx.stroke();
+                }
+                if (ball.flags & 67108864) {
+                    // Wil's blood shield: a crimson hexagon shell.
+                    ctx.strokeStyle = 'rgba(255,50,70,.85)'; ctx.lineWidth = 2.5;
+                    ctx.fillStyle = 'rgba(200,0,30,.12)';
+                    ctx.beginPath();
+                    for (let side = 0; side <= 6; side++) {
+                        const a = now / 1500 + side * (Math.PI / 3);
+                        const px = ball.x + Math.cos(a) * (r + 6), py = ball.y + Math.sin(a) * (r + 6);
+                        if (side) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+                    }
+                    ctx.fill(); ctx.stroke();
+                }
+                {
+                    // Phase names: shown as a boss shifts phase, as the fight opens and as a final battle begins.
+                    const phase = (ball.flags >> 23) & 7;
+                    const fps = battle.fight.fps;
+                    const shifting = ball.flags & 262144;
+                    const opening = phase === 1 && position < fps * 2.5;
+                    const finale = phase === 4 && death && position > death.end && position < death.end + fps * 3;
+                    const legacy = !phase && shifting ? (ball.flags & 1048576 ? 3 : 2) : 0;
+                    const names = BOSS_PHASE_NAMES[ball.type] || (legacy ? BOSS_PHASE_NAMES.solosinned : null);
+                    const shown = phase || legacy;
+                    if (names && names[shown] && (shifting || opening || finale)) {
+                        if (shifting) {
+                            ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+                            ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 14, 0, Math.PI * 2); ctx.stroke();
+                        }
+                        const label = `${shown === 4 ? 'FINAL PHASE' : `PHASE ${['', 'I', 'II', 'III'][shown]}`} · ${names[shown].toUpperCase()}`;
+                        ctx.font = `bold ${label.length > 26 ? 12 : 15}px system-ui, sans-serif`; ctx.textAlign = 'center';
+                        const ty = ball.y - r - 22 < 16 ? ball.y + r + 30 : ball.y - r - 22;
+                        // Keep the whole name inside the arena when the boss is up against a wall.
+                        const half = ctx.measureText(label).width / 2 + 6;
+                        const tx = Math.min(size - half, Math.max(half, ball.x));
+                        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,0,4,.85)';
+                        ctx.strokeText(label, tx, ty);
+                        ctx.fillStyle = ball.type === 'wil' || ball.type === 'solosinned' ? '#ff4d5e' : '#ffe08a';
+                        ctx.fillText(label, tx, ty);
+                    }
                 }
                 if (ball.flags & 131072) {
                     // Branded: small crimson marks around an enemy Solo has hit.

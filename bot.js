@@ -2825,9 +2825,11 @@ async function createChatServer({
             return;
         }
         if (pathname.startsWith('/media/')) {
-            // Solo the Sinner's death song plays during its final battle, for everyone watching.
-            if (pathname === '/media/arena/death-song') {
-                const song = state.extras?.settings?.deathSong;
+            // A death song (Solo the Sinner's, or Wil's at /wil) plays during that ball's final battle, for everyone watching.
+            const deathSongMatch = pathname.match(/^\/media\/arena\/death-song(?:\/(wil))?$/);
+            if (deathSongMatch) {
+                const settings = state.extras?.settings || {};
+                const song = deathSongMatch[1] ? settings.deathSongs?.[deathSongMatch[1]] : settings.deathSong;
                 const parsed = song?.data && song.data.match(/^data:([^;]+);base64,(.*)$/);
                 if (!parsed) {
                     response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -3431,9 +3433,16 @@ async function createChatServer({
             return;
         }
 
-        // Solo the Sinner's death song: a developer sets the track that plays during its final battle.
+        // Death songs: a developer sets the track that plays during a ball's final battle
+        // (Solo the Sinner by default, or Wil with ?ball=wil).
         if (pathname === '/api/arena/death-song') {
-            const current = state.extras.settings.deathSong;
+            const songBall = new URL(request.url || '/', 'http://localhost').searchParams.get('ball') === 'wil' ? 'wil' : 'solosinned';
+            const settings = state.extras.settings;
+            const setSong = value => {
+                if (songBall === 'solosinned') settings.deathSong = value;
+                else settings.deathSongs = { ...(settings.deathSongs && typeof settings.deathSongs === 'object' ? settings.deathSongs : {}), [songBall]: value };
+            };
+            const current = songBall === 'solosinned' ? settings.deathSong : settings.deathSongs?.[songBall];
             if (request.method === 'GET') {
                 sendJson(response, 200, { set: Boolean(current), seconds: current?.seconds || 0 });
                 return;
@@ -3443,7 +3452,7 @@ async function createChatServer({
                 return;
             }
             if (request.method === 'DELETE') {
-                state.extras.settings.deathSong = null;
+                setSong(null);
                 try { await saveExtras(state); } catch {}
                 sendJson(response, 200, { set: false });
                 return;
@@ -3460,7 +3469,7 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'The song length looks off. Try the upload again.' });
                     return;
                 }
-                state.extras.settings.deathSong = { data: body.data, seconds, at: Date.now() };
+                setSong({ data: body.data, seconds, at: Date.now() });
                 try { await saveExtras(state); } catch {}
                 sendJson(response, 200, { set: true, seconds });
                 return;
