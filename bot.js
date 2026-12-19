@@ -1085,6 +1085,17 @@ function serveAccountMedia(state, request, response, pathname) {
     return true;
 }
 
+// The profile-music visualizer: how the border around someone's picture moves to their song.
+const MUSIC_VIZ_STYLES = ['pulse', 'bars', 'wave', 'orbit', 'flame', 'spikes'];
+const MUSIC_VIZ_PALETTES = ['accent', 'rainbow', 'fire', 'ice', 'neon', 'blood', 'gold', 'custom'];
+function parseMusicViz(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    if (!MUSIC_VIZ_STYLES.includes(value.style) || !MUSIC_VIZ_PALETTES.includes(value.palette)) return null;
+    const hex = color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+    if (value.palette === 'custom' && !(Array.isArray(value.colors) && value.colors.length === 2 && value.colors.every(hex))) return null;
+    return { style: value.style, palette: value.palette, colors: value.palette === 'custom' ? value.colors.map(color => color.toLowerCase()) : null };
+}
+
 // Other people never see "invisible": to them you look like an ordinary offline member.
 function publicProfile(account, self = false) {
     return {
@@ -1099,6 +1110,7 @@ function publicProfile(account, self = false) {
         decoration: account.decoration || 'none',
         profileEffect: account.profileEffect || 'none',
         memberGlow: account.memberGlow || null,
+        musicViz: account.musicViz || null,
         nickname: account.nickname || '',
         timezone: account.timezone || null,
         birthday: account.birthday || null,
@@ -5054,6 +5066,14 @@ async function createChatServer({
                 }
                 if (body.avatarPos !== undefined) {
                     extra.avatarPos = parseAvatarPos(body.avatarPos);
+                }
+                if (body.musicViz !== undefined) {
+                    const viz = parseMusicViz(body.musicViz);
+                    if (body.musicViz !== null && !viz) {
+                        sendJson(response, 400, { error: 'Pick a visualizer style and colors from the list.' });
+                        return;
+                    }
+                    extra.musicViz = viz;
                 }
                 if (body.showcase !== undefined) {
                     if (body.showcase === null) {
