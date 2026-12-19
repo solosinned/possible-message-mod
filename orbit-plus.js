@@ -596,11 +596,20 @@ function mentionedRoleIds(extras, content) {
     return (extras.plus.roles || []).filter(role => role.mentionable !== false && names.has(role.id)).map(role => role.id);
 }
 
+// Unread checks ask this about the same messages over and over, so recent answers are remembered.
+const mentionCache = new Map();
 function mentionNames(content) {
+    const text = String(content || '');
+    const known = mentionCache.get(text);
+    if (known) return known;
     const names = new Set();
-    const pattern = /(^|[^A-Za-z0-9_.-])@([A-Za-z0-9_.-]+)/g;
-    let match;
-    while ((match = pattern.exec(String(content || ''))) !== null) names.add(match[2].toLowerCase());
+    if (text.includes('@')) {
+        const pattern = /(^|[^A-Za-z0-9_.-])@([A-Za-z0-9_.-]+)/g;
+        let match;
+        while ((match = pattern.exec(text)) !== null) names.add(match[2].toLowerCase());
+    }
+    if (mentionCache.size >= 4000) mentionCache.clear();
+    mentionCache.set(text, names);
     return names;
 }
 

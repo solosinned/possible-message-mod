@@ -1055,6 +1055,36 @@ function keepUnchangedMedia(body) {
     return body;
 }
 
+// Decoding a big data: URL (a song can be several MB) on every request stalls the whole server, so
+// decoded files stay in a small memory cache: most recently used kept, oldest dropped past the cap.
+const DECODED_MEDIA_CACHE_BYTES = 48 * 1024 * 1024;
+function decodedMedia(state, id, value, typePattern) {
+    if (typeof value !== 'string' || !value.startsWith('data:')) return null;
+    const cache = state.decodedMedia ||= { entries: new Map(), bytes: 0 };
+    const hit = cache.entries.get(id);
+    if (hit && hit.value === value) {
+        cache.entries.delete(id);
+        cache.entries.set(id, hit);
+        return hit;
+    }
+    const comma = value.indexOf(',');
+    const header = /^([a-z]+\/[a-z0-9.+-]+);base64$/.exec(comma > 5 ? value.slice(5, comma) : '');
+    if (!header || !typePattern.test(header[1])) return null;
+    if (hit) {
+        cache.entries.delete(id);
+        cache.bytes -= hit.bytes.length;
+    }
+    const entry = { value, type: header[1], bytes: Buffer.from(value.slice(comma + 1), 'base64') };
+    cache.entries.set(id, entry);
+    cache.bytes += entry.bytes.length;
+    for (const [oldId, old] of cache.entries) {
+        if (cache.bytes <= DECODED_MEDIA_CACHE_BYTES || cache.entries.size <= 1) break;
+        cache.entries.delete(oldId);
+        cache.bytes -= old.bytes.length;
+    }
+    return entry;
+}
+
 function serveAccountMedia(state, request, response, pathname) {
     const match = pathname.match(/^\/media\/([^/]{1,80})\/(avatar|banner|music)$/);
     if (!match || !['GET', 'HEAD'].includes(request.method)) return false;
@@ -1066,15 +1096,15 @@ function serveAccountMedia(state, request, response, pathname) {
     }
     const account = state.accounts.get(key);
     const value = account && !account.banned ? account[match[2]] : null;
-    const parsed = typeof value === 'string' ? /^data:([a-z]+\/[a-z0-9.+-]+);base64,(.*)$/s.exec(value) : null;
-    if (!parsed) {
+    const media = decodedMedia(state, `account:${key}:${match[2]}`, value, /^/);
+    if (!media) {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end('Not found');
         return true;
     }
-    const bytes = Buffer.from(parsed[2], 'base64');
+    const bytes = media.bytes;
     response.writeHead(200, {
-        'Content-Type': parsed[1],
+        'Content-Type': media.type,
         'Content-Length': bytes.length,
         'Cache-Control': 'private, max-age=31536000, immutable',
         'X-Content-Type-Options': 'nosniff',
@@ -1348,7 +1378,7 @@ async function saveAccounts(state, userStorePath, onlyKeys = null) {
     const temporaryPath = `${userStorePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
     try {
         await fs.promises.mkdir(directory, { recursive: true, mode: 0o700 });
-        await fs.promises.writeFile(temporaryPath, JSON.stringify([...state.accounts.values()], null, 2), {
+        await fs.promises.writeFile(temporaryPath, JSON.stringify([...state.accounts.values()]), {
             encoding: 'utf8',
             mode: 0o600
         });
@@ -1603,8 +1633,12 @@ async function loadExtras(state, userStorePath) {
     state.extras = plus.normalizeExtras(features.normalizeExtras(raw), raw);
 }
 
+// Saves that pile up while one is running merge into a single next save (it writes the latest state,
+// which includes every change made while waiting), so a burst of actions doesn't queue a save each.
 function saveExtras(state) {
+    if (state.extrasPending) return state.extrasPending;
     const save = async () => {
+        state.extrasPending = null;
         state.extrasDirty = false;
         if (state.supabaseStore) return state.supabaseStore.saveExtras(state);
         if (!state.extrasStorePath) return;
@@ -1623,6 +1657,7 @@ function saveExtras(state) {
         }
     };
     const result = state.extrasQueue.then(save);
+    state.extrasPending = result;
     state.extrasQueue = result.catch(() => {});
     return result;
 }
@@ -2383,16 +2418,16 @@ function serveMessageImage(state, request, response, pathname, userId, role) {
         // Participants see their own DM images; developers can also see them in the read-only Messages tool.
         message = (state.directMessages.get(key) || []).find(item => item.id === id) || null;
     }
-    const parsed = message && !message.deleted && typeof message.image === 'string'
-        ? /^data:(image\/(?:png|jpeg|webp|gif));base64,(.*)$/s.exec(message.image) : null;
-    if (!parsed) {
+    const media = message && !message.deleted
+        ? decodedMedia(state, `message:${match[1]}:${key}:${id}`, message.image, /^image\/(?:png|jpeg|webp|gif)$/) : null;
+    if (!media) {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end('Not found');
         return true;
     }
-    const bytes = Buffer.from(parsed[2], 'base64');
+    const bytes = media.bytes;
     response.writeHead(200, {
-        'Content-Type': parsed[1],
+        'Content-Type': media.type,
         'Content-Length': bytes.length,
         // The link changes when the image does, so browsers can keep it.
         'Cache-Control': 'private, max-age=31536000, immutable',
