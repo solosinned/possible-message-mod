@@ -362,6 +362,14 @@ function normalizeExtras(extras, raw = null) {
         bounties: plainObject(plus.bounties) ? plus.bounties : {},
         heist: plainObject(plus.heist) ? plus.heist : {}
     };
+    // Every other section (IP bans, the alt-detection secret, Night City, highlights, replays,
+    // tournaments and the rest) comes back exactly as it was saved. Each module checks the shape
+    // of its own section when it reads it. Without this, a restart quietly wiped them all.
+    for (const [key, value] of Object.entries(plus)) {
+        if (Object.hasOwn(extras.plus, key) || value === undefined || value === null) continue;
+        if (!/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/.test(key) || key === 'constructor' || key === 'prototype') continue;
+        extras.plus[key] = value;
+    }
     if (!Array.isArray(extras.plus.automod.blockedWords)) extras.plus.automod.blockedWords = [];
     const audit = plainObject(source?.audit) ? source.audit : {};
     extras.audit = {

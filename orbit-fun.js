@@ -1821,7 +1821,7 @@ async function partyRoute(ctx, match) {
         party = { channelId, host: viewer, queue: [], current: { ...track, addedBy: viewer, startedAt: now }, listeners: new Set([viewer]), updatedAt: now };
         state.parties.set(channelId, party);
         const channel = d.getChannel(state, channelId);
-        d.postChannelMessage(state, channelId, 'System', `🎧 @${account.username} started a listening party in #${channel.name}! Open the music player to join.`, 'system').catch(() => {});
+        d.postChannelMessage(state, channelId, 'System', `🎧 @${account.username} started a listening party in #${channel.name}! Hit Join on the banner above the chat to listen along.`, 'system').catch(() => {});
         partyChanged(state, channelId);
         send(201);
         return true;

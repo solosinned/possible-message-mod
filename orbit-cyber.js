@@ -426,6 +426,7 @@ async function handle(ctx) {
         bs.solved = true;
         grantEddies(account, BREACH_REWARD_EDDIES);
         addCred(account, BREACH_REWARD_CRED);
+        deps.addTurf?.(state, account, 'breach');
         await deps.saveAccountsNow([uid]);
         return sendJson(200, { ok: true, eddies: eddies(account), cred: credRank(account), reward: { eddies: BREACH_REWARD_EDDIES, cred: BREACH_REWARD_CRED } });
     }
@@ -521,6 +522,7 @@ async function handle(ctx) {
             if (!worker) throw httpError(409, 'Nobody is on that gig.');
             grantEddies(worker, gig.reward);
             addCred(worker, gig.cred);
+            deps.addTurf?.(state, worker, 'gig');
             await deps.saveAccountsNow([worker.username.toLowerCase()]);
             deps.recordAudit?.(state, { actor: account.username, action: 'gig.pay', target: worker.username, details: `${gig.title} (€$${gig.reward})` });
             deps.liveSend(state, [worker.username.toLowerCase()], 'gigPaid', { title: gig.title, eddies: gig.reward, cred: gig.cred });
