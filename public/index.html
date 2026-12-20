@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" href="/icons/orbit-192.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Orbit">
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%238b7cf6'/%3E%3Cg fill='none' stroke='white' stroke-width='2.4'%3E%3Ccircle cx='16' cy='16' r='5.5'/%3E%3Cellipse cx='16' cy='16' rx='12' ry='5' transform='rotate(-28 16 16)' stroke-width='1.8'/%3E%3C/g%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%238b7cf6'/%3E%3Cg transform='translate(16 16) scale(1) translate(-16 -16)'%3E%3Cdefs%3E %3Cmask id='ob'%3E%3Crect x='-8' y='-8' width='48' height='48' fill='%23fff'/%3E%3Ccircle cx='16' cy='16' r='8.6' fill='%23000'/%3E%3C/mask%3E %3Cmask id='of'%3E%3Crect x='-8' y='-8' width='48' height='48' fill='%23fff'/%3E%3Cpath d='M2.6 16A13.4 3.3 0 0 0 29.4 16' transform='rotate(-24 16 16)' fill='none' stroke='%23000' stroke-width='4.6'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23ob)'%3E%3Cellipse cx='16' cy='16' rx='13.4' ry='3.3' transform='rotate(-24 16 16)' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='7' fill='%23fff' mask='url(%23of)'/%3E%3Cpath d='M2.6 16A13.4 3.3 0 0 0 29.4 16' transform='rotate(-24 16 16)' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='26.2' cy='7.6' r='1.9' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E">
     <style>
         /* ==========================================================
            Orbit — design tokens
@@ -4755,7 +4755,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 <body>
     <main class="app">
         <nav class="servers" aria-label="Servers">
-            <div class="brand-mark" role="img" aria-label="Orbit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-28 12 12)" stroke-width="1.6"/></svg></div>
+            <div class="brand-mark" role="img" aria-label="Orbit"><svg viewBox="0 0 32 32" aria-hidden="true"><defs> <mask id="om1b"><rect x="-8" y="-8" width="48" height="48" fill="#fff"/><circle cx="16" cy="16" r="8.6" fill="#000"/></mask> <mask id="om1f"><rect x="-8" y="-8" width="48" height="48" fill="#fff"/><path d="M2.6 16A13.4 3.3 0 0 0 29.4 16" transform="rotate(-24 16 16)" fill="none" stroke="#000" stroke-width="4.6"/></mask></defs><g mask="url(#om1b)"><ellipse cx="16" cy="16" rx="13.4" ry="3.3" transform="rotate(-24 16 16)" fill="none" stroke="currentColor" stroke-width="2"/></g><circle cx="16" cy="16" r="7" fill="currentColor" mask="url(#om1f)"/><path d="M2.6 16A13.4 3.3 0 0 0 29.4 16" transform="rotate(-24 16 16)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="26.2" cy="7.6" r="1.9" fill="currentColor"/></svg></div>
             <div class="server-divider"></div>
             <button class="server-mark active" id="server-home" type="button" aria-label="Orbit community" aria-current="true">OC</button>
             <button class="server-mark music-mark" id="music-open" type="button" aria-label="Music" title="Music" aria-pressed="false"><span data-icon="music" aria-hidden="true"></span><span class="music-mark-eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
@@ -5112,7 +5112,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
     <section class="join-screen" id="join-screen" aria-labelledby="join-title">
         <form class="join-card" id="auth-form">
-            <div class="join-brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-28 12 12)" stroke-width="1.6"/></svg></div><strong>Orbit</strong></div>
+            <div class="join-brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><defs> <mask id="om2b"><rect x="-8" y="-8" width="48" height="48" fill="#fff"/><circle cx="16" cy="16" r="8.6" fill="#000"/></mask> <mask id="om2f"><rect x="-8" y="-8" width="48" height="48" fill="#fff"/><path d="M2.6 16A13.4 3.3 0 0 0 29.4 16" transform="rotate(-24 16 16)" fill="none" stroke="#000" stroke-width="4.6"/></mask></defs><g mask="url(#om2b)"><ellipse cx="16" cy="16" rx="13.4" ry="3.3" transform="rotate(-24 16 16)" fill="none" stroke="currentColor" stroke-width="2"/></g><circle cx="16" cy="16" r="7" fill="currentColor" mask="url(#om2f)"/><path d="M2.6 16A13.4 3.3 0 0 0 29.4 16" transform="rotate(-24 16 16)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="26.2" cy="7.6" r="1.9" fill="currentColor"/></svg></div><strong>Orbit</strong></div>
             <h1 id="join-title">Welcome back.</h1>
             <p id="auth-description">Sign in to join the conversation.</p>
             <div class="vortex-banner" id="vortex-pending-banner" hidden></div>
