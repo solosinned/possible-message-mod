@@ -1081,7 +1081,7 @@ function analytics(state, d, now = Date.now()) {
         series.push({ day: key, messages: day?.messages || 0, dms: day?.dms || 0, signups: day?.signups || 0, active: day?.active?.length || 0 });
         if (day && offset < 28) {
             const weekday = (new Date(`${key}T00:00:00Z`).getUTCDay() + 6) % 7;
-            day.hours.forEach((count, hour) => { heat[weekday][hour] += count; });
+            (Array.isArray(day.hours) ? day.hours : []).forEach((count, hour) => { heat[weekday][hour] += Number(count) || 0; });
         }
     }
     const channels = {};
