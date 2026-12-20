@@ -124,8 +124,81 @@ function abilitiesOf(type) {
     return new Set(BALLS[type]?.abilities || [type]);
 }
 
+// Arena hazards: one a day for ordinary fights (and tournaments), picked from the date so
+// everyone gets the same one, or set by a developer from the event director.
+const HAZARDS = {
+    calm: { name: 'Calm arena', icon: '🏟️', blurb: 'No hazards today. Just you and your ball.' },
+    lava: { name: 'Lava floor', icon: '🌋', blurb: 'Two pools of lava sit in the arena. Roll through one and you burn.' },
+    zerog: { name: 'Low gravity', icon: '🪐', blurb: 'Everything floats. Every ball moves 30% faster and bounces harder.' },
+    shrink: { name: 'Closing walls', icon: '🧱', blurb: 'From 12 seconds in, the walls close in. Nowhere to run.' },
+    storm: { name: 'Lightning storm', icon: '⛈️', blurb: 'Lightning strikes the arena every few seconds. Watch for the warning ring.' },
+    bumpers: { name: 'Pinball bumpers', icon: '🎯', blurb: 'Three bumpers fling anything that hits them, with a burst of speed.' }
+};
+const HAZARD_IDS = Object.keys(HAZARDS);
+const HAZARD_ROTATION = ['lava', 'storm', 'zerog', 'calm', 'shrink', 'bumpers'];
+function hazardOfDay(now = Date.now()) {
+    const day = Math.floor(now / 86400000);
+    return HAZARD_ROTATION[(day * 7 + 3) % HAZARD_ROTATION.length];
+}
+function hazardStore(state) {
+    const plus = state.extras.plus;
+    if (!plainObject(plus.arenaHazard)) plus.arenaHazard = {};
+    return plus.arenaHazard;
+}
+// Today's hazard: a developer's override while it lasts, or the daily pick.
+function currentHazard(state, now = Date.now()) {
+    const override = state?.extras?.plus ? hazardStore(state) : null;
+    if (override && HAZARDS[override.id] && Number(override.until) > now) return { id: override.id, until: Number(override.until), forced: true };
+    const day = Math.floor(now / 86400000);
+    return { id: hazardOfDay(now), until: (day + 1) * 86400000, forced: false };
+}
+function setHazardOverride(state, id, until) {
+    if (!HAZARDS[id]) throw httpError(400, 'Pick one of the arena hazards.');
+    const store = hazardStore(state);
+    store.id = id;
+    store.until = Math.max(Date.now(), Number(until) || 0);
+    return currentHazard(state);
+}
+function hazardView(state, now = Date.now()) {
+    const hazard = currentHazard(state, now);
+    return { id: hazard.id, until: hazard.until, forced: hazard.forced, ...HAZARDS[hazard.id] };
+}
+
+// Hybrid balls: two ordinary balls fused in the Colosseum's fusion lab. Each keeps one
+// ability from each parent. They live in storage and are put back into BALLS on load, and a
+// scrapped hybrid stays registered (retired) so old replays of it still play.
+const HYBRID_ID = /^hy-[a-f0-9]{6}$/;
+const HYBRID_HP = 64;
+const NORMAL_BALLS = () => Object.keys(BALLS).filter(id => !BALLS[id].devOnly && !BALLS[id].hidden && !BALLS[id].abilities);
+function hybridStore(state) {
+    const plus = state.extras.plus;
+    if (!plainObject(plus.hybrids)) plus.hybrids = {};
+    if (!Array.isArray(plus.hybrids.items)) plus.hybrids.items = [];
+    return plus.hybrids;
+}
+function hybridBall(item) {
+    const a = BALLS[item.a];
+    const b = BALLS[item.b];
+    return {
+        name: item.name, icon: item.icon, color: item.color, contact: item.contact, hp: item.hp || HYBRID_HP,
+        hidden: true, hybridOf: item.owner, hybrid: [item.a, item.b], retired: Boolean(item.retired), abilities: [item.a, item.b],
+        blurb: `A hybrid fused from ${a.name} and ${b.name} by ${item.ownerName || item.owner}. ${a.blurb} ${b.blurb}`
+    };
+}
+function ensureHybrids(state) {
+    if (!state?.extras?.plus) return;
+    const store = hybridStore(state);
+    for (const item of store.items) {
+        if (!plainObject(item) || !HYBRID_ID.test(item.id) || !BALLS[item.a] || !BALLS[item.b] || BALLS[item.a].hybridOf || BALLS[item.b].hybridOf) continue;
+        const current = BALLS[item.id];
+        if (!current || current.retired !== Boolean(item.retired) || current.name !== item.name) BALLS[item.id] = hybridBall(item);
+    }
+}
+
 // Dev balls are for developers, plus anyone a developer has given that ball to.
 function canUseBall(account, id) {
+    // A crafted hybrid belongs to whoever fused it, until they scrap it.
+    if (BALLS[id]?.hybridOf) return Boolean(account) && !BALLS[id].retired && BALLS[id].hybridOf === account.username?.toLowerCase();
     if (!BALLS[id] || BALLS[id].hidden) return false;
     if (!BALLS[id].devOnly || account?.role === 'developer' || account?.role === 'codev') return true;
     return Array.isArray(account?.devBalls) && account.devBalls.includes(id);
@@ -143,9 +216,11 @@ function userId(account) {
     return account.username.toLowerCase();
 }
 
-function roster(account = null, all = false) {
+function roster(account = null, all = false, include = null) {
     return Object.entries(BALLS)
-        .filter(([id, ball]) => all || (!ball.hidden && (!ball.devOnly || canUseBall(account, id))))
+        .filter(([id, ball]) => ball.hybridOf
+            ? (all === 'hybrids' || include?.has(id) || (!ball.retired && account && canUseBall(account, id)))
+            : all || (!ball.hidden && (!ball.devOnly || canUseBall(account, id))))
         .map(([id, ball]) => ({ id, ...ball, abilities: [...abilitiesOf(id)], hp: ball.hp || 80, granted: Boolean(ball.devOnly && account && !['developer', 'codev'].includes(account.role)) }));
 }
 
@@ -185,9 +260,12 @@ const TIMER_OWNER = { mines: 'sapper', shell: 'turtle', hook: 'grappler' };
 // A fighter's clocks all exist from the start, so the object keeps one fast shape.
 const freshTimers = () => { const timers = { gun: 0, poisonTick: 0, burnTick: 0 }; for (const key of TIMER_KEYS) timers[key] = 0; return timers; };
 
-function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong, deathSongs } = {}) {
+function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong, deathSongs, hazard: hazardId = null } = {}) {
     const SIZE = ARENA_SIZE_OPTION;
     const random = seededRandom(seed);
+    // The hazard gets its own random stream, so it never changes how the balls themselves roll.
+    const hazard = HAZARDS[hazardId] && hazardId !== 'calm' ? hazardId : null;
+    const hazardRandom = seededRandom((seed ^ 0x5bd1e995) >>> 0);
     const balls = [];
     sides.forEach((members, team) => {
         members.forEach((member, slot) => {
@@ -220,6 +298,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 wilPhase: 1, bloodShield: 0, wardBrokenAt: -9, hasteUntil: 0, rootedUntil: 0, burstAt: 0, rush: 1,
                 grab: null, grabbing: null, grapple: null, dashBursts: 0, nextBurstAt: 0, brimUntil: 0, brimReady: 0,
                 wilSwords: null, wilSwordAngle: 0, wilSwordReady: {}, borderFx: null,
+                // Arena hazards: lava burns on a clock, and a bumper gives a quick burst of speed.
+                hazardReady: 0, bumpUntil: 0,
                 // The Nemesis practice bot: can't be hurt, just there to be survived.
                 invincible: Boolean(member.invincible),
                 // Raid enemies wait off the field and come in one at a time.
@@ -257,6 +337,75 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
     // Which phase any phased boss is in (0 for everyone else), so the viewer can name it.
     const phaseNo = ball => sinPhase(ball) || erePhase(ball) || indigoPhaseOf(ball) || gridPhaseOf(ball) || wilPhaseOf(ball);
     const between = (low, high) => low + random() * (high - low);
+    // Hazard layout: lava pools and bumpers sit away from where the balls start.
+    const hazardBetween = (low, high) => low + hazardRandom() * (high - low);
+    const pools = [];
+    const bumpers = [];
+    const storms = [];
+    let stormNext = hazard === 'storm' ? 2.2 : Infinity;
+    let inset = 0;
+    if (hazard === 'lava') {
+        for (let tries = 0; pools.length < 2 && tries < 40; tries++) {
+            const pool = { x: hazardBetween(SIZE * 0.4, SIZE * 0.6), y: hazardBetween(SIZE * 0.2, SIZE * 0.8), r: hazardBetween(SIZE * 0.1, SIZE * 0.125) };
+            if (pools.every(other => Math.hypot(other.x - pool.x, other.y - pool.y) > other.r + pool.r + 20)) pools.push(pool);
+        }
+    } else if (hazard === 'bumpers') {
+        for (let tries = 0; bumpers.length < 3 && tries < 60; tries++) {
+            const bumper = { x: hazardBetween(SIZE * 0.38, SIZE * 0.62), y: hazardBetween(SIZE * 0.16, SIZE * 0.84), r: 17 };
+            if (bumpers.every(other => Math.hypot(other.x - bumper.x, other.y - bumper.y) > 80)) bumpers.push(bumper);
+        }
+    }
+    const hazardStep = () => {
+        if (!hazard) return;
+        if (hazard === 'shrink') inset = time > 12 ? Math.min(SIZE * 0.22, (time - 12) * 3.2) : 0;
+        if (hazard === 'lava') {
+            for (const ball of balls) {
+                if (!alive(ball) || time < ball.hazardReady) continue;
+                if (!pools.some(pool => Math.hypot(ball.x - pool.x, ball.y - pool.y) < pool.r + ball.r * 0.35)) continue;
+                ball.hazardReady = time + 0.5;
+                if (damage(ball, 3, null, 'hazard') > 0) objects.push({ kind: 92, x: ball.x, y: ball.y + ball.r * 0.6, life: 0.45 });
+            }
+        }
+        if (hazard === 'storm') {
+            if (time >= stormNext) {
+                stormNext = time + hazardBetween(2.1, 3.2);
+                const targets = balls.filter(alive);
+                const aim = targets.length && hazardRandom() < 0.6 ? targets[Math.floor(hazardRandom() * targets.length)] : null;
+                const x = aim ? Math.max(30, Math.min(SIZE - 30, aim.x + hazardBetween(-24, 24))) : hazardBetween(40, SIZE - 40);
+                const y = aim ? Math.max(30, Math.min(SIZE - 30, aim.y + hazardBetween(-24, 24))) : hazardBetween(40, SIZE - 40);
+                storms.push({ x, y, at: time + 0.9 });
+                objects.push({ kind: 90, x, y, life: 0.9 });
+            }
+            for (let index = storms.length - 1; index >= 0; index--) {
+                const strike = storms[index];
+                if (time < strike.at) continue;
+                storms.splice(index, 1);
+                objects.push({ kind: 91, x: strike.x, y: strike.y, life: 0.4 });
+                for (const ball of balls) {
+                    if (!alive(ball) || Math.hypot(ball.x - strike.x, ball.y - strike.y) > 42 + ball.r * 0.5) continue;
+                    damage(ball, 10, null, 'hazard');
+                    ball.stunnedUntil = Math.max(ball.stunnedUntil, time + 0.2);
+                }
+            }
+        }
+        if (hazard === 'bumpers') {
+            for (const ball of balls) {
+                if (!alive(ball)) continue;
+                for (const bumper of bumpers) {
+                    const dx = ball.x - bumper.x, dy = ball.y - bumper.y;
+                    const distance = Math.hypot(dx, dy) || 0.01;
+                    if (distance >= bumper.r + ball.r) continue;
+                    const nx = dx / distance, ny = dy / distance;
+                    ball.x = bumper.x + nx * (bumper.r + ball.r + 0.5);
+                    ball.y = bumper.y + ny * (bumper.r + ball.r + 0.5);
+                    const along = ball.vx * nx + ball.vy * ny;
+                    if (along < 0) { ball.vx -= 2 * along * nx; ball.vy -= 2 * along * ny; }
+                    if (ball.bumpUntil < time) objects.push({ kind: 93, x: bumper.x, y: bumper.y, life: 0.3 });
+                    ball.bumpUntil = time + 0.4;
+                }
+            }
+        }
+    };
     for (const ball of balls) if (ball.has.has('musket') || ball.has.has('revolver')) ball.timers.gun = between(3, 5.5);
     for (const ball of balls) if (ball.has.has('wilevade')) ball.timers.wilevade = 8;
     const enemiesOf = ball => balls.filter(other => other.team !== ball.team && alive(other));
@@ -508,6 +657,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             h: hits
         };
         if (mark) frame.d = mark;
+        if (inset > 0) frame.w = Math.round(inset * 10) / 10;
         frames.push(frame);
         hits = [];
         for (const ball of balls) ball.flash = false;
@@ -1753,7 +1903,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 * (ball.reflexUntil > time ? 1.9 : 1) * (slowed ? 0.35 : 1) * (dragged ? 0.55 : 1)
                 * (ball.shellUntil > time ? 0.25 : 1) * (ball.yankUntil > time ? 2.6 : 1) * (ball.tarredUntil > time ? 0.5 : 1)
                 * (ball.slowedUntil > time ? ball.slowFactor : 1)
-                * soloHaste * (ball.hasteUntil > time ? 1.6 : 1) * ball.rush;
+                * soloHaste * (ball.hasteUntil > time ? 1.6 : 1) * ball.rush
+                * (hazard === 'zerog' ? 1.3 : 1) * (ball.bumpUntil > time ? 1.5 : 1);
             const current = Math.hypot(ball.vx, ball.vy) || 1;
             // Erebus' Orbit Breaker scrambles the controls: the ball lurches off in a wrong direction.
             if (ball.scrambleUntil > time) {
@@ -1766,10 +1917,12 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             }
             ball.x += ball.vx * STEP;
             ball.y += ball.vy * STEP;
-            if (ball.x < ball.r) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); }
-            if (ball.x > SIZE - ball.r) { ball.x = SIZE - ball.r; ball.vx = -Math.abs(ball.vx); }
-            if (ball.y < ball.r) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); }
-            if (ball.y > SIZE - ball.r) { ball.y = SIZE - ball.r; ball.vy = -Math.abs(ball.vy); }
+            // Closing walls (a hazard) pull every edge in by the same amount.
+            const low = ball.r + inset, high = SIZE - ball.r - inset;
+            if (ball.x < low) { ball.x = low; ball.vx = Math.abs(ball.vx); }
+            if (ball.x > high) { ball.x = high; ball.vx = -Math.abs(ball.vx); }
+            if (ball.y < low) { ball.y = low; ball.vy = Math.abs(ball.vy); }
+            if (ball.y > high) { ball.y = high; ball.vy = -Math.abs(ball.vy); }
         }
 
         // The balls bump into each other. Teammates bounce off; enemies also hurt each other.
@@ -2031,6 +2184,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 spark(object.x, object.y);
             }
         }
+
+        hazardStep();
 
         // Arrows, bombs, minis, fire, novas and effects.
         for (const object of objects) {
@@ -2771,7 +2926,12 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         team: balls.map(ball => ball.team),
         hp: balls.map(ball => Math.round(ball.hp)),
         maxHp: balls.map(ball => ball.maxHp),
-        deathType
+        deathType,
+        hazard: hazard ? {
+            id: hazard,
+            pools: pools.map(pool => [Math.round(pool.x), Math.round(pool.y), Math.round(pool.r)]),
+            bumpers: bumpers.map(bumper => [Math.round(bumper.x), Math.round(bumper.y), bumper.r])
+        } : null
     };
 }
 
@@ -2841,6 +3001,8 @@ function battleSummary(battle) {
         practice: Boolean(battle.practice),
         boss: battle.boss || null,
         deathSong: battle.deathSong || null,
+        hazard: battle.fight?.hazard?.id || null,
+        tournament: battle.tournament || null,
         at: battle.at,
         endsAt: battle.endsAt
     };
@@ -3060,10 +3222,12 @@ function deathSongsFor(state, types) {
     return Object.keys(songs).length ? songs : undefined;
 }
 const deathSongUrl = type => (type === 'solosinned' ? '/media/arena/death-song' : `/media/arena/death-song/${type}`);
-function fightSides(left, right, { size, maxSeconds, deathSong, deathSongs } = {}) {
+function fightSides(left, right, { size, maxSeconds, deathSong, deathSongs, hazard } = {}) {
     const army = left.army || right.army;
     const seed = crypto.randomInt(2 ** 31);
     const options = { size: size || (army ? RAID_ARENA : ARENA_SIZE), maxSeconds: maxSeconds || (army ? RAID_MAX_SECONDS : MAX_SECONDS), deathSong, deathSongs };
+    // Raids and armies keep their own rules; everything else can take today's hazard.
+    if (hazard && hazard !== 'calm' && !army) options.hazard = hazard;
     const fight = simulateFight([left.members, right.members], seed, options);
     // Enough to replay the exact same fight later without keeping every frame.
     Object.defineProperty(fight, 'recipe', { value: { sides: [left.members, right.members], seed, options }, enumerable: false });
@@ -3104,7 +3268,8 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
         book.status = 'locked';
         d.liveSend(state, null, 'arenaBets', betView(state, book));
     }
-    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds, deathSongs } : { deathSongs });
+    const hazard = cyberpsycho ? null : currentHazard(state, now).id;
+    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds, deathSongs, hazard } : { deathSongs, hazard });
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const battle = {
         id: crypto.randomBytes(6).toString('hex'),
@@ -3605,7 +3770,7 @@ async function battleRoute(ctx, match) {
     if (request.method !== 'GET') return false;
     const battle = arenaMemory(state).battles.get(match[1]);
     if (!battle) throw httpError(404, 'That fight is too old to watch.');
-    const build = () => JSON.stringify({ battle: { ...battleSummary(battle), fight: battle.fight, balls: roster(null, true) } });
+    const build = () => JSON.stringify({ battle: { ...battleSummary(battle), fight: battle.fight, balls: roster(null, true, new Set((battle.fighters || battle.players).map(player => player.ball))) } });
     // Everyone watching gets the same replay, so it's built and compressed once.
     if (d.sendSharedJson) d.sendSharedJson(ctx.response, battle, build);
     else d.sendJson(ctx.response, 200, JSON.parse(build()));
@@ -3815,6 +3980,7 @@ async function overviewRoute(ctx) {
         battles: [...memory.battles.values()].filter(battle => !battle.practice || battle.owner === userId(account)).reverse().slice(0, 10).map(battleSummary),
         leaders,
         canPlaceBounties: account.role === 'developer',
+        hazard: hazardView(state),
         access: account.role === 'developer' ? accessList(state) : undefined
     });
     return true;
@@ -3880,6 +4046,7 @@ async function cancelBountyRoute(ctx, match) {
 async function handle(ctx) {
     const { pathname } = ctx;
     if (!pathname.startsWith('/api/arena')) return false;
+    ensureHybrids(ctx.state);
     const routes = [
         [/^\/api\/arena$/, overviewRoute],
         [/^\/api\/arena\/ball$/, ballRoute],
@@ -3916,6 +4083,26 @@ module.exports = {
     battleSummary,
     roster,
     squadRules,
+    HAZARDS,
+    HAZARD_IDS,
+    currentHazard,
+    hazardView,
+    setHazardOverride,
+    HYBRID_HP,
+    NORMAL_BALLS,
+    hybridStore,
+    hybridBall,
+    ensureHybrids,
+    canUseBall,
+    ballOf,
+    fighter,
+    sideFor,
+    withChrome,
+    levelBoost,
+    ballLevel,
+    bountyStore,
+    fightSides,
+    MAX_BATTLES_KEPT,
     ARENA_SIZE,
     BALLS,
     DEFAULT_BALL,

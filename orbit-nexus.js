@@ -980,8 +980,11 @@ async function fireDirectorItem(state, d, item, now = Date.now()) {
         await d.postChannelMessage(state, 'general', 'System', `🏙️ **Turf surge!** Every turf point counts double for ${p.minutes} minutes.`, 'system').catch(() => {});
         d.liveSend(state, null, 'turf', { surge: new Date(now + p.minutes * 60000).toISOString() });
     } else if (item.type === 'hazard') {
-        d.setArenaHazard?.(p.hazard, now + p.minutes * 60000);
-        await d.postChannelMessage(state, 'general', 'System', `⚠️ The arena changed: **${p.hazard}** for the next ${p.minutes} minutes.`, 'system').catch(() => {});
+        d.setArenaHazard?.(state, p.hazard, now + p.minutes * 60000);
+        const info = (d.arenaHazardList?.() || []).find(entry => entry.id === p.hazard);
+        await d.postChannelMessage(state, 'general', 'System', p.hazard === 'calm'
+            ? `🏟️ The arena is calm again for the next ${p.minutes} minutes. No hazards.`
+            : `⚠️ The arena changed: **${info ? `${info.icon} ${info.name}` : p.hazard}** for the next ${p.minutes} minutes. Every fight and tournament match gets it.`, 'system').catch(() => {});
     }
 }
 function directorView(state) {
@@ -994,7 +997,7 @@ async function directorRoute(ctx, match) {
     const s = directorStore(state);
     if (!match[1]) {
         if (request.method === 'GET') {
-            d.sendJson(ctx.response, 200, { ...directorView(state), hazards: d.arenaHazards?.() || [] });
+            d.sendJson(ctx.response, 200, { ...directorView(state), hazards: d.arenaHazardList?.() || [] });
             return true;
         }
         if (request.method !== 'POST') return false;
@@ -1014,7 +1017,7 @@ async function directorRoute(ctx, match) {
         await d.saveExtras(state);
         d.recordAudit?.(state, { actor: account.username, action: 'director.queue', target: type, details: item.at });
         if (body.now) await directorTick(state, d);
-        d.sendJson(ctx.response, 201, { ...directorView(state), hazards: d.arenaHazards?.() || [] });
+        d.sendJson(ctx.response, 201, { ...directorView(state), hazards: d.arenaHazardList?.() || [] });
         return true;
     }
     const item = s.items.find(entry => entry.id === Number(match[1]));
@@ -1030,7 +1033,7 @@ async function directorRoute(ctx, match) {
         return false;
     }
     await d.saveExtras(state);
-    d.sendJson(ctx.response, 200, { ...directorView(state), hazards: d.arenaHazards?.() || [] });
+    d.sendJson(ctx.response, 200, { ...directorView(state), hazards: d.arenaHazardList?.() || [] });
     return true;
 }
 async function directorTick(state, d, now = Date.now()) {

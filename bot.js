@@ -26,6 +26,7 @@ const chrome = require('./orbit-chrome.js');
 const cyber = require('./orbit-cyber.js');
 const mirrors = require('./orbit-mirrors.js');
 const nexus = require('./orbit-nexus.js');
+const colosseum = require('./orbit-colosseum.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -1903,6 +1904,8 @@ async function runScheduledWork(state, now = Date.now()) {
         await cyber.tick(state, now);
         // Time capsules, the weekly turf war and song of the week, contracts, the event director.
         if (state.nexusDeps) await nexus.tick(state, state.nexusDeps, now);
+        // Tournament rounds (a fallback for the round timers, e.g. after a restart).
+        if (state.nexusDeps) await colosseum.tick(state, state.nexusDeps, now);
     } catch (error) {
         console.error(`Scheduled work failed: ${error.message}`);
     } finally {
@@ -2650,6 +2653,8 @@ async function createChatServer({
     await loadAnnouncements(state, userStorePath);
     await loadMessages(state, userStorePath);
     await loadExtras(state, userStorePath);
+    // Crafted hybrid balls go back into the ball list before anyone asks for theirs.
+    arena.ensureHybrids(state);
     await loadSessions(state, userStorePath);
     currentExtras = state.extras;
     const ROLE_LABELS = { developer: 'Developer', owner: 'Owner', coowner: 'Co-Owner', manager: 'Manager', admin: 'Admin', headmod: 'Head Mod', seniormod: 'Senior Mod', moderator: 'Moderator', judge: 'Judge', trialmod: 'Trial Mod', member: 'Member' };
@@ -2784,7 +2789,8 @@ async function createChatServer({
             plus.liveSend(current, null, 'fun', { what: 'xpEvent' });
         },
         arenaHazards: () => arena.HAZARD_IDS || [],
-        setArenaHazard: (id, until) => arena.setHazardOverride?.(id, until)
+        arenaHazardList: () => arena.HAZARD_IDS.map(id => ({ id, name: arena.HAZARDS[id].name, icon: arena.HAZARDS[id].icon })),
+        setArenaHazard: (current, id, until) => arena.setHazardOverride(current, id, until)
     };
     serverEvents.resume(state, state.funDeps);
     calendar.attach(state, state.funDeps);
@@ -3619,6 +3625,9 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/nexus/')) {
             if (await nexus.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname.startsWith('/api/colosseum')) {
+            if (await colosseum.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
         }
         if (pathname.startsWith('/api/secrets')) {
             if (await secrets.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;

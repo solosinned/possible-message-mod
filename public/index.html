@@ -30451,7 +30451,12 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     inputs.minutes = field('Minutes', number(60, 5, 720));
                 } else if (kind === 'hazard') {
                     const hazard = el('select');
-                    for (const id of data.hazards || []) { const option = el('option', '', id); option.value = id; hazard.append(option); }
+                    for (const item of data.hazards || []) {
+                        const id = typeof item === 'string' ? item : item.id;
+                        const option = el('option', '', typeof item === 'string' ? item : `${item.icon} ${item.name}`);
+                        option.value = id;
+                        hazard.append(option);
+                    }
                     inputs.hazard = field('Hazard', hazard);
                     inputs.minutes = field('Minutes', number(60, 5, 1440));
                 }

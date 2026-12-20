@@ -126,8 +126,10 @@ async function highlightRoute(ctx, match) {
     }
     if (request.method !== 'GET') return false;
     // The fight engine is deterministic, so the same recipe plays out the exact same fight.
+    arena.ensureHybrids(state);
     const fight = arena.simulateFight(item.recipe.sides, item.recipe.seed, item.recipe.options);
-    d.sendJson(ctx.response, 200, { battle: { ...item.battle, id: `hl-${item.id}`, replay: true, title: item.title, fight, balls: arena.roster(null, true) } });
+    const balls = new Set([...(item.battle.fighters || []), ...(item.battle.squad || []), ...(item.battle.players || [])].map(player => player?.ball));
+    d.sendJson(ctx.response, 200, { battle: { ...item.battle, id: `hl-${item.id}`, replay: true, replayKind: 'highlight', title: item.title, fight, balls: arena.roster(null, true, balls) } });
     return true;
 }
 
