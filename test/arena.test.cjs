@@ -495,6 +495,23 @@ test('arena: Solosinned is a 1000-health dev ball with a squad of six against it
     assert.equal(fight.frames[0].b[0][2], 310);
 });
 
+test('arena: Solo announces each phase with a cinematic banner (kind 94)', () => {
+    const arena = require('../orbit-arena.js');
+    const squad = Array.from({ length: 6 }, () => ({ type: 'blade', hp: 320, power: 2.6 }));
+    const fight = arena.simulateFight([squad, [{ type: 'solosinned', power: 0.55 }]], 7);
+    const banners = {};
+    for (const frame of fight.frames) {
+        for (const object of frame.o || []) {
+            if (object[0] !== 94) continue;
+            assert.equal(object.length, 5, 'banner carries x, y, life and phase');
+            banners[object[4]] = (banners[object[4]] || 0) + 1;
+        }
+    }
+    // Wrath (phase 2) and Judgment (phase 3) both get announced as Solo is ground down.
+    assert.ok(banners[2] > 0, 'Wrath banner fires');
+    assert.ok(banners[3] > 0, 'Judgment banner fires');
+});
+
 test('arena: Erebus is a two-phase cosmic dev boss with unique abilities', () => {
     const arena = require('../orbit-arena.js');
     const ball = arena.BALLS.erebus;

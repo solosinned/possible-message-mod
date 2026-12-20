@@ -21600,6 +21600,27 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     }
                     continue;
                 }
+                if (kind === 94) {
+                    // Solo's phase transition: crimson shockwaves ripping out as the arena turns.
+                    const life = Math.max(0, extra / 100);
+                    const grow = Math.min(1, (2 - life) / 1.2);
+                    const alpha = Math.max(0, Math.min(1, life / 2));
+                    for (let r = 0; r < 3; r++) {
+                        ctx.strokeStyle = `rgba(${r === 1 ? '255,70,80' : '150,0,24'},${alpha * (0.85 - r * 0.22)})`;
+                        ctx.lineWidth = 10 - r * 2.5;
+                        ctx.beginPath(); ctx.arc(x, y, 24 + grow * (300 + r * 46), 0, Math.PI * 2); ctx.stroke();
+                    }
+                    // A quick bloom of embers thrown off by the shift.
+                    if (!liteDraw) {
+                        ctx.fillStyle = `rgba(255,150,90,${alpha * 0.8})`;
+                        for (let e = 0; e < 7; e++) {
+                            const a = (e / 7) * Math.PI * 2 + grow * 2;
+                            const d = 30 + grow * 150;
+                            ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 3 * alpha + 1, 0, Math.PI * 2); ctx.fill();
+                        }
+                    }
+                    continue;
+                }
                 if (kind === 39) {
                     // Phase shift: a dark burst rolling out from Solo.
                     const fade = Math.max(0, extra / 100) / 1.2;
@@ -22810,15 +22831,21 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                             ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 14, 0, Math.PI * 2); ctx.stroke();
                         }
                         const label = `${shown === 4 ? 'FINAL PHASE' : `PHASE ${['', 'I', 'II', 'III'][shown]}`} · ${names[shown].toUpperCase()}`;
-                        ctx.font = `bold ${label.length > 26 ? 12 : 15}px system-ui, sans-serif`; ctx.textAlign = 'center';
-                        const ty = ball.y - r - 22 < 16 ? ball.y + r + 30 : ball.y - r - 22;
+                        // Mid-shift the name slams in bigger and glows, then settles.
+                        const big = shifting && !opening;
+                        const px = big ? (label.length > 26 ? 19 : 24) : (label.length > 26 ? 12 : 15);
+                        ctx.font = `900 ${px}px system-ui, sans-serif`; ctx.textAlign = 'center';
+                        const ty = ball.y - r - 26 < 18 ? ball.y + r + 34 : ball.y - r - 26;
                         // Keep the whole name inside the arena when the boss is up against a wall.
                         const half = ctx.measureText(label).width / 2 + 6;
                         const tx = Math.min(size - half, Math.max(half, ball.x));
-                        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,0,4,.85)';
+                        const tinted = ball.type === 'wil' || ball.type === 'solosinned';
+                        if (big && !liteDraw) { ctx.shadowColor = tinted ? 'rgba(255,40,60,.95)' : 'rgba(255,190,90,.9)'; ctx.shadowBlur = 18; }
+                        ctx.lineWidth = big ? 5 : 4; ctx.strokeStyle = 'rgba(20,0,4,.85)';
                         ctx.strokeText(label, tx, ty);
-                        ctx.fillStyle = ball.type === 'wil' || ball.type === 'solosinned' ? '#ff4d5e' : '#ffe08a';
+                        ctx.fillStyle = tinted ? '#ff4d5e' : '#ffe08a';
                         ctx.fillText(label, tx, ty);
+                        ctx.shadowBlur = 0;
                     }
                 }
                 if (ball.flags & 131072) {
