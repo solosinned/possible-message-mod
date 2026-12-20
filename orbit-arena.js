@@ -3132,6 +3132,8 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
     record(store, userId(target))[teamWon ? 'losses' : 'wins'] += 1;
     if (teamWon) team.forEach((member, index) => countBallWin(store, userId(member), (squadFighters ? squadFighters[index] : players[0]).ball));
     else countBallWin(store, userId(target), players[1].ball);
+    // Night City turf for the winners' districts.
+    for (const member of teamWon ? team : [target]) d.addTurf?.(state, member, 'fight');
     await chipBoss(state, d, [...team, target].map(userId));
     if (book?.status === 'locked') {
         // Pay out once the fight has played out, so nobody's balance spoils the ending.

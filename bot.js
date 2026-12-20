@@ -25,6 +25,7 @@ const rename = require('./orbit-rename.js');
 const chrome = require('./orbit-chrome.js');
 const cyber = require('./orbit-cyber.js');
 const mirrors = require('./orbit-mirrors.js');
+const nexus = require('./orbit-nexus.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -1161,7 +1162,8 @@ function publicProfile(account, self = false) {
         progress: features.progressSummary(account),
         createdAt: account.createdAt || null,
         ...plusFields(account),
-        ...(currentState ? fun.profileFields(currentState, account) : {})
+        ...(currentState ? fun.profileFields(currentState, account) : {}),
+        ...(currentState ? { nexus: nexus.profileFields(account, currentState) } : {})
     };
 }
 
@@ -1899,6 +1901,8 @@ async function runScheduledWork(state, now = Date.now()) {
         await crime.tick(state, now);
         // Roulette turn timeouts and stale-table cleanup.
         await cyber.tick(state, now);
+        // Time capsules, the weekly turf war and song of the week, contracts, the event director.
+        if (state.nexusDeps) await nexus.tick(state, state.nexusDeps, now);
     } catch (error) {
         console.error(`Scheduled work failed: ${error.message}`);
     } finally {
@@ -2345,6 +2349,8 @@ function sendJson(response, statusCode, payload, headers = {}) {
             const pinnedOn = String(this?.author || '').toLowerCase();
             return viewerIsStaff || (viewerName && pinnedOn === viewerName) ? value : undefined;
         }
+        // A time capsule's text stays on the server until it opens.
+        if (key === 'sealed' && this && this.unlockAt) return undefined;
         if (key === 'image' && typeof value === 'string' && value.startsWith('data:')) {
             const url = messageImageUrl(state, this, value);
             if (url) return url;
@@ -2509,18 +2515,41 @@ function getMessages(state, channelId, after, before = 0, limit = 50) {
     return channelMessages.slice(-limit);
 }
 
+// Messages meant for one person (a ghosted member's own posts, bot replies) stay
+// hidden from everyone else, except that staff can watch a ghosted member's posts.
+function canSeeChannelMessage(state, message, viewerUserId, viewerIsStaff = null) {
+    if (!message.recipientUserId || message.recipientUserId === viewerUserId) return true;
+    if (!message.ghost) return false;
+    return viewerIsStaff ?? STAFF_ROLES.has(state.accounts.get(viewerUserId)?.role);
+}
+
 function getVisibleMessages(state, channelId, after, viewerUserId, before = 0, limit = 50) {
+    const staff = STAFF_ROLES.has(state.accounts.get(viewerUserId)?.role);
     return getMessages(state, channelId, after, before, limit).filter(message =>
-        (!message.recipientUserId || message.recipientUserId === viewerUserId)
+        canSeeChannelMessage(state, message, viewerUserId, staff)
         && !isBlockedByViewer(state, viewerUserId, message)
     );
 }
 
 function getVisibleChannelHistory(state, channelId, viewerUserId) {
+    const staff = STAFF_ROLES.has(state.accounts.get(viewerUserId)?.role);
     return (state.messages.get(channelId) || []).filter(message =>
-        (!message.recipientUserId || message.recipientUserId === viewerUserId)
+        canSeeChannelMessage(state, message, viewerUserId, staff)
         && !isBlockedByViewer(state, viewerUserId, message)
     );
+}
+
+// Tells everyone looking at a channel to fetch its changes. Bursts (a busy poll,
+// a soundboard spree) collapse into one nudge per channel every 700 ms.
+function notifyChannelChanged(state, channelId) {
+    state.channelNudges ||= new Map();
+    if (state.channelNudges.has(channelId)) return;
+    const timer = setTimeout(() => {
+        state.channelNudges.delete(channelId);
+        plus.liveSend(state, plus.channelAudience(state, channelId), 'messages', { channel: channelId });
+    }, 700);
+    timer.unref?.();
+    state.channelNudges.set(channelId, timer);
 }
 
 function isBlockedByViewer(state, viewerUserId, message) {
@@ -2709,7 +2738,54 @@ async function createChatServer({
             state.clubIndexVersion = null;
         }
     };
-    state.arenaDeps = { ...state.funDeps, mediaUrl, sendSharedJson, isFixer: account => OWNER_TOOL_ROLES.has(account.role) };
+    state.arenaDeps = { ...state.funDeps, mediaUrl, sendSharedJson, isFixer: account => OWNER_TOOL_ROLES.has(account.role), addTurf: nexus.addTurf };
+    state.nexusDeps = {
+        ...state.arenaDeps,
+        getChannelMessage,
+        canAccessChannel,
+        canSeeMessage: (current, channelId, message, viewerId) => canAccessChannel(current, channelId, viewerId)
+            && canSeeChannelMessage(current, message, viewerId) && !isBlockedByViewer(current, viewerId, message),
+        visibleHistory: getVisibleChannelHistory,
+        channelDisplayName,
+        touchMessage,
+        saveMessages,
+        saveTouchedMessage,
+        notifyChannelChanged,
+        // Same rules as sending a normal message.
+        postBlockReason(current, account, channelId) {
+            const channel = getChannel(current, channelId);
+            const id = account.username.toLowerCase();
+            if (!channel || !canAccessChannel(current, channelId, id)) return 'Channel not found.';
+            if (channel.id === ORBIT_VORTEX_CHANNEL_ID) return 'That isn’t available in #vortex-global.';
+            if (channel.court?.closed) return 'Court is adjourned. This courtroom is read-only now.';
+            if (channel.staffPost && !STAFF_ROLES.has(account.role)) return 'Only staff can post in this channel.';
+            if (accountIsMuted(account)) return account.muted ? 'Your account is muted.' : 'Your account is timed out.';
+            if (maintenanceBlocks(current, account)) return 'Orbit is in maintenance mode. Chat is read-only for a few minutes.';
+            return crime.blocksChannel(account, channelId) || null;
+        },
+        startBlackout(current, minutes, by) {
+            serverEvents.eventStore(current).blackout = { until: Date.now() + minutes * 60000, by };
+            saveExtras(current).catch(() => {});
+            plus.liveSend(current, null, 'serverEvents', serverEvents.publicView(current));
+            const timer = setTimeout(() => plus.liveSend(current, null, 'serverEvents', serverEvents.publicView(current)), minutes * 60000 + 500);
+            timer.unref?.();
+        },
+        async startXpEvent(current, { multiplier, minutes, title, by }) {
+            const funStore = fun.funState(current);
+            funStore.xpEvent = {
+                multiplier,
+                title: title || (multiplier === 3 ? 'Triple XP' : 'Double XP'),
+                startedAt: new Date().toISOString(),
+                endsAt: new Date(Date.now() + minutes * 60000).toISOString(),
+                by
+            };
+            await saveExtras(current);
+            postChannelMessage(current, 'general', 'System', `⚡ **${funStore.xpEvent.title}** is on! Messages earn ${multiplier}× XP for a limited time.`, 'system').catch(() => {});
+            plus.liveSend(current, null, 'fun', { what: 'xpEvent' });
+        },
+        arenaHazards: () => arena.HAZARD_IDS || [],
+        setArenaHazard: (id, until) => arena.setHazardOverride?.(id, until)
+    };
     serverEvents.resume(state, state.funDeps);
     calendar.attach(state, state.funDeps);
     // Make sure today's events exist from the first request, not 20s later.
@@ -3540,6 +3616,9 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/cyber')) {
             if (await cyber.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
+        if (pathname.startsWith('/api/nexus/')) {
+            if (await nexus.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
         }
         if (pathname.startsWith('/api/secrets')) {
             if (await secrets.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
@@ -5489,6 +5568,7 @@ async function createChatServer({
                     state.messageRevisions.set(channelId, previousChannelRevision);
                     throw error;
                 }
+                notifyChannelChanged(state, channelId);
                 sendJson(response, 200, { message });
             } catch (error) {
                 console.error(`Could not save poll vote: ${error.message}`);
@@ -6667,7 +6747,7 @@ async function createChatServer({
             const channelId = new URL(request.url || '/', 'http://localhost').searchParams.get('channel') || '';
             const message = getChannelMessage(state, channelId, Number(messageMatch[1]));
             // Polls, events and trivia can be deleted (e.g. by moderators) but only text messages can be edited.
-            const deletableKinds = ['user', 'poll', 'event', 'trivia'];
+            const deletableKinds = ['user', 'poll', 'event', 'trivia', 'capsule'];
             if (!canAccessChannel(state, channelId, session.userId)
                 || !message || message.deleted
                 || !(request.method === 'DELETE' ? deletableKinds.includes(message.kind) : message.kind === 'user')
@@ -7043,7 +7123,10 @@ async function createChatServer({
                 features.updateStreak(currentAccount, now);
                 const unlocked = await markMessageCount(state, currentAccount, message);
                 recordStat(state, { kind: 'message', userId: session.userId, channelId: channel.id, now });
-                if (accountIsGhosted(currentAccount)) message.recipientUserId = session.userId;
+                if (accountIsGhosted(currentAccount)) {
+                    message.recipientUserId = session.userId;
+                    message.ghost = true;
+                }
                 try {
                     await saveMessages(state, {
                         messages: [message],
@@ -7070,6 +7153,7 @@ async function createChatServer({
                 if (!message.recipientUserId) {
                     fun.afterChannelMessage(state, currentAccount, message, channel);
                     calendar.recordMessage(state, currentAccount, now);
+                    nexus.recordMessage(state, currentAccount, now);
                 }
                 sendJson(response, 201, {
                     message,
