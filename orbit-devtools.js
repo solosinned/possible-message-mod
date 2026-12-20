@@ -83,7 +83,7 @@ async function timeMachineRoute(ctx) {
 }
 
 function highlightView(item) {
-    return { id: item.id, title: item.title, savedBy: item.savedBy, at: item.at, fightAt: item.battle.at, players: item.battle.players, squad: item.battle.squad, winner: item.battle.winner };
+    return { id: item.id, title: item.title, savedBy: item.savedBy, at: item.at, fightAt: item.battle.at, players: item.battle.players, squad: item.battle.squad, winner: item.battle.winner, hazard: item.battle.hazard || null, tournament: item.battle.tournament || null };
 }
 
 async function highlightsRoute(ctx) {

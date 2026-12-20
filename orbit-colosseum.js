@@ -226,7 +226,10 @@ function tournamentView(state, t, d) {
     const person = id => {
         if (!id) return null;
         const account = state.accounts.get(id);
-        return { username: account?.username || id, avatar: account ? d.mediaUrl(account, 'avatar') : null, ball: account ? arena.ballOf(account) : null };
+        const ball = account ? arena.ballOf(account) : null;
+        // Icon and colour ride along so a hybrid the viewer doesn't own still draws right.
+        const info = ball ? arena.BALLS[ball] : null;
+        return { username: account?.username || id, avatar: account ? d.mediaUrl(account, 'avatar') : null, ball, ballIcon: info?.icon || null, ballColor: info?.color || null };
     };
     const name = id => (id ? state.accounts.get(id)?.username || id : null);
     const fee = t.fee || 0;

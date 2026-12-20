@@ -992,6 +992,46 @@
         .friend-list-empty { padding: 4px 8px; color: var(--fg-3); font-size: var(--t-sm); }
         .member-vc-tag { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; border-radius: 4px; color: #23a55a; background: rgb(35 165 90 / .15); font-size: 10px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
         .member-vc-tag::before { width: 11px; height: 11px; }
+        .member-party-tag { display: inline-flex; align-items: center; padding: 0 4px; border-radius: 4px; background: rgb(45 212 191 / .15); font-size: 10px; line-height: 16px; }
+        .member.beat-glow::after { content: ''; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(90deg, var(--beat-color, var(--accent)), transparent 78%); opacity: calc(.06 + var(--beat, 0) * .3); }
+        .member.beat-glow .avatar { box-shadow: 0 0 0 calc(1px + var(--beat, 0) * 2.5px) var(--beat-color, var(--accent)); }
+        html.perf-lite .member.beat-glow::after { opacity: .16; }
+        html.perf-lite .member.beat-glow .avatar { box-shadow: 0 0 0 2px var(--beat-color, var(--accent)); }
+        .party-room { --party-rgb: 45 212 191; position: relative; isolation: isolate; overflow: hidden; display: flex; flex: none; align-items: center; gap: 12px; margin: 8px 16px 0; padding: 10px 12px; border: 1px solid rgb(var(--party-rgb) / .35); border-radius: 14px; background: linear-gradient(100deg, rgb(var(--party-rgb) / .16), rgb(var(--party-rgb) / .04) 60%, transparent), var(--panel); }
+        .party-room[hidden] { display: none; }
+        .party-room::before { content: ''; position: absolute; inset: auto 0 0; z-index: -2; height: 70%; background: repeating-linear-gradient(90deg, rgb(var(--party-rgb) / .12) 0 4px, transparent 4px 9px); -webkit-mask-image: linear-gradient(to top, #000, transparent); mask-image: linear-gradient(to top, #000, transparent); pointer-events: none; }
+        .party-room.viz-on::before { display: none; }
+        .party-room-viz { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+        .party-room-art { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: #121215; box-shadow: 0 0 0 2px rgb(var(--party-rgb) / .55); color: rgb(var(--party-rgb)); font-size: 20px; transform: scale(var(--pulse, 1)); }
+        .party-room-art img { width: 100%; height: 100%; object-fit: cover; }
+        .party-room-art::after { content: ''; position: absolute; inset: 41%; border-radius: 50%; background: #121215; box-shadow: 0 0 0 2px rgb(255 255 255 / .12); }
+        .party-room-art.no-art::after { display: none; }
+        .party-room-note { font-size: 22px; font-weight: 700; }
+        .party-room.is-playing .party-room-art img { animation: party-spin 7s linear infinite; }
+        @keyframes party-spin { to { transform: rotate(360deg); } }
+        .party-room-info { flex: 1; display: grid; gap: 1px; min-width: 0; }
+        .party-room-label { color: rgb(var(--party-rgb)); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+        .party-room-info strong, .party-room-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .party-room-info strong { font-size: 14px; }
+        .party-room-info small { color: var(--muted); font-size: 12px; }
+        .party-room-progress { display: block; height: 3px; margin-top: 5px; overflow: hidden; border-radius: 3px; background: rgb(127 127 127 / .2); }
+        .party-room-progress > span { display: block; height: 100%; background: rgb(var(--party-rgb)); transform: scaleX(0); transform-origin: left; transition: transform 1s linear; }
+        .party-room-people { display: flex; flex: none; align-items: center; }
+        .party-room-people .avatar { width: 26px; height: 26px; margin-left: -8px; box-shadow: 0 0 0 2px var(--panel); font-size: 11px; }
+        .party-room-people .avatar:first-child { margin-left: 0; }
+        .party-room-count { margin-left: 8px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+        .party-room-actions { flex: none; }
+        .party-room-actions .btn { min-height: 30px; border-radius: 999px; }
+        @media (max-width: 640px) {
+            .party-room { gap: 10px; margin: 6px 10px 0; padding: 8px 10px; }
+            .party-room-people .avatar { display: none; }
+            .party-room-count { margin-left: 0; }
+        }
+        @media (max-width: 420px) { .party-room-people { display: none; } }
+        html.perf-lite .party-room-viz { display: none; }
+        html.perf-lite .party-room.is-playing .party-room-art img { animation: none; }
+        html.perf-lite .party-room-progress > span { transition: none; }
+        @media (prefers-reduced-motion: reduce) { .party-room.is-playing .party-room-art img { animation: none; } }
         .message-reply-preview { cursor: pointer; }
         .message-reply-preview:hover .message-reply-content { color: var(--fg); }
         .report-status { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: capitalize; }
@@ -3159,6 +3199,8 @@
             .shop-item:hover { transform: none; }
             button:not(:disabled):active { transform: none; }
         }
+        /* Performance mode: windows open instantly instead of scaling in (troll screens keep their effect). */
+        html.perf-lite dialog[open]:not(.jumpscare):not(.prank-screen), html.perf-lite dialog[open]::backdrop { animation: none !important; }
     
         /* ---- Arena, bounties and heists ---- */
         .wanted-overlay:not([open]), .heist-run:not([open]), .battle-countdown[hidden], .battle-banner[hidden], .heist-run-result[hidden] { display: none !important; }
@@ -3264,7 +3306,19 @@
         .battle-hp span { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #30a46c, #8ee08c); transform-origin: left center; transition: transform .12s linear; will-change: transform; }
         .battle-side.right .battle-hp span { transform-origin: right center; }
         .battle-hp span.low { background: linear-gradient(90deg, #e5484d, #ff8b70); }
-        .battle-stage { position: relative; margin: 0 16px; overflow: hidden; border-radius: 14px; aspect-ratio: 1; }
+        /* The arena shrinks on short screens so the controls and buttons always fit. */
+        .battle-stage { position: relative; width: calc(100% - 32px); max-width: max(220px, calc(100dvh - 250px)); margin: 0 auto; overflow: hidden; border-radius: 14px; aspect-ratio: 1; }
+        .battle-hazard { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(8,10,18,.72); color: #f3f4f8; font-size: 12px; font-weight: 700; pointer-events: none; }
+        .battle-hazard[hidden] { display: none; }
+        .battle-controls { display: flex; align-items: center; gap: 10px; padding: 10px 16px 0; }
+        .battle-controls input[type="range"] { flex: 1; min-width: 60px; accent-color: #ffcf5c; cursor: pointer; }
+        .battle-pause { width: 34px; height: 30px; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; background: rgba(255,255,255,.08); color: #f3f4f8; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+        .battle-time { min-width: 76px; color: rgba(243,244,248,.65); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+        .battle-speeds { display: flex; overflow: hidden; border: 1px solid rgba(255,255,255,.16); border-radius: 10px; }
+        .battle-speeds button { padding: 5px 8px; border: 0; background: transparent; color: rgba(243,244,248,.75); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .battle-speeds button + button { border-left: 1px solid rgba(255,255,255,.12); }
+        .battle-speeds button[aria-pressed="true"] { background: #ffcf5c; color: #1a1200; }
+        @media (max-width: 480px) { .battle-time { display: none; } .battle-controls { gap: 6px; } .battle-speeds button { padding: 5px 6px; } }
         .battle-sound-prompt { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; padding: 8px 14px; border: 1px solid #c21a2e; border-radius: 999px; background: rgba(24, 0, 6, .88); color: #fff; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 0 18px rgba(194, 26, 46, .55); animation: battle-sound-pulse 1.2s ease-in-out infinite; }
         .battle-sound-prompt[hidden] { display: none; }
         @keyframes battle-sound-pulse { 50% { box-shadow: 0 0 30px rgba(194, 26, 46, .9); } }
@@ -3556,6 +3610,137 @@
         .highlight-list .highlight-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
         .highlight-list .highlight-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .highlight-list small { color: var(--muted); }
+        /* Replay theater */
+        .theater-orbs { display: flex; flex: none; }
+        .theater-orbs .ball-orb { width: 34px; height: 34px; font-size: 16px; }
+        .theater-orbs .ball-orb + .ball-orb { margin-left: -10px; }
+        .theater-orbs .ball-orb.has-avatar::after { right: -3px; bottom: -3px; width: 14px; height: 14px; font-size: 9px; }
+        .highlight-list li > button { flex: none; }
+
+        /* Today's arena hazard */
+        .hazard-banner { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 12px; margin: 12px 0 4px; padding: 12px 14px; border: 1px solid rgb(255 255 255 / .12); border-radius: 14px; background: linear-gradient(110deg, var(--hz-a, #2b3a4a), var(--hz-b, #1d2733)); color: #fff; }
+        .hazard-banner::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .16) 50%, transparent 70%); transform: translateX(-100%); animation: hazard-sheen 5s ease-in-out infinite; }
+        @keyframes hazard-sheen { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+        .hazard-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgb(0 0 0 / .25); font-size: 22px; }
+        .hazard-text { display: grid; gap: 2px; min-width: 0; }
+        .hazard-text strong { font-size: 14px; }
+        .hazard-text small { color: rgb(255 255 255 / .82); font-size: 12px; }
+        .hazard-banner.hz-lava { --hz-a: #b3290d; --hz-b: #4a1004; }
+        .hazard-banner.hz-zerog { --hz-a: #4b2d9b; --hz-b: #171039; }
+        .hazard-banner.hz-shrink { --hz-a: #8a6a0a; --hz-b: #2a2105; }
+        .hazard-banner.hz-storm { --hz-a: #1f4fa8; --hz-b: #0c1733; }
+        .hazard-banner.hz-bumpers { --hz-a: #a92a78; --hz-b: #1f4a66; }
+
+        /* Tournaments */
+        .tourney-panel { display: grid; gap: 12px; }
+        .tourney-panel > .hazard-banner { margin: 0; }
+        .tourney-panel .arena-section-title { margin: 8px 0 -4px; }
+        .tourney-card { display: grid; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+        .tourney-card.is-running { border-color: rgb(255 92 92 / .45); }
+        .tourney-card.is-done { border-color: rgb(232 181 60 / .4); }
+        .tourney-card.is-cancelled { opacity: .7; }
+        .tourney-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+        .tourney-title { display: grid; gap: 2px; min-width: 0; }
+        .tourney-title strong { font-size: 16px; overflow-wrap: anywhere; }
+        .tourney-title small, .tourney-timer, .tourney-pot > span { color: var(--muted); font-size: 12px; }
+        .tourney-status { flex: none; padding: 3px 10px; border-radius: 999px; background: rgb(127 127 127 / .15); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+        .tourney-status.open { background: rgb(67 181 129 / .18); color: #43b581; }
+        .tourney-status.running { background: rgb(255 72 72 / .18); color: #ff5c5c; animation: tourney-live 1.6s ease-in-out infinite; }
+        .tourney-status.done { background: rgb(232 181 60 / .18); color: #e8b53c; }
+        @keyframes tourney-live { 50% { opacity: .55; } }
+        .tourney-pot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+        .tourney-pot b { color: #e8b53c; font-size: 22px; font-variant-numeric: tabular-nums; }
+        .tourney-pot .tourney-hazard { padding: 2px 8px; border-radius: 999px; background: rgb(127 127 127 / .14); color: var(--fg); }
+        .tourney-entrants { display: flex; flex-wrap: wrap; gap: 6px; }
+        .tourney-entrant { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 10px 3px 3px; border-radius: 999px; background: rgb(127 127 127 / .1); font-size: 13px; }
+        .tourney-entrant.empty { padding: 3px 12px; border: 1px dashed var(--line-strong); background: none; color: var(--muted); }
+        :is(.tourney-entrant, .bracket-slot) .ball-orb { flex: none; width: 24px; height: 24px; font-size: 12px; box-shadow: inset 0 -3px 6px rgb(0 0 0 / .28); }
+        :is(.tourney-entrant, .bracket-slot) .ball-orb.has-avatar { box-shadow: 0 0 0 2px var(--ball, #888); }
+        :is(.tourney-entrant, .bracket-slot) .ball-orb.has-avatar::after { display: none; }
+        .tourney-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .bracket { display: flex; gap: 14px; overflow-x: auto; padding: 10px 2px 6px; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
+        .bracket-round { flex: 0 0 176px; display: flex; flex-direction: column; gap: 6px; scroll-snap-align: start; }
+        .bracket-round h4 { margin: 0; color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+        .bracket-stack { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 12px; }
+        .bracket-match { position: relative; display: grid; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: rgb(127 127 127 / .06); }
+        .bracket-match.live { border-color: rgb(255 92 92 / .6); box-shadow: 0 0 14px rgb(255 72 72 / .2); }
+        .bracket-slot { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 24px; font-size: 13px; }
+        .bracket-slot.empty { padding-left: 30px; color: var(--muted); font-style: italic; }
+        .bracket-slot.won { font-weight: 700; }
+        .bracket-slot.won::after { content: '✓'; margin-left: auto; color: #43b581; }
+        .bracket-slot.lost { opacity: .5; }
+        .bracket-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bracket-live { position: absolute; top: -8px; right: 8px; padding: 1px 6px; border-radius: 6px; background: #ff4848; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .06em; animation: tourney-live 1.6s ease-in-out infinite; }
+        .bracket-match > .btn { justify-self: start; min-height: 26px; margin-top: 2px; padding: 0 10px; font-size: 12px; }
+        .bracket-champion { flex-basis: 120px; }
+        .bracket-champion .bracket-stack { justify-content: center; align-items: center; gap: 4px; text-align: center; }
+        .bracket-crown { font-size: 34px; filter: drop-shadow(0 4px 10px rgb(255 200 60 / .45)); }
+        .bracket-champion small { color: #e8b53c; font-weight: 700; }
+        .tourney-host { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); align-items: end; gap: 10px; padding: 14px; border: 1px dashed var(--line-strong); border-radius: 14px; }
+        .tourney-host > h3, .tourney-host > .arena-note, .tourney-host > label:first-of-type { grid-column: 1 / -1; margin: 0; }
+        .tourney-field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+        .tourney-field :is(input, select), .fusion-form input { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background-color: var(--sunken); color: var(--fg); font-size: var(--t-md); outline: 0; }
+        .tourney-field :is(input, select):focus, .fusion-form input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+        .tourney-host .btn-primary { min-height: 36px; }
+        .tourney-chat-card { display: grid; gap: 8px; max-width: 420px; margin-top: 8px; padding: 10px 12px; border: 1px solid rgb(232 181 60 / .35); border-radius: 12px; background: linear-gradient(135deg, rgb(232 181 60 / .1), rgb(127 127 127 / .04)); }
+        .tourney-chat-card.loading { color: var(--muted); font-size: 13px; }
+        .tourney-chat-card.is-running { border-color: rgb(255 92 92 / .45); }
+        .tourney-chat-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+        .tourney-chat-line span { color: var(--muted); font-size: 13px; }
+        .tourney-chat-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .tourney-chat-actions .btn { min-height: 30px; border-radius: 999px; font-size: 13px; }
+
+        /* Fusion lab */
+        .fusion-lab { display: grid; gap: 12px; margin-top: 8px; }
+        .fusion-chamber { display: grid; grid-template-columns: 1fr auto 1fr auto 1.2fr; align-items: center; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: radial-gradient(120% 140% at 50% 0%, rgb(139 124 246 / .16), transparent 60%), rgb(127 127 127 / .05); }
+        .fusion-slot, .fusion-preview { display: grid; justify-items: center; align-content: center; gap: 6px; min-width: 0; min-height: 108px; padding: 8px; border: 1px dashed var(--line-strong); border-radius: 12px; text-align: center; font-size: 13px; overflow-wrap: anywhere; }
+        .fusion-slot.filled { border-style: solid; background: rgb(127 127 127 / .06); }
+        .fusion-slot .ball-orb { width: 46px; height: 46px; font-size: 22px; }
+        .fusion-preview { border-style: solid; border-color: rgb(139 124 246 / .45); }
+        .fusion-empty { color: var(--muted); }
+        .fusion-plus, .fusion-arrow { color: var(--muted); font-size: 20px; font-weight: 800; }
+        .fusion-orb { width: 60px; height: 60px; font-size: 28px; box-shadow: inset 0 -6px 12px rgb(0 0 0 / .28), 0 0 22px var(--ball); }
+        .fusion-chamber.ready .fusion-orb { animation: fusion-breathe 2.4s ease-in-out infinite; }
+        .fusion-chamber.ready .fusion-orb.fused { animation: fusion-burst .9s cubic-bezier(.2, .9, .3, 1.3) both; }
+        @keyframes fusion-breathe { 50% { transform: scale(1.06); } }
+        @keyframes fusion-burst { 0% { transform: scale(.3) rotate(-90deg); filter: brightness(3); } 60% { transform: scale(1.25) rotate(8deg); filter: brightness(1.6); } 100% { transform: none; filter: none; } }
+        .fusion-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+        .fusion-pick { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); font-size: 13px; text-align: left; }
+        .fusion-pick > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .fusion-pick:hover { background: var(--hover); }
+        .fusion-pick .ball-orb { flex: none; width: 28px; height: 28px; font-size: 14px; box-shadow: inset 0 -3px 6px rgb(0 0 0 / .28); }
+        .fusion-pick[aria-pressed="true"], .fusion-icons button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+        .fusion-pick[data-slot]::after { content: attr(data-slot); position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); font-size: 11px; font-weight: 800; }
+        .fusion-kit { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: rgb(127 127 127 / .06); font-size: 13px; }
+        .fusion-kit p { margin: 0; }
+        .fusion-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .fusion-form input { flex: 1 1 180px; width: auto; min-width: 0; }
+        .fusion-icons { display: flex; gap: 4px; }
+        .fusion-icons button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 18px; }
+        .fusion-form > .btn { min-height: 38px; }
+        .fusion-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+        .fusion-card .ball-orb { flex: none; width: 40px; height: 40px; font-size: 20px; }
+        .fusion-card-info { flex: 1; display: grid; gap: 2px; min-width: 0; }
+        .fusion-card-info small { color: var(--muted); font-size: 12px; }
+        .fusion-card.new { animation: fusion-new 1.6s ease-out; }
+        @keyframes fusion-new { from { box-shadow: 0 0 0 2px var(--accent), 0 0 24px var(--accent); } }
+        @media (max-width: 560px) {
+            .fusion-chamber { grid-template-columns: 1fr auto 1fr; }
+            .fusion-arrow { display: none; }
+            .fusion-preview { grid-column: 1 / -1; min-height: 96px; }
+            .bracket-round { flex-basis: 152px; }
+        }
+        /* Performance mode: no looping animations, glows or blur on any of the above. */
+        html.perf-lite .hazard-banner::after { display: none; }
+        html.perf-lite :is(.tourney-status.running, .bracket-live, .fusion-chamber.ready .fusion-orb, .fusion-card.new) { animation: none; }
+        html.perf-lite .fusion-chamber.ready .fusion-orb.fused { animation-duration: .25s; }
+        html.perf-lite :is(.bracket-match.live, .fusion-orb) { box-shadow: none; }
+        html.perf-lite .bracket-crown { filter: none; }
+        html.perf-lite .bracket { scroll-snap-type: none; }
+        @media (prefers-reduced-motion: reduce) {
+            .hazard-banner::after { display: none; }
+            :is(.tourney-status.running, .bracket-live, .fusion-chamber.ready .fusion-orb, .fusion-chamber.ready .fusion-orb.fused, .fusion-card.new) { animation: none; }
+        }
         .tm-log { margin-top: 12px; display: grid; gap: 2px; max-height: 60vh; overflow: auto; padding: 8px; border-radius: 12px; background: rgba(127,127,127,.06); filter: sepia(.35); }
         .tm-log .tm-line { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 4px 6px; border-radius: 6px; }
         .tm-log .tm-line:hover { background: rgba(127,127,127,.1); }
@@ -3868,6 +4053,7 @@
         .sound-mute { grid-column: 1 / -1; padding: 6px 8px; border: 0; border-radius: var(--r-sm); color: var(--muted); background: transparent; font-size: var(--t-xs); cursor: pointer; }
         .sound-mute:hover { color: var(--fg); background: var(--hover); }
         @keyframes sound-pop { from { opacity: 0; transform: scale(.92) translateY(-4px); } }
+        @keyframes sound-fade { from { opacity: 0; } }
         .sound-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
         .sound-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: var(--panel); font-size: var(--t-sm); cursor: pointer; }
         .sound-chip:hover { border-color: var(--accent); color: var(--fg); }
@@ -3876,7 +4062,10 @@
         .sound-burst { position: absolute; z-index: 2; right: 64px; bottom: 6px; font-size: 30px; pointer-events: none; animation: sound-burst 1.3s cubic-bezier(.2,.7,.3,1) forwards; will-change: transform, opacity; }
         @keyframes sound-burst { 0% { opacity: 0; transform: translate(0, 10px) scale(.4); } 15% { opacity: 1; transform: translate(0, 0) scale(1.25); } 100% { opacity: 0; transform: translate(var(--drift, 0), -70px) scale(.9) rotate(12deg); } }
         @media (max-width: 760px) {
-            .sound-picker { position: fixed; top: auto; right: 10px; left: 10px; bottom: 84px; grid-template-columns: repeat(4, 1fr); }
+            /* Phones: the picker opens inline under the tool buttons. The chat scroller uses contain: strict,
+               which would trap a position: fixed popup inside it and push it off screen. */
+            /* Fade only (no scale) so scrollIntoView measures the real size; the margin keeps it clear of the Jump pill. */
+            .sound-picker, .sound-picker.up { position: static; flex: 1 0 100%; order: 99; grid-template-columns: repeat(4, 1fr); margin-top: 4px; box-shadow: none; border: 1px solid var(--line); animation-name: sound-fade; scroll-margin-bottom: 56px; }
             .sound-pick { width: 100%; height: 46px; }
         }
 
@@ -4604,7 +4793,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     <button id="chrome-open" type="button" data-icon="cpu">Ripperdoc</button>
                     <button id="cyber-open" type="button" data-icon="cpu">Night City</button>
                     <button id="secrets-open" type="button" data-icon="search">Secret hunt</button>
-                    <button id="highlights-open" type="button" data-icon="play">Fight highlights</button>
+                    <button id="highlights-open" type="button" data-icon="play">Replay theater</button>
+                    <button id="tourney-open" type="button" data-icon="trophy">Tournaments</button>
                     <button id="songweek-open" type="button" data-icon="music">Song of the week</button>
                     <button id="control-open" type="button" data-icon="sliders" hidden>Control room</button>
                     <button id="support-open" type="button" data-icon="heart">Support the server</button>
@@ -4794,6 +4984,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     <button type="button" id="watch-stop" data-icon="x">End</button>
                 </div>
             </section>
+            <div class="party-room" id="party-room" role="region" aria-label="Listening room" hidden></div>
             <div class="message-scroll" id="message-scroll">
                 <div class="forum-filter" id="forum-filter" role="group" aria-label="Filter posts by tag" hidden></div>
                 <button class="load-older" id="load-older" type="button" hidden>Load older messages</button>
@@ -5173,6 +5364,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 <button type="button" role="tab" data-arena-tab="boss" aria-selected="false">Boss</button>
                 <button type="button" role="tab" data-arena-tab="wanted" aria-selected="false">Wanted</button>
                 <button type="button" role="tab" data-arena-tab="fights" aria-selected="false">Fights</button>
+                <button type="button" role="tab" data-arena-tab="fusion" aria-selected="false">Fusion lab</button>
             </div>
             <div class="feature-dialog-body" id="arena-body"></div>
         </div>
@@ -5188,11 +5380,25 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             <div class="battle-countdown" id="battle-countdown" aria-hidden="true" hidden></div>
             <div class="battle-banner" id="battle-banner" role="status" hidden></div>
             <button type="button" class="battle-sound-prompt" id="battle-sound-prompt" hidden>🔊 Tap to hear the death song</button>
+            <div class="battle-hazard" id="battle-hazard" hidden></div>
+        </div>
+        <div class="battle-controls" id="battle-controls">
+            <button type="button" class="battle-pause" id="battle-pause" aria-label="Pause">❚❚</button>
+            <input type="range" id="battle-scrub" min="0" max="1" value="0" step="1" aria-label="Fight timeline">
+            <span class="battle-time" id="battle-time">0:00</span>
+            <div class="battle-speeds" role="group" aria-label="Playback speed">
+                <button type="button" data-speed="0.25" aria-pressed="false" title="Quarter speed">¼×</button>
+                <button type="button" data-speed="0.5" aria-pressed="false" title="Half speed">½×</button>
+                <button type="button" data-speed="1" aria-pressed="true" title="Normal speed">1×</button>
+                <button type="button" data-speed="2" aria-pressed="false" title="Double speed">2×</button>
+            </div>
         </div>
         <div class="battle-bottom">
             <span class="battle-title" id="battle-title"></span>
             <div class="battle-buttons">
-                <button type="button" id="battle-save" hidden>Save to highlights</button>
+                <button type="button" id="battle-save" hidden>🎬 Save replay</button>
+                <button type="button" id="battle-share" hidden>Share</button>
+                <button type="button" id="battle-highlight" hidden>⭐ Highlight</button>
                 <button type="button" id="battle-replay">Watch again</button>
                 <button type="button" id="battle-close">Close</button>
             </div>
@@ -5330,13 +5536,28 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             <div class="feature-dialog-body" id="mystery-body"></div>
         </div>
     </dialog>
-    <dialog class="feature-dialog" id="highlights-dialog" aria-labelledby="highlights-dialog-title">
+    <dialog class="feature-dialog nx-scope" id="highlights-dialog" aria-labelledby="highlights-dialog-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
-                <div><h2 id="highlights-dialog-title">Fight highlights</h2><p>The best ball fights, saved by the developer. Press play to watch one again.</p></div>
+                <div><h2 id="highlights-dialog-title">Replay theater</h2><p>Rewatch the best fights, in slow motion if you like. Save any fight from the fight window with 🎬 Save replay.</p></div>
                 <button class="feature-dialog-close" data-close-dialog="highlights-dialog" type="button">Close</button>
             </header>
-            <div id="highlights-body"></div>
+            <div class="segmented" role="tablist" aria-label="Replay theater">
+                <button type="button" role="tab" data-theater-tab="featured" aria-selected="true">⭐ Featured</button>
+                <button type="button" role="tab" data-theater-tab="top" aria-selected="false">🔥 Most watched</button>
+                <button type="button" role="tab" data-theater-tab="recent" aria-selected="false">🆕 Recent</button>
+                <button type="button" role="tab" data-theater-tab="mine" aria-selected="false">🎬 Mine</button>
+            </div>
+            <div class="feature-dialog-body" id="highlights-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog nx-scope" id="tourney-dialog" aria-labelledby="tourney-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="tourney-dialog-title">Tournaments</h2><p>Ball brackets with an eddies prize pool. Every match plays out live, and the bracket fills in as it goes.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="tourney-dialog" type="button">Close</button>
+            </header>
+            <div class="feature-dialog-body" id="tourney-body"></div>
         </div>
     </dialog>
     <dialog class="feature-dialog" id="timemachine-dialog" aria-labelledby="timemachine-dialog-title">
@@ -6216,6 +6437,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         // Staff applications (see loadStaffApps).
         const staffAppsState = { data: null, filter: 'pending', timer: null };
         const partyState = { channelId: null, data: null, fetchedAt: 0, joined: false, syncing: false, timer: null, loadSeq: 0 };
+        const partyRooms = new Map();
+        const partyRoom = { key: '', canvas: null, ctx: null, art: null, fill: null, raf: 0, last: 0, read: null, solid: '', pulse: '', progressTimer: 0 };
+        const beatGlow = { sources: new Map(), nodes: [], raf: 0, last: 0 };
         const music = { frame: null, audio: null, engine: null, url: '', sound: null, playing: false, queue: [], queueIndex: -1, heartbeat: null, stopTimer: null, searchEnabled: null, searchTimer: null, searchSeq: 0 };
         const AUDIUS_STREAM = /^https:\/\/api\.audius\.co\/v1\/tracks\/[A-Za-z0-9]{1,24}\/stream\?app_name=Orbit$/;
         // Pending XP-gift and kudos pop-ups (see showNextReward).
@@ -7181,7 +7405,11 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                         soundButton.setAttribute('aria-expanded', String(!soundPicker.hidden));
                         // Near the bottom of the chat it opens upward so it isn't cut off.
                         soundPicker.classList.remove('up');
-                        if (!soundPicker.hidden && soundPicker.getBoundingClientRect().bottom > messageScroll.getBoundingClientRect().bottom - 4) {
+                        if (soundPicker.hidden) return;
+                        if (window.matchMedia('(max-width: 760px)').matches) {
+                            // Phones show it inline under the tools, so just make sure it's in view.
+                            soundPicker.scrollIntoView({ block: 'nearest' });
+                        } else if (soundPicker.getBoundingClientRect().bottom > messageScroll.getBoundingClientRect().bottom - 4) {
                             soundPicker.classList.add('up');
                         }
                     }, message.deleted, `Play a sound on ${message.author}'s message`);
@@ -7344,6 +7572,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             if (message.heistId && message.channelId && !message.deleted) content.append(renderHeistJoin(message.heistId));
             if (message.mysteryId && message.channelId && !message.deleted) content.append(renderMysteryJoin(message.mysteryId));
             if (message.braindanceId && message.channelId && !message.deleted) content.append(renderBraindanceButton(message.braindanceId));
+            if (message.replayId && message.channelId && !message.deleted) content.append(renderReplayButton(message.replayId));
+            if (message.tournamentId && message.channelId && !message.deleted) content.append(renderTourneyChatCard(message.tournamentId));
             if (message.sounds && message.channelId && !message.deleted && Object.keys(message.sounds).length) content.append(renderSoundChips(message));
             if (message.channelId && !message.deleted) {
                 const reactions = document.createElement('div');
@@ -9097,7 +9327,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         async function loadChannel() {
             const channelId = appState.channel;
             if (voiceUi.open) setVoiceStage(false);
-            if (!partyState.joined && !document.getElementById('music-view').hidden) setTimeout(loadParty, 0);
+            if (!partyState.joined && (!document.getElementById('music-view').hidden || partyRooms.has(channelId))) setTimeout(loadParty, 0);
+            setTimeout(renderPartyRoom, 0);
             appState.activeDm = null;
             appState.activeThreadId = null;
             stopTyping();
@@ -9674,6 +9905,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 more?.remove();
             }
             updateMemberVoiceTags();
+            applyBeatMarks();
             if (friendsState.friends.length) renderFriendList();
         }
 
@@ -9838,6 +10070,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const userId = username.toLowerCase();
             stopTyping();
             appState.activeDm = username;
+            setTimeout(renderPartyRoom, 0);
             appState.activeThreadId = null;
             clearReplyTarget();
             clearSelectedImage();
@@ -10487,6 +10720,13 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 });
                 updateMusicControl();
                 attachMusicViz(avatar, audio, profile.musicViz, card, musicStatus);
+                // Their name in the member list pulses to the song while it plays.
+                const glowName = profile.username.toLowerCase();
+                const glowColor = vizGlowColor(profile.musicViz);
+                audio.addEventListener('playing', () => setBeatSource('profile', { names: [glowName], read: audio.vizLevels ||= musicVizLevels(musicVizTap(audio)), color: glowColor }));
+                const endGlow = () => { if (beatGlow.sources.get('profile')?.names[0] === glowName) setBeatSource('profile', null); };
+                audio.addEventListener('pause', endGlow);
+                audio.addEventListener('ended', endGlow);
                 musicWrap.append(musicIcon, musicStatus, toggle, audio);
                 body.append(musicWrap);
                 audio.play().catch(error => {
@@ -15487,7 +15727,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         function attachMusicViz(avatar, audio, viz, card = null, status = null) {
             if (!viz?.style) return;
             let stop = null, tempoTimer = 0;
-            const levels = musicVizLevels(musicVizTap(audio));
+            const levels = audio.vizLevels ||= musicVizLevels(musicVizTap(audio));
             audio.addEventListener('playing', () => {
                 if (!stop) stop = startMusicVizFor(avatar, card, viz, levels);
                 // Shows the tempo once the visualizer has locked onto the beat.
@@ -19175,6 +19415,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     return chip;
                 };
                 record.append(stat('wins', data.record.wins), stat('losses', data.record.losses), stat('bounties claimed', data.record.bounties));
+                if (data.hazard) panel.append(hazardBanner(data.hazard));
                 if (data.record.earned) record.append(stat('XP from bounties', data.record.earned.toLocaleString()));
                 const grid = el('div', 'ball-grid');
                 for (const ball of data.balls) {
@@ -19252,6 +19493,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     el('h3', 'arena-section-title', 'Practice'), practice,
                     el('p', 'arena-note', 'Fight the Orbit bot to try out balls. Nothing is at stake and only you see it. In chat: /challenge @Orbit, or /challenge @Orbit thorn to pick its ball.'));
                 if (data.access) panel.append(...devBallAccess(data));
+            } else if (arenaState.tab === 'fusion') {
+                panel.append(renderFusionLab());
             } else if (arenaState.tab === 'boss') {
                 panel.append(...renderBossPanel(data.boss));
             } else if (arenaState.tab === 'wanted') {
@@ -19956,7 +20199,87 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
         // ---- Watching a fight -----------------------------------------------------------
 
-        const battleView = { id: null, battle: null, raf: 0, startedAt: 0, last: -1, floats: [], trails: [], ended: false };
+        const battleView = { id: null, battle: null, raf: 0, startedAt: 0, last: -1, floats: [], trails: [], ended: false, rate: 1, base: 0, paused: false, endedAt: 0, scrubbing: false, scrubIdx: -1, saved: null };
+        // Where the fight is right now, in recorded frames. Speed changes and seeking rebase the clock.
+        function battlePosition(now = performance.now()) {
+            if (!battleView.startedAt) return battleView.base;
+            const fps = battleView.battle?.fight?.fps || 15;
+            return battleView.base + ((now - battleView.startedAt) / 1000) * fps * (battleView.paused ? 0 : battleView.rate);
+        }
+        const fightClock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+        function setupBattleControls(battle) {
+            const frames = battle.fight.frames;
+            const scrub = document.getElementById('battle-scrub');
+            scrub.max = String(Math.max(1, frames.length - 1));
+            scrub.value = '0';
+            battleView.scrubIdx = -1;
+            battleView.scrubbing = false;
+            document.getElementById('battle-time').textContent = `0:00 / ${fightClock((frames.length - 1) / battle.fight.fps)}`;
+            const pause = document.getElementById('battle-pause');
+            pause.textContent = '❚❚';
+            pause.setAttribute('aria-label', 'Pause');
+        }
+        function updateBattleScrub(position, force = false) {
+            const battle = battleView.battle;
+            if (!battle || battleView.scrubbing) return;
+            const index = Math.floor(position);
+            if (index === battleView.scrubIdx && !force) return;
+            battleView.scrubIdx = index;
+            // Performance mode moves the slider a few times a second instead of every frame.
+            if (!force && document.documentElement.classList.contains('perf-lite') && index % 4) return;
+            const frames = battle.fight.frames;
+            document.getElementById('battle-scrub').value = String(index);
+            document.getElementById('battle-time').textContent = `${fightClock(Math.min(index, frames.length - 1) / battle.fight.fps)} / ${fightClock((frames.length - 1) / battle.fight.fps)}`;
+        }
+        // The death song only plays at normal speed; going back to 1x picks it up at the right spot.
+        function restartDeathSongLater() {
+            battleView.songToken = (battleView.songToken || 0) + 1;
+            stopDeathSong();
+            battleView.songStarted = false;
+        }
+        function setBattleRate(rate, reset = false) {
+            const now = performance.now();
+            if (!reset && battleView.startedAt) { battleView.base = battlePosition(now); battleView.startedAt = now; }
+            const changed = battleView.rate !== rate;
+            battleView.rate = rate;
+            document.querySelectorAll('#battle-controls [data-speed]').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.speed) === rate)));
+            if (!reset && changed) restartDeathSongLater();
+        }
+        function seekBattle(target) {
+            const battle = battleView.battle;
+            if (!battle) return;
+            const frames = battle.fight.frames;
+            target = Math.max(0, Math.min(frames.length - 1, Math.round(target)));
+            // Seeking during the countdown just skips it.
+            clearInterval(battleView.countdownTimer);
+            document.getElementById('battle-countdown').hidden = true;
+            battleView.base = target;
+            battleView.startedAt = performance.now();
+            battleView.last = target - 1;
+            battleView.floats = [];
+            battleView.trails = battleFighters(battle).map(() => []);
+            battleView.endedAt = 0;
+            restartDeathSongLater();
+            if (battleView.ended && target < frames.length - 1) {
+                battleView.ended = false;
+                document.getElementById('battle-banner').hidden = true;
+            }
+            if (!battleView.raf) battleView.raf = requestAnimationFrame(battleLoop);
+        }
+        function toggleBattlePause(force) {
+            const battle = battleView.battle;
+            if (!battle) return;
+            const paused = typeof force === 'boolean' ? force : !battleView.paused;
+            const now = performance.now();
+            if (battleView.startedAt) { battleView.base = battlePosition(now); battleView.startedAt = now; }
+            battleView.paused = paused;
+            const button = document.getElementById('battle-pause');
+            button.textContent = paused ? '▶' : '❚❚';
+            button.setAttribute('aria-label', paused ? 'Play' : 'Pause');
+            if (paused) restartDeathSongLater();
+            else if (battleView.startedAt && battlePosition(now) >= battle.fight.frames.length - 1) return seekBattle(0);
+            if (!battleView.raf && battleView.startedAt) battleView.raf = requestAnimationFrame(battleLoop);
+        }
         // The balls in a fight, in the order the fight records them (a squad first, then who they fought).
         const battleFighters = battle => battle.fighters || (battle.squad?.length ? [...battle.squad, battle.players[1]] : battle.players);
         const battleTeam = (battle, index) => battle.fight?.team?.[index] ?? index;
@@ -20038,6 +20361,13 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             battleView.trails = battleFighters(battle).map(() => []);
             battleView.ended = false;
             battleView.drawError = false;
+            battleView.startedAt = 0;
+            battleView.base = 0;
+            battleView.endedAt = 0;
+            battleView.paused = false;
+            battleView.saved = null;
+            setBattleRate(1, true);
+            setupBattleControls(battle);
             // Worked out once per fight instead of every frame: each ball's abilities and side.
             battleView.meta = battleFighters(battle).map((fighter, ball) => ({
                 type: fighter.ball,
@@ -20051,7 +20381,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const canvas = document.getElementById('battle-canvas');
             if (!battleCache.width) battleCache.width = canvas.clientWidth || battle.fight.size;
             const pixels = Math.round(Math.max(1, battleCache.width) * Math.min(2, window.devicePixelRatio || 1));
-            battleFloor(battle.fight.size, pixels);
+            battleFloor(battle.fight.size, pixels, battle.fight.hazard);
             for (const meta of battleView.meta) battleSprite(meta.type, meta.team, pixels / battle.fight.size, meta.avatar);
             // The frame where each ball goes down for good, so it can pop out of the arena.
             // A ball that comes back (Solo's rebirth revives everyone) is alive at the end, so it never pops.
@@ -20090,9 +20420,25 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 setTimeout(() => intro.remove(), 2600);
             }
             const [a, b] = battle.players;
-            document.getElementById('battle-save').hidden = !(appState.profile?.role === 'developer' && !battle.replay && !battle.practice && !battle.raid);
-            document.getElementById('battle-save').disabled = false;
-            document.getElementById('battle-title').textContent = battle.replay ? `⭐ Highlight · ${battle.title}` : battle.cyberpsycho
+            // Anyone can save a fresh fight as a replay; developers can also put it in the highlight reel.
+            const freshFight = /^[a-f0-9]{12}$/.test(battle.id || '');
+            const save = document.getElementById('battle-save');
+            save.hidden = !freshFight;
+            save.disabled = false;
+            save.textContent = '🎬 Save replay';
+            document.getElementById('battle-share').hidden = !(battle.replayId && currentChatChannel());
+            document.getElementById('battle-share').disabled = false;
+            const highlight = document.getElementById('battle-highlight');
+            highlight.hidden = !(appState.profile?.role === 'developer' && freshFight && !battle.practice && !battle.raid);
+            highlight.disabled = false;
+            const hazardChip = document.getElementById('battle-hazard');
+            const hazardId = battle.fight.hazard?.id;
+            hazardChip.hidden = !HAZARD_LOOK[hazardId];
+            hazardChip.textContent = HAZARD_LOOK[hazardId] || '';
+            document.getElementById('battle-title').textContent = battle.replay
+                ? battle.replayKind === 'replay' ? `🎬 ${battle.title}${battle.savedBy ? ` · saved by ${battle.savedBy}` : ''}`
+                    : battle.replayKind === 'tournament' ? `🏆 ${battle.title}` : `⭐ Highlight · ${battle.title}`
+                : battle.tournament ? `🏆 ${battle.tournament.name} · ${battle.tournament.label}` : battle.cyberpsycho
                 ? `🔴 ${a.username} went cyberpsycho · MAXTAC on ${b.username}`
                 : battle.bounty
                 ? `🎯 ${battle.bounty.amount.toLocaleString()} XP bounty on ${battle.bounty.target}`
@@ -20119,8 +20465,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 if (step < steps.length) return showStep();
                 clearInterval(battleView.countdownTimer);
                 countdown.hidden = true;
+                battleView.base = 0;
                 battleView.startedAt = performance.now();
-                battleView.raf = requestAnimationFrame(battleLoop);
+                if (!battleView.raf) battleView.raf = requestAnimationFrame(battleLoop);
             }, 550);
         }
         // Solo's death song plays through the page's sound engine. The first click anywhere on
@@ -20144,7 +20491,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         function deathSongOffset() {
             const battle = battleView.battle;
             if (!battle || !battleView.death || !battleView.startedAt) return 0;
-            const position = ((performance.now() - battleView.startedAt) / 1000) * battle.fight.fps;
+            const position = battlePosition(performance.now());
             return Math.max(0, (position - battleView.death.start) / battle.fight.fps);
         }
         function showSoundPrompt() { document.getElementById('battle-sound-prompt').hidden = false; }
@@ -20222,32 +20569,53 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         });
 
         function battleLoop(now) {
+            battleView.raf = 0;
             const battle = battleView.battle;
-            if (!battle || !document.getElementById('battle-viewer').open) return;
+            if (!battle || !document.getElementById('battle-viewer').open || !battleView.startedAt) return;
             const frames = battle.fight.frames;
+            const lastFrame = frames.length - 1;
             // The frame's timestamp can be a hair before the fight started.
-            const position = Math.max(0, ((now - battleView.startedAt) / 1000) * battle.fight.fps);
-            const done = position >= frames.length - 1;
-            // Solo the Sinner's death song: starts as the arena freezes and Solo falls.
-            if (battleView.death && !battleView.songStarted && position >= battleView.death.start && battle.deathSong) {
+            const position = Math.min(lastFrame, Math.max(0, battlePosition(now)));
+            const done = position >= lastFrame;
+            // Solo the Sinner's death song: starts as the arena freezes and Solo falls (at normal speed only).
+            if (battleView.death && !battleView.songStarted && battleView.rate === 1 && !battleView.paused && !done
+                && position >= battleView.death.start && battle.deathSong) {
                 battleView.songStarted = true;
                 startDeathSong();
             }
+            if (done && !battleView.endedAt) battleView.endedAt = now;
+            const afterEnd = done ? (now - battleView.endedAt) / 1000 : 0;
             // One bad draw (a stray value) must never freeze the whole fight, so keep the loop alive.
             try {
-                drawBattle(Math.min(position, frames.length - 1), done ? (now - battleView.startedAt) / 1000 - (frames.length - 1) / battle.fight.fps : 0);
+                drawBattle(position, afterEnd);
             } catch (error) {
                 if (!battleView.drawError) { battleView.drawError = true; console.warn('Fight draw error:', error); }
             }
+            updateBattleScrub(position, done);
             if (done && !battleView.ended) {
                 battleView.ended = true;
                 stopDeathSong(2.5);
                 showBattleResult();
             }
-            if (!done || (now - battleView.startedAt) / 1000 < (frames.length - 1) / battle.fight.fps + 1.5) {
-                battleView.raf = requestAnimationFrame(battleLoop);
-            }
+            // Paused: the frame stays put, so there's nothing more to draw until something changes.
+            if (battleView.paused) return;
+            if (!done || afterEnd < 1.5) battleView.raf = requestAnimationFrame(battleLoop);
         }
+        document.getElementById('battle-pause').addEventListener('click', () => toggleBattlePause());
+        document.querySelectorAll('#battle-controls [data-speed]').forEach(button => button.addEventListener('click', () => {
+            setBattleRate(Number(button.dataset.speed));
+            if (!battleView.raf && battleView.startedAt && !battleView.paused && !battleView.ended) battleView.raf = requestAnimationFrame(battleLoop);
+        }));
+        const battleScrub = document.getElementById('battle-scrub');
+        battleScrub.addEventListener('input', () => { battleView.scrubbing = true; seekBattle(Number(battleScrub.value)); });
+        battleScrub.addEventListener('change', () => { battleView.scrubbing = false; updateBattleScrub(battlePosition(), true); });
+        document.getElementById('battle-viewer').addEventListener('keydown', event => {
+            if (!battleView.battle || event.target.closest('input, textarea, select')) return;
+            const fps = battleView.battle.fight.fps;
+            if (event.key === ' ' && !event.target.closest('button')) { event.preventDefault(); toggleBattlePause(); }
+            else if (event.key === 'ArrowLeft') { event.preventDefault(); seekBattle(battlePosition() - fps * 2); }
+            else if (event.key === 'ArrowRight') { event.preventDefault(); seekBattle(battlePosition() + fps * 2); }
+        });
         function showBattleResult() {
             const battle = battleView.battle;
             const squad = battle.squad?.length ? battle.squad : null;
@@ -20287,8 +20655,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             battleCache.width = entries[0].contentRect.width;
         });
         battleCanvasObserver.observe(document.getElementById('battle-canvas'));
-        function battleFloor(size, pixels) {
-            const key = `${pixels}:${size}`;
+        function battleFloor(size, pixels, hazard = null) {
+            const key = `${pixels}:${size}:${hazard ? `${hazard.id}:${(hazard.pools || []).join('|')}:${(hazard.bumpers || []).join('|')}` : ''}`;
             if (battleCache.floor && battleCache.pixels === key) return battleCache.floor;
             const canvas = document.createElement('canvas');
             canvas.width = pixels;
@@ -20308,6 +20676,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 ctx.moveTo(0, line); ctx.lineTo(size, line);
             }
             ctx.stroke();
+            if (hazard) drawHazardFloor(ctx, size, hazard);
             ctx.strokeStyle = 'rgba(255,207,92,.45)';
             ctx.lineWidth = 3;
             ctx.strokeRect(1.5, 1.5, size - 3, size - 3);
@@ -20340,6 +20709,135 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             ctx.globalAlpha = Math.min(1, alpha);
             ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
             ctx.globalAlpha = 1;
+        }
+
+        // ---- Arena hazards ------------------------------------------------------------
+        // The still parts (lava pools, bumpers, tint) are baked into the cached floor; only the
+        // moving bits are drawn each frame, and performance mode skips the decorative ones.
+        const HAZARD_LOOK = { lava: '🌋 Lava floor', zerog: '🪐 Low gravity', shrink: '🧱 Closing walls', storm: '⛈️ Lightning storm', bumpers: '🎯 Pinball bumpers' };
+        const hazardSeed = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+        function drawHazardFloor(ctx, size, hazard) {
+            if (hazard.id === 'lava') {
+                for (const [x, y, r] of hazard.pools || []) {
+                    ctx.fillStyle = 'rgba(20,4,2,.85)';
+                    ctx.beginPath(); ctx.arc(x, y, r + 7, 0, Math.PI * 2); ctx.fill();
+                    const molten = ctx.createRadialGradient(x - r * 0.2, y - r * 0.2, r * 0.1, x, y, r);
+                    molten.addColorStop(0, '#ffe08a'); molten.addColorStop(0.35, '#ff9a2e'); molten.addColorStop(0.75, '#d9310f'); molten.addColorStop(1, '#5a0d05');
+                    ctx.fillStyle = molten;
+                    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = 'rgba(46,10,4,.55)';
+                    for (let i = 0; i < 5; i++) {
+                        const angle = hazardSeed(x + i) * Math.PI * 2, reach = hazardSeed(y + i * 3) * r * 0.7, blob = 3 + hazardSeed(x * y + i) * r * 0.16;
+                        ctx.beginPath(); ctx.ellipse(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, blob * 1.4, blob, angle, 0, Math.PI * 2); ctx.fill();
+                    }
+                    ctx.strokeStyle = 'rgba(255,120,40,.6)'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(x, y, r + 1, 0, Math.PI * 2); ctx.stroke();
+                }
+            } else if (hazard.id === 'bumpers') {
+                for (const [x, y, r] of hazard.bumpers || []) {
+                    ctx.fillStyle = 'rgba(0,229,255,.12)';
+                    ctx.beginPath(); ctx.arc(x, y, r + 10, 0, Math.PI * 2); ctx.fill();
+                    const body = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, 1, x, y, r);
+                    body.addColorStop(0, '#ffffff'); body.addColorStop(0.3, '#7df9ff'); body.addColorStop(1, '#0a4a8a');
+                    ctx.fillStyle = body;
+                    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = '#ff3dd8'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.stroke();
+                    ctx.fillStyle = '#0a1830';
+                    ctx.font = `800 ${Math.round(r * 1.05)}px system-ui, sans-serif`;
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText('★', x, y + 1);
+                }
+            } else if (hazard.id === 'zerog') {
+                const tint = ctx.createRadialGradient(size / 2, size / 2, size * 0.2, size / 2, size / 2, size * 0.75);
+                tint.addColorStop(0, 'rgba(90,60,200,0)'); tint.addColorStop(1, 'rgba(90,60,200,.24)');
+                ctx.fillStyle = tint; ctx.fillRect(0, 0, size, size);
+                ctx.fillStyle = 'rgba(220,220,255,.5)';
+                for (let i = 0; i < 46; i++) { const dot = i % 7 ? 1 : 2; ctx.fillRect(hazardSeed(i) * size, hazardSeed(i + 99) * size, dot, dot); }
+            } else if (hazard.id === 'storm') {
+                ctx.fillStyle = 'rgba(14,22,48,.4)'; ctx.fillRect(0, 0, size, size);
+                ctx.strokeStyle = 'rgba(170,200,255,.08)'; ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let i = 0; i < 60; i++) { const x = hazardSeed(i) * size, y = hazardSeed(i + 50) * size; ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 14); }
+                ctx.stroke();
+            } else if (hazard.id === 'shrink') {
+                const max = size * 0.22;
+                ctx.strokeStyle = 'rgba(255,70,90,.22)'; ctx.lineWidth = 1; ctx.setLineDash([6, 6]);
+                ctx.strokeRect(max, max, size - max * 2, size - max * 2);
+                ctx.setLineDash([]);
+            }
+        }
+        const hazardStripes = { ctx: null, pattern: null };
+        function hazardStripePattern(ctx) {
+            if (hazardStripes.ctx === ctx && hazardStripes.pattern) return hazardStripes.pattern;
+            const tile = document.createElement('canvas');
+            tile.width = 16; tile.height = 16;
+            const t = tile.getContext('2d');
+            t.fillStyle = 'rgba(40,6,10,.88)'; t.fillRect(0, 0, 16, 16);
+            t.strokeStyle = 'rgba(255,60,80,.6)'; t.lineWidth = 4;
+            t.beginPath(); t.moveTo(0, 16); t.lineTo(16, 0); t.moveTo(-8, 8); t.lineTo(8, -8); t.moveTo(8, 24); t.lineTo(24, 8); t.stroke();
+            hazardStripes.ctx = ctx;
+            hazardStripes.pattern = ctx.createPattern(tile, 'repeat');
+            return hazardStripes.pattern;
+        }
+        function drawHazardLive(ctx, size, hazard, inset, now, lite) {
+            if (hazard.id === 'lava' && !lite) {
+                (hazard.pools || []).forEach(([x, y, r], i) => {
+                    const pulse = Math.sin(now / 380 + i * 2);
+                    stampGlow(ctx, glowSprite('rgba(255,230,150,.7)', 'rgba(255,110,30,.3)'), x + Math.sin(now / 900 + i) * r * 0.15, y + Math.cos(now / 700 + i) * r * 0.15, r * (0.75 + 0.08 * pulse), 0.35 + 0.2 * pulse);
+                });
+            } else if (hazard.id === 'zerog' && !lite) {
+                ctx.fillStyle = 'rgba(200,190,255,.6)';
+                for (let i = 0; i < 14; i++) {
+                    const speed = 0.006 + hazardSeed(i + 7) * 0.012;
+                    const y = size - ((now * speed + hazardSeed(i + 3) * size) % size);
+                    ctx.fillRect(hazardSeed(i + 11) * size + Math.sin(now / 1300 + i) * 8, y, 2, 2);
+                }
+            }
+            if (inset > 0.5) {
+                ctx.fillStyle = hazardStripePattern(ctx);
+                ctx.fillRect(0, 0, size, inset);
+                ctx.fillRect(0, size - inset, size, inset);
+                ctx.fillRect(0, inset, inset, size - inset * 2);
+                ctx.fillRect(size - inset, inset, inset, size - inset * 2);
+                if (!lite) {
+                    ctx.strokeStyle = 'rgba(255,60,80,.28)'; ctx.lineWidth = 7;
+                    ctx.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
+                }
+                ctx.strokeStyle = '#ff4d63'; ctx.lineWidth = 2;
+                ctx.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
+            }
+        }
+        // 90 storm warning, 91 lightning strike, 92 lava sizzle, 93 bumper flash.
+        function drawHazardObject(ctx, kind, x, y, extra, lite) {
+            const life = Math.max(0, extra / 100);
+            if (kind === 90) {
+                const p = 1 - Math.min(1, life / 0.9);
+                ctx.fillStyle = `rgba(120,180,255,${0.08 + 0.16 * p})`;
+                ctx.beginPath(); ctx.arc(x, y, 42 * p, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = `rgba(160,210,255,${0.5 + 0.4 * p})`; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+                ctx.beginPath(); ctx.arc(x, y, 42, 0, Math.PI * 2); ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.stroke();
+            } else if (kind === 91) {
+                const t = Math.min(1, life / 0.4);
+                ctx.fillStyle = `rgba(190,225,255,${0.35 * t})`;
+                ctx.beginPath(); ctx.arc(x, y, 46, 0, Math.PI * 2); ctx.fill();
+                const points = [[x + (hazardSeed(x) - 0.5) * 40, -10]];
+                for (let i = 1; i < 6; i++) points.push([x + (hazardSeed(x + y + i) - 0.5) * 34 * (1 - i / 6), -10 + (y + 10) * (i / 6)]);
+                points.push([x, y]);
+                const bolt = () => { ctx.beginPath(); points.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke(); };
+                if (!lite) { ctx.strokeStyle = `rgba(120,170,255,${0.45 * t})`; ctx.lineWidth = 9; bolt(); }
+                ctx.strokeStyle = `rgba(255,255,255,${t})`; ctx.lineWidth = 3; bolt();
+            } else if (kind === 92) {
+                const t = Math.min(1, life / 0.45);
+                ctx.fillStyle = `rgba(255,150,60,${0.7 * t})`;
+                for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x + (i - 1) * 7, y - (1 - t) * (10 + i * 4), 2.5 + i * 0.5, 0, Math.PI * 2); ctx.fill(); }
+            } else if (kind === 93) {
+                const t = Math.min(1, life / 0.3);
+                ctx.strokeStyle = `rgba(125,249,255,${t})`; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(x, y, 20 + (1 - t) * 18, 0, Math.PI * 2); ctx.stroke();
+            }
         }
 
         // A ball's body, outline and icon at radius 50, drawn once per ball and side.
@@ -20593,8 +21091,10 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 battleSide(1, from);
             }
 
-            // Arena floor.
-            ctx.drawImage(battleFloor(size, pixels), 0, 0, size, size);
+            // Arena floor, and today's hazard on top of it.
+            ctx.drawImage(battleFloor(size, pixels, battle.fight.hazard), 0, 0, size, size);
+            const liteDraw = document.documentElement.classList.contains('perf-lite');
+            if (battle.fight.hazard) drawHazardLive(ctx, size, battle.fight.hazard, (from.w || 0) + ((to.w || 0) - (from.w || 0)) * mix, performance.now(), liteDraw);
             // The arena goes dark around the fallen while Solo rebuilds itself.
             if (cinematic > 0) {
                 const dark = Math.min(0.72, cinematic * 1.4);
@@ -20631,6 +21131,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const now = performance.now();
             const callouts = []; // big ability names, drawn last so nothing covers them
             for (const [kind, x, y, extra, extra2] of from.o) {
+                if (kind >= 90 && kind <= 93) { drawHazardObject(ctx, kind, x, y, extra, liteDraw); continue; }
                 if (kind === 15) {
                     const life = Math.max(0, extra / 100) / 2.5;
                     ctx.strokeStyle = `rgba(150,120,255,${0.25 * life})`;
@@ -22165,6 +22666,435 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             button.type = 'button';
             button.addEventListener('click', () => openBattle(battleId).catch(error => showToast(error.message)));
             return button;
+        }
+
+        // ---- The Colosseum: hazards, replays in chat, tournaments, fusion lab ------------------
+
+        const colosseumMe = () => String(appState.user?.name || '').toLowerCase();
+        function personOrb(person) {
+            const orb = ballOrb(person.ball, person.avatar);
+            if (person.ballColor) orb.style.setProperty('--ball', person.ballColor);
+            if (person.ballIcon) {
+                if (orb.classList.contains('has-avatar')) orb.dataset.ballIcon = person.ballIcon;
+                else orb.textContent = person.ballIcon;
+            }
+            return orb;
+        }
+        function hazardBanner(hazard) {
+            const box = el('div', `hazard-banner hz-${hazard.id}`);
+            const text = el('div', 'hazard-text');
+            const until = hazard.until ? ` Changes ${formatRelativeFuture(new Date(hazard.until).toISOString())}.` : '';
+            text.append(el('strong', '', `${hazard.forced ? 'Arena event' : 'Today’s arena'}: ${hazard.name}`), el('small', '', `${hazard.blurb}${until}`));
+            box.append(el('span', 'hazard-icon', hazard.icon), text);
+            return box;
+        }
+        function renderReplayButton(id) {
+            const button = el('button', 'chat-game-button replay-chat-button', '🎬 Watch replay');
+            button.type = 'button';
+            button.addEventListener('click', async () => {
+                button.disabled = true;
+                try {
+                    const { battle } = await request(`/api/colosseum/replays/${id}`);
+                    battleView.id = null;
+                    await openBattle(battle.id, battle);
+                } catch (error) {
+                    showToast(error.message);
+                } finally {
+                    button.disabled = false;
+                }
+            });
+            return button;
+        }
+
+        // Tournaments
+        const tourneyState = { data: null, statuses: new Map(), cache: new Map(), pending: new Map(), timer: 0 };
+        const tourneyRoundName = (t, index) => {
+            const total = Math.round(Math.log2((t.rounds[0]?.length || t.size / 2) * 2));
+            const left = total - index;
+            return left === 1 ? 'Final' : left === 2 ? 'Semifinals' : left === 3 ? 'Quarterfinals' : `Round ${index + 1}`;
+        };
+        const tourneyPrize = t => (t.pot ? `€\u2060$${t.pot.toLocaleString()}` : '300 XP');
+        async function loadTournaments() {
+            const body = document.getElementById('tourney-body');
+            if (!tourneyState.data) body.replaceChildren(el('p', 'court-empty', 'Loading…'));
+            try {
+                tourneyState.data = await request('/api/colosseum/tournaments');
+            } catch (error) {
+                body.replaceChildren(el('p', 'court-empty', error.message));
+                return;
+            }
+            for (const t of tourneyState.data.tournaments) { tourneyState.cache.set(t.id, { t, at: Date.now() }); tourneyState.statuses.set(t.id, t.status); }
+            renderTournaments();
+        }
+        async function tourneyAction(id, action) {
+            const result = await request(`/api/colosseum/tournaments/${id}/${action}`, { method: 'POST', body: '{}' });
+            tourneyLive(result.tournament);
+            if (action === 'join') showToast(`🏆 You’re in${result.tournament.fee ? ` (€\u2060$${result.tournament.fee.toLocaleString()} paid)` : ''}. It starts when the bracket fills up.`);
+            if (action === 'leave') showToast('You left the tournament. Your entry fee came back.');
+            if (action === 'cancel') showToast('Tournament cancelled. Everyone got their fee back.');
+            return result;
+        }
+        async function watchTourneyMatch(t, round, match) {
+            const { battle } = await request(`/api/colosseum/tournaments/${t.id}/matches/${round}/${match}`);
+            document.getElementById('tourney-dialog').close();
+            battleView.id = null;
+            await openBattle(battle.id, battle);
+        }
+        function tourneyBracket(t) {
+            const wrap = el('div', 'bracket');
+            const total = Math.round(Math.log2(t.rounds[0].length * 2));
+            const now = Date.now();
+            for (let r = 0; r < total; r++) {
+                const column = el('div', 'bracket-round');
+                const stack = el('div', 'bracket-stack');
+                column.append(el('h4', '', tourneyRoundName(t, r)), stack);
+                const count = t.rounds[0].length / 2 ** r;
+                for (let m = 0; m < count; m++) {
+                    const match = t.rounds[r]?.[m] || null;
+                    // A match still playing doesn't show who won yet, so nobody gets spoiled.
+                    const live = Boolean(match && !match.bye && match.endsAt && match.endsAt > now);
+                    const box = el('div', `bracket-match${live ? ' live' : ''}`);
+                    const slot = person => {
+                        const line = el('div', 'bracket-slot');
+                        if (!person) {
+                            line.classList.add('empty');
+                            line.append(el('span', 'bracket-name', match?.bye ? 'bye' : 'TBD'));
+                            return line;
+                        }
+                        line.append(personOrb(person), el('span', 'bracket-name', person.username));
+                        if (match.winner && !live && !match.bye) line.classList.add(match.winner === person.username ? 'won' : 'lost');
+                        return line;
+                    };
+                    box.append(slot(match?.a), slot(match?.b));
+                    if (live) box.append(el('span', 'bracket-live', 'LIVE'));
+                    if (match && !match.bye && match.battleId) box.append(plusButton(live ? 'Watch live' : 'Watch', () => watchTourneyMatch(t, r, m), live ? 'btn primary' : 'btn', 'play'));
+                    stack.append(box);
+                }
+                wrap.append(column);
+            }
+            if (t.champion) {
+                const crown = el('div', 'bracket-round bracket-champion');
+                const stack = el('div', 'bracket-stack');
+                stack.append(el('div', 'bracket-crown', '👑'), el('strong', '', t.champion));
+                if (t.payouts) stack.append(el('small', '', t.payouts.kind === 'eddies' ? `€\u2060$${t.payouts.first.toLocaleString()}` : `${t.payouts.first} XP`));
+                crown.append(el('h4', '', 'Champion'), stack);
+                wrap.append(crown);
+            }
+            return wrap;
+        }
+        function tournamentCard(t, full = true) {
+            const me = colosseumMe();
+            const card = el('article', `tourney-card is-${t.status}`);
+            card.dataset.tournament = t.id;
+            const head = el('header', 'tourney-head');
+            const title = el('div', 'tourney-title');
+            const bits = [`${t.size} fighters`, t.fee ? `€\u2060$${t.fee.toLocaleString()} entry` : 'free entry', t.rules === 'open' ? 'open rules (dev balls allowed)' : 'normal balls + hybrids', `hosted by ${t.host}`];
+            title.append(el('strong', '', `🏆 ${t.name}`), el('small', '', bits.join(' · ')));
+            const label = t.status === 'open' ? `${t.entrants.length}/${t.size} joined`
+                : t.status === 'running' ? `LIVE · ${tourneyRoundName(t, t.rounds.length - 1)}`
+                    : t.status === 'done' ? `👑 ${t.champion}` : 'Cancelled';
+            head.append(title, el('span', `tourney-status ${t.status}`, label));
+            card.append(head);
+            const pot = el('div', 'tourney-pot');
+            pot.append(el('b', '', tourneyPrize(t)), el('span', '', t.pot ? `prize pool · 70% to the winner, 30% to second${t.bonus ? ` · includes a €\u2060$${t.bonus.toLocaleString()} bonus` : ''}` : 'free entry · 300 XP to the winner, 100 to second'));
+            if (t.hazard && t.hazard.id !== 'calm') pot.append(el('span', 'tourney-hazard', `${t.hazard.icon} ${t.hazard.name}`));
+            card.append(pot);
+            if (t.status === 'open') {
+                const list = el('div', 'tourney-entrants');
+                for (const entrant of t.entrants) {
+                    const chip = el('span', 'tourney-entrant');
+                    chip.append(personOrb(entrant), el('span', '', entrant.username));
+                    list.append(chip);
+                }
+                for (let slot = t.entrants.length; slot < t.size; slot++) list.append(el('span', 'tourney-entrant empty', 'open slot'));
+                card.append(list);
+                const actions = el('div', 'tourney-actions');
+                const joined = t.entrants.some(entrant => entrant.username.toLowerCase() === me);
+                const canRun = String(t.host || '').toLowerCase() === me || OWNER_TOOL_ROLES.includes(appState.profile?.role);
+                if (!joined) actions.append(plusButton(`Join${t.fee ? ` · €\u2060$${t.fee.toLocaleString()}` : ''}`, () => tourneyAction(t.id, 'join'), 'btn primary', 'trophy'));
+                else actions.append(plusButton('Leave', () => tourneyAction(t.id, 'leave'), 'btn', 'x'));
+                if (canRun && t.entrants.length >= 3) actions.append(plusButton('Start now', () => tourneyAction(t.id, 'start'), 'btn', 'play'));
+                if (canRun) actions.append(plusButton('Cancel', async () => { if (confirm(`Cancel ${t.name}? Everyone gets their fee back.`)) await tourneyAction(t.id, 'cancel'); }, 'btn', 'trash'));
+                actions.append(el('small', 'tourney-timer', `Starts when full, or ${formatRelativeFuture(new Date(t.expiresAt).toISOString())} with 3 or more.`));
+                card.append(actions);
+            } else if (full && t.rounds?.length) {
+                card.append(tourneyBracket(t));
+            }
+            return card;
+        }
+        function tourneyHostForm(data) {
+            const form = el('form', 'tourney-host');
+            const name = Object.assign(document.createElement('input'), { type: 'text', maxLength: 40, placeholder: 'Tournament name', required: true });
+            name.setAttribute('aria-label', 'Tournament name');
+            const size = document.createElement('select');
+            size.setAttribute('aria-label', 'Bracket size');
+            for (const value of data.sizes || [4, 8, 16]) size.append(new Option(`${value} fighters`, String(value)));
+            size.value = '8';
+            const fee = Object.assign(document.createElement('input'), { type: 'number', min: 0, max: data.limits?.fee || 5000, step: 50, value: 100 });
+            fee.setAttribute('aria-label', 'Entry fee in eddies');
+            const rules = document.createElement('select');
+            rules.setAttribute('aria-label', 'Rules');
+            rules.append(new Option('Normal + hybrids', 'standard'), new Option('Open: dev balls OK', 'open'));
+            const bonus = Object.assign(document.createElement('input'), { type: 'number', min: 0, max: data.limits?.bonus || 50000, step: 100, value: 0 });
+            bonus.setAttribute('aria-label', data.canSponsor ? 'House bonus' : 'Bonus from your eddies');
+            const field = (label, input) => { const wrap = el('label', 'tourney-field'); wrap.append(el('span', '', label), input); return wrap; };
+            const go = el('button', 'btn-primary', 'Host it');
+            go.type = 'submit';
+            const note = el('p', 'arena-note', `You pay your own entry when you host${data.canSponsor ? '. As an owner, your bonus comes from the house.' : ', plus any bonus you add.'} You have €\u2060$${(data.eddies || 0).toLocaleString()}.`);
+            form.append(el('h3', 'arena-section-title', 'Host a tournament'), field('Name', name), field('Size', size), field('Entry (€\u2060$)', fee), field('Rules', rules), field(data.canSponsor ? 'House bonus (€\u2060$)' : 'Bonus (€\u2060$)', bonus), go, note);
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                go.disabled = true;
+                try {
+                    const result = await request('/api/colosseum/tournaments', { method: 'POST', body: JSON.stringify({ name: name.value, size: Number(size.value), fee: Number(fee.value) || 0, bonus: Number(bonus.value) || 0, rules: rules.value, channelId: currentChatChannel() }) });
+                    tourneyLive(result.tournament);
+                    showToast('🏆 Tournament posted. People can join from chat or here.');
+                } catch (error) {
+                    showToast(error.message);
+                }
+                go.disabled = false;
+            });
+            return form;
+        }
+        function renderTournaments() {
+            const data = tourneyState.data;
+            const body = document.getElementById('tourney-body');
+            if (!data || !body) return;
+            clearTimeout(tourneyState.timer);
+            const panel = el('div', 'tourney-panel');
+            if (data.hazard) panel.append(hazardBanner(data.hazard));
+            const active = data.tournaments.filter(t => t.status === 'open' || t.status === 'running');
+            const done = data.tournaments.filter(t => t.status === 'done');
+            if (!active.length) panel.append(el('p', 'court-empty', 'No tournament is running. Host one below and the chat can join.'));
+            for (const t of active) panel.append(tournamentCard(t));
+            panel.append(tourneyHostForm(data));
+            if (done.length) {
+                panel.append(el('h3', 'arena-section-title', 'Finished'));
+                for (const t of done) panel.append(tournamentCard(t));
+            }
+            if (data.champions?.length) {
+                panel.append(el('h3', 'arena-section-title', 'Most cups'));
+                const list = el('ul', 'arena-list');
+                for (const champ of data.champions) {
+                    const li = document.createElement('li');
+                    li.append(el('span', '', `👑 ${champ.username}`), el('small', '', `${champ.wins} cup${champ.wins === 1 ? '' : 's'}`));
+                    list.append(li);
+                }
+                panel.append(list);
+            }
+            body.replaceChildren(panel);
+            // Reveal each match's winner the moment its fight ends.
+            const next = Math.min(...active.flatMap(t => (t.rounds || []).flat().map(match => match.endsAt || Infinity)).filter(at => at > Date.now()));
+            if (Number.isFinite(next)) tourneyState.timer = setTimeout(() => { if (document.getElementById('tourney-dialog').open) renderTournaments(); }, next - Date.now() + 120);
+        }
+        function tourneyLive(t) {
+            if (!t?.id) return;
+            const before = tourneyState.statuses.get(t.id);
+            tourneyState.statuses.set(t.id, t.status);
+            tourneyState.cache.set(t.id, { t, at: Date.now() });
+            if (tourneyState.data) {
+                const list = tourneyState.data.tournaments;
+                const index = list.findIndex(item => item.id === t.id);
+                if (index >= 0) list[index] = t; else list.unshift(t);
+                if (document.getElementById('tourney-dialog').open) renderTournaments();
+            }
+            document.querySelectorAll(`.tourney-chat-card[data-tournament="${t.id}"]`).forEach(card => card.replaceWith(tourneyChatCardFor(t)));
+            const me = colosseumMe();
+            const mine = t.entrants.some(entrant => entrant.username.toLowerCase() === me);
+            if (mine && before === 'open' && t.status === 'running') showToast(`🏆 ${t.name} has started! Open Tournaments to watch your match.`);
+            if (before && before !== 'done' && t.status === 'done') {
+                if (String(t.champion || '').toLowerCase() === me) { runDevEffect({ effect: 'confetti' }); showToast(`👑 You won ${t.name}!`); }
+                else if (mine) showToast(`🏆 ${t.name} is over. ${t.champion} took the cup.`);
+            }
+        }
+        function tourneyChatCardFor(t) {
+            const card = el('div', `tourney-chat-card is-${t.status}`);
+            card.dataset.tournament = t.id;
+            const line = el('div', 'tourney-chat-line');
+            const status = t.status === 'open' ? `${t.entrants.length}/${t.size} joined` : t.status === 'running' ? 'LIVE now' : t.status === 'done' ? `👑 ${t.champion}` : 'Cancelled';
+            line.append(el('strong', '', `🏆 ${t.name}`), el('span', '', `${tourneyPrize(t)} · ${status}`));
+            const actions = el('div', 'tourney-chat-actions');
+            const joined = t.entrants.some(entrant => entrant.username.toLowerCase() === colosseumMe());
+            if (t.status === 'open' && !joined) actions.append(plusButton(`Join${t.fee ? ` · €\u2060$${t.fee.toLocaleString()}` : ''}`, () => tourneyAction(t.id, 'join'), 'btn primary', 'trophy'));
+            if (t.status !== 'cancelled') actions.append(plusButton(t.status === 'open' ? 'Details' : 'Bracket', () => openPlusDialog('tourney-dialog', loadTournaments), 'btn', 'grid'));
+            card.append(line, actions);
+            return card;
+        }
+        function renderTourneyChatCard(id) {
+            const holder = el('div', 'tourney-chat-card loading');
+            holder.dataset.tournament = id;
+            holder.textContent = '🏆 Loading tournament…';
+            const cached = tourneyState.cache.get(id);
+            if (cached && Date.now() - cached.at < 30000) return tourneyChatCardFor(cached.t);
+            // Many messages can point at one tournament, so they share one request.
+            let pending = tourneyState.pending.get(id);
+            if (!pending) {
+                pending = request(`/api/colosseum/tournaments/${id}`).then(result => result.tournament).finally(() => tourneyState.pending.delete(id));
+                tourneyState.pending.set(id, pending);
+            }
+            pending.then(t => {
+                tourneyState.cache.set(id, { t, at: Date.now() });
+                if (!tourneyState.statuses.has(id)) tourneyState.statuses.set(id, t.status);
+                if (holder.isConnected) holder.replaceWith(tourneyChatCardFor(t));
+                else holder.dataset.ready = '1';
+            }).catch(() => { holder.textContent = '🏆 That tournament is gone.'; holder.classList.remove('loading'); });
+            return holder;
+        }
+        document.getElementById('tourney-open').addEventListener('click', () => openPlusDialog('tourney-dialog', loadTournaments));
+
+        // Fusion lab
+        const fusionState = { data: null, a: null, b: null, icon: 'a', name: '', loading: false, flash: null };
+        function blendHex(first, second) {
+            const parse = hex => [1, 3, 5].map(offset => parseInt(String(hex).slice(offset, offset + 2), 16) || 0);
+            const [a, b] = [parse(first), parse(second)];
+            return `#${a.map((value, index) => Math.round((value + b[index]) / 2).toString(16).padStart(2, '0')).join('')}`;
+        }
+        async function loadFusion() {
+            if (fusionState.loading) return;
+            fusionState.loading = true;
+            try {
+                fusionState.data = await request('/api/colosseum/fusion');
+            } catch (error) {
+                showToast(error.message);
+            } finally {
+                fusionState.loading = false;
+            }
+            if (arenaState.tab === 'fusion' && document.getElementById('arena-dialog').open) renderArena();
+        }
+        function renderFusionLab() {
+            const wrap = el('div', 'fusion-lab');
+            const data = fusionState.data;
+            if (!data) {
+                wrap.append(el('p', 'court-empty', 'Warming up the fusion lab…'));
+                loadFusion();
+                return wrap;
+            }
+            const cost = [data.cost.eddies ? `€\u2060$${data.cost.eddies.toLocaleString()}` : null, data.cost.xp ? `${data.cost.xp} XP` : null].filter(Boolean).join(' and ') || 'free for you';
+            wrap.append(el('p', 'arena-note', `Fuse two ordinary balls into a hybrid that keeps both abilities, with ${data.hp} health. Costs ${cost}. You can keep ${data.limits.active} at once; scrapping one gives back €\u2060$${data.refund}.`));
+            const byId = Object.fromEntries(data.balls.map(ball => [ball.id, ball]));
+            const a = byId[fusionState.a];
+            const b = byId[fusionState.b];
+            // The chamber: slot A + slot B = the hybrid preview.
+            const chamber = el('div', `fusion-chamber${a && b ? ' ready' : ''}`);
+            const slot = (ball, label) => {
+                const box = el('div', `fusion-slot${ball ? ' filled' : ''}`);
+                if (ball) {
+                    const orb = el('span', 'ball-orb', ball.icon);
+                    orb.style.setProperty('--ball', ball.color);
+                    box.append(orb, el('strong', '', ball.name));
+                } else box.append(el('span', 'fusion-empty', label));
+                return box;
+            };
+            const preview = el('div', 'fusion-preview');
+            if (a && b) {
+                const orb = el('span', `ball-orb fusion-orb${fusionState.flash ? ' fused' : ''}`, fusionState.icon === 'b' ? b.icon : a.icon);
+                orb.style.setProperty('--ball', blendHex(a.color, b.color));
+                preview.append(orb, el('strong', '', fusionState.name || 'Your hybrid'));
+            } else preview.append(el('span', 'fusion-empty', 'Pick two balls'));
+            chamber.append(slot(a, 'Ball one'), el('span', 'fusion-plus', '+'), slot(b, 'Ball two'), el('span', 'fusion-arrow', '→'), preview);
+            wrap.append(chamber);
+            const grid = el('div', 'fusion-grid');
+            for (const ball of data.balls) {
+                const pick = el('button', 'fusion-pick');
+                pick.type = 'button';
+                const chosen = ball.id === fusionState.a ? 'a' : ball.id === fusionState.b ? 'b' : '';
+                pick.setAttribute('aria-pressed', String(Boolean(chosen)));
+                if (chosen) pick.dataset.slot = chosen === 'a' ? '1' : '2';
+                const orb = el('span', 'ball-orb', ball.icon);
+                orb.style.setProperty('--ball', ball.color);
+                pick.append(orb, el('span', '', ball.name));
+                pick.title = ball.blurb;
+                pick.addEventListener('click', () => {
+                    if (fusionState.a === ball.id) fusionState.a = null;
+                    else if (fusionState.b === ball.id) fusionState.b = null;
+                    else if (!fusionState.a) fusionState.a = ball.id;
+                    else if (!fusionState.b) fusionState.b = ball.id;
+                    else fusionState.b = ball.id;
+                    fusionState.flash = null;
+                    renderArena();
+                });
+                grid.append(pick);
+            }
+            wrap.append(grid);
+            if (a && b) {
+                const kit = el('div', 'fusion-kit');
+                kit.append(el('p', '', `${a.icon} ${a.name}: ${a.blurb}`), el('p', '', `${b.icon} ${b.name}: ${b.blurb}`));
+                wrap.append(kit);
+            }
+            const form = el('form', 'fusion-form');
+            const name = Object.assign(document.createElement('input'), { type: 'text', maxLength: 24, placeholder: 'Name your hybrid', value: fusionState.name });
+            name.setAttribute('aria-label', 'Hybrid name');
+            name.addEventListener('input', () => {
+                fusionState.name = name.value;
+                const label = wrap.querySelector('.fusion-preview strong');
+                if (label && a && b) label.textContent = name.value || 'Your hybrid';
+            });
+            const icons = el('div', 'fusion-icons');
+            for (const [key, ball] of [['a', a], ['b', b]]) {
+                if (!ball) continue;
+                const choice = el('button', '', ball.icon);
+                choice.type = 'button';
+                choice.setAttribute('aria-pressed', String(fusionState.icon === key));
+                choice.setAttribute('aria-label', `Use the ${ball.name} icon`);
+                choice.addEventListener('click', () => { fusionState.icon = key; renderArena(); });
+                icons.append(choice);
+            }
+            const go = el('button', 'btn primary', '⚡ Fuse');
+            go.type = 'submit';
+            go.disabled = !(a && b);
+            form.append(name, icons, go);
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (!a || !b) return;
+                go.disabled = true;
+                try {
+                    const result = await request('/api/colosseum/fusion', { method: 'POST', body: JSON.stringify({ a: a.id, b: b.id, name: name.value, icon: fusionState.icon }) });
+                    fusionState.flash = result.hybrid.id;
+                    fusionState.data.hybrids.push(result.hybrid);
+                    fusionState.data.eddies = result.eddies;
+                    showToast(`⚡ ${result.hybrid.name} is born. Equip it below.`);
+                    fusionState.name = '';
+                    renderArena();
+                    // The new hybrid joins your ball list.
+                    arenaState.data = null;
+                    loadArena();
+                    setTimeout(() => { fusionState.a = null; fusionState.b = null; fusionState.flash = null; if (arenaState.tab === 'fusion') renderArena(); }, document.documentElement.classList.contains('perf-lite') ? 300 : 1400);
+                } catch (error) {
+                    showToast(error.message);
+                    go.disabled = false;
+                }
+            });
+            wrap.append(form);
+            wrap.append(el('h3', 'arena-section-title', `Your hybrids (${data.hybrids.length}/${data.limits.active})`));
+            if (!data.hybrids.length) wrap.append(el('p', 'court-empty', 'No hybrids yet.'));
+            const equipped = arenaState.data?.ball;
+            for (const hybrid of data.hybrids) {
+                const card = el('div', `fusion-card${hybrid.id === fusionState.flash ? ' new' : ''}`);
+                const orb = el('span', 'ball-orb', hybrid.icon);
+                orb.style.setProperty('--ball', hybrid.color);
+                const info = el('div', 'fusion-card-info');
+                info.append(el('strong', '', hybrid.name), el('small', '', `${hybrid.parents.map(parent => `${parent.icon} ${parent.name}`).join(' + ')} · ${hybrid.hp} health`));
+                card.append(orb, info);
+                if (equipped === hybrid.id) card.append(el('span', 'ball-picked', 'Your ball'));
+                else card.append(plusButton('Equip', async () => {
+                    await request('/api/arena/ball', { method: 'POST', body: JSON.stringify({ ball: hybrid.id }) });
+                    if (arenaState.data) arenaState.data.ball = hybrid.id;
+                    showToast(`${hybrid.icon} ${hybrid.name} is your ball now.`);
+                    renderArena();
+                }, 'btn primary', 'zap'));
+                const scrap = plusButton('', async () => {
+                    if (!confirm(`Scrap ${hybrid.name}? You get €\u2060$${data.refund} back.`)) return;
+                    await request(`/api/colosseum/fusion/${hybrid.id}`, { method: 'DELETE' });
+                    fusionState.data.hybrids = fusionState.data.hybrids.filter(item => item.id !== hybrid.id);
+                    arenaState.data = null;
+                    loadArena();
+                }, 'btn', 'trash');
+                scrap.setAttribute('aria-label', `Scrap ${hybrid.name}`);
+                scrap.title = 'Scrap';
+                card.append(scrap);
+                wrap.append(card);
+            }
+            return wrap;
         }
 
         // ---- Heists ---------------------------------------------------------------------------
@@ -23876,43 +24806,85 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             body.replaceChildren(el('p', 'arena-note', note), ...(result.messages.length ? [log] : []), ...(oldest ? [el('p', 'arena-note', oldest)] : []));
         });
 
-        // Fight highlights
+        // Replay theater: the developer's featured highlights, plus everyone's saved replays.
+        const theaterState = { tab: 'featured' };
+        async function playTheaterItem(url) {
+            const { battle } = await request(url);
+            document.getElementById('highlights-dialog').close();
+            battleView.id = null;
+            await openBattle(battle.id, battle);
+        }
         async function loadHighlights() {
             const body = document.getElementById('highlights-body');
+            const tab = theaterState.tab;
+            document.querySelectorAll('[data-theater-tab]').forEach(button => button.setAttribute('aria-selected', String(button.dataset.theaterTab === tab)));
+            body.replaceChildren(el('p', 'court-empty', 'Loading…'));
             let data;
             try {
-                data = await request('/api/devtools/highlights');
+                data = tab === 'featured' ? await request('/api/devtools/highlights') : await request(`/api/colosseum/replays?tab=${tab}`);
             } catch (error) {
                 body.replaceChildren(el('p', 'court-empty', error.message));
                 return;
             }
-            if (!data.highlights.length) {
-                body.replaceChildren(el('p', 'court-empty', data.canSave ? 'No highlights yet. After a good fight, press “Save to highlights” in the fight window.' : 'No highlights yet. Check back after some good fights.'));
+            if (tab !== theaterState.tab) return;
+            const items = tab === 'featured' ? data.highlights : data.replays;
+            if (!items.length) {
+                body.replaceChildren(el('p', 'court-empty', tab === 'featured'
+                    ? (data.canSave ? 'No highlights yet. After a good fight, press “⭐ Highlight” in the fight window.' : 'No featured fights yet. Check back after some good ones.')
+                    : tab === 'mine' ? 'You haven’t saved any replays. After a fight, press “🎬 Save replay” in the fight window.'
+                        : 'Nobody has saved a replay yet. Be the first: press “🎬 Save replay” after a fight.'));
                 return;
             }
-            const list = el('ul', 'highlight-list');
-            for (const item of data.highlights) {
+            const panel = document.createElement('div');
+            if (tab === 'mine') panel.append(el('p', 'arena-note', `${data.mineCount} of ${data.limit} replay slots used.`));
+            const list = el('ul', 'highlight-list theater-list');
+            const channel = currentChatChannel();
+            for (const item of items) {
                 const li = document.createElement('li');
-                const info = el('div', 'highlight-info');
                 const left = item.squad?.length ? item.squad.map(member => member.username).join(', ') : item.players[0].username;
                 const winner = item.winner === 0 ? left : item.winner === 1 ? item.players[1].username : 'Nobody';
-                info.append(el('strong', '', item.title), el('small', '', `${winner} won · ${new Date(item.fightAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}`));
-                li.append(el('span', '', '⭐'), info, plusButton('Play', async () => {
-                    const { battle } = await request(`/api/devtools/highlights/${item.id}`);
-                    document.getElementById('highlights-dialog').close();
-                    battleView.id = null;
-                    await openBattle(battle.id, battle);
-                }, 'primary', 'play'));
-                if (data.canSave) li.append(plusButton('', async () => {
-                    await request(`/api/devtools/highlights/${item.id}`, { method: 'DELETE' });
-                    loadHighlights();
-                }, '', 'trash'));
+                const orbs = el('span', 'theater-orbs');
+                orbs.append(ballOrb(item.players[0].ball, item.players[0].avatar), ballOrb(item.players[1].ball, item.players[1].avatar));
+                const info = el('div', 'highlight-info');
+                const meta = [`${winner} won`];
+                if (item.seconds) meta.push(fightClock(item.seconds));
+                if (HAZARD_LOOK[item.hazard]) meta.push(HAZARD_LOOK[item.hazard]);
+                if (item.tournament) meta.push(`🏆 ${item.tournament.name}`);
+                if (tab !== 'featured') meta.push(`${item.views} view${item.views === 1 ? '' : 's'}`);
+                if (item.owner && tab !== 'mine') meta.push(`by ${item.owner}`);
+                meta.push(new Date(item.fightAt).toLocaleDateString([], { month: 'short', day: 'numeric' }));
+                info.append(el('strong', '', item.title), el('small', '', meta.join(' · ')));
+                li.append(orbs, info, plusButton('Play', () => playTheaterItem(tab === 'featured' ? `/api/devtools/highlights/${item.id}` : `/api/colosseum/replays/${item.id}`), 'btn primary', 'play'));
+                if (tab !== 'featured' && channel) {
+                    const share = plusButton('', async () => {
+                        await request(`/api/colosseum/replays/${item.id}/share`, { method: 'POST', body: JSON.stringify({ channelId: channel }) });
+                        showToast('🎬 Shared in chat.');
+                    }, 'btn', 'send');
+                    share.title = 'Share in this channel';
+                    share.setAttribute('aria-label', `Share ${item.title} in chat`);
+                    li.append(share);
+                }
+                const canDelete = tab === 'featured' ? data.canSave : item.mine || isStaffRole(appState.profile?.role);
+                if (canDelete) {
+                    const remove = plusButton('', async () => {
+                        if (!confirm(`Delete “${item.title}”?`)) return;
+                        await request(tab === 'featured' ? `/api/devtools/highlights/${item.id}` : `/api/colosseum/replays/${item.id}`, { method: 'DELETE' });
+                        loadHighlights();
+                    }, 'btn', 'trash');
+                    remove.setAttribute('aria-label', `Delete ${item.title}`);
+                    li.append(remove);
+                }
                 list.append(li);
             }
-            body.replaceChildren(list);
+            panel.append(list);
+            body.replaceChildren(panel);
         }
+        document.querySelectorAll('[data-theater-tab]').forEach(button => button.addEventListener('click', () => {
+            theaterState.tab = button.dataset.theaterTab;
+            loadHighlights();
+        }));
         document.getElementById('highlights-open').addEventListener('click', () => openPlusDialog('highlights-dialog', loadHighlights));
-        document.getElementById('battle-save').addEventListener('click', async event => {
+        document.getElementById('battle-highlight').addEventListener('click', async event => {
             const button = event.currentTarget;
             const id = battleView.battle?.id;
             if (!id) return;
@@ -23920,6 +24892,37 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             try {
                 await request('/api/devtools/highlights', { method: 'POST', body: JSON.stringify({ battleId: id }) });
                 showToast('⭐ Saved to the highlight reel.');
+                button.hidden = true;
+            } catch (error) {
+                showToast(error.message);
+                button.disabled = false;
+            }
+        });
+        document.getElementById('battle-save').addEventListener('click', async event => {
+            const button = event.currentTarget;
+            const id = battleView.battle?.id;
+            if (!id) return;
+            button.disabled = true;
+            try {
+                const { replay } = await request('/api/colosseum/replays', { method: 'POST', body: JSON.stringify({ battleId: id }) });
+                battleView.saved = replay;
+                button.textContent = '✓ Saved';
+                document.getElementById('battle-share').hidden = !currentChatChannel();
+                showToast('🎬 Saved to your replays. Rewatch it any time in the Replay theater.');
+            } catch (error) {
+                showToast(error.message);
+                button.disabled = false;
+            }
+        });
+        document.getElementById('battle-share').addEventListener('click', async event => {
+            const button = event.currentTarget;
+            const id = battleView.saved?.id || battleView.battle?.replayId;
+            const channel = currentChatChannel();
+            if (!id || !channel) { showToast('Open a channel first to share it there.'); return; }
+            button.disabled = true;
+            try {
+                await request(`/api/colosseum/replays/${id}/share`, { method: 'POST', body: JSON.stringify({ channelId: channel }) });
+                showToast('🎬 Shared in chat.');
                 button.hidden = true;
             } catch (error) {
                 showToast(error.message);
@@ -24183,6 +25186,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             try {
                 funState.data = await request('/api/fun');
                 funState.data.clockOffset = funState.data.now - Date.now();
+                syncPartyRooms(funState.data.parties);
                 renderEventBanner();
                 syncGiveawayJoins();
                 if (document.getElementById('events-dialog').open) renderEvents();
@@ -28014,12 +29018,15 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         }
 
         function onPartyEvent(data) {
+            if (data.active) partyRooms.set(data.channelId, { listeners: data.listeners || 0 });
+            else partyRooms.delete(data.channelId);
             if (data.channelId !== partyChannelId()) return;
             clearTimeout(partyState.eventTimer);
             partyState.eventTimer = setTimeout(loadParty, 250);
         }
 
         function renderPartyPanel() {
+            renderPartyRoom();
             const panel = document.getElementById('party-panel');
             if (!panel) return;
             const channelId = partyChannelId();
@@ -28066,6 +29073,249 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             panel.replaceChildren(...parts);
         }
 
+        // ---- Listening rooms in chat, and names that pulse to the music ----------------------
+
+        // Which channels have a party going (from the events overview and live party events), so a
+        // channel's room banner shows up without asking the server on every channel switch.
+        function roomChannelId() {
+            return !appState.activeDm && appState.channel !== 'vortex-global' ? appState.channel : null;
+        }
+        function syncPartyRooms(list) {
+            if (!Array.isArray(list)) return;
+            partyRooms.clear();
+            for (const room of list) if (room?.channelId) partyRooms.set(room.channelId, { listeners: room.listeners || 0 });
+            const channelId = roomChannelId();
+            if (channelId && partyRooms.has(channelId) && !partyState.joined && partyState.channelId !== channelId) loadParty();
+            else renderPartyRoom();
+        }
+        function memberAvatarFor(name) {
+            const key = String(name).toLowerCase();
+            const find = list => list.find(user => String(user.username || user.name || '').toLowerCase() === key);
+            return (find(appState.members.online) || find(appState.members.offline))?.avatar || null;
+        }
+        // One shared beat reader for the music player. Party songs stream from Audius, another
+        // site the browser won't let the page analyse, so those move to the steady sample beat;
+        // same-site audio gets the real beat.
+        function partyBeatReader() {
+            const audio = musicAudio();
+            return audio.vizLevels ||= musicVizLevels(musicVizTap(audio));
+        }
+        function renderPartyRoom() {
+            const box = document.getElementById('party-room');
+            if (!box) return;
+            const channelId = roomChannelId();
+            const party = channelId && partyState.channelId === channelId ? partyState.data : null;
+            if (!party?.current) {
+                if (!box.hidden || partyRoom.key) {
+                    box.hidden = true;
+                    box.replaceChildren();
+                    partyRoom.key = '';
+                    partyRoom.canvas = partyRoom.art = partyRoom.fill = null;
+                    clearInterval(partyRoom.progressTimer);
+                    partyRoom.progressTimer = 0;
+                    applyBeatMarks();
+                }
+                syncPartyRoomViz();
+                return;
+            }
+            const joined = partyState.joined && partyState.channelId === channelId;
+            const key = JSON.stringify([channelId, party.current.id, party.current.startedAt, party.host, party.listeners, joined]);
+            if (key !== partyRoom.key) {
+                partyRoom.key = key;
+                const canvas = el('canvas', 'party-room-viz');
+                canvas.setAttribute('aria-hidden', 'true');
+                const art = el('span', 'party-room-art');
+                if (party.current.artwork) {
+                    const img = el('img');
+                    img.alt = '';
+                    img.referrerPolicy = 'no-referrer';
+                    img.decoding = 'async';
+                    img.src = party.current.artwork;
+                    art.append(img);
+                } else {
+                    art.classList.add('no-art');
+                    art.append(el('span', 'party-room-note', '♪'));
+                }
+                const info = el('div', 'party-room-info');
+                const progress = el('span', 'party-room-progress');
+                const fill = el('span');
+                progress.append(fill);
+                info.append(
+                    el('span', 'party-room-label', joined ? '🎧 You’re in the room' : '🎧 Listening room · live'),
+                    el('strong', '', party.current.title),
+                    el('small', '', [party.current.artist, `hosted by ${party.host}`].filter(Boolean).join(' · ')),
+                    progress);
+                const people = el('div', 'party-room-people');
+                for (const name of party.listeners.slice(0, 4)) {
+                    const face = el('span', 'avatar small');
+                    setAvatar(face, name, memberAvatarFor(name));
+                    face.title = name;
+                    people.append(face);
+                }
+                people.append(el('span', 'party-room-count', `${party.listeners.length} listening`));
+                const actions = el('div', 'party-room-actions');
+                actions.append(joined
+                    ? plusButton('Leave', () => leaveParty(), 'btn', 'x')
+                    : plusButton('Join', joinParty, 'btn primary', 'headphones'));
+                box.replaceChildren(canvas, art, info, people, actions);
+                Object.assign(partyRoom, { canvas, ctx: null, art, fill, pulse: '' });
+                box.hidden = false;
+                clearInterval(partyRoom.progressTimer);
+                partyRoom.progressTimer = setInterval(() => { if (!document.hidden) updatePartyRoomProgress(); }, 1000);
+                applyBeatMarks();
+            }
+            updatePartyRoomProgress();
+            syncPartyRoomViz();
+        }
+        function updatePartyRoomProgress() {
+            const current = partyState.data?.current;
+            if (!partyRoom.fill?.isConnected || !current?.duration) return;
+            const elapsed = (partyState.data.now - current.startedAt) / 1000 + (Date.now() - partyState.fetchedAt) / 1000;
+            partyRoom.fill.style.transform = `scaleX(${clamp01(elapsed / current.duration).toFixed(4)})`;
+        }
+        // Starts or stops the banner's visualizer: it only draws while you're hearing the party, the
+        // tab is visible and performance mode is off. Otherwise the banner keeps a still look.
+        function syncPartyRoomViz() {
+            const box = document.getElementById('party-room');
+            const audio = music.audio;
+            const hearing = Boolean(partyState.joined && partyState.data?.current && audio && !audio.paused && music.engine === 'audius');
+            const showing = Boolean(box && !box.hidden && partyRoom.canvas?.isConnected);
+            box?.classList.toggle('is-playing', showing && hearing);
+            const want = showing && hearing && !document.hidden && !document.documentElement.classList.contains('perf-lite');
+            box?.classList.toggle('viz-on', want);
+            if (want && !partyRoom.raf) {
+                partyRoom.read = partyBeatReader();
+                partyRoom.solid = `rgb(${getComputedStyle(box).getPropertyValue('--party-rgb').trim() || '45 212 191'})`;
+                partyRoom.raf = requestAnimationFrame(drawPartyRoom);
+            } else if (!want && partyRoom.raf) {
+                cancelAnimationFrame(partyRoom.raf);
+                partyRoom.raf = 0;
+                partyRoom.pulse = '';
+                partyRoom.art?.style.removeProperty('--pulse');
+            }
+            // Everyone in the party you're hearing pulses in the member list.
+            setBeatSource('party', hearing ? { names: partyState.data.listeners.map(name => name.toLowerCase()), read: partyBeatReader(), color: 'rgb(45 212 191)' } : null);
+        }
+        function drawPartyRoom(ts) {
+            partyRoom.raf = requestAnimationFrame(drawPartyRoom);
+            // ~30 frames a second is plenty for a banner.
+            if (ts - partyRoom.last < 32) return;
+            partyRoom.last = ts;
+            const canvas = partyRoom.canvas;
+            if (!canvas?.isConnected || document.documentElement.classList.contains('perf-lite')) { syncPartyRoomViz(); return; }
+            const ratio = Math.min(1.5, window.devicePixelRatio || 1);
+            const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
+            if (!width || !height) return;
+            if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; partyRoom.ctx = null; }
+            const ctx = partyRoom.ctx ||= canvas.getContext('2d');
+            const levels = partyRoom.read(ts);
+            ctx.clearRect(0, 0, width, height);
+            ctx.fillStyle = partyRoom.solid;
+            const count = Math.max(24, Math.min(72, Math.round(width / (9 * ratio))));
+            const gap = 2 * ratio, barWidth = (width - gap * (count - 1)) / count, middle = (count - 1) / 2;
+            for (let i = 0; i < count; i++) {
+                // Mirrored, so the bass bounces in the middle of the banner and the highs at the edges.
+                const from = Math.abs(i - middle) / middle;
+                const value = levels.bars[Math.min(levels.bars.length - 1, Math.floor(from * levels.bars.length * 0.75))];
+                const barHeight = Math.max(2 * ratio, value * height * 0.68);
+                ctx.globalAlpha = 0.08 + value * 0.24;
+                ctx.fillRect(i * (barWidth + gap), height - barHeight, barWidth, barHeight);
+            }
+            if (levels.beat > 0.04) {
+                ctx.globalAlpha = levels.beat * 0.12;
+                ctx.fillRect(0, 0, width, height);
+            }
+            ctx.globalAlpha = 1;
+            const pulse = (1 + levels.bass * 0.07).toFixed(2);
+            if (pulse !== partyRoom.pulse) { partyRoom.pulse = pulse; partyRoom.art?.style.setProperty('--pulse', pulse); }
+        }
+
+        // Beat glow: a name in the member list pulses to the music you're hearing, either an open
+        // profile's song (its owner) or a listening party you're in (everyone listening). One loop
+        // drives every glowing row at ~30 fps and only writes a value when it changes; performance
+        // mode swaps the pulse for a still highlight.
+        function vizGlowColor(viz) {
+            if (viz?.palette === 'custom' && viz.colors?.length === 2) return viz.colors[0];
+            return MUSIC_VIZ_COLORS[viz?.palette]?.[1] || 'var(--accent)';
+        }
+        function setBeatSource(key, source) {
+            const old = beatGlow.sources.get(key) || null;
+            if (!old && !source) return;
+            if (old && source && old.read === source.read && old.color === source.color && old.names.join() === source.names.join()) return;
+            if (source) beatGlow.sources.set(key, source);
+            else beatGlow.sources.delete(key);
+            applyBeatMarks();
+        }
+        // Marks member rows: 🎧 for everyone in the party, and the glow for the names the music
+        // belongs to. Rows are looked up by name, so a huge member list costs nothing extra.
+        function applyBeatMarks() {
+            const listening = new Set((partyState.data?.current ? partyState.data.listeners : []).map(name => name.toLowerCase()));
+            const glowing = new Map();
+            for (const source of beatGlow.sources.values()) for (const name of source.names) glowing.set(name, source);
+            for (const row of document.querySelectorAll('.member.member-listening, .member.beat-glow')) {
+                const key = row.dataset.memberKey;
+                if (!listening.has(key)) {
+                    row.classList.remove('member-listening');
+                    row.querySelector('.member-party-tag')?.remove();
+                }
+                if (!glowing.has(key)) {
+                    row.classList.remove('beat-glow');
+                    row.style.removeProperty('--beat');
+                    row.style.removeProperty('--beat-color');
+                }
+            }
+            const rowsFor = key => document.querySelectorAll(`#member-list .member[data-member-key="${CSS.escape(key)}"], #offline-list .member[data-member-key="${CSS.escape(key)}"]`);
+            for (const key of listening) {
+                for (const row of rowsFor(key)) {
+                    row.classList.add('member-listening');
+                    if (row.querySelector('.member-party-tag')) continue;
+                    const tag = el('span', 'member-party-tag', '🎧');
+                    tag.title = 'In the listening party';
+                    row.querySelector('.member-top')?.append(tag);
+                }
+            }
+            beatGlow.nodes = [];
+            for (const [key, source] of glowing) {
+                for (const row of rowsFor(key)) {
+                    row.classList.add('beat-glow');
+                    row.style.setProperty('--beat-color', source.color);
+                    beatGlow.nodes.push({ row, source, last: -1 });
+                }
+            }
+            syncBeatGlow();
+        }
+        function syncBeatGlow() {
+            const want = beatGlow.nodes.length > 0 && !document.hidden && !document.documentElement.classList.contains('perf-lite');
+            if (want && !beatGlow.raf) beatGlow.raf = requestAnimationFrame(beatGlowFrame);
+            if (!want && beatGlow.raf) { cancelAnimationFrame(beatGlow.raf); beatGlow.raf = 0; }
+        }
+        function beatGlowFrame(ts) {
+            beatGlow.raf = requestAnimationFrame(beatGlowFrame);
+            if (ts - beatGlow.last < 32) return;
+            beatGlow.last = ts;
+            for (const node of beatGlow.nodes) {
+                const levels = node.source.read(ts);
+                // Steps of 0.05, so most frames change nothing and the browser has nothing to redo.
+                const value = Math.round(Math.max(levels.beat, levels.bass * 0.75) * 20) / 20;
+                if (value !== node.last) {
+                    node.last = value;
+                    node.row.style.setProperty('--beat', value);
+                }
+            }
+        }
+        document.addEventListener('visibilitychange', () => { syncPartyRoomViz(); syncBeatGlow(); });
+        // Performance mode can flip at any time from settings (or on its own on a slow device).
+        {
+            let lite = document.documentElement.classList.contains('perf-lite');
+            new MutationObserver(() => {
+                const now = document.documentElement.classList.contains('perf-lite');
+                if (now === lite) return;
+                lite = now;
+                syncPartyRoomViz();
+                syncBeatGlow();
+            }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        }
+
         function renderMusicRecent() {
             const recent = musicPref('orbit-music-recent', []).filter(item => item
                 && (item.type === 'audius' ? AUDIUS_STREAM.test(item.stream || '') : SOUNDCLOUD_LINK.test(item.url || '')));
@@ -28100,6 +29350,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             if (music.audio) return music.audio;
             const audio = new Audio();
             audio.preload = 'auto';
+            for (const type of ['playing', 'pause', 'ended', 'emptied']) audio.addEventListener(type, () => syncPartyRoomViz());
             audio.addEventListener('play', () => {
                 if (music.engine !== 'audius') return;
                 clearTimeout(music.stopTimer);
@@ -30630,6 +31881,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
         // -- Live events for everything above
         function registerNexusLive(on) {
+            on('tournament', data => tourneyLive(data.tournament));
             on('soundReaction', data => {
                 const key = `${data.id}:${data.sound}`;
                 if (String(data.by || '').toLowerCase() === nexusMe() && Date.now() - (nexusOwnSounds.get(key) || 0) < 5000) {

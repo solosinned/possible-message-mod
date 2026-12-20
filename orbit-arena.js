@@ -3392,6 +3392,8 @@ function practiceBattle(ctx, account, botBall, force = false, nemesis = false) {
     } else {
         left = sideFor(players[0], withChrome(account, players[0].ball));
         right = sideFor(players[1]);
+        // Practice fights get today's arena hazard too; nemesis and cyberpsycho keep their own rules.
+        fightOpts = { hazard: currentHazard(ctx.state).id };
     }
     const { fight, fighters, armies } = fightSides(left, right, fightOpts);
     const now = Date.now();
