@@ -461,7 +461,7 @@ const STATIC_FILES = new Map();
 
 // Small files the PWA needs (service worker and icons), read once and cached.
 function readStaticFile(pathname) {
-    if (!/^\/(sw\.js|icons\/orbit-(192|512|maskable-512)\.png)$/.test(pathname)) return null;
+    if (!/^\/(sw\.js|beat-worker\.js|icons\/orbit-(192|512|maskable-512)\.png)$/.test(pathname)) return null;
     if (!STATIC_FILES.has(pathname)) {
         try {
             STATIC_FILES.set(pathname, fs.readFileSync(path.join(__dirname, 'public', pathname.slice(1))));
@@ -1129,8 +1129,10 @@ function parseMusicViz(value) {
     if (value.placement !== undefined && !MUSIC_VIZ_PLACEMENTS.includes(value.placement)) return null;
     if (value.intensity !== undefined && !MUSIC_VIZ_INTENSITIES.includes(value.intensity)) return null;
     if (value.beatFx !== undefined && typeof value.beatFx !== 'boolean') return null;
+    // "Sync to song": pulses follow a beat map worked out from the whole song (on unless turned off).
+    if (value.sync !== undefined && typeof value.sync !== 'boolean') return null;
     if (value.palette === 'custom' && !(Array.isArray(value.colors) && value.colors.length === 2 && value.colors.every(hex))) return null;
-    return { style: value.style, palette: value.palette, placement: value.placement || 'avatar', intensity: value.intensity || 'medium', beatFx: value.beatFx !== false, colors: value.palette === 'custom' ? value.colors.map(color => color.toLowerCase()) : null };
+    return { style: value.style, palette: value.palette, placement: value.placement || 'avatar', intensity: value.intensity || 'medium', beatFx: value.beatFx !== false, sync: value.sync !== false, colors: value.palette === 'custom' ? value.colors.map(color => color.toLowerCase()) : null };
 }
 
 // Other people never see "invisible": to them you look like an ordinary offline member.

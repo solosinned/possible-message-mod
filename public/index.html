@@ -1836,6 +1836,14 @@
         .music-viz-hint { color: var(--muted); font-size: var(--t-sm); }
         .music-viz-check { display: inline-flex; align-items: center; gap: 6px; color: var(--fg-2); font-size: var(--t-sm); white-space: nowrap; }
         .music-viz-options > .profile-music-remove { justify-self: start; }
+        .music-viz-timing { display: grid; gap: 8px; margin-top: 10px; padding: 10px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--sunken); }
+        .music-viz-options > .music-viz-timing { margin-top: 0; }
+        .music-viz-timing-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .music-viz-timing-row input[type="range"] { flex: 1 1 140px; min-width: 0; accent-color: var(--accent); }
+        .music-viz-timing-label { color: var(--fg-2); font-size: var(--t-sm); font-weight: 600; }
+        .music-viz-timing-value { min-width: 56px; color: var(--muted); font-size: var(--t-sm); font-variant-numeric: tabular-nums; text-align: right; }
+        .music-viz-timing button { touch-action: manipulation; }
+        .profile-music-toggle.profile-music-timing { min-width: 0; }
         .profile-card-avatar { width: 76px; height: 76px; border: 5px solid var(--raised); font-size: 26px; box-sizing: content-box; }
         .profile-card-name { margin-top: 12px; font-size: var(--t-xl); font-weight: 700; letter-spacing: -.02em; }
         .rank-icon { display: block; flex: 0 0 auto; width: 14px; height: 14px; }
@@ -10720,15 +10728,29 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 });
                 updateMusicControl();
                 attachMusicViz(avatar, audio, profile.musicViz, card, musicStatus);
+                // Timing: nudge this device's visualizer timing by ear (only for profiles with a visualizer).
+                let timingPanel = null, timingButton = null;
+                if (profile.musicViz?.style) {
+                    timingPanel = musicVizTimingPanel(audio);
+                    timingPanel.hidden = true;
+                    timingButton = el('button', 'profile-music-toggle profile-music-timing', 'Timing');
+                    timingButton.type = 'button';
+                    timingButton.setAttribute('aria-expanded', 'false');
+                    timingButton.title = 'Fix the visualizer timing on this device';
+                    timingButton.addEventListener('click', () => {
+                        timingPanel.hidden = !timingPanel.hidden;
+                        timingButton.setAttribute('aria-expanded', String(!timingPanel.hidden));
+                    });
+                }
                 // Their name in the member list pulses to the song while it plays.
                 const glowName = profile.username.toLowerCase();
                 const glowColor = vizGlowColor(profile.musicViz);
-                audio.addEventListener('playing', () => setBeatSource('profile', { names: [glowName], read: audio.vizLevels ||= musicVizLevels(musicVizTap(audio)), color: glowColor }));
+                audio.addEventListener('playing', () => setBeatSource('profile', { names: [glowName], read: musicVizReader(audio), color: glowColor }));
                 const endGlow = () => { if (beatGlow.sources.get('profile')?.names[0] === glowName) setBeatSource('profile', null); };
                 audio.addEventListener('pause', endGlow);
                 audio.addEventListener('ended', endGlow);
-                musicWrap.append(musicIcon, musicStatus, toggle, audio);
-                body.append(musicWrap);
+                musicWrap.append(musicIcon, musicStatus, toggle, ...(timingButton ? [timingButton] : []), audio);
+                body.append(musicWrap, ...(timingPanel ? [timingPanel] : []));
                 audio.play().catch(error => {
                     if (error.name === 'NotAllowedError') {
                         musicStatus.textContent = 'Tap play to start music';
@@ -11260,6 +11282,11 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const vizBeatLabel = el('label', 'music-viz-check');
             const vizBeat = Object.assign(document.createElement('input'), { type: 'checkbox', checked: selectedViz?.beatFx !== false });
             vizBeatLabel.append(vizBeat, document.createTextNode(' Beat shockwaves & sparks'));
+            // Sync to song: the whole song is mapped first, so every pulse lands right on its beat.
+            const vizSyncLabel = el('label', 'music-viz-check');
+            const vizSync = Object.assign(document.createElement('input'), { type: 'checkbox', checked: selectedViz?.sync !== false });
+            vizSyncLabel.append(vizSync, document.createTextNode(' Sync to song'));
+            vizSyncLabel.title = 'Finds every beat in your song first, so the pulses land right on the beat';
             // Test with your own song: the preview follows the real music instead of the sample beat.
             const vizTest = document.createElement('button');
             vizTest.type = 'button';
@@ -11269,7 +11296,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             testAudio.className = 'profile-music-audio';
             testAudio.volume = 0.6;
             let testSrc = null;
-            const previewLevels = musicVizLevels(musicVizTap(testAudio));
+            const previewLevels = musicVizReader(testAudio);
+            const vizTiming = musicVizTimingPanel(testAudio);
             testAudio.addEventListener('pause', () => { vizTest.textContent = '▶ Test with my music'; });
             testAudio.addEventListener('ended', () => { vizTest.textContent = '▶ Test with my music'; });
             vizTest.addEventListener('click', async () => {
@@ -11287,24 +11315,26 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const vizStyleRow = el('div', 'music-viz-row');
             vizStyleRow.append(vizStyle, vizPlace);
             const vizFxRow = el('div', 'music-viz-row');
-            vizFxRow.append(vizIntensity, vizBeatLabel);
+            vizFxRow.append(vizIntensity, vizBeatLabel, vizSyncLabel);
             const vizColorRow = el('div', 'music-viz-row');
             vizColorRow.append(vizPalette, vizColorA, vizColorB);
-            const vizHint = el('div', 'music-viz-hint', 'Moves to the beat while your music plays: around your picture, your whole profile, or both. The preview uses a sample beat until you test it with your own song.');
+            const vizHint = el('div', 'music-viz-hint', 'Moves to the beat while your music plays: around your picture, your whole profile, or both. With Sync to song on, your song is mapped beat by beat first, so every pulse lands right on the beat. The preview uses a sample beat until you test it with your own song.');
             let stopPreviewViz = null;
             const syncViz = () => {
                 const custom = vizPalette.value === 'custom';
                 vizColorA.hidden = vizColorB.hidden = !custom;
-                vizColorRow.hidden = vizPlace.hidden = vizFxRow.hidden = !vizStyle.value;
+                vizColorRow.hidden = vizPlace.hidden = vizFxRow.hidden = vizTiming.hidden = !vizStyle.value;
                 selectedViz = vizStyle.value
-                    ? { style: vizStyle.value, palette: vizPalette.value, placement: vizPlace.value, intensity: vizIntensity.value, beatFx: vizBeat.checked, colors: custom ? [vizColorA.value, vizColorB.value] : null }
+                    ? { style: vizStyle.value, palette: vizPalette.value, placement: vizPlace.value, intensity: vizIntensity.value, beatFx: vizBeat.checked, sync: vizSync.checked, colors: custom ? [vizColorA.value, vizColorB.value] : null }
                     : null;
+                testAudio.vizSync.enabled = !selectedViz || selectedViz.sync !== false;
+                if (!testAudio.paused) testAudio.vizSync.load();
                 if (stopPreviewViz) { stopPreviewViz(); stopPreviewViz = null; }
                 if (selectedViz && previewAvatar?.isConnected) stopPreviewViz = startMusicVizFor(previewAvatar, previewCard, selectedViz, previewLevels);
             };
-            [vizStyle, vizPalette, vizPlace, vizIntensity, vizBeat].forEach(input => input.addEventListener('change', syncViz));
+            [vizStyle, vizPalette, vizPlace, vizIntensity, vizBeat, vizSync].forEach(input => input.addEventListener('change', syncViz));
             [vizColorA, vizColorB].forEach(input => input.addEventListener('input', syncViz));
-            vizOptions.append(vizStyleRow, vizColorRow, vizFxRow, vizTest, testAudio, vizHint);
+            vizOptions.append(vizStyleRow, vizColorRow, vizFxRow, vizTest, testAudio, vizTiming, vizHint);
             musicBlock.append(musicFile, musicName, removeMusic, vizOptions);
             musicLabel.append(musicBlock);
             const bioLabel = document.createElement('label');
@@ -13511,7 +13541,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 apply();
             }
         })();
-        document.getElementById('profile-dialog').addEventListener('close', stopProfileMusic);
+        // Switching straight to another profile closes and reopens the window, and the close event only
+        // lands once the new profile is showing: stop the music only if the window really stayed closed.
+        document.getElementById('profile-dialog').addEventListener('close', event => { if (!event.currentTarget.open) stopProfileMusic(); });
         document.getElementById('profile-dialog').addEventListener('click', event => {
             if (event.target === event.currentTarget) event.currentTarget.close();
         });
@@ -15036,20 +15068,222 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 return analyser;
             };
         }
+        // Beat maps: where every beat in a song lands, worked out once per song by /beat-worker.js (a
+        // background thread, so the page never stutters). With one, "Sync to song" pulses land right on
+        // the beat instead of reacting a moment after it. The last few songs are remembered, in memory
+        // and on this device, so reopening a profile is in sync from the first beat.
+        const beatMaps = { memo: new Map(), worker: null, jobs: new Map(), id: 0, idle: 0 };
+        const BEAT_MAP_STORE = 'orbit-beat-maps-v3';
+        function beatMapKey(src) {
+            if (!src.startsWith('data:')) return new URL(src, location.href).href;
+            // A song picked but not saved yet is a data URL: key it by a quick fingerprint instead.
+            let hash = 2166136261;
+            const step = Math.max(1, Math.floor(src.length / 4096));
+            for (let i = 0; i < src.length; i += step) hash = Math.imul(hash ^ src.charCodeAt(i), 16777619);
+            return `data:${src.length}:${(hash >>> 0).toString(36)}`;
+        }
+        function storedBeatMaps() {
+            try {
+                const list = JSON.parse(localStorage.getItem(BEAT_MAP_STORE) || '[]');
+                return Array.isArray(list) ? list : [];
+            } catch { return []; }
+        }
+        function loadStoredBeatMap(key) {
+            const entry = storedBeatMaps().find(item => item?.key === key);
+            if (!entry || !Array.isArray(entry.beats) || typeof entry.strength !== 'string') return null;
+            try {
+                let at = 0;
+                const beats = Float32Array.from(entry.beats, gap => (at += gap) / 1000);
+                const strength = Uint8Array.from(atob(entry.strength), char => char.charCodeAt(0));
+                if (strength.length !== beats.length || beats.length < 8) return null;
+                return { bpm: Number(entry.bpm) || 120, clarity: Number(entry.clarity) || 0, beats, strength, levels: null, levelFps: 0 };
+            } catch { return null; }
+        }
+        // Stored small: beats as gaps in milliseconds, strengths as base64. About 3 KB a song.
+        function storeBeatMap(key, map) {
+            try {
+                let last = 0, strength = '';
+                const beats = Array.from(map.beats, time => { const ms = Math.round(time * 1000); const gap = ms - last; last = ms; return gap; });
+                for (const value of map.strength) strength += String.fromCharCode(value);
+                const list = storedBeatMaps().filter(item => item?.key !== key);
+                list.unshift({ key, bpm: map.bpm, clarity: map.clarity, beats, strength: btoa(strength) });
+                localStorage.setItem(BEAT_MAP_STORE, JSON.stringify(list.slice(0, 12)));
+            } catch {}
+        }
+        function analyseBeatsInWorker(samples, sampleRate) {
+            if (!beatMaps.worker) {
+                try { beatMaps.worker = new Worker('/beat-worker.js'); } catch { return Promise.resolve(null); }
+                beatMaps.worker.onmessage = ({ data }) => {
+                    const done = beatMaps.jobs.get(data?.id);
+                    if (!done) return;
+                    beatMaps.jobs.delete(data.id);
+                    done(data.result || null);
+                    // Nothing left to do: let the worker go after a while instead of keeping it around.
+                    clearTimeout(beatMaps.idle);
+                    if (!beatMaps.jobs.size) beatMaps.idle = setTimeout(() => { if (!beatMaps.jobs.size && beatMaps.worker) { beatMaps.worker.terminate(); beatMaps.worker = null; } }, 30000);
+                };
+                beatMaps.worker.onerror = () => {
+                    for (const done of beatMaps.jobs.values()) done(null);
+                    beatMaps.jobs.clear();
+                    beatMaps.worker?.terminate();
+                    beatMaps.worker = null;
+                };
+            }
+            clearTimeout(beatMaps.idle);
+            return new Promise(resolve => {
+                const id = ++beatMaps.id;
+                beatMaps.jobs.set(id, resolve);
+                beatMaps.worker.postMessage({ id, samples, sampleRate }, [samples.buffer]);
+            });
+        }
+        function musicBeatMap(src) {
+            let key;
+            try {
+                // Songs from other sites (party tracks) can't be read by the page, so they can't be mapped.
+                if (!src || (!src.startsWith('data:') && new URL(src, location.href).origin !== location.origin)) return Promise.resolve(null);
+                key = beatMapKey(src);
+            } catch { return Promise.resolve(null); }
+            if (beatMaps.memo.has(key)) return beatMaps.memo.get(key);
+            const job = (async () => {
+                const stored = loadStoredBeatMap(key);
+                if (stored) return stored;
+                const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+                if (!Offline || typeof Worker === 'undefined') return null;
+                let bytes;
+                if (src.startsWith('data:')) {
+                    // The page's own rules don't allow fetching data URLs, so this one is unpacked by hand.
+                    const comma = src.indexOf(',');
+                    const body = src.slice(comma + 1);
+                    const binary = /;base64$/i.test(src.slice(0, comma)) ? atob(body) : decodeURIComponent(body);
+                    const view = new Uint8Array(binary.length);
+                    for (let i = 0; i < binary.length; i++) view[i] = binary.charCodeAt(i);
+                    bytes = view.buffer;
+                } else {
+                    const response = await fetch(src, { credentials: 'same-origin' });
+                    if (!response.ok) return null;
+                    bytes = await response.arrayBuffer();
+                }
+                // Decoded straight to 11 kHz: plenty to find beats, and a quarter of the work.
+                const decoded = await new Promise((resolve, reject) => {
+                    const pending = new Offline(1, 1, 11025).decodeAudioData(bytes, resolve, reject);
+                    pending?.then?.(resolve, reject);
+                });
+                const channels = decoded.numberOfChannels;
+                const samples = new Float32Array(decoded.length);
+                for (let c = 0; c < channels; c++) {
+                    const data = decoded.getChannelData(c);
+                    for (let i = 0; i < data.length; i++) samples[i] += data[i] / channels;
+                }
+                const map = await analyseBeatsInWorker(samples, decoded.sampleRate);
+                if (map) storeBeatMap(key, map);
+                return map;
+            })().catch(() => null);
+            beatMaps.memo.set(key, job);
+            if (beatMaps.memo.size > 8) beatMaps.memo.delete(beatMaps.memo.keys().next().value);
+            return job;
+        }
+        // Your timing nudge for this device, in milliseconds (positive = pulses later). Headphones and
+        // speakers each add their own delay; the Timing panel on a profile's music sets this by ear.
+        function musicVizOffset() {
+            if (musicVizOffset.value === undefined) {
+                let saved = 0;
+                try { saved = Number(localStorage.getItem('orbit-viz-offset')) || 0; } catch {}
+                musicVizOffset.value = Math.max(-300, Math.min(300, Math.round(saved)));
+            }
+            return musicVizOffset.value;
+        }
+        function setMusicVizOffset(ms) {
+            musicVizOffset.value = Math.max(-300, Math.min(300, Math.round(ms / 5) * 5));
+            try { localStorage.setItem('orbit-viz-offset', String(musicVizOffset.value)); } catch {}
+            return musicVizOffset.value;
+        }
+        // How far behind the song's position the speakers are, when the song runs through the analyser.
+        function musicVizLatency(audio) {
+            const context = audio.vizAnalyser?.context;
+            return context ? Math.min(0.5, Math.max(0, (context.outputLatency || 0) + (context.baseLatency || 0))) : 0;
+        }
+        // "Sync to song" for one audio element: maps the song when it starts playing, then works out,
+        // every frame, where the song is as you hear it and which beat just landed.
+        function musicVizSync(audio) {
+            const sync = { audio, enabled: true, map: null, state: 'idle', src: '', cursor: 0, prev: -1e9, ct: -1, at: 0, stepAt: 0 };
+            sync.load = () => {
+                if (!sync.enabled) return;
+                const src = audio.currentSrc || audio.src || '';
+                if (!src || src === sync.src) return;
+                sync.src = src;
+                sync.map = null;
+                sync.state = 'analysing';
+                musicBeatMap(src).then(map => {
+                    if (sync.src !== src) return;
+                    // Songs with no steady beat to speak of (ambient, speech) stay on live listening.
+                    sync.map = map && map.beats.length >= 8 && map.clarity >= 2.2 ? map : null;
+                    sync.state = sync.map ? 'synced' : map ? 'no-beat' : 'off';
+                    sync.prev = -1e9;
+                });
+            };
+            audio.addEventListener('play', sync.load);
+            audio.addEventListener('emptied', () => { sync.src = ''; sync.map = null; sync.state = 'idle'; });
+            // Already playing (a reader made mid-song): start mapping once the caller has set it up.
+            if (!audio.paused) queueMicrotask(sync.load);
+            // The song's position right now, as heard. currentTime moves in small steps in some browsers,
+            // so between steps it's carried forward on the frame clock (never past a stall or a seek).
+            sync.heard = now => {
+                const ct = audio.currentTime;
+                if (ct !== sync.ct || now - sync.stepAt > 150) { sync.ct = ct; sync.at = now; }
+                sync.stepAt = now;
+                const flowing = !audio.seeking && audio.readyState >= 3;
+                const ahead = flowing ? Math.min(0.25, Math.max(0, now - sync.at) / 1000) * (audio.playbackRate || 1) : 0;
+                return ct + ahead - musicVizLatency(audio);
+            };
+            // Moves along the beat map. A frame is drawn a moment before it shows, so it looks ~20 ms ahead.
+            sync.step = now => {
+                const { beats, strength, bpm } = sync.map;
+                const heard = sync.heard(now) - musicVizOffset() / 1000 + 0.02;
+                let hit = false;
+                if (heard < sync.prev - 0.05 || heard > sync.prev + 0.4) {
+                    // Just started, skipped or seeked: find our place again without a pulse.
+                    let lo = 0, hi = beats.length;
+                    while (lo < hi) { const mid = (lo + hi) >> 1; if (beats[mid] <= heard) lo = mid + 1; else hi = mid; }
+                    sync.cursor = lo;
+                    sync.prev = heard;
+                } else {
+                    let landed = -1;
+                    while (sync.cursor < beats.length && beats[sync.cursor] <= heard) landed = sync.cursor++;
+                    hit = landed >= 0 && heard - beats[landed] < 0.12;
+                    if (heard > sync.prev) sync.prev = heard;
+                }
+                // Each pulse fades over half of its own beat; softer beats pulse a little less.
+                const last = sync.cursor - 1;
+                let beat = 0, since = 9;
+                if (last >= 0) {
+                    since = Math.max(0, heard - beats[last]);
+                    const gap = last + 1 < beats.length ? beats[last + 1] - beats[last] : 60 / bpm;
+                    beat = (0.6 + 0.4 * (strength[last] / 255)) * Math.max(0, 1 - since / (gap * 0.5));
+                }
+                return { heard, hit, beat, since };
+            };
+            return sync;
+        }
+        // The one beat reader for an audio element (shared by every visualizer and name glow on it).
+        function musicVizReader(audio) {
+            audio.vizSync ||= musicVizSync(audio);
+            return audio.vizLevels ||= musicVizLevels(musicVizTap(audio), audio.vizSync);
+        }
         // Reads the song once per frame (shared by every visualizer on it): bass, mids and highs, 64 bars
         // with falling peaks, a waveform, and the beat. Levels are auto-ranged against the song itself, so
         // quiet and loud tracks both use the full range. Kicks are found from sudden jumps in the low end;
         // from how they're spaced it works out the tempo and runs a beat clock locked to it, so pulses land
         // on the beat (even when a kick is soft or missing) and skip off-beat hits. What's shown is held back
         // by the audio output delay (large on Bluetooth earbuds), so it lines up with what you hear.
-        // With no analyser it plays a steady sample beat.
-        function musicVizLevels(getAnalyser) {
+        // With "Sync to song" and a beat map, the pulses come from the map instead: exactly on the beat,
+        // from the first one. With no analyser it follows the map, or else plays a steady sample beat.
+        function musicVizLevels(getAnalyser, sync = null) {
             const BARS = 64, WAVE = 96, RING = 48;
             // Roughly how long after a kick starts the analyser notices it; the beat clock fires this much early.
             const DETECT_LAG = 25;
             const bars = new Float32Array(BARS), peaks = new Float32Array(BARS), wave = new Float32Array(WAVE).fill(0.5);
             const barRaw = new Float32Array(BARS), barFloor = new Float32Array(BARS).fill(1);
-            const out = { bass: 0, mid: 0, treble: 0, energy: 0, beat: 0, hit: false, bars, peaks, wave, real: false, bpm: 0, locked: false };
+            const out = { bass: 0, mid: 0, treble: 0, energy: 0, beat: 0, hit: false, bars, peaks, wave, real: false, bpm: 0, locked: false, synced: false };
             const flux = new Float32Array(48);
             let fluxCount = 0, fluxAt = 0;
             let freq = null, prevFreq = null, time = null, bands = null;
@@ -15154,6 +15388,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 const dt = Math.min(0.1, gap / 1000) || 1 / 60;
                 lastAt = now;
                 const analyser = getAnalyser();
+                // Synced: the beat map knows where every beat is; all that's needed is where the song is.
+                const map = sync?.enabled && sync.map && !sync.audio.paused ? sync.map : null;
+                const synced = map ? sync.step(now) : null;
                 let bass, mid, treble, hit = false;
                 if (analyser) {
                     if (!freq || freq.length !== analyser.frequencyBinCount) {
@@ -15209,7 +15446,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     prevFreq.set(freq);
                     // How far behind the analyser the speakers are.
                     const context = analyser.context;
-                    const delay = Math.min(400, Math.max(0, ((context.outputLatency || 0) + (context.baseLatency || 0)) * 1000));
+                    const delay = Math.min(600, Math.max(0, ((context.outputLatency || 0) + (context.baseLatency || 0)) * 1000 + musicVizOffset()));
                     if (locked) {
                         // No kick near the beat for a while (a breakdown, or a different song): let go.
                         if (now - lastAligned > Math.max(3000, period * 6)) locked = false;
@@ -15260,13 +15497,28 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     wave.set(view.wave);
                 } else {
                     locked = false;
-                    const t = now / 1000, beatLength = 60 / 124, phase = t % beatLength;
-                    const index = Math.floor(t / beatLength);
-                    if (index !== lastBeatIndex) { hit = lastBeatIndex !== -1; lastBeatIndex = index; }
+                    // The song itself can't be read here: move to its beat map if there is one, else a sample beat.
+                    let t, phase;
+                    if (synced) { t = synced.heard; phase = synced.since; }
+                    else {
+                        const beatLength = 60 / 124;
+                        t = now / 1000;
+                        phase = t % beatLength;
+                        const index = Math.floor(t / beatLength);
+                        if (index !== lastBeatIndex) { hit = lastBeatIndex !== -1; lastBeatIndex = index; }
+                    }
                     const kick = Math.exp(-phase * 9);
                     bass = 0.12 + kick * 0.85;
                     mid = 0.35 + 0.25 * Math.abs(Math.sin(t * 2.3));
                     treble = 0.25 + 0.3 * Math.abs(Math.sin(t * 5.1 + 1));
+                    // A fresh map also knows how loud the lows, mids and highs are all through the song.
+                    const curve = synced && map.levels;
+                    if (curve?.length) {
+                        const at = Math.max(0, Math.min(curve.length / 3 - 1, Math.floor(t * map.levelFps))) * 3;
+                        bass = Math.max(curve[at] / 255, kick * 0.7);
+                        mid = curve[at + 1] / 255;
+                        treble = curve[at + 2] / 255;
+                    }
                     for (let i = 0; i < BARS; i++) {
                         const target = clamp01(0.08 + kick * (0.85 - (i / BARS) * 0.6) + 0.32 * Math.abs(Math.sin(t * 3.1 + i * 0.55)) * (0.4 + (i / BARS) * 0.6));
                         bars[i] += (target - bars[i]) * (target > bars[i] ? 0.65 : 0.16);
@@ -15274,9 +15526,14 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     for (let i = 0; i < WAVE; i++) wave[i] = 0.5 + 0.38 * (0.35 + kick) * Math.sin(i * 0.42 + t * 7) * Math.sin(i * 0.13 + t * 1.3);
                 }
                 for (let i = 0; i < BARS; i++) peaks[i] = Math.max(bars[i], peaks[i] - dt * 0.5);
-                // Each pulse fades over about half a beat, so faster songs get snappier pulses.
-                out.beat = Math.max(0, out.beat - dt * (locked ? 2000 / period : 3.4));
-                if (hit) out.beat = 1;
+                if (synced) {
+                    hit = synced.hit;
+                    out.beat = synced.beat;
+                } else {
+                    // Each pulse fades over about half a beat, so faster songs get snappier pulses.
+                    out.beat = Math.max(0, out.beat - dt * (locked ? 2000 / period : 3.4));
+                    if (hit) out.beat = 1;
+                }
                 // The bass the visuals use also punches up on every beat, so a wall of sub-bass still pulses.
                 const punch = Math.max(Math.pow(bass, 1.3) * 0.85, out.beat * 0.95);
                 out.bass += (punch - out.bass) * (punch > out.bass ? 0.8 : 0.22);
@@ -15284,9 +15541,10 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 out.treble += (treble - out.treble) * 0.35;
                 out.energy = clamp01(out.bass * 0.5 + out.mid * 0.32 + out.treble * 0.18);
                 out.hit = hit;
-                out.real = Boolean(analyser);
-                out.locked = locked;
-                out.bpm = locked ? Math.round(60000 / period) : 0;
+                out.real = Boolean(analyser || synced);
+                out.synced = Boolean(synced);
+                out.locked = locked || out.synced;
+                out.bpm = synced ? Math.round(map.bpm) : locked ? Math.round(60000 / period) : 0;
                 return out;
             };
             read.out = out;
@@ -15723,18 +15981,86 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             if (where !== 'avatar' && card) stops.push(startMusicViz(card, viz, levels, 'card'));
             return () => stops.forEach(stop => stop());
         }
+        // Fine-tunes the visualizer's timing on this device by ear: a slider, or tap along with the beat.
+        function musicVizTimingPanel(audio) {
+            const panel = el('div', 'music-viz-timing');
+            const row = el('div', 'music-viz-timing-row');
+            const label = el('span', 'music-viz-timing-label', 'Beat timing');
+            const slider = Object.assign(document.createElement('input'), { type: 'range', min: '-300', max: '300', step: '5' });
+            slider.setAttribute('aria-label', 'Visualizer timing on this device, in milliseconds');
+            const value = el('span', 'music-viz-timing-value');
+            const buttons = el('div', 'music-viz-timing-row');
+            const tap = el('button', 'profile-music-remove', 'Tap to the beat');
+            tap.type = 'button';
+            const reset = el('button', 'profile-music-remove', 'Reset');
+            reset.type = 'button';
+            const hint = el('div', 'music-viz-hint', 'Pulses early or late on this device? Slide to fix it, or play the song and tap the button on every beat you hear.');
+            const taps = [];
+            const show = () => {
+                const ms = musicVizOffset();
+                slider.value = String(ms);
+                value.textContent = ms === 0 ? 'on time' : `${ms > 0 ? '+' : '-'}${Math.abs(ms)} ms`;
+            };
+            slider.addEventListener('input', () => { setMusicVizOffset(Number(slider.value)); show(); });
+            reset.addEventListener('click', () => {
+                setMusicVizOffset(0);
+                taps.length = 0;
+                tap.textContent = 'Tap to the beat';
+                hint.textContent = 'Timing reset.';
+                show();
+            });
+            // Each tap is compared with the nearest beat in the song's beat map; eight steady taps set the timing.
+            const onTap = event => {
+                const map = audio.vizSync?.map;
+                if (!map || audio.paused) { hint.textContent = 'Play the song and wait until it says synced, then tap along.'; return; }
+                const now = performance.now();
+                const lag = event.timeStamp > now - 1000 && event.timeStamp <= now ? (now - event.timeStamp) / 1000 : 0;
+                const heard = audio.currentTime - lag - musicVizLatency(audio);
+                const beats = map.beats;
+                let lo = 0, hi = beats.length;
+                while (lo < hi) { const mid = (lo + hi) >> 1; if (beats[mid] <= heard) lo = mid + 1; else hi = mid; }
+                const before = lo > 0 ? beats[lo - 1] : -Infinity, after = lo < beats.length ? beats[lo] : Infinity;
+                const error = heard - before < after - heard ? heard - before : heard - after;
+                const gap = Number.isFinite(after - before) ? after - before : 60 / map.bpm;
+                // Too far from any beat to tell which one it was meant for.
+                if (!Number.isFinite(error) || Math.abs(error) > gap * 0.4) return;
+                taps.push(error);
+                if (taps.length < 8) { tap.textContent = `Keep tapping... ${taps.length}/8`; return; }
+                const sorted = taps.splice(0).sort((a, b) => a - b);
+                const median = sorted[sorted.length >> 1];
+                const spread = sorted.map(v => Math.abs(v - median)).sort((a, b) => a - b)[sorted.length >> 1];
+                tap.textContent = 'Tap to the beat';
+                if (spread > 0.06) { hint.textContent = 'Those taps were a bit uneven - try again, one tap on every beat.'; return; }
+                const ms = setMusicVizOffset(median * 1000);
+                show();
+                hint.textContent = ms === 0 ? 'Your timing was already spot on.' : `Timing set: pulses now come ${Math.abs(ms)} ms ${ms > 0 ? 'later' : 'earlier'} on this device.`;
+            };
+            tap.addEventListener('pointerdown', onTap);
+            tap.addEventListener('keydown', event => {
+                if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) { event.preventDefault(); onTap(event); }
+            });
+            row.append(label, slider, value);
+            buttons.append(tap, reset);
+            panel.append(row, buttons, hint);
+            show();
+            return panel;
+        }
         // Runs the visualizer around a profile for as long as the song plays.
         function attachMusicViz(avatar, audio, viz, card = null, status = null) {
             if (!viz?.style) return;
             let stop = null, tempoTimer = 0;
-            const levels = audio.vizLevels ||= musicVizLevels(musicVizTap(audio));
+            const levels = musicVizReader(audio);
+            audio.vizSync.enabled = viz.sync !== false;
             audio.addEventListener('playing', () => {
                 if (!stop) stop = startMusicVizFor(avatar, card, viz, levels);
                 // Shows the tempo once the visualizer has locked onto the beat.
                 if (status && !tempoTimer) {
                     tempoTimer = setInterval(() => {
                         if (!status.isConnected) { clearInterval(tempoTimer); tempoTimer = 0; return; }
-                        const text = levels.out.locked ? `Playing music · ${levels.out.bpm} BPM` : 'Playing music';
+                        const sync = audio.vizSync;
+                        const text = levels.out.synced ? `Playing music · ${levels.out.bpm} BPM · synced`
+                            : sync.enabled && sync.state === 'analysing' ? 'Playing music · syncing to the song…'
+                            : levels.out.locked ? `Playing music · ${levels.out.bpm} BPM` : 'Playing music';
                         if (status.textContent !== text) status.textContent = text;
                     }, 1000);
                 }
@@ -29097,8 +29423,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         // site the browser won't let the page analyse, so those move to the steady sample beat;
         // same-site audio gets the real beat.
         function partyBeatReader() {
-            const audio = musicAudio();
-            return audio.vizLevels ||= musicVizLevels(musicVizTap(audio));
+            return musicVizReader(musicAudio());
         }
         function renderPartyRoom() {
             const box = document.getElementById('party-room');
