@@ -641,6 +641,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             ]),
             o: objects.map(object => object.kind === 6 || object.kind === 11 || object.kind === 19 || object.kind === 28 || object.kind === 33 || object.kind === 34 || object.kind === 54 || object.kind === 64 || object.kind === 65 || object.kind === 73 || object.kind === 74 || object.kind === 75
                 ? [object.kind, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
+                : object.kind === 94
+                ? [94, Math.round(object.x), Math.round(object.y), Math.round(Math.max(0, object.life) * 100), object.band]
                 : [
                     object.kind, Math.round(object.x), Math.round(object.y),
                     object.kind === 1 || object.kind === 12 || object.kind === 14 || object.kind === 17 || object.kind === 24 || object.kind === 31 || object.kind === 40 || object.kind === 47 || object.kind === 56 || object.kind === 62 || object.kind === 63 || object.kind === 71 ? Math.round(Math.atan2(object.vy, object.vx) * 100)
@@ -1067,6 +1069,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     ball.shiftUntil = time + 1.4;
                     ball.brands = 0;
                     objects.push({ kind: 39, x: ball.x, y: ball.y, life: 1.2 });
+                    // A cinematic shockwave and the phase name slamming onto the screen.
+                    objects.push({ kind: 94, x: ball.x, y: ball.y, life: 2, band: phase });
                     if (phase === 2) Object.assign(ball.timers, { hellchains: 2.5, infernopillar: 1.5, crescendo: 0 });
                     if (phase === 3) Object.assign(ball.timers, { gavel: 3.5, verdict: 2, purgatory: 5 });
                     for (const other of enemiesOf(ball)) {

@@ -24,6 +24,7 @@ const devtools = require('./orbit-devtools.js');
 const rename = require('./orbit-rename.js');
 const chrome = require('./orbit-chrome.js');
 const cyber = require('./orbit-cyber.js');
+const casino = require('./orbit-casino.js');
 const mirrors = require('./orbit-mirrors.js');
 const nexus = require('./orbit-nexus.js');
 const colosseum = require('./orbit-colosseum.js');
@@ -3624,6 +3625,9 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/cyber')) {
             if (await cyber.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
+        }
+        if (pathname.startsWith('/api/casino')) {
+            if (await casino.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
         if (pathname.startsWith('/api/nexus/')) {
             if (await nexus.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
