@@ -8698,8 +8698,16 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 }
             });
             connection.addEventListener('connectionstatechange', () => {
-                if (connection.connectionState === 'failed' || connection.connectionState === 'closed') {
-                    closeVoicePeer(userId);
+                const state = connection.connectionState;
+                if (state !== 'failed' && state !== 'closed') return;
+                closeVoicePeer(userId);
+                // Self-heal a dropped link: the deterministic initiator (lower id) rebuilds it
+                // after a brief pause, so one network hiccup doesn't mute a pair for the whole call.
+                if (state === 'failed' && appState.voice.stream && myId().localeCompare(userId) < 0) {
+                    setTimeout(() => {
+                        const stillHere = voiceUi.members?.some(member => member.username.toLowerCase() === userId);
+                        if (stillHere && appState.voice.stream && !appState.voice.peers.has(userId)) makeVoicePeer(username, true);
+                    }, 1000);
                 }
             });
             if (initiator) {
@@ -8714,9 +8722,19 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         }
 
         async function processVoiceSignal(signal) {
-            const peer = makeVoicePeer(signal.from, false);
+            let peer = makeVoicePeer(signal.from, false);
             if (!peer) return;
-            const connection = peer.connection;
+            // A fresh offer for a link that already died means the other side is reconnecting —
+            // throw away the dead connection so we answer on a clean one.
+            if (signal.type === 'offer') {
+                const dead = peer.connection.connectionState === 'failed' || peer.connection.connectionState === 'closed' || peer.connection.signalingState === 'closed';
+                if (dead) {
+                    closeVoicePeer(signal.from.toLowerCase());
+                    peer = makeVoicePeer(signal.from, false);
+                    if (!peer) return;
+                }
+            }
+            let connection = peer.connection;
             if (signal.type === 'offer') {
                 await connection.setRemoteDescription(new RTCSessionDescription(signal.data));
                 // Fill the slots the other side offered: mic, screen video, screen audio, camera.
