@@ -7762,7 +7762,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             if (mentionedMe) {
                 row.classList.add('mentioned');
             }
-            if (notify && !(appState.channelUnread.get(message.channelId)?.muted && channelNotifyLevel(message.channelId) !== 'all')
+            // Only a message arriving for the first time pings; edits and reactions come back
+            // through the same path and must stay quiet.
+            if (notify && isNewest && !existing && !(appState.channelUnread.get(message.channelId)?.muted && channelNotifyLevel(message.channelId) !== 'all')
                 && shouldPlayNotification(message)) {
                 playMessagePing();
             }
@@ -10211,6 +10213,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                             appState.dmUnread.delete(userId);
                         } else {
                             appState.dmUnread.add(userId);
+                            // Ping once per new message: remember it so the next refresh stays quiet.
+                            // The unread dot stays until the conversation is opened.
+                            appState.dmSeen.set(userId, incomingId);
                             if (shouldPlayNotification(conversation.latestMessage, true)) playMessagePing();
                         }
                     }
