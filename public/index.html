@@ -8511,7 +8511,11 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const volume = appState.voice.deafened || member?.serverMuted ? 0 : voiceVolume(id);
             const ctx = voiceUi.audioCtx;
             if (volume > 1 && ctx && peer.audioStream?.getAudioTracks().length) {
-                // Above 100% goes through a gain node; the element stays attached (muted) so the stream keeps flowing.
+                // Boost above 100% with a gain node layered ON TOP of the normal element, which
+                // keeps playing the first 100%. Pulling a remote call stream through Web Audio is
+                // silent in some browsers, so muting the element (as before) could drop the person
+                // entirely; keeping it audible means a boost can never fully mute someone.
+                if (ctx.state === 'suspended') ctx.resume().catch(() => {});
                 if (!peer.gain || peer.gainTracks !== peer.audioStream.getAudioTracks().length) {
                     peer.gainSource?.disconnect();
                     peer.gain?.disconnect();
@@ -8520,8 +8524,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     peer.gainSource.connect(peer.gain).connect(ctx.destination);
                     peer.gainTracks = peer.audioStream.getAudioTracks().length;
                 }
-                peer.gain.gain.value = volume;
-                peer.audio.muted = true;
+                peer.gain.gain.value = volume - 1;
+                peer.audio.muted = false;
+                peer.audio.volume = 1;
             } else {
                 if (peer.gain) {
                     peer.gainSource.disconnect();
