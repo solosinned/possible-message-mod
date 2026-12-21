@@ -2363,6 +2363,7 @@
         [data-icon="grid"] { --icon: var(--i-grid); }
         [data-icon="tv"] { --icon: var(--i-tv); }
         [data-icon="zap"] { --icon: var(--i-zap); }
+        [data-icon="dice"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Ccircle cx='8' cy='8' r='.6' fill='black'/%3E%3Ccircle cx='16' cy='8' r='.6' fill='black'/%3E%3Ccircle cx='12' cy='12' r='.6' fill='black'/%3E%3Ccircle cx='8' cy='16' r='.6' fill='black'/%3E%3Ccircle cx='16' cy='16' r='.6' fill='black'/%3E%3C/svg%3E"); }
         [data-icon="chat"] { --icon: var(--i-chat); }
         [data-icon="phone"] { --icon: var(--i-phone); }
         [data-icon="forum"] { --icon: var(--i-forum); }
@@ -4014,6 +4015,129 @@
         .gig-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .gig-status { font-size: 12px; color: #a98fb4; margin-right: auto; }
 
+        /* ---- Casino ---- */
+        .casino-dialog .feature-dialog-content { background: radial-gradient(120% 80% at 50% 0%, #133a2a, #0b1d16 60%, #07120d); color: #eef6ef; }
+        .casino-dialog .feature-dialog-header p { color: #a9c7b4; }
+        .casino-dialog .segmented { margin: 0 0 10px; flex-wrap: wrap; background: rgba(0,0,0,.28); border-color: rgba(255,214,102,.22); }
+        .casino-dialog .segmented button { color: #b9d3c2; }
+        .casino-dialog .segmented [aria-selected="true"] { color: #1b1405; background: linear-gradient(180deg, #ffe08a, #e0a93a); box-shadow: none; }
+        .casino-dialog .feature-dialog-body button { font: 600 13px/1 inherit; cursor: pointer; }
+        .casino-dialog .feature-dialog-body button:disabled { opacity: .5; cursor: default; }
+        .casino-dialog .btn-primary { padding: 10px 18px; border-radius: 10px; border: 0; background: linear-gradient(180deg, #ffe08a, #dc9f2e); color: #241703; font-weight: 800; box-shadow: 0 2px 0 #8a5d10, 0 0 16px rgba(255,200,80,.25); }
+        .casino-dialog .btn-primary:hover:not(:disabled) { filter: brightness(1.07); }
+        .casino-dialog .btn-primary:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #8a5d10; }
+        .casino-dialog .btn-soft { padding: 10px 14px; border-radius: 10px; border: 0; background: rgba(255,255,255,.08); color: #eef6ef; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+        .casino-dialog .btn-soft:hover:not(:disabled) { background: rgba(255,255,255,.14); }
+        .casino-wallet { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 2px 0 10px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.32); box-shadow: inset 0 0 0 1px rgba(255,214,102,.25); }
+        .casino-balance { font: 800 17px/1 ui-monospace, monospace; color: #9ef0b8; white-space: nowrap; }
+        .casino-balance.eddies { color: #ffe14d; }
+        .casino-net { margin-left: auto; color: #a9c7b4; font-size: 12px; }
+        .casino-net .up { color: #7deea0; } .casino-net .down { color: #ff8a8a; }
+        .casino-game { display: grid; gap: 12px; justify-items: center; text-align: center; }
+        .casino-betbar { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+        .casino-betbar.locked { color: #ffe08a; font-weight: 700; font-size: 13px; }
+        .casino-currency { display: inline-flex; padding: 2px; border-radius: 9px; background: rgba(0,0,0,.35); }
+        .casino-currency button { padding: 7px 11px !important; border-radius: 7px; border: 0; background: transparent; color: #b9d3c2; }
+        .casino-currency button[aria-pressed="true"] { background: #1f5a3f; color: #fff; }
+        .casino-bet-label { font-size: 12px; color: #a9c7b4; letter-spacing: .06em; text-transform: uppercase; }
+        .casino-bet { width: 96px; padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(255,214,102,.35); background: rgba(0,0,0,.35); color: #fff; font: 700 14px ui-monospace, monospace; text-align: center; }
+        .casino-quick { padding: 7px 10px !important; border-radius: 8px; border: 0; background: rgba(255,255,255,.08); color: #eef6ef; }
+        .casino-quick:hover { background: rgba(255,255,255,.15); }
+        .casino-go { min-width: 150px; font-size: 15px !important; }
+        .casino-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+        .casino-result { margin: 0; min-height: 20px; font-size: 14px; font-weight: 700; color: #cfe4d6; }
+        .casino-result.good { color: #7deea0; } .casino-result.bad { color: #ff8a8a; }
+        .casino-fine { color: #7f9d8a; font-size: 11.5px; }
+        .casino-meter { display: flex; gap: 14px; align-items: baseline; justify-content: center; flex-wrap: wrap; color: #a9c7b4; font-size: 12.5px; }
+        .casino-meter b { font: 800 22px/1 ui-monospace, monospace; color: #ffe08a; }
+        .casino-field { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: #a9c7b4; }
+        .casino-field select, .casino-field input { padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.35); color: #fff; font: 600 13px ui-monospace, monospace; width: 84px; }
+        .casino-presets { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+        .casino-feed { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.25); display: grid; gap: 6px; }
+        .casino-feed h3 { margin: 0 0 2px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #ffe08a; }
+        .casino-feed-row { display: flex; gap: 6px; align-items: baseline; font-size: 12.5px; color: #cfe4d6; animation: casino-in .35s ease both; }
+        .casino-feed-row b { color: #fff; } .casino-feed-row em { margin-left: auto; font-style: normal; font-weight: 700; color: #7deea0; white-space: nowrap; }
+        .casino-feed-empty { color: #7f9d8a; }
+        @keyframes casino-in { from { opacity: 0; transform: translateY(4px); } }
+        .casino-win { animation: casino-win .7s ease; }
+        .casino-jackpot { animation: casino-jackpot 1.2s ease; }
+        .casino-lose { animation: casino-shake .45s ease; }
+        @keyframes casino-win { 30% { box-shadow: 0 0 0 3px #7deea0, 0 0 30px rgba(125,238,160,.55); } }
+        @keyframes casino-jackpot { 15%, 45%, 75% { box-shadow: 0 0 0 4px #ffe08a, 0 0 46px rgba(255,214,102,.8); } 30%, 60% { box-shadow: 0 0 0 2px #ff8ad8, 0 0 30px rgba(255,138,216,.6); } }
+        @keyframes casino-shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+
+        /* Slots */
+        .slot-machine { display: flex; gap: 10px; padding: 14px; border-radius: 18px; background: linear-gradient(180deg, #3b1b0a, #1d0d05); box-shadow: inset 0 0 0 2px #c48a2c, 0 8px 24px rgba(0,0,0,.45); }
+        .slot-reel { width: 84px; height: 96px; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(180deg, #d9d2c3, #fffdf6 30%, #fffdf6 70%, #d9d2c3); box-shadow: inset 0 3px 8px rgba(0,0,0,.35); overflow: hidden; }
+        .slot-symbol { font-size: 50px; line-height: 1; }
+        .slot-reel.spinning .slot-symbol { filter: blur(1.5px); animation: slot-roll .09s linear infinite; }
+        .slot-reel.stop .slot-symbol { animation: slot-stop .32s cubic-bezier(.2,1.6,.4,1); }
+        @keyframes slot-roll { from { transform: translateY(-30%); } to { transform: translateY(30%); } }
+        @keyframes slot-stop { from { transform: translateY(-40%); } }
+        .slot-paytable { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 12px; width: 100%; font-size: 12px; color: #cfe4d6; }
+        .slot-pay { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 3px 6px; border-radius: 7px; background: rgba(0,0,0,.2); }
+        .slot-pay b { color: #ffe08a; } .slot-pay small { color: #7f9d8a; }
+
+        /* Cards */
+        .play-card { position: relative; width: 58px; height: 82px; display: grid; place-items: center; align-content: center; gap: 2px; border-radius: 8px; background: #fffdf8; color: #1c1c22; box-shadow: 0 3px 8px rgba(0,0,0,.4); font-family: Georgia, serif; }
+        .play-card b { font-size: 22px; line-height: 1; } .play-card span { font-size: 20px; line-height: 1; }
+        .play-card.red { color: #c8243a; }
+        .play-card.back { background: repeating-linear-gradient(45deg, #8a1f2e 0 6px, #a3293a 6px 12px); box-shadow: inset 0 0 0 3px #fffdf8, 0 3px 8px rgba(0,0,0,.4); }
+        .play-card.big { width: 104px; height: 146px; border-radius: 12px; } .play-card.big b { font-size: 40px; } .play-card.big span { font-size: 34px; }
+        .play-card.fresh { animation: card-deal .38s cubic-bezier(.2,.9,.3,1.2) both; }
+        .play-card.wrong { box-shadow: 0 0 0 3px #ff5c6c, 0 0 24px rgba(255,92,108,.6); }
+        @keyframes card-deal { from { opacity: 0; transform: translate(40px, -30px) rotate(12deg) scale(.8); } }
+        .bj-table { width: 100%; display: grid; gap: 14px; padding: 16px; border-radius: 16px; background: radial-gradient(100% 120% at 50% 0%, #1c6b46, #0f3f29); box-shadow: inset 0 0 0 2px rgba(255,214,102,.3); }
+        .bj-row { display: grid; gap: 8px; justify-items: center; }
+        .bj-label { display: flex; gap: 8px; align-items: baseline; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #cfe4d6; }
+        .bj-label b { font: 800 16px ui-monospace, monospace; color: #fff; padding: 2px 8px; border-radius: 99px; background: rgba(0,0,0,.35); letter-spacing: 0; }
+        .bj-cards { display: flex; gap: 6px; min-height: 82px; justify-content: center; flex-wrap: wrap; }
+        .bj-empty { margin: 0; padding: 18px 8px; color: #cfe4d6; font-size: 13.5px; line-height: 1.5; }
+
+        /* Mines */
+        .mines-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; width: min(100%, 330px); padding: 10px; border-radius: 14px; background: rgba(0,0,0,.3); }
+        .mine-tile { aspect-ratio: 1; border: 0; border-radius: 10px; background: linear-gradient(180deg, #2f6e52, #1c4a35); box-shadow: inset 0 -3px 0 rgba(0,0,0,.3); font-size: 24px !important; transition: transform .12s ease; }
+        .mine-tile:not(:disabled):hover { transform: translateY(-2px); background: linear-gradient(180deg, #3a8462, #22573f); }
+        .mine-tile:disabled { opacity: 1 !important; }
+        .mine-tile.pressed { transform: scale(.92); }
+        .mine-tile.gem { background: linear-gradient(180deg, #1c5f8a, #123d5b); animation: mine-pop .3s cubic-bezier(.2,1.6,.4,1); }
+        .mine-tile.mine { background: #3a1a1e; animation: casino-in .3s ease both; }
+        .mine-tile.boom { background: radial-gradient(circle, #ff9a3c, #b3202e); animation: mine-boom .5s ease; }
+        @keyframes mine-pop { from { transform: scale(.6); } }
+        @keyframes mine-boom { 0% { transform: scale(.7); } 50% { transform: scale(1.18); } }
+
+        /* Crash */
+        .crash-stage { position: relative; width: 100%; height: 230px; border-radius: 14px; background: linear-gradient(180deg, #0a1a24, #07120d); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); overflow: hidden; }
+        .crash-canvas { width: 100%; height: 100%; display: block; }
+        .crash-multiplier { position: absolute; top: 14px; left: 0; right: 0; font: 900 44px/1 ui-monospace, monospace; color: #fff; text-shadow: 0 0 18px rgba(255,211,77,.45); pointer-events: none; }
+        .crash-multiplier.good { color: #7deea0; } .crash-multiplier.bad { color: #ff5c6c; text-shadow: 0 0 18px rgba(255,92,108,.5); }
+        .crash-cash { min-width: 220px; }
+
+        /* Higher or lower */
+        .hilo-table { width: 100%; display: grid; gap: 12px; justify-items: center; padding: 16px; border-radius: 16px; background: radial-gradient(100% 120% at 50% 0%, #1c6b46, #0f3f29); }
+        .hilo-history { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; min-height: 0; }
+        .hilo-history .play-card { width: 34px; height: 48px; } .hilo-history .play-card b { font-size: 13px; } .hilo-history .play-card span { font-size: 12px; }
+        .hilo-current .play-card.fresh { animation: card-flip .45s ease both; }
+        @keyframes card-flip { from { transform: rotateY(90deg); } }
+
+        /* Dice */
+        .dice-display { min-width: 180px; padding: 14px 20px; border-radius: 14px; background: rgba(0,0,0,.35); font: 900 46px/1 ui-monospace, monospace; color: #fff; }
+        .dice-display.good { color: #7deea0; } .dice-display.bad { color: #ff8a8a; }
+        .dice-track { position: relative; width: 100%; height: 14px; border-radius: 99px; background: rgba(255,92,108,.35); overflow: visible; }
+        .dice-zone { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, #3fcf7a, #7deea0); transition: width .15s ease; }
+        .dice-marker { position: absolute; top: -6px; width: 4px; height: 26px; margin-left: -2px; border-radius: 3px; background: #fff; box-shadow: 0 0 8px #fff; transition: left .06s linear; }
+        .dice-slider { width: 100%; accent-color: #ffd34d; }
+
+        html.perf-lite .casino-dialog .slot-reel.spinning .slot-symbol { filter: none; animation: none; }
+        html.perf-lite .casino-dialog .casino-jackpot, html.perf-lite .casino-dialog .casino-win { animation-duration: .3s; }
+        html.perf-lite .casino-dialog .play-card.fresh, html.perf-lite .casino-dialog .mine-tile { animation: none; transition: none; }
+        @media (max-width: 520px) {
+            .slot-reel { width: 70px; height: 82px; } .slot-symbol { font-size: 40px; }
+            .play-card { width: 48px; height: 68px; } .play-card b { font-size: 18px; } .play-card span { font-size: 16px; }
+            .crash-stage { height: 190px; } .crash-multiplier { font-size: 36px; }
+            .casino-net { margin-left: 0; width: 100%; }
+        }
+
         .roulette-lobby, .roulette-table { display: grid; gap: 14px; justify-items: stretch; }
         .roulette-create { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.3); box-shadow: inset 0 0 0 1px rgba(255,46,110,.3); }
         .roulette-create-label { font-size: 12.5px; color: #ffd7e6; flex: 1; min-width: 160px; }
@@ -4808,6 +4932,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     <button id="crime-open" type="button" data-icon="key">Bank, jail &amp; market</button>
                     <button id="chrome-open" type="button" data-icon="cpu">Ripperdoc</button>
                     <button id="cyber-open" type="button" data-icon="cpu">Night City</button>
+                    <button id="casino-open" type="button" data-icon="dice">Casino</button>
                     <button id="secrets-open" type="button" data-icon="search">Secret hunt</button>
                     <button id="highlights-open" type="button" data-icon="play">Replay theater</button>
                     <button id="tourney-open" type="button" data-icon="trophy">Tournaments</button>
@@ -5468,6 +5593,25 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         </div>
     </dialog>
 
+    <dialog class="feature-dialog casino-dialog" id="casino-dialog" aria-labelledby="casino-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="casino-dialog-title">Casino</h2><p>Bet XP or eddies. The bigger the risk, the bigger the payout.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="casino-dialog" type="button">Close</button>
+            </header>
+            <div id="casino-wallet" class="casino-wallet"></div>
+            <div class="segmented" role="tablist" aria-label="Casino games">
+                <button type="button" role="tab" data-casino-tab="slots" aria-selected="true">Slots</button>
+                <button type="button" role="tab" data-casino-tab="blackjack" aria-selected="false">Blackjack</button>
+                <button type="button" role="tab" data-casino-tab="mines" aria-selected="false">Mines</button>
+                <button type="button" role="tab" data-casino-tab="crash" aria-selected="false">Crash</button>
+                <button type="button" role="tab" data-casino-tab="hilo" aria-selected="false">Higher or lower</button>
+                <button type="button" role="tab" data-casino-tab="dice" aria-selected="false">Dice</button>
+            </div>
+            <div class="feature-dialog-body" id="casino-body"></div>
+            <div class="casino-feed" id="casino-feed"></div>
+        </div>
+    </dialog>
     <dialog class="feature-dialog nx-scope capsule-dialog" id="capsule-dialog" aria-labelledby="capsule-dialog-title">
         <form class="feature-dialog-content" id="capsule-form">
             <header class="feature-dialog-header">
@@ -24591,6 +24735,683 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 showToast(action === 'approve' ? `🔧 Sold to ${username}.` : `Turned down ${username}.`);
                 renderChrome();
             } catch (error) { showToast(error.message); }
+        }
+
+        // ---- Casino: slots, blackjack, mines, crash, higher-or-lower, dice ---------------------
+        // Every outcome is decided by the server; this only shows it, with a little theatre.
+
+        const CASINO_ICONS = { cherry: '🍒', lemon: '🍋', bell: '🔔', star: '⭐', diamond: '💎', seven: '7️⃣', orbit: '🪐' };
+        const CASINO_GAMES = { slots: 'Slots', blackjack: 'Blackjack', mines: 'Mines', crash: 'Crash', hilo: 'Higher or lower', dice: 'Dice' };
+        const CASINO_GAME_ICONS = { slots: '🎰', blackjack: '🃏', mines: '💣', crash: '🚀', hilo: '🔼', dice: '🎲' };
+        const casinoUi = { tab: 'slots', data: null, last: {}, currency: 'xp', bet: 100, busy: false, crashRaf: 0, crashPoll: 0, mineCount: 3, chance: 50, auto: '', bjSeen: null, slotsReels: null, slotsText: '', slotsKind: '', dice: null };
+        const casinoLite = () => document.documentElement.classList.contains('perf-lite');
+        const casinoSleep = ms => new Promise(resolve => setTimeout(resolve, casinoLite() ? Math.min(ms, 60) : ms));
+        const casinoMoney = (amount, currency) => currency === 'eddies' ? `€$${Math.round(amount).toLocaleString()}` : `${Math.round(amount).toLocaleString()} XP`;
+        const casinoSigned = (amount, currency) => `${amount >= 0 ? '+' : '−'}${casinoMoney(Math.abs(amount), currency)}`;
+
+        function casinoSound(kind) {
+            const volume = 0.06 * chatSoundVolume() / 70;
+            if (volume <= 0) return;
+            if (kind === 'jackpot') chime([[523, 0, 0.12], [659, 0.1, 0.12], [784, 0.2, 0.12], [1047, 0.3, 0.16], [1319, 0.42, 0.45]], volume * 1.2);
+            else if (kind === 'win') chime([[660, 0, 0.1], [880, 0.09, 0.22]], volume);
+            else if (kind === 'lose') chime([[247, 0, 0.16], [185, 0.14, 0.32]], volume * 0.8);
+            else if (kind === 'tick') chime([[1200, 0, 0.03]], volume * 0.35);
+        }
+
+        function openCasino(tab) {
+            if (tab) casinoUi.tab = tab;
+            openPlusDialog('casino-dialog', loadCasino);
+        }
+        document.getElementById('casino-open').addEventListener('click', () => openCasino());
+        document.querySelectorAll('#casino-dialog [data-casino-tab]').forEach(button => {
+            button.addEventListener('click', () => {
+                if (casinoUi.busy) return;
+                casinoUi.tab = button.dataset.casinoTab;
+                renderCasino();
+            });
+        });
+        document.getElementById('casino-dialog').addEventListener('close', () => stopCrashLoop());
+
+        async function loadCasino() {
+            const body = document.getElementById('casino-body');
+            try {
+                casinoUi.data = await request('/api/casino');
+            } catch (error) {
+                body.replaceChildren(el('p', 'court-empty', error.message));
+                return;
+            }
+            // A game you left running (your bet is riding on it) opens first.
+            const open = casinoUi.data.open || {};
+            if (!open[casinoUi.tab]) {
+                const running = Object.keys(open).find(key => open[key]);
+                if (running) casinoUi.tab = running;
+            }
+            renderCasino();
+        }
+
+        function casinoApply(result) {
+            const data = casinoUi.data;
+            if (!data) return;
+            if (result.wallet) data.wallet = result.wallet;
+            if (result.stats) data.stats = result.stats;
+            if (result.feed) data.feed = result.feed;
+            data.open ||= {};
+            for (const game of ['blackjack', 'mines', 'hilo', 'crash']) {
+                if (!result[game]) continue;
+                casinoUi.last[game] = result[game];
+                data.open[game] = result[game].status === 'playing' ? result[game] : null;
+            }
+            renderCasinoWallet();
+            renderCasinoFeed();
+        }
+
+        // `hold` keeps the new balance off screen until an animation has played out.
+        async function casinoCall(url, body, hold = false) {
+            const result = await request(url, { method: 'POST', body: JSON.stringify(body) });
+            if (!hold) casinoApply(result);
+            return result;
+        }
+
+        function renderCasino() {
+            stopCrashLoop();
+            document.querySelectorAll('#casino-dialog [data-casino-tab]').forEach(button =>
+                button.setAttribute('aria-selected', String(button.dataset.casinoTab === casinoUi.tab)));
+            if (!casinoUi.data) return;
+            renderCasinoWallet();
+            renderCasinoFeed();
+            const views = { slots: casinoSlots, blackjack: casinoBlackjack, mines: casinoMines, crash: casinoCrash, hilo: casinoHilo, dice: casinoDice };
+            const body = document.getElementById('casino-body');
+            body.dataset.game = casinoUi.tab;
+            body.replaceChildren(views[casinoUi.tab]());
+        }
+
+        function renderCasinoWallet() {
+            const host = document.getElementById('casino-wallet');
+            const wallet = casinoUi.data?.wallet;
+            if (!wallet) { host.replaceChildren(); return; }
+            const stats = casinoUi.data.stats;
+            const xp = el('span', 'casino-balance', wallet.unlimited ? '∞ XP' : `${wallet.xp.toLocaleString()} XP`);
+            const eddies = el('span', 'casino-balance eddies', `€$${wallet.eddies.toLocaleString()}`);
+            const net = el('small', 'casino-net');
+            if (stats) {
+                const part = (value, currency) => {
+                    const span = el('span', value > 0 ? 'up' : value < 0 ? 'down' : '', casinoSigned(value, currency));
+                    return span;
+                };
+                net.append(document.createTextNode('Your net: '), part(stats.xp.net, 'xp'), document.createTextNode(' · '), part(stats.eddies.net, 'eddies'));
+            }
+            host.replaceChildren(xp, eddies, net);
+        }
+
+        function renderCasinoFeed() {
+            const host = document.getElementById('casino-feed');
+            const feed = casinoUi.data?.feed || [];
+            if (!feed.length) { host.replaceChildren(el('small', 'casino-feed-empty', 'Big wins from everyone show up here.')); return; }
+            const rows = feed.slice(0, 6).map(win => {
+                const row = el('div', 'casino-feed-row');
+                row.append(el('span', '', CASINO_GAME_ICONS[win.game] || '🎰'), el('b', '', win.username),
+                    document.createTextNode(` hit ${win.multiplier}× on ${CASINO_GAMES[win.game] || win.game}`),
+                    el('em', '', casinoMoney(win.payout, win.currency)));
+                return row;
+            });
+            host.replaceChildren(el('h3', '', 'Big wins'), ...rows);
+        }
+
+        // ---- Bet controls, shared by every game ----
+        function casinoLimits() { return casinoUi.data.limits[casinoUi.currency]; }
+        function clampCasinoBet(value) {
+            const { min, max } = casinoLimits();
+            return Math.max(min, Math.min(max, Math.floor(Number(value)) || min));
+        }
+        function casinoMaxBet() {
+            const wallet = casinoUi.data.wallet;
+            const { min, max } = casinoLimits();
+            const have = casinoUi.currency === 'xp' ? (wallet.unlimited ? max : wallet.xp) : wallet.eddies;
+            return Math.max(min, Math.min(max, have));
+        }
+        const casinoBetBody = (extra = {}) => ({ bet: clampCasinoBet(casinoUi.bet), currency: casinoUi.currency, ...extra });
+
+        function casinoBetBar(locked, lockedText) {
+            const bar = el('div', 'casino-betbar');
+            if (locked) {
+                bar.classList.add('locked');
+                bar.append(el('span', 'casino-locked', lockedText || 'Bet locked in'));
+                return bar;
+            }
+            const currency = el('div', 'casino-currency');
+            for (const [id, label] of [['xp', 'XP'], ['eddies', '€$']]) {
+                const button = el('button', '', label);
+                button.type = 'button';
+                button.setAttribute('aria-pressed', String(casinoUi.currency === id));
+                button.addEventListener('click', () => { casinoUi.currency = id; casinoUi.bet = clampCasinoBet(casinoUi.bet); renderCasino(); });
+                currency.append(button);
+            }
+            const { min, max } = casinoLimits();
+            const input = el('input', 'casino-bet');
+            input.type = 'number';
+            input.inputMode = 'numeric';
+            input.min = String(min);
+            input.max = String(max);
+            input.value = String(clampCasinoBet(casinoUi.bet));
+            input.setAttribute('aria-label', 'Bet amount');
+            input.addEventListener('input', () => { casinoUi.bet = Math.floor(Number(input.value) || 0); });
+            input.addEventListener('change', () => { casinoUi.bet = clampCasinoBet(input.value); input.value = String(casinoUi.bet); });
+            const quick = (label, next) => {
+                const button = el('button', 'casino-quick', label);
+                button.type = 'button';
+                button.addEventListener('click', () => { casinoUi.bet = clampCasinoBet(next(clampCasinoBet(casinoUi.bet))); input.value = String(casinoUi.bet); });
+                return button;
+            };
+            bar.append(currency, el('span', 'casino-bet-label', 'Bet'), input, quick('½', value => value / 2), quick('2×', value => value * 2), quick('Max', () => casinoMaxBet()));
+            return bar;
+        }
+
+        function casinoButton(label, className, onClick) {
+            const button = el('button', className, label);
+            button.type = 'button';
+            button.addEventListener('click', async () => {
+                if (casinoUi.busy) return;
+                casinoUi.busy = true;
+                button.disabled = true;
+                try { await onClick(button); }
+                catch (error) { showToast(error.message); }
+                finally { casinoUi.busy = false; if (button.isConnected) button.disabled = false; }
+            });
+            return button;
+        }
+
+        function casinoFlash(node, kind) {
+            node.classList.remove('casino-win', 'casino-lose', 'casino-jackpot');
+            void node.offsetWidth;
+            node.classList.add(kind === 'jackpot' ? 'casino-jackpot' : kind === 'win' ? 'casino-win' : 'casino-lose');
+        }
+
+        // ---- Slots ----
+        function casinoSlots() {
+            const wrap = el('div', 'casino-game casino-slots');
+            const machine = el('div', 'slot-machine');
+            const start = casinoUi.slotsReels || ['seven', 'orbit', 'seven'];
+            const reels = start.map(id => {
+                const reel = el('div', 'slot-reel');
+                reel.append(el('span', 'slot-symbol', CASINO_ICONS[id]));
+                return reel;
+            });
+            machine.append(...reels);
+            const result = el('p', `casino-result ${casinoUi.slotsKind}`, casinoUi.slotsText || 'Three of a kind pays big. Any pair pays a little.');
+            const spin = casinoButton('Spin', 'btn-primary casino-go', async () => {
+                machine.classList.remove('casino-win', 'casino-lose', 'casino-jackpot');
+                result.className = 'casino-result';
+                result.textContent = 'Spinning…';
+                const ids = Object.keys(CASINO_ICONS);
+                const timers = reels.map(reel => {
+                    reel.classList.remove('stop');
+                    reel.classList.add('spinning');
+                    return setInterval(() => { reel.firstChild.textContent = CASINO_ICONS[ids[Math.floor(Math.random() * ids.length)]]; }, casinoLite() ? 140 : 70);
+                });
+                let res;
+                try {
+                    res = await casinoCall('/api/casino/slots', casinoBetBody(), true);
+                } catch (error) {
+                    timers.forEach(clearInterval);
+                    reels.forEach((reel, i) => { reel.classList.remove('spinning'); reel.firstChild.textContent = CASINO_ICONS[start[i]]; });
+                    result.textContent = '';
+                    throw error;
+                }
+                for (let i = 0; i < 3; i++) {
+                    await casinoSleep(i === 0 ? 520 : 340);
+                    clearInterval(timers[i]);
+                    reels[i].classList.remove('spinning');
+                    reels[i].classList.add('stop');
+                    reels[i].firstChild.textContent = CASINO_ICONS[res.reels[i]];
+                    casinoSound('tick');
+                }
+                casinoApply(res);
+                casinoUi.slotsReels = res.reels;
+                const counts = {};
+                res.reels.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
+                const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+                const net = res.payout - res.bet;
+                if (res.multiplier > 0) {
+                    const kind = res.multiplier >= 25 ? 'jackpot' : 'win';
+                    casinoUi.slotsText = `${top[1] === 3 ? `Three ${CASINO_ICONS[top[0]]}` : `Pair of ${CASINO_ICONS[top[0]]}`} · ${res.multiplier}× · ${casinoSigned(net, res.currency)}`;
+                    casinoUi.slotsKind = 'good';
+                    casinoFlash(machine, kind);
+                    casinoSound(kind);
+                } else {
+                    casinoUi.slotsText = `No match · ${casinoSigned(net, res.currency)}`;
+                    casinoUi.slotsKind = 'bad';
+                    casinoFlash(machine, 'lose');
+                }
+                result.className = `casino-result ${casinoUi.slotsKind}`;
+                result.textContent = casinoUi.slotsText;
+            });
+            const table = el('div', 'slot-paytable');
+            for (const symbol of casinoUi.data.slots.symbols.slice().reverse()) {
+                const row = el('div', 'slot-pay');
+                row.append(el('span', '', `${CASINO_ICONS[symbol.id]}${CASINO_ICONS[symbol.id]}${CASINO_ICONS[symbol.id]}`), el('b', '', `${symbol.three}×`), el('small', '', `pair ${symbol.pair}×`));
+                table.append(row);
+            }
+            wrap.append(casinoBetBar(false), machine, result, spin, table, el('small', 'casino-fine', `Pays back about ${casinoUi.data.slots.rtp}% over time. The house keeps the rest.`));
+            return wrap;
+        }
+
+        // ---- Cards ----
+        function casinoCard(card, fresh = false, delay = 0) {
+            const node = el('div', `play-card${card.suit === 1 || card.suit === 2 ? ' red' : ''}${fresh ? ' fresh' : ''}`);
+            const name = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }[card.rank] || String(card.rank);
+            const suit = ['♠', '♥', '♦', '♣'][card.suit];
+            node.append(el('b', '', name), el('span', '', suit));
+            node.setAttribute('aria-label', `${name} of ${['spades', 'hearts', 'diamonds', 'clubs'][card.suit]}`);
+            if (fresh) node.style.animationDelay = `${delay}ms`;
+            return node;
+        }
+        function casinoCardBack(fresh, delay) {
+            const node = el('div', `play-card back${fresh ? ' fresh' : ''}`);
+            node.setAttribute('aria-label', 'Face-down card');
+            if (fresh) node.style.animationDelay = `${delay}ms`;
+            return node;
+        }
+
+        // ---- Blackjack ----
+        function casinoBlackjack() {
+            const wrap = el('div', 'casino-game casino-bj');
+            const hand = casinoUi.data.open.blackjack || casinoUi.last.blackjack;
+            const playing = hand?.status === 'playing';
+            const table = el('div', 'bj-table');
+            const seen = casinoUi.bjSeen || { dealer: 0, player: 0, back: 0 };
+            const row = (label, cards, total, hidden, key) => {
+                const line = el('div', 'bj-row');
+                const head = el('div', 'bj-label');
+                head.append(el('span', '', label), el('b', '', hidden ? `${total} + ?` : String(total)));
+                const strip = el('div', 'bj-cards');
+                let delay = 0;
+                cards.forEach((card, i) => {
+                    const fresh = i >= seen[key] || (key === 'dealer' && i > 0 && seen.back > 0);
+                    strip.append(casinoCard(card, fresh && !casinoLite(), fresh ? (delay += 140) - 140 : 0));
+                });
+                for (let i = 0; i < hidden; i++) strip.append(casinoCardBack(seen.back === 0 && !casinoLite(), delay + 140));
+                line.append(head, strip);
+                return line;
+            };
+            if (hand) {
+                table.append(row('Dealer', hand.dealer, hand.dealerTotal, hand.hidden, 'dealer'), row('You', hand.player, hand.playerTotal, 0, 'player'));
+                casinoUi.bjSeen = { dealer: hand.dealer.length, player: hand.player.length, back: hand.hidden };
+            } else {
+                table.append(el('p', 'bj-empty', 'Get closer to 21 than the dealer without going over. Blackjack pays 3 to 2, the dealer stands on 17, and you can double on your first two cards.'));
+            }
+            const outcomes = {
+                blackjack: ['Blackjack!', 'jackpot'], win: ['You win', 'win'], 'dealer-bust': ['Dealer busts, you win', 'win'],
+                push: ['Push. Your bet comes back.', 'push'], lose: ['Dealer wins', 'lose'], bust: ['Bust', 'lose'], 'dealer-blackjack': ['Dealer has blackjack', 'lose']
+            };
+            const result = el('p', 'casino-result');
+            if (hand && !playing && hand.outcome) {
+                const [text, kind] = outcomes[hand.outcome] || ['Done', 'push'];
+                result.textContent = `${text} · ${casinoSigned((hand.payout || 0) - hand.bet, hand.currency)}`;
+                result.classList.add(kind === 'lose' ? 'bad' : kind === 'push' ? '' : 'good');
+            } else if (playing) {
+                result.textContent = `${casinoMoney(hand.bet, hand.currency)} on the table`;
+            }
+            const actions = el('div', 'casino-actions');
+            const after = res => {
+                const view = res.blackjack;
+                casinoApply(res);
+                if (view.status !== 'playing') {
+                    const [, kind] = outcomes[view.outcome] || [];
+                    casinoSound(kind === 'jackpot' ? 'jackpot' : kind === 'win' ? 'win' : kind === 'lose' ? 'lose' : 'tick');
+                }
+                renderCasino();
+            };
+            const move = (label, action, className = 'btn-soft') => casinoButton(label, className, async () => after(await casinoCall('/api/casino/blackjack', { action }, true)));
+            if (playing) {
+                actions.append(move('Hit', 'hit', 'btn-primary'), move('Stand', 'stand'));
+                if (hand.canDouble) actions.append(move('Double', 'double'));
+            } else {
+                actions.append(casinoButton(hand ? 'Deal again' : 'Deal', 'btn-primary casino-go', async () => {
+                    casinoUi.bjSeen = { dealer: 0, player: 0, back: 0 };
+                    after(await casinoCall('/api/casino/blackjack', casinoBetBody({ action: 'deal' }), true));
+                }));
+            }
+            wrap.append(casinoBetBar(playing, playing ? `${casinoMoney(hand.bet, hand.currency)} riding${hand.doubled ? ' (doubled)' : ''}` : ''), table, result, actions);
+            return wrap;
+        }
+
+        // ---- Mines ----
+        function casinoMines() {
+            const wrap = el('div', 'casino-game casino-mines');
+            const game = casinoUi.data.open.mines || casinoUi.last.mines;
+            const playing = game?.status === 'playing';
+            const grid = el('div', 'mines-grid');
+            for (let tile = 0; tile < 25; tile++) {
+                const cell = el('button', 'mine-tile');
+                cell.type = 'button';
+                cell.setAttribute('aria-label', `Tile ${tile + 1}`);
+                if (game?.revealed.includes(tile)) { cell.classList.add('gem'); cell.textContent = '💎'; }
+                else if (game && !playing && game.layout?.includes(tile)) {
+                    cell.classList.add(game.boom === tile ? 'boom' : 'mine');
+                    cell.textContent = game.boom === tile ? '💥' : '💣';
+                    cell.style.animationDelay = casinoLite() ? '0ms' : `${(tile % 7) * 40}ms`;
+                }
+                cell.disabled = !playing || game.revealed.includes(tile);
+                if (playing && !game.revealed.includes(tile)) {
+                    cell.addEventListener('click', async () => {
+                        if (casinoUi.busy) return;
+                        casinoUi.busy = true;
+                        cell.classList.add('pressed');
+                        try {
+                            const res = await casinoCall('/api/casino/mines', { action: 'reveal', tile }, true);
+                            casinoApply(res);
+                            const view = res.mines;
+                            if (view.status === 'boom') { casinoSound('lose'); renderCasino(); casinoFlash(document.querySelector('.mines-grid'), 'lose'); }
+                            else if (view.status === 'cashed') { casinoSound('jackpot'); renderCasino(); }
+                            else { casinoSound('tick'); renderCasino(); }
+                        } catch (error) { showToast(error.message); cell.classList.remove('pressed'); }
+                        finally { casinoUi.busy = false; }
+                    });
+                }
+                grid.append(cell);
+            }
+            const info = el('div', 'casino-meter');
+            const result = el('p', 'casino-result');
+            const controls = el('div', 'casino-actions');
+            if (playing) {
+                const now = game.multiplier;
+                info.append(el('span', '', `${game.mines} mine${game.mines === 1 ? '' : 's'}`), el('b', '', `${now.toFixed(2)}×`), el('span', '', game.next ? `next tile ${game.next.toFixed(2)}×` : 'board cleared'));
+                const cash = casinoButton(game.revealed.length ? `Cash out ${casinoMoney(Math.floor(game.bet * now), game.currency)}` : 'Pick a tile', 'btn-primary casino-go', async () => {
+                    const res = await casinoCall('/api/casino/mines', { action: 'cashout' }, true);
+                    casinoApply(res);
+                    casinoSound(res.mines.payout >= res.mines.bet * 5 ? 'jackpot' : 'win');
+                    renderCasino();
+                });
+                if (!game.revealed.length) cash.disabled = true;
+                controls.append(cash);
+                result.textContent = 'Every gem raises the payout. Hit a mine and it’s gone.';
+            } else {
+                if (game) {
+                    const won = game.status === 'cashed';
+                    result.textContent = won ? `Cashed out at ${game.multiplier.toFixed(2)}× · ${casinoSigned(game.payout - game.bet, game.currency)}` : `Boom · ${casinoSigned(-game.bet, game.currency)}`;
+                    result.classList.add(won ? 'good' : 'bad');
+                }
+                const pick = el('label', 'casino-field');
+                pick.append(el('span', '', 'Mines'));
+                const select = el('select');
+                for (const count of [1, 2, 3, 5, 8, 10, 15, 20, 24]) {
+                    const option = el('option', '', String(count));
+                    option.value = String(count);
+                    option.selected = count === casinoUi.mineCount;
+                    select.append(option);
+                }
+                select.addEventListener('change', () => { casinoUi.mineCount = Number(select.value); renderCasino(); });
+                pick.append(select);
+                const first = Math.floor(0.97 * 25 / (25 - casinoUi.mineCount) * 100) / 100;
+                info.append(el('span', '', `First gem pays ${first.toFixed(2)}×`));
+                controls.append(pick, casinoButton('Start', 'btn-primary casino-go', async () => {
+                    const res = await casinoCall('/api/casino/mines', casinoBetBody({ action: 'start', mines: casinoUi.mineCount }));
+                    if (res.mines) renderCasino();
+                }));
+            }
+            wrap.append(casinoBetBar(playing, playing ? `${casinoMoney(game.bet, game.currency)} on the board` : ''), info, grid, result, controls);
+            return wrap;
+        }
+
+        // ---- Crash ----
+        function drawCrash(canvas, seconds, rate, crashed) {
+            const ctx = canvas.getContext('2d');
+            const dpr = Math.min(2, window.devicePixelRatio || 1);
+            const width = canvas.clientWidth || 480;
+            const height = canvas.clientHeight || 220;
+            if (canvas.width !== Math.round(width * dpr)) { canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); }
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, width, height);
+            const span = Math.max(8, seconds * 1.15);
+            const top = Math.max(2, Math.exp(rate * span));
+            const x = t => 10 + (t / span) * (width - 30);
+            const y = m => height - 14 - ((m - 1) / (top - 1)) * (height - 34);
+            ctx.strokeStyle = 'rgba(255,255,255,.07)';
+            ctx.lineWidth = 1;
+            for (let i = 1; i <= 4; i++) { const gy = 14 + i * (height - 28) / 5; ctx.beginPath(); ctx.moveTo(10, gy); ctx.lineTo(width - 10, gy); ctx.stroke(); }
+            const steps = casinoLite() ? 24 : 70;
+            ctx.beginPath();
+            ctx.moveTo(x(0), y(1));
+            for (let i = 1; i <= steps; i++) { const t = (seconds * i) / steps; ctx.lineTo(x(t), y(Math.exp(rate * t))); }
+            const tipX = x(seconds), tipY = y(Math.exp(rate * seconds));
+            ctx.strokeStyle = crashed ? '#ff4d5e' : '#ffd34d';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            if (!casinoLite()) {
+                ctx.lineTo(tipX, height - 14);
+                ctx.lineTo(x(0), height - 14);
+                ctx.closePath();
+                const fill = ctx.createLinearGradient(0, 0, 0, height);
+                fill.addColorStop(0, crashed ? 'rgba(255,77,94,.28)' : 'rgba(255,211,77,.28)');
+                fill.addColorStop(1, 'rgba(255,211,77,0)');
+                ctx.fillStyle = fill;
+                ctx.fill();
+            }
+            ctx.font = '22px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(crashed ? '💥' : '🚀', Math.min(width - 16, tipX), Math.max(16, tipY - 6));
+        }
+
+        function stopCrashLoop() {
+            cancelAnimationFrame(casinoUi.crashRaf);
+            clearInterval(casinoUi.crashPoll);
+            casinoUi.crashRaf = 0;
+            casinoUi.crashPoll = 0;
+        }
+
+        function startCrashLoop(game, canvas, label, cash) {
+            stopCrashLoop();
+            const t0 = performance.now() - (game.elapsed || 0);
+            let lastDraw = 0;
+            const frame = now => {
+                const seconds = Math.max(0, (now - t0) / 1000);
+                const multiplier = Math.floor(Math.exp(game.rate * seconds) * 100) / 100;
+                label.textContent = `${multiplier.toFixed(2)}×`;
+                cash.textContent = `Cash out ${casinoMoney(Math.floor(game.bet * multiplier), game.currency)}`;
+                if (!casinoLite() || now - lastDraw > 60) { drawCrash(canvas, seconds, game.rate, false); lastDraw = now; }
+                casinoUi.crashRaf = requestAnimationFrame(frame);
+            };
+            casinoUi.crashRaf = requestAnimationFrame(frame);
+            casinoUi.crashPoll = setInterval(async () => {
+                if (casinoUi.busy) return;
+                try {
+                    const res = await casinoCall('/api/casino/crash', { action: 'status' }, true);
+                    if (res.crash.status !== 'playing') crashEnded(res);
+                } catch {}
+            }, 350);
+        }
+
+        function crashEnded(res) {
+            stopCrashLoop();
+            casinoApply(res);
+            const view = res.crash;
+            casinoSound(view.status === 'cashed' ? (view.cashedAt >= 5 ? 'jackpot' : 'win') : 'lose');
+            if (casinoUi.tab === 'crash') {
+                renderCasino();
+                const stage = document.querySelector('.crash-stage');
+                if (stage) casinoFlash(stage, view.status === 'cashed' ? 'win' : 'lose');
+            }
+        }
+
+        function casinoCrash() {
+            const wrap = el('div', 'casino-game casino-crash');
+            const game = casinoUi.data.open.crash || casinoUi.last.crash;
+            const playing = game?.status === 'playing';
+            const stage = el('div', 'crash-stage');
+            const canvas = el('canvas', 'crash-canvas');
+            const label = el('div', 'crash-multiplier', playing ? `${(game.multiplier || 1).toFixed(2)}×` : game ? `${(game.status === 'cashed' ? game.cashedAt : game.point).toFixed(2)}×` : '1.00×');
+            if (game && !playing) label.classList.add(game.status === 'cashed' ? 'good' : 'bad');
+            stage.append(canvas, label);
+            const result = el('p', 'casino-result');
+            const controls = el('div', 'casino-actions');
+            if (playing) {
+                const cash = casinoButton('Cash out', 'btn-primary casino-go crash-cash', async () => {
+                    const res = await casinoCall('/api/casino/crash', { action: 'cashout' }, true);
+                    crashEnded(res);
+                });
+                controls.append(cash);
+                result.textContent = game.auto ? `Auto cash-out at ${game.auto.toFixed(2)}×` : 'Cash out before it crashes. Closing this window doesn’t stop the rocket.';
+                requestAnimationFrame(() => { if (canvas.isConnected) startCrashLoop(game, canvas, label, cash); });
+            } else {
+                if (game) {
+                    const won = game.status === 'cashed';
+                    result.textContent = won
+                        ? `Cashed out at ${game.cashedAt.toFixed(2)}× (it crashed at ${game.point.toFixed(2)}×) · ${casinoSigned(game.payout - game.bet, game.currency)}`
+                        : `Crashed at ${game.point.toFixed(2)}× · ${casinoSigned(-game.bet, game.currency)}`;
+                    result.classList.add(won ? 'good' : 'bad');
+                    requestAnimationFrame(() => { if (canvas.isConnected) drawCrash(canvas, Math.log(Math.max(1.0001, game.point)) / game.rate, game.rate, !won); });
+                } else {
+                    result.textContent = 'The multiplier climbs until the rocket crashes. Cash out in time to win.';
+                    requestAnimationFrame(() => { if (canvas.isConnected) drawCrash(canvas, 0, 0.1, false); });
+                }
+                const auto = el('label', 'casino-field');
+                auto.append(el('span', '', 'Auto cash-out'));
+                const input = el('input');
+                input.type = 'number';
+                input.step = '0.1';
+                input.min = '1.01';
+                input.max = '100';
+                input.placeholder = 'off';
+                input.value = casinoUi.auto;
+                input.addEventListener('input', () => { casinoUi.auto = input.value; });
+                auto.append(input);
+                controls.append(auto, casinoButton('Launch', 'btn-primary casino-go', async () => {
+                    const auto = casinoUi.auto ? Number(casinoUi.auto) : null;
+                    const res = await casinoCall('/api/casino/crash', casinoBetBody({ action: 'start', auto }), true);
+                    if (res.crash.status === 'playing') { casinoApply(res); renderCasino(); }
+                    else crashEnded(res);
+                }));
+            }
+            wrap.append(casinoBetBar(playing, playing ? `${casinoMoney(game.bet, game.currency)} aboard` : ''), stage, result, controls);
+            return wrap;
+        }
+
+        // ---- Higher or lower ----
+        function casinoHilo() {
+            const wrap = el('div', 'casino-game casino-hilo');
+            const game = casinoUi.data.open.hilo || casinoUi.last.hilo;
+            const playing = game?.status === 'playing';
+            const table = el('div', 'hilo-table');
+            if (game) {
+                const big = el('div', 'hilo-current');
+                const card = casinoCard(game.card, !casinoLite(), 0);
+                card.classList.add('big');
+                if (game.last && !game.last.right) card.classList.add('wrong');
+                big.append(card);
+                const history = el('div', 'hilo-history');
+                game.history.slice(-10).forEach(item => history.append(casinoCard(item)));
+                table.append(history, big);
+            } else {
+                table.append(el('p', 'bj-empty', 'Call whether the next card is higher or lower. Every right call stacks the multiplier. One wrong call and the whole run is lost. Same rank counts as a win.'));
+            }
+            const info = el('div', 'casino-meter');
+            const result = el('p', 'casino-result');
+            const controls = el('div', 'casino-actions');
+            if (playing) {
+                info.append(el('span', '', `${game.history.length} right`), el('b', '', `${game.multiplier.toFixed(2)}×`), el('span', '', game.history.length ? `worth ${casinoMoney(Math.floor(game.bet * game.multiplier), game.currency)}` : 'make your first call'));
+                const call = (guess, arrow, label) => casinoButton(`${arrow} ${label} · ${game.options[guess].toFixed(2)}×`, `btn-soft hilo-${guess}`, async () => {
+                    const res = await casinoCall('/api/casino/hilo', { action: 'guess', guess }, true);
+                    casinoApply(res);
+                    casinoSound(res.hilo.last?.right ? 'tick' : 'lose');
+                    renderCasino();
+                    if (!res.hilo.last?.right) casinoFlash(document.querySelector('.hilo-table'), 'lose');
+                });
+                const cash = casinoButton(game.history.length ? `Cash out ${casinoMoney(Math.floor(game.bet * game.multiplier), game.currency)}` : 'Cash out', 'btn-primary casino-go', async () => {
+                    const res = await casinoCall('/api/casino/hilo', { action: 'cashout' }, true);
+                    casinoApply(res);
+                    casinoSound(res.hilo.payout >= res.hilo.bet * 5 ? 'jackpot' : 'win');
+                    renderCasino();
+                });
+                if (!game.history.length) cash.disabled = true;
+                // On an Ace or a King one side can't lose: it just skips the card at no gain.
+                const rank = game.card.rank;
+                controls.append(
+                    call('lower', '⬇', rank === 1 ? 'Ace again' : 'Lower or same'),
+                    call('higher', '⬆', rank === 13 ? 'King again' : 'Higher or same'));
+                if (rank === 1 || rank === 13) {
+                    const skip = controls.querySelector(rank === 1 ? '.hilo-higher' : '.hilo-lower');
+                    skip.textContent = '⏭ Skip card';
+                }
+                controls.append(cash);
+            } else {
+                if (game) {
+                    const won = game.status === 'cashed';
+                    result.textContent = won ? `Cashed out at ${game.multiplier.toFixed(2)}× · ${casinoSigned(game.payout - game.bet, game.currency)}` : `Wrong call · ${casinoSigned(-game.bet, game.currency)}`;
+                    result.classList.add(won ? 'good' : 'bad');
+                }
+                controls.append(casinoButton(game ? 'New run' : 'Draw a card', 'btn-primary casino-go', async () => {
+                    const res = await casinoCall('/api/casino/hilo', casinoBetBody({ action: 'start' }));
+                    if (res.hilo) renderCasino();
+                }));
+            }
+            wrap.append(casinoBetBar(playing, playing ? `${casinoMoney(game.bet, game.currency)} riding` : ''), info, table, result, controls);
+            return wrap;
+        }
+
+        // ---- Dice ----
+        function casinoDice() {
+            const wrap = el('div', 'casino-game casino-dice');
+            const chance = casinoUi.chance;
+            const display = el('div', 'dice-display', casinoUi.dice ? casinoUi.dice.rolled.toFixed(2) : '—');
+            if (casinoUi.dice) display.classList.add(casinoUi.dice.won ? 'good' : 'bad');
+            const track = el('div', 'dice-track');
+            const zone = el('i', 'dice-zone');
+            zone.style.width = `${chance}%`;
+            const marker = el('b', 'dice-marker');
+            marker.style.left = `${casinoUi.dice ? casinoUi.dice.rolled : chance}%`;
+            if (!casinoUi.dice) marker.hidden = true;
+            track.append(zone, marker);
+            const slider = el('input', 'dice-slider');
+            slider.type = 'range';
+            slider.min = '2';
+            slider.max = '95';
+            slider.value = String(chance);
+            slider.setAttribute('aria-label', 'Win chance');
+            const meta = el('div', 'casino-meter');
+            const renderMeta = () => {
+                const value = Number(slider.value);
+                const multiplier = Math.floor(97 / value * 100) / 100;
+                zone.style.width = `${value}%`;
+                meta.replaceChildren(el('span', '', `Win chance ${value}%`), el('b', '', `${multiplier.toFixed(2)}×`), el('span', '', `roll under ${value.toFixed(2)}`));
+            };
+            slider.addEventListener('input', () => { casinoUi.chance = Number(slider.value); renderMeta(); });
+            renderMeta();
+            const quick = el('div', 'casino-presets');
+            for (const value of [10, 25, 50, 75, 90]) {
+                const button = el('button', 'casino-quick', `${value}%`);
+                button.type = 'button';
+                button.addEventListener('click', () => { slider.value = String(value); casinoUi.chance = value; renderMeta(); });
+                quick.append(button);
+            }
+            const result = el('p', 'casino-result');
+            if (casinoUi.dice) {
+                result.textContent = casinoUi.dice.text;
+                result.classList.add(casinoUi.dice.won ? 'good' : 'bad');
+            } else result.textContent = 'Lower chance, bigger payout. Roll under the line to win.';
+            const roll = casinoButton('Roll', 'btn-primary casino-go', async () => {
+                const res = await casinoCall('/api/casino/dice', casinoBetBody({ chance: casinoUi.chance }), true);
+                display.classList.remove('good', 'bad');
+                marker.hidden = false;
+                const frames = casinoLite() ? 2 : 12;
+                for (let i = 0; i < frames; i++) {
+                    const fake = Math.random() * 100;
+                    display.textContent = fake.toFixed(2);
+                    marker.style.left = `${fake}%`;
+                    await casinoSleep(45);
+                }
+                display.textContent = res.rolled.toFixed(2);
+                marker.style.left = `${res.rolled}%`;
+                display.classList.add(res.won ? 'good' : 'bad');
+                casinoApply(res);
+                casinoUi.dice = { rolled: res.rolled, won: res.won, text: res.won ? `Rolled ${res.rolled.toFixed(2)} · ${res.multiplier}× · ${casinoSigned(res.payout - res.bet, res.currency)}` : `Rolled ${res.rolled.toFixed(2)} · ${casinoSigned(-res.bet, res.currency)}` };
+                result.className = `casino-result ${res.won ? 'good' : 'bad'}`;
+                result.textContent = casinoUi.dice.text;
+                casinoSound(res.won ? (res.multiplier >= 5 ? 'jackpot' : 'win') : 'lose');
+                casinoFlash(display, res.won ? (res.multiplier >= 5 ? 'jackpot' : 'win') : 'lose');
+            });
+            wrap.append(casinoBetBar(false), display, track, slider, meta, quick, result, roll);
+            return wrap;
         }
 
         // ---- Night City: breach, gigs, roulette --------------------------------------------------
