@@ -25,6 +25,7 @@ const rename = require('./orbit-rename.js');
 const chrome = require('./orbit-chrome.js');
 const cyber = require('./orbit-cyber.js');
 const casino = require('./orbit-casino.js');
+const toolkit = require('./orbit-toolkit.js');
 const mirrors = require('./orbit-mirrors.js');
 const nexus = require('./orbit-nexus.js');
 const colosseum = require('./orbit-colosseum.js');
@@ -1670,6 +1671,7 @@ function saveExtras(state) {
 
 function recordStat(state, details) {
     features.recordStat(state.extras, details);
+    toolkit.countMessage(state, details);
     state.extrasDirty = true;
 }
 
@@ -1909,6 +1911,8 @@ async function runScheduledWork(state, now = Date.now()) {
         if (state.nexusDeps) await nexus.tick(state, state.nexusDeps, now);
         // Tournament rounds (a fallback for the round timers, e.g. after a restart).
         if (state.nexusDeps) await colosseum.tick(state, state.nexusDeps, now);
+        // Reminders that are due, the monthly pixel wall and Exchange prices.
+        if (state.nexusDeps) await toolkit.tick(state, state.nexusDeps, now);
     } catch (error) {
         console.error(`Scheduled work failed: ${error.message}`);
     } finally {
@@ -2754,6 +2758,7 @@ async function createChatServer({
         canSeeMessage: (current, channelId, message, viewerId) => canAccessChannel(current, channelId, viewerId)
             && canSeeChannelMessage(current, message, viewerId) && !isBlockedByViewer(current, viewerId, message),
         visibleHistory: getVisibleChannelHistory,
+        accountIsGhosted,
         channelDisplayName,
         touchMessage,
         saveMessages,
@@ -3629,6 +3634,9 @@ async function createChatServer({
         if (pathname.startsWith('/api/casino')) {
             if (await casino.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
+        if (pathname === '/api/kit' || pathname.startsWith('/api/kit/')) {
+            if (await toolkit.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
         if (pathname.startsWith('/api/nexus/')) {
             if (await nexus.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
         }
@@ -4266,7 +4274,8 @@ async function createChatServer({
                 const includeMedia = new URL(request.url || '/', 'http://localhost').searchParams.get('media') !== '0';
                 const stripMedia = message => includeMedia ? message : { ...message, image: message.image ? '[image omitted]' : null, audio: message.audio ? '[audio omitted]' : undefined };
                 const accounts = [...state.accounts.values()].map(account => {
-                    const { salt, passwordHash, vortex, totp, pushSubscriptions, ...rest } = account;
+                    // `kit` holds private notes and reminders, which are for that member's eyes only.
+                    const { salt, passwordHash, vortex, totp, pushSubscriptions, kit, ...rest } = account;
                     const safe = { ...rest, vortex: vortex ? { ...vortex, tokens: null } : vortex, totpEnabled: Boolean(totp?.enabled) };
                     if (!includeMedia) {
                         for (const field of ['avatar', 'banner', 'music']) if (safe[field]) safe[field] = `[${field} omitted]`;
@@ -6750,6 +6759,11 @@ async function createChatServer({
                     state.messageRevisions.set(channelId, previous.channelRevision);
                     throw error;
                 }
+                if (messageActionMatch[2] === 'reactions') {
+                    const added = message.reactions.some(item => item.emoji === body.emoji
+                        && item.users.some(user => user.toLowerCase() === session.userId));
+                    toolkit.countReaction(state, channelId, message, session.userId, added);
+                }
                 sendJson(response, 200, { message });
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
@@ -7137,7 +7151,7 @@ async function createChatServer({
                 }
                 features.updateStreak(currentAccount, now);
                 const unlocked = await markMessageCount(state, currentAccount, message);
-                recordStat(state, { kind: 'message', userId: session.userId, channelId: channel.id, now });
+                recordStat(state, { kind: 'message', userId: session.userId, channelId: channel.id, replyTo: message.replyTo?.author, now });
                 if (accountIsGhosted(currentAccount)) {
                     message.recipientUserId = session.userId;
                     message.ghost = true;
