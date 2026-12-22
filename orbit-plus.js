@@ -1209,7 +1209,24 @@ async function defaultPushSender(state, subscription, payload) {
 }
 
 // Sends to every saved device unless the person has Orbit open right now.
-function pushToAccount(state, account, payload) {
+// Quiet hours: a nightly window in the member's own time zone, or "quiet until" a set time.
+function quietNow(account, now = Date.now()) {
+    const quiet = account.kit?.quiet;
+    if (!quiet) return false;
+    if (quiet.until > now) return true;
+    if (!quiet.on) return false;
+    let clock;
+    try {
+        clock = new Intl.DateTimeFormat('en-GB', { timeZone: quiet.tz || 'UTC', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+    } catch {
+        return false;
+    }
+    return quiet.from <= quiet.to ? clock >= quiet.from && clock < quiet.to : clock >= quiet.from || clock < quiet.to;
+}
+
+// `always` is for things the member scheduled themselves, like reminders.
+function pushToAccount(state, account, payload, { always = false } = {}) {
+    if (!always && quietNow(account)) return;
     ensureAccount(account);
     if (!account.pushSubscriptions.length || liveConnected(state, account.username.toLowerCase())) return;
     const sender = state.pushSender || defaultPushSender;
@@ -2356,6 +2373,8 @@ function auditRoute(ctx) {
 }
 
 module.exports = {
+    quietNow,
+    previewText,
     allMemberCustomRoles,
     STAFF_CHANNEL_ID,
     STAFF_PRIVATE_CHANNEL_ID,

@@ -13,6 +13,7 @@ const cyber = require('./orbit-cyber.js');
 const plus = require('./orbit-plus.js');
 
 const DAY_MS = 86400000;
+const MINUTE_MS = 60000;
 
 function httpError(status, message) {
     return Object.assign(new Error(message), { statusCode: status });
@@ -110,6 +111,7 @@ async function overviewRoute(ctx) {
         reminders: kit.reminders.map(item => reminderView(state, d, uid, item)),
         notes: Object.fromEntries(Object.entries(kit.notes).map(([name, note]) => [name, note.text])),
         sidebar: { pinned: kit.sidebar.pinned || [], hidden: kit.sidebar.hidden || [] },
+        alerts: alertsView(kit),
         decoder: { done: account.decoder?.day === dayKey(Date.now()) && Boolean(account.decoder.done) }
     });
 }
@@ -193,7 +195,7 @@ async function remindersTick(state, d, now) {
             const view = reminderView(state, d, uid, item);
             plus.liveSend(state, [uid], 'reminder', view);
             try {
-                plus.pushToAccount(state, account, { title: '⏰ Reminder', body: item.text || view.message?.text || 'You asked to be reminded.', tag: `reminder-${item.id}`, url: '/' });
+                plus.pushToAccount(state, account, { title: '⏰ Reminder', body: item.text || view.message?.text || 'You asked to be reminded.', tag: `reminder-${item.id}`, url: '/' }, { always: true });
             } catch (error) {
                 console.error(`Reminder push failed: ${error.message}`);
             }
@@ -230,6 +232,78 @@ async function sidebarRoute(ctx) {
     kit.sidebar = { pinned, hidden: ids(body.hidden).filter(id => !pinned.includes(id)) };
     await d.saveAccountsNow([userId(account)]);
     d.sendJson(response, 200, { sidebar: kit.sidebar });
+}
+
+// Alert words ping you like a mention does. Quiet hours hold sounds and phone notifications.
+const MAX_ALERT_WORDS = 20;
+const QUIET_DEFAULT = { on: false, from: '23:00', to: '08:00', tz: 'UTC', until: 0 };
+function alertsView(kit) {
+    return { words: Array.isArray(kit.words) ? kit.words : [], quiet: { ...QUIET_DEFAULT, ...(plainObject(kit.quiet) ? kit.quiet : {}) } };
+}
+async function alertsRoute(ctx) {
+    const { request, response, account, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    const body = await d.readJson(request);
+    const kit = kitOf(account);
+    if (body.words !== undefined) {
+        const words = Array.isArray(body.words) ? body.words : [];
+        const clean = [...new Set(words.map(word => cleanText(word, 30).toLowerCase().replace(/\s+/g, ' ')).filter(Boolean))];
+        if (clean.length > MAX_ALERT_WORDS) throw httpError(400, `You can have up to ${MAX_ALERT_WORDS} alert words.`);
+        if (clean.some(word => word.length < 2)) throw httpError(400, 'Alert words need at least 2 letters.');
+        kit.words = clean;
+    }
+    if (plainObject(body.quiet)) {
+        const next = alertsView(kit).quiet;
+        const time = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+        if (body.quiet.on !== undefined) next.on = body.quiet.on === true;
+        for (const key of ['from', 'to']) {
+            if (body.quiet[key] === undefined) continue;
+            if (!time(body.quiet[key])) throw httpError(400, 'Pick a start and an end time.');
+            next[key] = body.quiet[key];
+        }
+        if (next.on && next.from === next.to) throw httpError(400, 'Quiet hours need different start and end times.');
+        if (body.quiet.tz !== undefined) {
+            try { new Intl.DateTimeFormat('en-US', { timeZone: String(body.quiet.tz) }); } catch { throw httpError(400, 'That time zone isn’t recognized.'); }
+            next.tz = String(body.quiet.tz).slice(0, 60);
+        }
+        // "Quiet for the next hour" and friends. 0 turns it back off.
+        if (body.quiet.minutes !== undefined) {
+            const minutes = Number(body.quiet.minutes);
+            if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440) throw httpError(400, 'Pick up to 24 hours.');
+            next.until = minutes ? Date.now() + minutes * MINUTE_MS : 0;
+        }
+        kit.quiet = next;
+    }
+    await d.saveAccountsNow([userId(account)]);
+    d.sendJson(response, 200, alertsView(kit));
+}
+// Whole words only, so "cat" doesn't fire on "category".
+function alertWordIn(words, content) {
+    const text = ` ${String(content || '').toLowerCase()} `;
+    return words.find(word => {
+        for (let at = text.indexOf(word); at > 0; at = text.indexOf(word, at + 1)) {
+            if (!/[\p{L}\p{N}_]/u.test(text[at - 1]) && !/[\p{L}\p{N}_]/u.test(text[at + word.length])) return true;
+        }
+        return false;
+    }) || null;
+}
+// Phone notifications for alert words. Open tabs spot the words themselves.
+function pushAlertWords(state, d, account, message, channel) {
+    if (message.recipientUserId || message.kind !== 'user' || !message.content) return;
+    const sender = userId(account);
+    for (const [uid, target] of state.accounts) {
+        if (!target.kit?.words?.length || !target.pushSubscriptions?.length || uid === sender || target.banned) continue;
+        const word = alertWordIn(target.kit.words, message.content);
+        if (!word || plus.mentionsAccount(state.extras, message.content, target)) continue;
+        if (target.channelNotify?.[channel.id] === 'none' || target.onboarding?.notifications === 'quiet') continue;
+        if (!d.canSeeMessage(state, channel.id, message, uid)) continue;
+        plus.pushToAccount(state, target, {
+            title: `“${word}” in #${channel.name}`,
+            body: `${account.nickname || account.username}: ${plus.previewText(message)}`,
+            url: `/?channel=${encodeURIComponent(channel.id)}&message=${message.id}`,
+            tag: `channel-${channel.id}`
+        });
+    }
 }
 
 async function readAllRoute(ctx) {
@@ -945,6 +1019,7 @@ const ROUTES = [
     [/^\/api\/kit\/reminders(?:\/([a-f0-9]{12})\/(done|snooze))?$/, remindersRoute],
     [/^\/api\/kit\/notes$/, notesRoute],
     [/^\/api\/kit\/sidebar$/, sidebarRoute],
+    [/^\/api\/kit\/alerts$/, alertsRoute],
     [/^\/api\/kit\/read-all$/, readAllRoute],
     [/^\/api\/kit\/date$/, dateRoute],
     [/^\/api\/kit\/wall(?:\/(clear))?$/, wallRoute],
@@ -985,6 +1060,6 @@ async function tick(state, d, now = Date.now()) {
 }
 
 module.exports = {
-    handle, tick, countMessage, countReaction, kitOf, wallStore, wallBank, advanceMarket, stepPrice, markGuess, wordFor,
+    handle, tick, countMessage, countReaction, pushAlertWords, alertWordIn, kitOf, wallStore, wallBank, advanceMarket, stepPrice, markGuess, wordFor,
     WORDS, STOCKS, WALL_W, WALL_H, WALL_BANK, WALL_COLORS, EXCHANGE_TICK_MS, EXCHANGE_MAX_COST
 };

@@ -26,6 +26,7 @@ const chrome = require('./orbit-chrome.js');
 const cyber = require('./orbit-cyber.js');
 const casino = require('./orbit-casino.js');
 const toolkit = require('./orbit-toolkit.js');
+const playroom = require('./orbit-playroom.js');
 const mirrors = require('./orbit-mirrors.js');
 const nexus = require('./orbit-nexus.js');
 const colosseum = require('./orbit-colosseum.js');
@@ -268,7 +269,17 @@ const MAX_REPORT_REASON_LENGTH = 500;
 const MAX_REPORTS = 1000;
 const DEFAULT_VOICE_ICE_SERVERS = [{ urls: 'stun:stun.cloudflare.com:3478' }];
 const ANNOUNCEMENT_CATEGORIES = new Set(['update', 'event', 'urgent']);
-const REACTION_EMOJIS = new Set(['👍', '❤️', '😂', '🎉', '😮']);
+const MAX_REACTION_KINDS = 20;
+// Any real emoji, one at a time. Older Node versions don't know the exact list, so they
+// fall back to a close check.
+const ONE_EMOJI = (() => {
+    try {
+        return new RegExp('^\\p{RGI_Emoji}$', 'v');
+    } catch {
+        return /^(?:\p{Regional_Indicator}{2}|[#*0-9]\ufe0f?\u20e3|\p{Extended_Pictographic}(?:\ufe0f|\p{Emoji_Modifier})?(?:\u200d\p{Extended_Pictographic}(?:\ufe0f|\p{Emoji_Modifier})?)*)$/u;
+    }
+})();
+const isReactionEmoji = value => typeof value === 'string' && value.length <= 40 && ONE_EMOJI.test(value);
 const TYPING_TTL_MS = 5000;
 // "invisible" shows you as offline to everyone else; a developer decides who may use it.
 const PROFILE_STATUSES = new Set(['online', 'away', 'busy', 'invisible']);
@@ -1913,6 +1924,7 @@ async function runScheduledWork(state, now = Date.now()) {
         if (state.nexusDeps) await colosseum.tick(state, state.nexusDeps, now);
         // Reminders that are due, the monthly pixel wall and Exchange prices.
         if (state.nexusDeps) await toolkit.tick(state, state.nexusDeps, now);
+        if (state.nexusDeps) await playroom.tick(state, state.nexusDeps, now);
     } catch (error) {
         console.error(`Scheduled work failed: ${error.message}`);
     } finally {
@@ -3636,6 +3648,9 @@ async function createChatServer({
         }
         if (pathname === '/api/kit' || pathname.startsWith('/api/kit/')) {
             if (await toolkit.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname === '/api/play' || pathname.startsWith('/api/play/')) {
+            if (await playroom.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
         }
         if (pathname.startsWith('/api/nexus/')) {
             if (await nexus.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
@@ -6725,8 +6740,12 @@ async function createChatServer({
                     channelRevision: state.messageRevisions.get(channelId)
                 };
                 if (messageActionMatch[2] === 'reactions') {
-                    if (!REACTION_EMOJIS.has(body.emoji)) {
+                    if (!isReactionEmoji(body.emoji)) {
                         sendJson(response, 400, { error: 'Choose a supported reaction.' });
+                        return;
+                    }
+                    if ((message.reactions || []).length >= MAX_REACTION_KINDS && !message.reactions.some(item => item.emoji === body.emoji)) {
+                        sendJson(response, 400, { error: `A message can have up to ${MAX_REACTION_KINDS} different reactions.` });
                         return;
                     }
                     let reaction = (message.reactions || []).find(item => item.emoji === body.emoji);
@@ -7172,6 +7191,7 @@ async function createChatServer({
                 }
                 if (message.attachment) attachmentIndex(state).set(message.attachment.id, { channelId: channel.id, messageId: message.id });
                 plus.afterChannelMessage(state, currentAccount, message, channel);
+                toolkit.pushAlertWords(state, state.nexusDeps, currentAccount, message, channel);
                 if (caught) {
                     plus.liveSend(state, null, 'serverEvents', serverEvents.publicView(state));
                     plus.liveSend(state, [session.userId], 'outbreakCaught', caught);
