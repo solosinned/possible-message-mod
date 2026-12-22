@@ -25,6 +25,8 @@ const rename = require('./orbit-rename.js');
 const chrome = require('./orbit-chrome.js');
 const cyber = require('./orbit-cyber.js');
 const casino = require('./orbit-casino.js');
+const toolkit = require('./orbit-toolkit.js');
+const playroom = require('./orbit-playroom.js');
 const mirrors = require('./orbit-mirrors.js');
 const nexus = require('./orbit-nexus.js');
 const colosseum = require('./orbit-colosseum.js');
@@ -267,7 +269,17 @@ const MAX_REPORT_REASON_LENGTH = 500;
 const MAX_REPORTS = 1000;
 const DEFAULT_VOICE_ICE_SERVERS = [{ urls: 'stun:stun.cloudflare.com:3478' }];
 const ANNOUNCEMENT_CATEGORIES = new Set(['update', 'event', 'urgent']);
-const REACTION_EMOJIS = new Set(['👍', '❤️', '😂', '🎉', '😮']);
+const MAX_REACTION_KINDS = 20;
+// Any real emoji, one at a time. Older Node versions don't know the exact list, so they
+// fall back to a close check.
+const ONE_EMOJI = (() => {
+    try {
+        return new RegExp('^\\p{RGI_Emoji}$', 'v');
+    } catch {
+        return /^(?:\p{Regional_Indicator}{2}|[#*0-9]\ufe0f?\u20e3|\p{Extended_Pictographic}(?:\ufe0f|\p{Emoji_Modifier})?(?:\u200d\p{Extended_Pictographic}(?:\ufe0f|\p{Emoji_Modifier})?)*)$/u;
+    }
+})();
+const isReactionEmoji = value => typeof value === 'string' && value.length <= 40 && ONE_EMOJI.test(value);
 const TYPING_TTL_MS = 5000;
 // "invisible" shows you as offline to everyone else; a developer decides who may use it.
 const PROFILE_STATUSES = new Set(['online', 'away', 'busy', 'invisible']);
@@ -1670,6 +1682,7 @@ function saveExtras(state) {
 
 function recordStat(state, details) {
     features.recordStat(state.extras, details);
+    toolkit.countMessage(state, details);
     state.extrasDirty = true;
 }
 
@@ -1909,6 +1922,9 @@ async function runScheduledWork(state, now = Date.now()) {
         if (state.nexusDeps) await nexus.tick(state, state.nexusDeps, now);
         // Tournament rounds (a fallback for the round timers, e.g. after a restart).
         if (state.nexusDeps) await colosseum.tick(state, state.nexusDeps, now);
+        // Reminders that are due, the monthly pixel wall and Exchange prices.
+        if (state.nexusDeps) await toolkit.tick(state, state.nexusDeps, now);
+        if (state.nexusDeps) await playroom.tick(state, state.nexusDeps, now);
     } catch (error) {
         console.error(`Scheduled work failed: ${error.message}`);
     } finally {
@@ -2754,6 +2770,7 @@ async function createChatServer({
         canSeeMessage: (current, channelId, message, viewerId) => canAccessChannel(current, channelId, viewerId)
             && canSeeChannelMessage(current, message, viewerId) && !isBlockedByViewer(current, viewerId, message),
         visibleHistory: getVisibleChannelHistory,
+        accountIsGhosted,
         channelDisplayName,
         touchMessage,
         saveMessages,
@@ -3629,6 +3646,12 @@ async function createChatServer({
         if (pathname.startsWith('/api/casino')) {
             if (await casino.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;
         }
+        if (pathname === '/api/kit' || pathname.startsWith('/api/kit/')) {
+            if (await toolkit.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname === '/api/play' || pathname.startsWith('/api/play/')) {
+            if (await playroom.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
         if (pathname.startsWith('/api/nexus/')) {
             if (await nexus.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
         }
@@ -4266,7 +4289,8 @@ async function createChatServer({
                 const includeMedia = new URL(request.url || '/', 'http://localhost').searchParams.get('media') !== '0';
                 const stripMedia = message => includeMedia ? message : { ...message, image: message.image ? '[image omitted]' : null, audio: message.audio ? '[audio omitted]' : undefined };
                 const accounts = [...state.accounts.values()].map(account => {
-                    const { salt, passwordHash, vortex, totp, pushSubscriptions, ...rest } = account;
+                    // `kit` holds private notes and reminders, which are for that member's eyes only.
+                    const { salt, passwordHash, vortex, totp, pushSubscriptions, kit, ...rest } = account;
                     const safe = { ...rest, vortex: vortex ? { ...vortex, tokens: null } : vortex, totpEnabled: Boolean(totp?.enabled) };
                     if (!includeMedia) {
                         for (const field of ['avatar', 'banner', 'music']) if (safe[field]) safe[field] = `[${field} omitted]`;
@@ -6716,8 +6740,12 @@ async function createChatServer({
                     channelRevision: state.messageRevisions.get(channelId)
                 };
                 if (messageActionMatch[2] === 'reactions') {
-                    if (!REACTION_EMOJIS.has(body.emoji)) {
+                    if (!isReactionEmoji(body.emoji)) {
                         sendJson(response, 400, { error: 'Choose a supported reaction.' });
+                        return;
+                    }
+                    if ((message.reactions || []).length >= MAX_REACTION_KINDS && !message.reactions.some(item => item.emoji === body.emoji)) {
+                        sendJson(response, 400, { error: `A message can have up to ${MAX_REACTION_KINDS} different reactions.` });
                         return;
                     }
                     let reaction = (message.reactions || []).find(item => item.emoji === body.emoji);
@@ -6749,6 +6777,11 @@ async function createChatServer({
                     message.revision = previous.revision;
                     state.messageRevisions.set(channelId, previous.channelRevision);
                     throw error;
+                }
+                if (messageActionMatch[2] === 'reactions') {
+                    const added = message.reactions.some(item => item.emoji === body.emoji
+                        && item.users.some(user => user.toLowerCase() === session.userId));
+                    toolkit.countReaction(state, channelId, message, session.userId, added);
                 }
                 sendJson(response, 200, { message });
             } catch (error) {
@@ -7137,7 +7170,7 @@ async function createChatServer({
                 }
                 features.updateStreak(currentAccount, now);
                 const unlocked = await markMessageCount(state, currentAccount, message);
-                recordStat(state, { kind: 'message', userId: session.userId, channelId: channel.id, now });
+                recordStat(state, { kind: 'message', userId: session.userId, channelId: channel.id, replyTo: message.replyTo?.author, now });
                 if (accountIsGhosted(currentAccount)) {
                     message.recipientUserId = session.userId;
                     message.ghost = true;
@@ -7158,6 +7191,7 @@ async function createChatServer({
                 }
                 if (message.attachment) attachmentIndex(state).set(message.attachment.id, { channelId: channel.id, messageId: message.id });
                 plus.afterChannelMessage(state, currentAccount, message, channel);
+                toolkit.pushAlertWords(state, state.nexusDeps, currentAccount, message, channel);
                 if (caught) {
                     plus.liveSend(state, null, 'serverEvents', serverEvents.publicView(state));
                     plus.liveSend(state, [session.userId], 'outbreakCaught', caught);
