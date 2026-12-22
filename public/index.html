@@ -35329,7 +35329,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             };
         }
         // Bars for one series of counts. `items` are { label, value, name } and `every` thins the axis labels.
-        function barChart(items, { height = 120, every = 1, unit = 'messages', summary }) {
+        function recapBarChart(items, { height = 120, every = 1, unit = 'messages', summary }) {
             const wrap = el('div', 'kit-chart');
             requestAnimationFrame(() => {
                 const width = Math.max(240, wrap.clientWidth), floor = height - 18;
@@ -35801,14 +35801,14 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     });
                     const busyDay = days.reduce((a, b) => b.value > a.value ? b : a);
                     const byDay = el('section');
-                    byDay.append(el('h3', '', `${busyDay.name} was your busiest day`), barChart(days, { summary: `Messages per day. ${days.map(day => `${day.name} ${day.value}`).join(', ')}.` }));
+                    byDay.append(el('h3', '', `${busyDay.name} was your busiest day`), recapBarChart(days, { summary: `Messages per day. ${days.map(day => `${day.name} ${day.value}`).join(', ')}.` }));
                     // The server counts in UTC; show the hours on this person's own clock.
                     const shift = Math.round(new Date().getTimezoneOffset() / 60);
                     const hourName = hour => dtf({ hour: 'numeric' }).format(new Date(2026, 0, 1, hour));
                     const hours = Array.from({ length: 24 }, (_, hour) => ({ value: data.hours[(((hour + shift) % 24) + 24) % 24], label: hourName(hour), name: `${hourName(hour)} to ${hourName((hour + 1) % 24)}` }));
                     const busyHour = hours.reduce((a, b) => b.value > a.value ? b : a);
                     const byHour = el('section');
-                    byHour.append(el('h3', '', `You talk most around ${busyHour.label}`), barChart(hours, { every: 6, summary: `Messages by hour of day. Busiest around ${busyHour.label}.` }));
+                    byHour.append(el('h3', '', `You talk most around ${busyHour.label}`), recapBarChart(hours, { every: 6, summary: `Messages by hour of day. Busiest around ${busyHour.label}.` }));
                     wrap.append(byDay, byHour);
                 }
                 if (data.top) {

@@ -243,6 +243,11 @@ test('the page script has no syntax errors', async () => {
     const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
     assert.ok(scripts.length > 0);
     for (const script of scripts) assert.doesNotThrow(() => new vm.Script(script), 'inline script compiles');
+    // A second top-level function with the same name silently replaces the first.
+    for (const script of scripts) {
+        const names = [...script.matchAll(/^ {8}(?:async )?function (\w+)/gm)].map(found => found[1]);
+        assert.deepEqual(names.filter((name, index) => names.indexOf(name) !== index), [], 'no function is declared twice');
+    }
 });
 
 test('serves the chat app with security headers and no external chat integration', async t => {
