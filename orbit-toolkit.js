@@ -232,6 +232,20 @@ async function sidebarRoute(ctx) {
     d.sendJson(response, 200, { sidebar: kit.sidebar });
 }
 
+async function readAllRoute(ctx) {
+    const { request, response, state, account, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    const uid = userId(account);
+    const readIds = { ...(account.channelReadIds || {}) };
+    for (const [channelId, list] of state.messages) {
+        const latest = list.at(-1)?.id || 0;
+        if (latest && d.canAccessChannel(state, channelId, uid)) readIds[channelId] = Math.max(Number(readIds[channelId]) || 0, latest);
+    }
+    account.channelReadIds = readIds;
+    await d.saveAccountsNow([uid]);
+    d.sendJson(response, 200, { ok: true });
+}
+
 // First message on or after a day, so the client can jump there.
 async function dateRoute(ctx) {
     const { request, response, state, account, deps: d } = ctx;
@@ -362,7 +376,6 @@ function wallView(state, d, account, now) {
         by: wall.by,
         names: wall.names.map(uid => uid && name(uid)),
         placed: wall.placed,
-        painters: painterCounts(wall).slice(0, 5).map(([uid, count]) => ({ username: name(uid), count })),
         bank: bankView(wallBank(account, now)),
         canModerate: Boolean(d.isStaff?.(account.role)),
         gallery: wall.gallery
@@ -932,6 +945,7 @@ const ROUTES = [
     [/^\/api\/kit\/reminders(?:\/([a-f0-9]{12})\/(done|snooze))?$/, remindersRoute],
     [/^\/api\/kit\/notes$/, notesRoute],
     [/^\/api\/kit\/sidebar$/, sidebarRoute],
+    [/^\/api\/kit\/read-all$/, readAllRoute],
     [/^\/api\/kit\/date$/, dateRoute],
     [/^\/api\/kit\/wall(?:\/(clear))?$/, wallRoute],
     [/^\/api\/kit\/exchange(?:\/(trade))?$/, exchangeRoute],

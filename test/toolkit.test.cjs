@@ -148,7 +148,7 @@ test('toolkit: the pixel wall spends a refilling bank and staff can clear someon
     assert.equal(toolkit.wallBank(account, 1000 + 2000 * 500).left, toolkit.WALL_BANK);
     await ben.post('/api/kit/wall', { pixels: [[50, 50, 3]] });
     const view = (await ben.get('/api/kit/wall')).json;
-    assert.equal(view.painters[0].username, 'Ana');
+    assert.deepEqual(view.names, ['', 'Ana', 'Ben']);
     assert.equal((await ana.post('/api/kit/wall/clear', { username: 'Ben' })).status, 403);
     const cleared = await ben.post('/api/kit/wall/clear', { username: 'Ana' });
     assert.equal(cleared.json.cleared, 40 + second.json.placed.length);
@@ -311,4 +311,15 @@ test('toolkit: jump to a date finds the first message of that day', async t => {
     assert.equal(hit.json.id, fresh.id);
     assert.equal((await ana.get('/api/kit/date?channel=nope&from=1')).status, 404);
     assert.equal((await fetch(`${baseUrl}/api/kit`)).status, 401);
+});
+
+test('toolkit: mark everything read clears unread in every channel you can open', async t => {
+    const { baseUrl } = await startServer(t);
+    const ana = await sign(baseUrl, 'Ana'), ben = await sign(baseUrl, 'Ben');
+    await say(ana, 'one');
+    await say(ana, 'two', 'off-topic');
+    const unread = async () => (await ben.get('/api/unread')).json.channels.reduce((sum, channel) => sum + channel.count, 0);
+    assert.ok(await unread() >= 2);
+    assert.equal((await ben.post('/api/kit/read-all')).status, 200);
+    assert.equal(await unread(), 0);
 });
