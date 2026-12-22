@@ -5317,6 +5317,17 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         .table-status.good { background: color-mix(in srgb, var(--success) 18%, transparent); }
         .table-moves { display: grid; grid-template-columns: 26px 1fr 1fr; gap: 2px 8px; max-height: 190px; overflow-y: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); font-size: var(--t-md); font-variant-numeric: tabular-nums; }
         .table-moves span:nth-child(3n+1) { color: var(--muted); }
+        .chess-board { position: relative; }
+        .chess-arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        .chess-arrow path { fill: none; stroke: #7c3aed; stroke-width: .17; stroke-linecap: round; stroke-linejoin: round; opacity: .82; }
+        .hint-box { display: grid; gap: 8px; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
+        .hint-box .quiet-switch { min-height: 24px; }
+        .hint-list { display: grid; gap: 4px; }
+        .hint-list button { display: flex; justify-content: space-between; gap: 10px; min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--fg); background: var(--bg); font-size: var(--t-md); align-items: center; cursor: pointer; }
+        .hint-list button:hover, .hint-list button:focus-visible { border-color: var(--line-strong); background: var(--hover); }
+        .hint-list button:first-child { border-color: #7c3aed; }
+        .hint-list strong { font-variant-numeric: tabular-nums; }
+        .hint-list small { color: var(--muted); font-size: var(--t-sm); }
         .chess-promo { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
         .chess-promo button { width: 54px; height: 54px; padding: 4px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: #d9dbe6; cursor: pointer; }
 
@@ -35936,7 +35947,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             clearTimeout(dock.timer);
             Object.assign(dock, { data: null, cast: null, phase: 'idle' });
             Object.assign(sketch, { room: null, strokes: [], lines: [] });
-            Object.assign(boards, { lobby: null, game: null, picked: null });
+            Object.assign(boards, { lobby: null, game: null, picked: null, hint: null });
             Object.assign(play, { pet: null, connected: false });
             kit.words = [];
             kit.quiet = null;
@@ -36651,6 +36662,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         function renderBoards() {
             const body = kitById('tables-body');
             const top = body.scrollTop;
+            if (boards.game) loadHint(boards.game);
             body.replaceChildren(boards.game ? boardView(boards.game) : boardsHome());
             body.scrollTop = top;
             const moves = body.querySelector('.table-moves');
@@ -36799,6 +36811,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             ].filter(Boolean);
             if (notes.length) status.append(el('small', '', notes.join(' ')));
             panel.append(status);
+            if (game.hints) panel.append(hintBox(game));
             if (game.kind === 'chess' && game.moves.length) {
                 const list = el('div', 'table-moves');
                 for (let i = 0; i < game.moves.length; i += 2) list.append(el('span', '', `${i / 2 + 1}.`), el('span', '', game.moves[i]), el('span', '', game.moves[i + 1] || ''));
@@ -36828,6 +36841,66 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             wrap.append(main, panel);
             return wrap;
         }
+        // Best moves. The server only offers these to one account and refuses everyone else.
+        const hintsOn = () => { try { return localStorage.getItem('orbit-chess-hints') === '1'; } catch { return Boolean(boards.hintsOn); } };
+        const hintsNow = game => game.hints && game.yours && hintsOn() && boards.hint?.key === `${game.id}/${game.moves.length}` ? boards.hint : null;
+        function loadHint(game) {
+            const key = `${game.id}/${game.moves.length}`;
+            if (!game.hints || !game.yours || !hintsOn() || boards.hint?.key === key) return;
+            boards.hint = { key, moves: null };
+            request(`/api/play/tables/${game.id}/hint`).then(({ moves }) => ({ key, moves }), error => ({ key, moves: [], error: error.message })).then(hint => {
+                if (boards.hint?.key !== key) return;
+                boards.hint = hint;
+                if (boards.game && hintsNow(boards.game)) renderBoards();
+            });
+        }
+        function hintWords({ score, mate }) {
+            if (mate !== null) return mate > 0 ? `Checkmate in ${mate}` : `Loses in ${-mate}`;
+            const pawns = Math.abs(score) / 100;
+            return pawns < 0.5 ? 'Even' : `${pawns < 1.5 ? 'Slightly' : pawns < 4 ? 'Clearly' : 'Totally'} ${score > 0 ? 'winning' : 'losing'}`;
+        }
+        function hintBox(game) {
+            const box = el('div', 'hint-box');
+            const label = el('label', 'quiet-switch'), toggle = el('input');
+            Object.assign(toggle, { type: 'checkbox', checked: hintsOn() });
+            toggle.addEventListener('change', () => {
+                boards.hintsOn = toggle.checked;
+                try { localStorage.setItem('orbit-chess-hints', toggle.checked ? '1' : '0'); } catch {}
+                renderBoards();
+            });
+            label.append(toggle, 'Best moves');
+            box.append(label);
+            if (!hintsOn()) box.append(el('small', 'kit-muted', 'Only you have this.'));
+            else if (!game.yours) box.append(el('small', 'kit-muted', 'Shows up on your turn.'));
+            else {
+                const hint = hintsNow(game);
+                if (!hint?.moves) box.append(el('small', 'kit-muted', 'Thinking…'));
+                else if (hint.error) box.append(el('small', 'kit-muted', hint.error));
+                else {
+                    const list = el('div', 'hint-list');
+                    for (const item of hint.moves) {
+                        const button = kitButton('', '', () => boardMove(item.move));
+                        button.append(el('strong', '', item.text), el('small', '', hintWords(item)));
+                        button.setAttribute('aria-label', `Play ${item.text}. ${hintWords(item)}.`);
+                        list.append(button);
+                    }
+                    box.append(list);
+                }
+            }
+            return box;
+        }
+        function hintArrow(move, flipped) {
+            const spot = name => { const x = 'abcdefgh'.indexOf(name[0]), y = 8 - Number(name[1]); return flipped ? [7.5 - x, 7.5 - y] : [x + 0.5, y + 0.5]; };
+            const [x1, y1] = spot(move.slice(0, 2)), [x2, y2] = spot(move.slice(2, 4));
+            const angle = Math.atan2(y2 - y1, x2 - x1), wing = side => `${(x2 - 0.42 * Math.cos(angle + side)).toFixed(2)} ${(y2 - 0.42 * Math.sin(angle + side)).toFixed(2)}`;
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            svg.setAttribute('viewBox', '0 0 8 8');
+            svg.setAttribute('class', 'chess-arrow');
+            svg.setAttribute('aria-hidden', 'true');
+            path.setAttribute('d', `M${x1} ${y1}L${x2} ${y2}M${wing(0.6)}L${x2} ${y2}L${wing(-0.6)}`);
+            svg.append(path);
+            return svg;
+        }
         function chessBoard(game, flipped) {
             const board = el('div', 'chess-board');
             const name = index => 'abcdefgh'[index % 8] + (8 - Math.floor(index / 8));
@@ -36856,6 +36929,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 });
                 board.append(button);
             }
+            const best = hintsNow(game)?.moves?.[0];
+            if (best) board.append(hintArrow(best.move, flipped));
             return board;
         }
         function fourBoard(game) {

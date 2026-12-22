@@ -9,6 +9,7 @@ const tables = require('../orbit-tables.js');
 const toolkit = require('../orbit-toolkit.js');
 const plus = require('../orbit-plus.js');
 const cyber = require('../orbit-cyber.js');
+const hints = require('../orbit-hints.js');
 
 const PASSWORD = 'safe-password-123';
 
@@ -254,6 +255,63 @@ test('chess: move generation matches the published counts', () => {
     // Ways a game ends without a winner.
     assert.equal(tables.chessEnd(fen('7k/5Q2/6K1/8/8/8/8/8 b - -')).reason, 'stalemate');
     assert.match(tables.chessEnd(fen('7k/8/6K1/8/8/8/8/6N1 w - -')).reason, /not enough/);
+});
+
+test('hints: the engine follows the same rules and finds forced mates', () => {
+    const fen = text => {
+        const [rows, turn, castle, ep] = text.split(' ');
+        return { board: rows.replace(/\//g, '').replace(/\d/g, count => '.'.repeat(Number(count))), white: turn === 'w', castle: castle === '-' ? '' : castle, ep: ep === '-' ? -1 : tables.squareIndex(ep), half: 0, seen: [] };
+    };
+    const engine = hints.createEngine(16);
+    assert.equal(engine.count(tables.newChess(), 4), 197281);
+    assert.equal(engine.count(fen('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -'), 3), 97862);
+    assert.equal(engine.count(fen('8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - -'), 4), 43238);
+    assert.equal(engine.count(fen('r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq -'), 3), 9467);
+    assert.equal(engine.count(fen('rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ -'), 3), 62379);
+
+    // Limited by depth, not time, so a busy machine gets the same answers.
+    const best = (text, maxDepth = 6) => engine.think(fen(text), { ms: 60000, maxDepth }).moves[0];
+    assert.deepEqual(best('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - -'), { move: 'a1a8', score: null, mate: 1 });
+    assert.deepEqual(best('r2qkb1r/pp2nppp/3p4/2pNN1B1/2BnP3/3P4/PPP2PPP/R2bK2R w KQkq -'), { move: 'd5f6', score: null, mate: 2 });
+    assert.deepEqual(best('1k1r4/pp1b1R2/3q2pp/4p3/2B5/4Q3/PPP2B2/2K5 b - -'), { move: 'd6d1', score: null, mate: 3 });
+    assert.equal(best('8/P6k/8/8/8/8/8/K7 w - -', 5).move, 'a7a8q');
+    assert.equal(engine.think(fen('7k/5Q2/8/8/8/8/8/K7 b - -'), { ms: 1000 }).moves.length, 0);
+});
+
+test('hints: only one account can ask for the best moves', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const [me, ben, other] = [await sign(baseUrl, 'solosinned'), await sign(baseUrl, 'Ben'), await sign(baseUrl, 'Dev')];
+    state.accounts.get('dev').role = 'developer';
+    const { game } = (await me.post('/api/play/tables/challenge', { username: 'Ben', game: 'chess', stake: 0, first: 'me' })).json;
+    const at = `/api/play/tables/${game.id}`;
+    assert.equal((await me.get(`${at}/hint`)).status, 409);
+    await ben.post(`${at}/accept`);
+
+    const mine = (await me.get(at)).json.game;
+    assert.equal(mine.hints, true);
+    assert.equal((await ben.get(at)).json.game.hints, undefined);
+    assert.equal((await other.get(at)).json.game.hints, undefined);
+    // To anyone else it looks exactly like an address that doesn't exist.
+    const missing = await ben.get('/api/play/nothing-here');
+    assert.deepEqual(await ben.get(`${at}/hint`), missing);
+    assert.deepEqual(await other.get(`${at}/hint`), missing);
+
+    const [first, again] = await Promise.all([me.get(`${at}/hint`), me.get(`${at}/hint`)]);
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.json, again.json);
+    assert.equal(first.json.moves.length, 3);
+    for (const item of first.json.moves) {
+        assert.ok(mine.legal.includes(item.move));
+        assert.match(item.text, /^[a-hNBRQKO]/);
+    }
+    assert.equal((await me.post(`${at}/move`, { move: first.json.moves[0].move })).status, 200);
+    assert.equal((await me.get(`${at}/hint`)).status, 409);
+    // Nothing about it is saved with the game or shown in it.
+    assert.doesNotMatch(JSON.stringify(tables.tablesStore(state).games), /hint/i);
+    assert.equal((await me.get('/api/play/tables/ffffffffffff/hint')).status, 404);
+    const four = (await me.post('/api/play/tables/challenge', { cpu: true, game: 'four' })).json.game;
+    assert.equal(four.hints, undefined);
+    assert.equal((await me.get(`/api/play/tables/${four.id}/hint`)).status, 404);
 });
 
 test('tables: a chess game with a stake, start to checkmate', async t => {

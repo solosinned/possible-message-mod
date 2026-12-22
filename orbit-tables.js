@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const features = require('./features.js');
 const cyber = require('./orbit-cyber.js');
 const plus = require('./orbit-plus.js');
+const hints = require('./orbit-hints.js');
 
 const HOUR_MS = 3600000;
 const INVITE_MS = 24 * HOUR_MS;
@@ -21,6 +22,8 @@ const WIN_XP_PER_DAY = 4;
 const MIN_REWARD_MOVES = 8;
 const CPU = '*orbit';
 const NAMES = { chess: 'chess', four: 'four in a row' };
+// The one account that can see the best chess moves. Nobody else can register or rename to it.
+const HINTS_FOR = 'solosinned';
 
 function httpError(status, message) {
     return Object.assign(new Error(message), { statusCode: status });
@@ -416,6 +419,7 @@ function gameView(state, game, uid) {
     if (game.kind === 'chess' && game.status === 'on') {
         view.check = inCheck(game.position.board, game.position.white);
         if (yours) view.legal = chessMoves(game.position).map(moveCode);
+        if (side >= 0 && uid === HINTS_FOR) view.hints = true;
     }
     return view;
 }
@@ -527,6 +531,35 @@ function cpuMove(game) {
     if (move !== null) playMove(game, game.kind === 'chess' ? moveCode(move) : move);
 }
 
+// Works out the best moves once per position, however often they're asked for.
+const thinking = new WeakMap();
+function hintFor(game) {
+    const known = thinking.get(game);
+    if (known?.ply === game.moves.length) return known.answer;
+    const { position } = game;
+    const answer = hints.bestMoves(position).then(result => {
+        const legal = chessMoves(position);
+        return result.moves.map(item => {
+            const move = legal.find(option => moveCode(option) === item.move);
+            return { ...item, text: moveText(position, move, legal, applyChess(position, move)) };
+        });
+    });
+    thinking.set(game, { ply: game.moves.length, answer });
+    answer.catch(() => thinking.delete(game));
+    return answer;
+}
+async function hintRoute(ctx, match) {
+    const { request, response, state, account, deps: d } = ctx;
+    const uid = userId(account);
+    // For everyone else this address doesn't exist.
+    if (request.method !== 'GET' || uid !== HINTS_FOR) throw httpError(404, 'Not found.');
+    const game = tablesStore(state).games.find(item => item.id === match[1]);
+    if (!game || game.kind !== 'chess' || !game.players.includes(uid)) throw httpError(404, 'That game is gone.');
+    if (game.status !== 'on' || game.players[game.turn] !== uid) throw httpError(409, 'It’s not your turn.');
+    const ply = game.moves.length;
+    d.sendJson(response, 200, { ply, moves: await hintFor(game) });
+}
+
 async function gameRoute(ctx, match) {
     const { request, response, state, account, deps: d } = ctx;
     const uid = userId(account);
@@ -626,6 +659,7 @@ async function tick(state, d, now = Date.now()) {
 const ROUTES = [
     [/^\/api\/play\/tables$/, tablesRoute],
     [/^\/api\/play\/tables\/challenge$/, challengeRoute],
+    [/^\/api\/play\/tables\/([a-f0-9]{12})\/hint$/, hintRoute],
     [/^\/api\/play\/tables\/([a-f0-9]{12})(?:\/(accept|decline|move|resign|draw|hide))?$/, gameRoute]
 ];
 
