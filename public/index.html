@@ -2942,7 +2942,8 @@
         .emoji-picker-grid button { display: grid; place-items: center; aspect-ratio: 1; padding: 4px; border: 0; border-radius: var(--r-sm); background: transparent; }
         .emoji-picker-grid button:hover, .emoji-picker-grid button:focus-visible { background: var(--hover); }
         .emoji-picker-grid img { width: 100%; height: 100%; object-fit: contain; }
-        .emoji-picker-grid .plus-empty { grid-column: 1 / -1; }
+        .emoji-picker-grid .plus-empty, .emoji-picker-grid :is(h4, .kit-empty) { grid-column: 1 / -1; }
+        .emoji-picker-grid h4 { margin: 6px 0 0; color: var(--muted); font-size: var(--t-xs); font-weight: 600; }
         .emoji-picker-unicode { font-size: 22px; line-height: 1; }
 
         /* Forum */
@@ -5107,6 +5108,274 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         @media (prefers-reduced-motion: reduce) { .decoder-tile.flip, .decoder-row.shake { animation: none; } }
         .perf-lite .decoder-tile.flip { animation: none; }
         @media (max-width: 650px) { .kit-due { right: 10px; bottom: 84px; width: calc(100% - 20px); } }
+        /* ==========================================================
+           Playroom: the dock and pets, Sketchy, board games, alerts, reaction picker
+           ========================================================== */
+        [data-icon="fish"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12c3-5 7-6.5 10.5-6.500S18 9 19 12c-1 3-3 6.5-6.5 6.500S5 17 2 12Z'/%3E%3Cpath d='m18.5 12 3.5-4v8z'/%3E%3Cpath d='M7.5 11h.01'/%3E%3C/svg%3E"); }
+        [data-icon="pencil"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.500Z'/%3E%3Cpath d='m15 5 4 4'/%3E%3C/svg%3E"); }
+        [data-icon="pawn"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='6.5' r='3.5'/%3E%3Cpath d='M9 10h6M10 10c0 4-1 6-3 8h10c-2-2-3-4-3-8M5 21.500h14'/%3E%3C/svg%3E"); }
+        .kit-scope select { min-height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); font: inherit; font-size: var(--t-base); }
+        .play-tabs { margin: 12px 20px 0; align-self: flex-start; }
+
+        /* The dock */
+        .dock-dialog.feature-dialog { width: min(760px, calc(100% - 32px)); max-width: 760px; max-height: min(94vh, 860px); }
+        .dock-dialog .feature-dialog-content { max-height: min(94vh, 860px); }
+        .dock-dialog .feature-dialog-content > :not(.feature-dialog-body) { flex-shrink: 0; }
+        .dock-scene { position: relative; height: 232px; margin: 14px 20px 0; overflow: hidden; border-radius: var(--r-lg); background: linear-gradient(#17203f, #35406f 38%, #7a5a86 56%, #17324a 57%, #0c1f30); }
+        .dock-scene.day { background: linear-gradient(#6cb8ef, #b9e0f7 38%, #fdebc4 56%, #2f86a8 57%, #155a78); }
+        .dock-scene > * { position: absolute; }
+        .dock-light { top: 20px; right: 58px; width: 34px; height: 34px; border-radius: 50%; background: #f4efd8; box-shadow: 0 0 34px #f4efd866; }
+        .dock-scene.day .dock-light { background: #fff3b8; box-shadow: 0 0 44px #fff3b8; }
+        .dock-water { inset: 57% -60px 0; background: repeating-linear-gradient(180deg, transparent 0 13px, #ffffff12 13px 15px); animation: dock-drift 7s ease-in-out infinite alternate; }
+        .dock-pier { left: 0; bottom: 34px; width: 172px; height: 12px; border-radius: 0 4px 4px 0; background: #6b4a35; box-shadow: 0 5px 0 #4b3325, 24px 46px 0 -1px transparent; }
+        .dock-pier::before, .dock-pier::after { content: ""; position: absolute; top: 12px; width: 11px; height: 60px; background: #4b3325; }
+        .dock-pier::before { left: 40px; }
+        .dock-pier::after { left: 138px; }
+        .dock-pet { left: 70px; bottom: 43px; }
+        .dock-pet .pet-art svg { width: 84px; }
+        .dock-rod { left: 150px; bottom: 46px; width: 140px; height: 86px; overflow: visible; }
+        .dock-bobber { left: 62%; top: 128px; width: 18px; height: 24px; transition: transform .16s var(--ease), opacity .2s; }
+        .dock-bobber i { display: block; width: 18px; height: 24px; border-radius: 9px 9px 11px 11px; background: linear-gradient(#ff5468 0 50%, #fdfdfd 50%); animation: dock-bob 1.6s ease-in-out infinite; }
+        .dock-bobber::after { content: ""; position: absolute; left: -11px; bottom: -4px; width: 40px; height: 9px; border: 2px solid #ffffff55; border-radius: 50%; }
+        .dock-scene:not(.waiting):not(.bite) .dock-bobber, .dock-scene:not(.waiting):not(.bite) .dock-line { opacity: 0; }
+        .dock-scene.bite .dock-bobber { transform: translateY(12px); }
+        .dock-scene.bite .dock-bobber i { animation: dock-tug .16s linear infinite; }
+        .dock-bang { left: calc(62% - 3px); top: 74px; opacity: 0; color: #fff; font-size: 34px; font-weight: 800; line-height: 1; text-shadow: 0 2px 8px #0009; }
+        .dock-scene.bite .dock-bang { opacity: 1; animation: dock-bang .24s var(--ease); }
+        .dock-catch { inset: 0; display: grid; place-items: center; align-content: center; gap: 2px; padding: 10px; color: #fff; background: #080d1ae0; text-align: center; animation: dock-in .22s var(--ease); }
+        .dock-catch .fish-art svg { width: 164px; height: 96px; }
+        .dock-catch strong { font-size: 18px; }
+        .dock-catch span { font-size: var(--t-md); }
+        .dock-catch small { color: #dfe4f3; font-size: var(--t-sm); }
+        .dock-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
+        .dock-tags b { padding: 2px 9px; border-radius: 999px; background: #ffffff24; font-size: var(--t-xs); font-weight: 600; }
+        .dock-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 12px 20px 0; }
+        .dock-bar .btn-primary { min-width: 132px; min-height: 42px; }
+        .dock-bait { display: grid; gap: 4px; color: var(--muted); font-size: var(--t-sm); }
+        .dock-pips { display: flex; gap: 4px; }
+        .dock-pips i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
+        .dock-pips i.on { background: var(--accent); }
+        .dock-money { margin-left: auto; color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+        .fish-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+        .fish-card { display: grid; justify-items: center; gap: 3px; align-content: start; padding: 10px 8px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); text-align: center; }
+        .fish-card .fish-art svg { width: 92px; height: 54px; }
+        .fish-card .unknown { color: var(--line-strong); }
+        .fish-card strong { font-size: var(--t-md); font-weight: 600; }
+        .fish-card small { color: var(--muted); font-size: var(--t-sm); line-height: 1.4; }
+        .fish-card .kit-actions { justify-content: center; margin-top: 4px; }
+        .fish-rarity { display: inline-flex; align-items: center; gap: 5px; color: var(--fg-2); font-size: var(--t-xs); text-transform: capitalize; }
+        .fish-rarity::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--rare, var(--muted)); }
+        .r-uncommon { --rare: #35b37e; } .r-rare { --rare: #3f8cff; } .r-epic { --rare: #a566ff; } .r-legendary { --rare: #f0a12b; }
+
+        /* Pets */
+        .pet-art { display: inline-block; color: var(--muted); }
+        .pet-art svg { display: block; width: 120px; overflow: visible; }
+        .pet-art .pet-body { transform-origin: 50% 100%; transform-box: fill-box; animation: pet-breathe 2.6s ease-in-out infinite; }
+        .pet-art.floats .pet-body { animation-name: pet-float; }
+        .pet-art .pet-eyes { transform-origin: center; transform-box: fill-box; animation: pet-blink 4.6s linear infinite; }
+        .pet-s1 svg { transform: scale(.82); transform-origin: 50% 100%; }
+        .pet-s3 svg { transform: scale(1.1); transform-origin: 50% 100%; }
+        .pet-hop .pet-art { animation: pet-hop .5s var(--ease); }
+        .pet-room { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; align-items: start; }
+        .pet-stage { display: grid; justify-items: center; gap: 8px; padding: 22px 10px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: radial-gradient(circle at 50% 78%, var(--accent-soft), transparent 62%), var(--bg); text-align: center; }
+        .pet-stage button.pet-touch { padding: 0; border: 0; background: none; cursor: pointer; }
+        .pet-stage strong { font-size: 17px; }
+        .pet-stage small { color: var(--muted); font-size: var(--t-sm); }
+        .pet-side { display: grid; gap: 16px; }
+        .pet-meter { display: grid; gap: 5px; }
+        .pet-meter > div:first-child { display: flex; justify-content: space-between; color: var(--fg-2); font-size: var(--t-sm); }
+        .pet-meter > div:last-child { height: 8px; overflow: hidden; border-radius: 4px; background: var(--sunken); }
+        .pet-meter i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .3s var(--ease); }
+        .pet-tints button { display: inline-grid; place-items: center; width: 34px; padding: 0; }
+        .pet-tints i { width: 18px; height: 18px; border-radius: 50%; }
+        .pet-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
+        .pet-picks button { display: grid; justify-items: center; gap: 6px; padding: 14px 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-md); color: var(--fg); background: var(--bg); font-size: var(--t-sm); cursor: pointer; }
+        .pet-picks button:hover { border-color: var(--fg-3); }
+        .pet-picks button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+        .pet-picks .pet-art svg { width: 70px; }
+        .pet-perch { position: absolute; right: 50px; bottom: calc(100% - 2px); z-index: 2; padding: 0; border: 0; background: none; cursor: pointer; }
+        .pet-perch[hidden] { display: none; }
+        .channels:has(.pet-perch:not([hidden])) .channel-groups { padding-bottom: 44px; }
+        .pet-perch .pet-art svg { width: 42px; }
+        /* Always on screen, so it moves as one layer the graphics card can handle by itself. */
+        .pet-perch .pet-art { transform-origin: 50% 100%; animation: pet-breathe 2.6s ease-in-out infinite; will-change: transform; }
+        .pet-perch .pet-art.floats { animation-name: pet-float; }
+        .pet-perch :is(.pet-body, .pet-eyes) { animation: none; }
+        .pet-perch.pet-hop .pet-art { animation: pet-hop .5s var(--ease); }
+        .pet-card { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
+        .pet-card .pet-art svg { width: 54px; }
+        .pet-card > div { display: grid; flex: 1; gap: 1px; min-width: 0; }
+        .pet-card strong { overflow: hidden; font-size: var(--t-md); text-overflow: ellipsis; }
+        .pet-card small { color: var(--muted); font-size: var(--t-sm); }
+
+        /* Sketchy */
+        .sketch-dialog.feature-dialog { width: min(1080px, calc(100% - 32px)); max-width: 1080px; max-height: min(94vh, 820px); }
+        .sketch-dialog .feature-dialog-content { max-height: min(94vh, 820px); }
+        .sketch-layout { display: grid; grid-template-columns: minmax(0, 1fr) 256px; gap: 14px; }
+        .sketch-main { display: grid; gap: 10px; align-content: start; min-width: 0; }
+        .sketch-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 40px; }
+        .sketch-word { overflow: hidden; text-align: center; font-size: 20px; font-weight: 700; white-space: nowrap; }
+        .sketch-word.masked { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 7px; }
+        .sketch-clock { min-width: 46px; padding: 5px 9px; border-radius: 999px; color: var(--fg); background: var(--sunken); font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
+        .sketch-clock.low { color: #fff; background: var(--danger); }
+        .sketch-paper { position: relative; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: #fff; aspect-ratio: 8 / 5; }
+        .sketch-paper canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+        .sketch-paper.mine canvas { cursor: crosshair; }
+        .sketch-over { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; color: #fff; background: #10111be0; text-align: center; animation: dock-in .2s var(--ease); }
+        .sketch-over h3 { margin: 0; font-size: 21px; }
+        .sketch-over p { margin: 0; color: #d9dbe8; }
+        .sketch-over .kit-actions { justify-content: center; }
+        .sketch-over .btn-soft { color: #fff; background: #ffffff1f; border-color: #ffffff3d; }
+        .sketch-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+        .sketch-tools[hidden], .pet-card[hidden] { display: none; }
+        .sketch-colors { display: grid; grid-template-columns: repeat(8, 26px); gap: 4px; }
+        .sketch-colors button { width: 26px; height: 26px; padding: 0; border: 1px solid #0003; border-radius: 6px; cursor: pointer; }
+        .sketch-colors button[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offset: 1px; }
+        .sketch-sizes { display: flex; gap: 4px; }
+        .sketch-sizes button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--panel); cursor: pointer; }
+        .sketch-sizes button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+        .sketch-sizes i { border-radius: 50%; background: var(--fg); }
+        .sketch-side { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; min-height: 0; }
+        .sketch-players { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+        .sketch-players li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 34px; padding: 3px 8px; border-radius: var(--r-sm); font-size: var(--t-md); }
+        .sketch-players li.got { background: color-mix(in srgb, var(--success) 18%, transparent); }
+        .sketch-players li.drawing { background: var(--accent-soft); }
+        .sketch-players .avatar { width: 24px; height: 24px; font-size: 10px; }
+        .sketch-players span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .sketch-players b { font-variant-numeric: tabular-nums; }
+        .sketch-chat { display: flex; flex-direction: column; gap: 4px; min-height: 120px; height: 250px; overflow-y: auto; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); font-size: var(--t-md); line-height: 1.4; }
+        .sketch-chat p { margin: 0; overflow-wrap: anywhere; }
+        .sketch-chat .note { color: var(--muted); }
+        .sketch-chat .got { color: var(--success); font-weight: 600; }
+        .sketch-chat .close { color: var(--fg); font-weight: 600; }
+        .sketch-chat .inside { color: var(--muted); font-style: italic; }
+        .sketch-form { display: flex; gap: 6px; }
+        .sketch-form input { flex: 1; min-width: 0; }
+        .sketch-rooms { display: grid; gap: 8px; }
+        .sketch-room { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
+        .sketch-room div { display: grid; }
+        .sketch-room small { color: var(--muted); font-size: var(--t-sm); }
+
+        /* Chess and four in a row */
+        .tables-dialog.feature-dialog { width: min(920px, calc(100% - 32px)); max-width: 920px; max-height: min(94vh, 860px); }
+        .tables-dialog .feature-dialog-content { max-height: min(94vh, 860px); }
+        .tables-home { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+        .tables-home > div { display: grid; gap: 18px; }
+        .table-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); color: var(--fg); background: var(--bg); text-align: left; }
+        button.table-row { cursor: pointer; }
+        button.table-row:hover { border-color: var(--line-strong); background: var(--hover); }
+        .table-row.yours { border-color: var(--accent-line); background: var(--accent-soft); }
+        .table-row > div { display: grid; min-width: 0; }
+        .table-row strong, .table-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .table-row strong { font-size: var(--t-md); font-weight: 600; }
+        .table-row small { color: var(--muted); font-size: var(--t-sm); }
+        .table-row .piece svg { width: 32px; height: 32px; }
+        .table-row > .kit-actions { display: flex; flex-wrap: nowrap; }
+        .table-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 28px; padding: 4px; border-radius: 6px; background: #2f5bd0; }
+        .table-mini i { aspect-ratio: 1; border-radius: 50%; background: #ffd23f; }
+        .table-mini i:nth-child(odd) { background: #ff5468; }
+        .table-new { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
+        .table-new label { display: grid; gap: 6px; color: var(--fg-2); font-size: var(--t-sm); }
+        .table-play { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 18px; align-items: start; }
+        .table-seat { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: var(--t-md); font-weight: 600; }
+        .table-seat .avatar { width: 26px; height: 26px; font-size: 11px; }
+        .table-seat i { width: 12px; height: 12px; border: 1px solid var(--line-strong); border-radius: 50%; }
+        .table-seat.turn::after { content: attr(data-turn); margin-left: auto; padding: 2px 10px; border-radius: 999px; color: var(--accent-text); background: var(--accent-soft); font-size: var(--t-sm); font-weight: 600; }
+        .chess-board { display: grid; grid-template-columns: repeat(8, 1fr); width: min(100%, 62vh); margin-inline: auto; overflow: hidden; border-radius: var(--r-md); user-select: none; }
+        .chess-board button { position: relative; display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: #d9dbe6; }
+        .chess-board button.dark { background: #7c86a8; }
+        .chess-board button.last { box-shadow: inset 0 0 0 99px #ffd84d66; }
+        .chess-board button.check { box-shadow: inset 0 0 0 99px #ff3b5c88; }
+        .chess-board button.picked { box-shadow: inset 0 0 0 99px #57c88a99; }
+        .chess-board button:not(:disabled) { cursor: pointer; }
+        .chess-board button:disabled, .four-col:disabled { opacity: 1; }
+        .chess-board button:focus-visible { z-index: 1; outline: 3px solid var(--accent); outline-offset: -3px; }
+        .chess-board button.target::after { content: ""; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: #1f7a4ccc; }
+        .chess-board button.target.full::after { width: 88%; height: 88%; border: 4px solid #1f7a4ccc; background: none; }
+        .chess-board small { position: absolute; left: 3px; bottom: 1px; color: #2a2733; font-size: 9px; font-weight: 700; opacity: .65; }
+        .piece { display: grid; place-items: center; }
+        .piece svg { width: 100%; height: 100%; fill: currentColor; stroke-width: 1.6; stroke-linejoin: round; overflow: visible; }
+        .chess-board .piece { width: 88%; height: 88%; }
+        .piece.white { color: #fbfaf5; } .piece.white svg { stroke: #3d3a4a; }
+        .piece.black { color: #2a2733; } .piece.black svg { stroke: #e9e6f5; stroke-width: 1.1; }
+        .piece .piece-cut { fill: none; stroke-width: 1.8; }
+        .piece.white .piece-eye { fill: #3d3a4a; stroke: none; } .piece.black .piece-eye { fill: #fff; stroke: none; }
+        .four-board { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; width: min(100%, 68vh); margin-inline: auto; padding: 10px; border-radius: var(--r-lg); background: #2f5bd0; }
+        .four-col { display: grid; gap: 8px; padding: 4px; border: 0; border-radius: var(--r-md); background: none; }
+        .four-col:not(:disabled) { cursor: pointer; }
+        .four-col:not(:disabled):hover, .four-col:focus-visible { background: #ffffff24; }
+        .four-hole { position: relative; display: block; aspect-ratio: 1; border-radius: 50%; background: #16307c; }
+        .four-hole.d0 { background: #ff5468; box-shadow: inset 0 0 0 4px #d8354b; }
+        .four-hole.d1 { background: #ffd23f; box-shadow: inset 0 0 0 4px #d9a90f; }
+        .four-hole.d1::after { content: ""; position: absolute; inset: 30%; border: 3px solid #b88b05; border-radius: 50%; }
+        .four-hole.drop { animation: four-drop .34s cubic-bezier(.4, 0, .9, .6); }
+        .four-hole.win { outline: 3px solid #fff; outline-offset: -1px; }
+        .table-panel { display: grid; gap: 12px; }
+        .table-status { padding: 12px 14px; border-radius: var(--r-md); background: var(--sunken); }
+        .table-status strong { display: block; font-size: 16px; }
+        .table-status small { color: var(--muted); font-size: var(--t-sm); }
+        .table-status.good { background: color-mix(in srgb, var(--success) 18%, transparent); }
+        .table-moves { display: grid; grid-template-columns: 26px 1fr 1fr; gap: 2px 8px; max-height: 190px; overflow-y: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); font-size: var(--t-md); font-variant-numeric: tabular-nums; }
+        .table-moves span:nth-child(3n+1) { color: var(--muted); }
+        .chess-promo { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
+        .chess-promo button { width: 54px; height: 54px; padding: 4px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: #d9dbe6; cursor: pointer; }
+
+        /* Alert words and quiet hours */
+        .alert-words { display: flex; flex-wrap: wrap; gap: 6px; }
+        .alert-words button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg); background: var(--panel); font-size: var(--t-md); cursor: pointer; }
+        .alert-words button::after { content: "×"; color: var(--muted); font-size: 16px; line-height: 1; }
+        .alert-words button:hover::after { color: var(--danger); }
+        .alert-add { display: flex; gap: 6px; }
+        .alert-add input { flex: 1; min-width: 0; }
+        .alert-section { display: grid; gap: 10px; }
+        .alert-section + .alert-section { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
+        .quiet-times { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+        .quiet-times label { display: grid; gap: 5px; color: var(--fg-2); font-size: var(--t-sm); }
+        .quiet-switch { display: flex !important; grid-auto-flow: column; align-items: center; gap: 8px !important; min-height: 36px; color: var(--fg) !important; font-size: var(--t-md) !important; }
+        .quiet-switch input { width: 18px; min-height: 18px; height: 18px; accent-color: var(--accent); }
+
+        /* React with anything */
+        .react-panel { position: fixed; z-index: 60; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; width: 324px; height: 340px; padding: 10px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); color: var(--fg); background: var(--raised, var(--panel)); box-shadow: var(--shadow-pop); }
+        .react-panel[hidden] { display: none; }
+        .react-panel input, .emoji-search { width: 100%; min-height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--sunken); font: inherit; font-size: var(--t-base); }
+        .react-grid { display: grid; grid-template-columns: repeat(8, 1fr); align-content: start; gap: 2px; overflow-y: auto; }
+        .react-grid h4 { grid-column: 1 / -1; margin: 8px 0 2px; color: var(--muted); font-size: var(--t-xs); font-weight: 600; }
+        .react-grid h4:first-child { margin-top: 0; }
+        .react-grid button { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--r-sm); background: none; font-size: 21px; line-height: 1; cursor: pointer; }
+        .react-grid button:hover, .react-grid button:focus-visible { background: var(--hover); }
+        .react-grid .kit-empty { grid-column: 1 / -1; }
+        .message-reaction-picker .react-more { color: var(--muted); font-size: 18px; }
+        .emoji-picker .emoji-search { width: calc(100% - 20px); margin: 8px 10px 0; }
+
+        @keyframes dock-drift { to { transform: translateX(34px); } }
+        @keyframes dock-bob { 50% { transform: translateY(4px); } }
+        @keyframes dock-tug { 25% { transform: translate(-3px, 3px); } 75% { transform: translate(3px, 7px); } }
+        @keyframes dock-bang { from { transform: scale(.3); } 70% { transform: scale(1.25); } }
+        @keyframes dock-in { from { opacity: 0; } }
+        @keyframes pet-breathe { 50% { transform: scale(1.025, .965); } }
+        @keyframes pet-float { 50% { transform: translateY(-5px); } }
+        @keyframes pet-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+        @keyframes pet-hop { 40% { transform: translateY(-14px); } }
+        @keyframes four-drop { from { transform: translateY(-340%); } }
+        .perf-lite :is(.pet-body, .pet-eyes, .dock-water, .dock-bobber i), .perf-lite .pet-perch .pet-art { animation: none; }
+        @media (prefers-reduced-motion: reduce) { .pet-body, .pet-eyes, .pet-art, .dock-water, .dock-bobber i, .dock-bang, .four-hole.drop { animation: none !important; } }
+        @media (max-width: 760px) {
+            .pet-room, .sketch-layout, .tables-home, .table-play { grid-template-columns: minmax(0, 1fr); }
+            .dock-scene, .dock-bar { margin-inline: 14px; }
+            .dock-scene { height: 200px; }
+            .dock-bobber { top: 112px; }
+            .dock-bang { top: 60px; }
+            .sketch-players { display: flex; overflow-x: auto; }
+            .sketch-players li { grid-template-columns: 24px auto auto; flex: 0 0 auto; }
+            .sketch-chat { height: 132px; min-height: 90px; }
+            .sketch-word { font-size: 17px; }
+            .sketch-word.masked { letter-spacing: 4px; }
+            .chess-board, .four-board { width: 100%; }
+            .four-board { padding: 6px; }
+            .four-col { gap: 5px; padding: 3px; }
+            .table-row { grid-template-columns: 34px minmax(0, 1fr); }
+            .table-row > .kit-actions { grid-column: 1 / -1; }
+        }
 </style>
 </head>
 <body>
@@ -5163,6 +5432,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     <button id="exchange-open" type="button" data-icon="trend">The Exchange</button>
                     <button id="decoder-open" type="button" data-icon="grid">The Decoder <span class="you-badge" id="decoder-badge" hidden>New</span></button>
                     <button id="wall-open" type="button" data-icon="brush">Pixel wall</button>
+                    <button id="sketch-open" type="button" data-icon="pencil">Sketchy <span class="you-badge" id="sketch-badge" hidden></span></button>
+                    <button id="tables-open" type="button" data-icon="pawn">Board games <span class="you-badge" id="tables-badge" hidden></span></button>
+                    <button id="dock-open" type="button" data-icon="fish">The dock</button>
                     <button id="best-open" type="button" data-icon="star">Best of Orbit</button>
                     <button id="secrets-open" type="button" data-icon="search">Secret hunt</button>
                     <button id="highlights-open" type="button" data-icon="play">Replay theater</button>
@@ -5178,6 +5450,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     <div class="channel-management">
                         <button id="daily-open" type="button" data-icon="gift">Daily reward <span class="you-badge" id="daily-badge" hidden>Ready</span></button>
                         <button id="saved-open" type="button" data-icon="bookmark">Saved &amp; reminders <span class="you-badge" id="reminder-badge" hidden></span></button>
+                        <button id="alerts-open" type="button" data-icon="bell">Alerts &amp; quiet hours</button>
                         <button id="recap-open" type="button" data-icon="poll">Your week</button>
                         <button id="shop-open" type="button" data-icon="bag">XP shop</button>
                         <button id="invite-friends-open" type="button" data-icon="user-plus">Invite friends</button>
@@ -5271,6 +5544,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 </div>
             </section>
             <div class="profile">
+                <button class="pet-perch" id="pet-perch" type="button" hidden></button>
                 <button class="profile-open" id="profile-open" type="button" aria-label="View your profile">
                     <div class="avatar small" id="profile-avatar">?</div>
                     <div class="profile-copy">
@@ -5377,6 +5651,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                         <button type="button" role="tab" data-picker-tab="emoji" aria-selected="true">Emoji</button>
                         <button type="button" role="tab" data-picker-tab="stickers" aria-selected="false">Stickers</button>
                     </div>
+                    <input class="emoji-search" id="emoji-search" type="search" placeholder="Search emoji" aria-label="Search emoji" autocomplete="off">
                     <div class="emoji-picker-grid" id="emoji-picker-grid"></div>
                 </div>
                 <div class="forum-compose" id="forum-compose" hidden>
@@ -5905,6 +6180,65 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             <div class="feature-dialog-body decoder-body" id="decoder-body"></div>
         </div>
     </dialog>
+    <dialog class="feature-dialog nx-scope kit-scope dock-dialog" id="dock-dialog" aria-labelledby="dock-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="dock-dialog-title">The dock</h2><p>Catch fish, sell them, or feed them to your pet.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="dock-dialog" type="button">Close</button>
+            </header>
+            <div class="dock-scene" id="dock-scene">
+                <div class="dock-light"></div>
+                <div class="dock-water"></div>
+                <div class="dock-pier"></div>
+                <div class="dock-pet" id="dock-pet"></div>
+                <svg class="dock-rod" viewBox="0 0 140 86" aria-hidden="true"><path d="M2 84 Q60 30 100 6" stroke="#c9a067" stroke-width="4" fill="none" stroke-linecap="round"/><path class="dock-line" id="dock-line" d="M100 6 L250 40" stroke="#ffffffb0" stroke-width="1.3" fill="none"/></svg>
+                <div class="dock-bobber"><i></i></div>
+                <div class="dock-bang" aria-hidden="true">!</div>
+            </div>
+            <div class="dock-bar">
+                <button class="btn-primary" id="dock-cast" type="button">Cast</button>
+                <div class="dock-bait" id="dock-bait"></div>
+                <span class="dock-money" id="dock-money"></span>
+            </div>
+            <p class="visually-hidden" id="dock-status" role="status"></p>
+            <div class="segmented play-tabs" role="group" aria-label="Dock sections">
+                <button type="button" data-dock-tab="fish" aria-pressed="true">Fish</button>
+                <button type="button" data-dock-tab="pet" aria-pressed="false">Your pet</button>
+            </div>
+            <div class="feature-dialog-body" id="dock-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog nx-scope kit-scope sketch-dialog" id="sketch-dialog" aria-labelledby="sketch-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="sketch-dialog-title">Sketchy</h2><p id="sketch-sub">One person draws, everyone else guesses.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="sketch-dialog" type="button">Close</button>
+            </header>
+            <div class="feature-dialog-body" id="sketch-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog nx-scope kit-scope tables-dialog" id="tables-dialog" aria-labelledby="tables-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="tables-dialog-title">Board games</h2><p>Chess and four in a row. Take your time, games are saved between moves.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="tables-dialog" type="button">Close</button>
+            </header>
+            <div class="feature-dialog-body" id="tables-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog nx-scope kit-scope" id="alerts-dialog" aria-labelledby="alerts-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="alerts-dialog-title">Alerts &amp; quiet hours</h2><p>What gets your attention, and when.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="alerts-dialog" type="button">Close</button>
+            </header>
+            <div class="feature-dialog-body" id="alerts-body"></div>
+        </div>
+    </dialog>
+    <div class="react-panel" id="react-panel" role="dialog" aria-label="Pick a reaction" hidden>
+        <input id="react-search" type="search" placeholder="Search emoji" aria-label="Search emoji" autocomplete="off">
+        <div class="react-grid" id="react-grid"></div>
+    </div>
     <dialog class="feature-dialog nx-scope kit-scope" id="best-dialog" aria-labelledby="best-dialog-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
@@ -7097,6 +7431,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         }
 
         function playMessagePing() {
+            if (quietNow()) return;
             const audioContext = appState.pingAudioContext;
             if (!audioContext || audioContext.state !== 'running') return;
             const oscillator = audioContext.createOscillator();
@@ -7126,7 +7461,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
         function shouldPlayNotification(message, directMessage = false) {
             const fromSomeoneElse = Boolean(appState.user && message.author?.toLowerCase() !== appState.user.name.toLowerCase());
-            const mentioned = fromSomeoneElse && (mentionsMe(message.content) || repliesToMe(message));
+            const mentioned = fromSomeoneElse && (mentionsMe(message.content) || repliesToMe(message) || alertWordHit(message.content));
             const level = !directMessage && message.channelId ? channelNotifyLevel(message.channelId) : 'default';
             if (level === 'none') return false;
             if (level === 'all') return fromSomeoneElse;
@@ -7134,9 +7469,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const preference = appState.onboarding.notifications;
             if (preference === 'quiet') return false;
             if (preference === 'all' || directMessage) return true;
-            return Boolean(appState.user
-                && message.author?.toLowerCase() !== appState.user.name.toLowerCase()
-                && (mentionsMe(message.content) || repliesToMe(message)));
+            return mentioned;
         }
 
 
@@ -7885,7 +8218,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 }, message.deleted, `React to ${message.author}'s message`);
                 reactButton.setAttribute('aria-haspopup', 'true');
                 reactButton.setAttribute('aria-expanded', 'false');
-                for (const emoji of ['👍', '❤️', '😂', '🎉', '😮']) {
+                for (const emoji of QUICK_REACTIONS) {
                     const button = document.createElement('button');
                     button.type = 'button';
                     button.className = 'message-reaction';
@@ -7898,6 +8231,17 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     });
                     picker.append(button);
                 }
+                const more = document.createElement('button');
+                more.type = 'button';
+                more.className = 'message-reaction react-more';
+                more.textContent = '+';
+                more.setAttribute('aria-label', 'React with another emoji');
+                more.addEventListener('click', () => openReactPanel(more, emoji => {
+                    picker.hidden = true;
+                    reactButton.setAttribute('aria-expanded', 'false');
+                    toggleReaction(message, emoji);
+                }));
+                picker.append(more);
                 tools.append(picker);
                 if (message.kind !== 'system') {
                     // Soundboard: plays a sound for everyone looking at this channel.
@@ -8082,15 +8426,14 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 const reactions = document.createElement('div');
                 reactions.className = 'message-reactions';
                 reactions.setAttribute('aria-label', 'Existing message reactions');
-                for (const emoji of ['👍', '❤️', '😂', '🎉', '😮']) {
-                    const reaction = message.reactions?.find(item => item.emoji === emoji);
-                    const users = reaction?.users || [];
+                for (const { emoji, users = [] } of message.reactions || []) {
                     if (!users.length) continue;
                     const button = document.createElement('button');
                     button.type = 'button';
                     button.className = `message-reaction${users.some(name => name.toLowerCase() === appState.user?.name.toLowerCase()) ? ' active' : ''}`;
                     button.textContent = `${emoji} ${users.length}`;
                     button.setAttribute('aria-label', `React with ${emoji}; ${users.length} reactions`);
+                    button.title = `${users.slice(0, 8).map(displayName).join(', ')}${users.length > 8 ? ` and ${users.length - 8} more` : ''}`;
                     button.addEventListener('click', () => toggleReaction(message, emoji));
                     reactions.append(button);
                 }
@@ -8101,7 +8444,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const mentionedMe = appState.user
                 && message.kind !== 'system'
                 && message.author.toLowerCase() !== appState.user.name.toLowerCase()
-                && (mentionsMe(message.content) || repliesToMe(message));
+                && (mentionsMe(message.content) || repliesToMe(message) || alertWordHit(message.content));
             if (mentionedMe) {
                 row.classList.add('mentioned');
             }
@@ -8410,6 +8753,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
 
         // Incoming ringtone: a bright three-note chime, twice, every ~2.4s.
         function playRingtone() {
+            if (quietNow()) return;
             chime([[659, 0, 0.22], [784, 0.18, 0.22], [988, 0.36, 0.4], [659, 0.9, 0.22], [784, 1.08, 0.22], [988, 1.26, 0.4]], 0.09);
         }
 
@@ -11323,6 +11667,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 body.append(vortexSection);
             }
 
+            body.append(profilePet(profile.username));
             if (!ownProfile) body.append(profileNote(profile.username));
             const actions = document.createElement('div');
             actions.className = 'profile-actions';
@@ -19560,7 +19905,6 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             groupDraft: [],
             galleryBefore: 0
         };
-        const UNICODE_PICKS = ['😀', '😂', '🥹', '😍', '😎', '🤔', '😭', '😤', '👍', '👏', '🙏', '🔥', '✨', '🎉', '💜', '💀', '👀', '✅'];
 
         function myId() {
             return appState.user?.name.toLowerCase() || '';
@@ -30172,8 +30516,11 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             grid.replaceChildren();
             grid.classList.toggle('is-stickers', pickerTab === 'stickers');
             document.querySelectorAll('[data-picker-tab]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.pickerTab === pickerTab)));
+            const search = document.getElementById('emoji-search');
+            search.hidden = pickerTab !== 'emoji';
             if (pickerTab === 'emoji') {
-                for (const emoji of plusState.emoji.emoji) {
+                const wanted = search.value.trim().toLowerCase();
+                const custom = plusState.emoji.emoji.filter(emoji => emoji.name.toLowerCase().includes(wanted)).map(emoji => {
                     const button = el('button');
                     button.type = 'button';
                     button.title = `:${emoji.name}:`;
@@ -30184,15 +30531,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     image.loading = 'lazy';
                     button.append(image);
                     button.addEventListener('click', () => insertIntoComposer(`:${emoji.name}: `));
-                    grid.append(button);
-                }
-                for (const char of UNICODE_PICKS) {
-                    const button = el('button', 'emoji-picker-unicode', char);
-                    button.type = 'button';
-                    button.setAttribute('aria-label', char);
-                    button.addEventListener('click', () => insertIntoComposer(char));
-                    grid.append(button);
-                }
+                    return button;
+                });
+                fillEmojiGrid(grid, search.value, insertIntoComposer, custom.length && !wanted ? [el('h4', '', 'This server'), ...custom] : custom);
                 return;
             }
             if (!plusState.emoji.stickers.length) {
@@ -30218,7 +30559,10 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const picker = document.getElementById('emoji-picker');
             picker.hidden = !open;
             document.getElementById('emoji-open').setAttribute('aria-expanded', String(open));
-            if (open) renderEmojiPicker();
+            if (open) {
+                document.getElementById('emoji-search').value = '';
+                renderEmojiPicker();
+            }
         }
 
         function insertIntoComposer(text) {
@@ -33450,6 +33794,11 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             on('tournament', data => tourneyLive(data.tournament));
             on('reminder', reminderLive);
             on('wall', wallLive);
+            on('ready', catchUpPlay);
+            on('sketch', sketchLive);
+            on('sketchRooms', data => paintPlayBadges({ sketchRooms: data.open }));
+            on('tables', tablesLive);
+            on('pet', petLive);
             on('soundReaction', data => {
                 const key = `${data.id}:${data.sound}`;
                 if (String(data.by || '').toLowerCase() === nexusMe() && Date.now() - (nexusOwnSounds.get(key) || 0) < 5000) {
@@ -33850,7 +34199,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         function plusSignedIn() {
             loadPlus();
             loadFun();
-            loadKit();
+            loadKit(); loadPlay();
             loadCalendar();
             startLive();
             refreshFriends();
@@ -34061,6 +34410,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 kit.reminders = data.reminders;
                 kit.notes = data.notes;
                 kit.sidebar = data.sidebar;
+                takeAlerts(data.alerts);
                 applySidebar();
                 paintSavedButtons();
                 kitById('decoder-badge').hidden = data.decoder.done;
@@ -34073,12 +34423,13 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         function resetKit() {
             Object.assign(kit, { saved: new Set(), reminders: [], notes: {}, sidebar: { pinned: [], hidden: [] } });
             kitById('kit-due').replaceChildren();
-            for (const id of ['saved', 'reminder', 'sidebar', 'wall', 'exchange', 'decoder', 'best', 'recap']) {
+            for (const id of ['saved', 'reminder', 'sidebar', 'wall', 'exchange', 'decoder', 'best', 'recap', 'dock', 'sketch', 'tables', 'alerts']) {
                 const dialog = kitById(`${id}-dialog`);
                 if (dialog.open) dialog.close();
             }
             applySidebar();
             paintReminderBadge();
+            resetPlay();
         }
 
         // ---- Saved messages ------------------------------------------------------------
@@ -34498,6 +34849,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 ...sidebarButtons().map(button => ({ kind: 'feature', label: sidebarLabel(button), hint: 'Open', icon: button.dataset.icon || 'star', key: sidebarLabel(button).toLowerCase(), run: () => button.click() })),
                 { kind: 'feature', label: 'Mark everything as read', hint: 'Action', icon: 'bell', key: 'mark everything as read all', run: markAllRead },
                 { kind: 'feature', label: 'New reminder', hint: 'Action', icon: 'clock', key: 'new reminder', run: () => openReminder() },
+                { kind: 'feature', label: kit.quiet?.until > Date.now() ? 'Turn sounds back on' : 'Go quiet for an hour', hint: 'Action', icon: 'bell-off', key: 'quiet hour mute sounds back on', run: () => quietFor(kit.quiet?.until > Date.now() ? 0 : 60).catch(error => showToast(error.message)) },
                 { kind: 'feature', label: 'Customize sidebar', hint: 'Action', icon: 'sliders', key: 'customize sidebar', run: () => openPlusDialog('sidebar-dialog', renderSidebarEditor) },
                 { kind: 'feature', label: 'Keyboard shortcuts', hint: 'Action', icon: 'keyboard', key: 'keyboard shortcuts', run: openShortcuts }
             ];
@@ -35460,6 +35812,1246 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             }
         }
         kitById('recap-open').addEventListener('click', () => openPlusDialog('recap-dialog', loadRecap));
+
+        // ---- Art: everything is drawn here as small SVGs, no image files ----------------
+        function svgArt(markup, viewBox, className) {
+            const holder = document.createElement('span');
+            holder.className = className;
+            holder.setAttribute('aria-hidden', 'true');
+            holder.innerHTML = `<svg viewBox="${viewBox}" focusable="false">${markup}</svg>`;
+            return holder;
+        }
+        const FISH_SHAPES = {
+            fish: (c, a, eye) => `<path d="M86 35 L114 14 Q104 35 114 56 Z" fill="${a}"/><path d="M42 16 Q58 -2 74 20 Z M50 53 Q58 68 68 52 Z" fill="${a}"/><path d="M6 36 Q34 4 92 35 Q34 66 6 36Z" fill="${c}"/><path d="M40 17 Q50 35 40 54 Q46 56 50 55 Q60 35 50 15 Q46 15 40 17Z" fill="${a}" opacity=".75"/>${eye(24, 31, 5)}<path d="M9 40 Q15 44 21 41" stroke="#0008" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
+            long: (c, a, eye) => `<path d="M90 34 L114 18 Q106 34 114 51 Z" fill="${a}"/><path d="M52 23 Q62 10 74 25 Z M58 45 Q64 56 72 44 Z" fill="${a}"/><path d="M4 36 Q38 14 96 34 Q38 57 4 36Z" fill="${c}"/><path d="M28 38 Q58 44 88 36" stroke="${a}" stroke-width="4" fill="none" stroke-linecap="round"/>${eye(20, 33, 4)}`,
+            round: (c, a, eye) => `<path d="M84 36 L108 20 Q100 36 108 52 Z" fill="${a}"/><path d="M44 12 Q56 -2 68 13 Z" fill="${a}"/><ellipse cx="52" cy="37" rx="37" ry="27" fill="${c}"/><path d="M22 50 Q50 66 80 50 Q66 64 52 64 Q34 64 22 50Z" fill="${a}" opacity=".8"/><path d="M60 38 Q74 30 76 42 Q70 50 60 44Z" fill="${a}"/>${eye(32, 30, 6.5)}<path d="M18 42 Q25 48 33 44" stroke="#0008" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+            tall: (c, a, eye) => `<path d="M82 35 Q110 6 114 22 Q106 35 114 48 Q110 64 82 35Z" fill="${a}"/><path d="M34 18 Q62 -10 86 10 Q74 18 72 26Z M34 52 Q62 80 86 60 Q74 52 72 44Z" fill="${a}"/><path d="M8 36 Q30 2 64 12 Q84 20 88 35 Q84 50 64 58 Q30 70 8 36Z" fill="${c}"/><path d="M46 13 Q56 35 46 58 M62 13 Q71 35 62 57" stroke="${a}" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".8"/>${eye(26, 31, 5)}`,
+            eel: (c, a, eye) => `<path d="M14 42 Q30 8 52 34 T90 34 T113 24" stroke="${c}" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M22 28 Q34 16 50 32 T88 34 T112 24" stroke="${a}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M4 44 Q10 30 24 36 Q26 50 14 53 Q6 52 4 44Z" fill="${c}"/>${eye(14, 41, 3.6)}`,
+            crab: (c, a, eye) => `<path d="M34 48 L20 58 M38 54 L28 66 M86 48 L100 58 M82 54 L92 66" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M30 38 Q14 34 14 18 M90 38 Q106 34 106 18" stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M14 22 Q2 14 10 3 Q14 10 17 4 Q26 12 14 22Z M106 22 Q118 14 110 3 Q106 10 103 4 Q94 12 106 22Z" fill="${c}"/><path d="M50 26 V14 M70 26 V14" stroke="${c}" stroke-width="4"/><ellipse cx="60" cy="42" rx="33" ry="20" fill="${c}"/><path d="M36 36 Q60 24 84 36" stroke="${a}" stroke-width="5" fill="none" stroke-linecap="round"/>${eye(50, 12, 5)}${eye(70, 12, 5)}<path d="M52 49 Q60 55 68 49" stroke="#0008" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+            shrimp: (c, a, eye) => `<path d="M30 30 Q12 14 4 20 M30 28 Q18 4 8 6" stroke="${a}" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M50 50 L46 62 M62 50 L60 63 M74 46 L76 59" stroke="${a}" stroke-width="3.5" stroke-linecap="round"/><path d="M28 34 Q50 12 76 22 Q98 32 92 52" stroke="${c}" stroke-width="20" fill="none" stroke-linecap="round"/><path d="M54 11 Q50 24 56 36 M72 11 Q66 24 70 37 M90 22 Q80 30 80 42" stroke="${a}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M92 50 L82 66 L94 62 L104 66 Z" fill="${a}"/>${eye(30, 30, 4)}`,
+            jelly: (c, a, eye) => `<path d="M42 38 Q36 50 43 58 T40 69 M54 40 Q49 52 55 60 T53 69 M67 40 Q72 52 66 60 T68 69 M79 38 Q85 50 78 58 T81 69" stroke="${a}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M26 40 Q24 4 60 4 Q96 4 94 40 Q86 46 78 40 Q69 47 60 40 Q51 47 42 40 Q34 46 26 40Z" fill="${c}"/><path d="M38 24 Q42 11 56 10" stroke="${a}" stroke-width="4" fill="none" stroke-linecap="round" opacity=".9"/>${eye(50, 28, 4)}${eye(70, 28, 4)}<path d="M56 34 Q60 38 64 34" stroke="#0008" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+            ray: (c, a, eye) => `<path d="M60 52 Q66 62 92 66 Q110 68 116 62" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M60 6 Q74 10 82 20 Q104 24 117 40 Q90 38 78 50 Q68 58 60 58 Q52 58 42 50 Q30 38 3 40 Q16 24 38 20 Q46 10 60 6Z" fill="${c}"/><path d="M60 22 V50 M46 30 Q34 30 24 35 M74 30 Q86 30 96 35" stroke="${a}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/>${eye(52, 17, 3.6)}${eye(68, 17, 3.6)}`,
+            boot: (c, a) => `<path d="M34 6 H66 V36 Q88 38 96 50 V60 H34 Z" fill="${c}"/><path d="M30 4 H70 V14 H30Z M30 58 H100 V66 H30Z" fill="${a}"/><path d="M50 24 H66 M50 32 H67 M54 40 H76" stroke="${a}" stroke-width="3.5" stroke-linecap="round"/><path d="M40 52 Q46 44 40 38" stroke="#0004" stroke-width="3" fill="none"/>`
+        };
+        function fishArt(fish, className = 'fish-art') {
+            const known = Boolean(fish.color);
+            const eye = known ? (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle cx="${x - r * 0.15}" cy="${y}" r="${r * 0.58}" fill="#14141c"/>` : () => '';
+            const art = (FISH_SHAPES[fish.shape] || FISH_SHAPES.fish)(fish.color || 'currentColor', fish.accent || 'currentColor', eye);
+            return svgArt(known ? art : art.replaceAll('#0008', 'none').replaceAll('#0004', 'none'), '0 0 120 70', `${className}${known ? '' : ' unknown'}`);
+        }
+
+        const PET_COLORS = {
+            coral: ['#ff7d6b', '#ffc2b0', '#c64b45'], amber: ['#f5ab3d', '#ffe0a3', '#b8701a'], mint: ['#4fc99a', '#c4f3dc', '#268563'],
+            sky: ['#5ab0f2', '#cbe8ff', '#2b74b3'], violet: ['#9a7bf0', '#ded2ff', '#6144b8'], slate: ['#8791a8', '#d5dbe8', '#545d74']
+        };
+        const PET_LABELS = { blip: 'Blip', ember: 'Emberkit', sprout: 'Sproutling', wisp: 'Wisp', owlet: 'Owlet', bitsy: 'Bitsy' };
+        const HAT_LABELS = { none: 'Nothing', bow: 'Bow', beanie: 'Beanie', headphones: 'Headphones', crown: 'Crown', halo: 'Halo' };
+        // Each body: markup behind and in front, plus where the eyes, mouth and hat sit.
+        const PET_BODIES = {
+            blip: { eyes: 66, gap: 15, top: 34, wide: 34, draw: (c, l, d) => `<path d="M60 34 Q58 20 66 13" stroke="${d}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="68" cy="11" r="6" fill="${l}"/><path d="M40 100 v9 M80 100 v9" stroke="${d}" stroke-width="9" stroke-linecap="round"/><path d="M60 32 C90 32 103 56 103 78 C103 99 84 106 60 106 C36 106 17 99 17 78 C17 56 30 32 60 32Z" fill="${c}"/><path d="M60 74 C76 74 84 84 82 95 C80 103 70 105 60 105 C50 105 40 103 38 95 C36 84 44 74 60 74Z" fill="${l}" opacity=".75"/>` },
+            ember: { eyes: 66, gap: 16, top: 34, wide: 32, draw: (c, l, d) => `<path d="M88 100 Q116 96 110 66 Q120 74 116 56 Q100 62 96 84Z" fill="${c}"/><path d="M106 88 Q113 78 110 66 Q104 76 100 84Z" fill="${l}"/><path d="M27 52 L21 14 Q42 20 52 38Z M93 52 L99 14 Q78 20 68 38Z" fill="${c}"/><path d="M31 42 L27 23 Q38 28 44 38Z M89 42 L93 23 Q82 28 76 38Z" fill="${d}"/><path d="M42 102 v7 M78 102 v7" stroke="${d}" stroke-width="10" stroke-linecap="round"/><path d="M60 33 C88 33 100 54 99 74 C98 98 82 107 60 107 C38 107 22 98 21 74 C20 54 32 33 60 33Z" fill="${c}"/><path d="M60 72 Q82 62 97 76 Q94 107 60 107 Q26 107 23 76 Q38 62 60 72Z" fill="${l}"/>` },
+            sprout: { eyes: 72, gap: 13, top: 42, wide: 26, draw: (c, l, d) => `<path d="M60 42 Q60 28 58 22" stroke="${d}" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M58 24 Q38 26 32 8 Q54 2 58 24Z M59 24 Q64 4 88 8 Q84 28 59 24Z" fill="#6cc24a"/><path d="M46 104 v5 M74 104 v5" stroke="${d}" stroke-width="9" stroke-linecap="round"/><path d="M60 36 C74 48 98 62 98 82 C98 101 80 108 60 108 C40 108 22 101 22 82 C22 62 46 48 60 36Z" fill="${c}"/><path d="M34 84 Q30 96 42 101 M86 84 Q90 96 78 101" stroke="${l}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85"/>` },
+            wisp: { eyes: 56, gap: 14, top: 24, wide: 30, draw: (c, l, d) => `<path d="M60 22 C86 22 96 42 96 62 C96 82 100 92 104 104 Q94 110 86 101 Q79 112 70 103 Q60 114 50 103 Q41 112 34 101 Q26 110 16 104 C20 92 24 82 24 62 C24 42 34 22 60 22Z" fill="${c}"/><path d="M20 74 Q8 74 7 62 M100 74 Q112 74 113 62" stroke="${c}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M36 48 Q40 33 54 30" stroke="${l}" stroke-width="5" fill="none" stroke-linecap="round"/>` },
+            owlet: { eyes: 58, gap: 17, top: 28, wide: 34, draw: (c, l, d) => `<path d="M26 44 L22 18 L46 30Z M94 44 L98 18 L74 30Z" fill="${d}"/><path d="M46 104 v6 M74 104 v6" stroke="#f0a43a" stroke-width="8" stroke-linecap="round"/><path d="M60 26 C90 26 100 48 100 70 C100 96 82 107 60 107 C38 107 20 96 20 70 C20 48 30 26 60 26Z" fill="${c}"/><path d="M20 66 Q6 84 20 100 Q30 92 28 74Z M100 66 Q114 84 100 100 Q90 92 92 74Z" fill="${d}"/><circle cx="43" cy="58" r="17" fill="${l}"/><circle cx="77" cy="58" r="17" fill="${l}"/><path d="M44 86 q5 6 10 0 q5 6 10 0 q5 6 10 0 M49 95 q5 6 10 0 q5 6 10 0" stroke="${l}" stroke-width="3" fill="none" stroke-linecap="round"/>` },
+            bitsy: { eyes: 57, gap: 14, top: 32, wide: 33, screen: true, draw: (c, l, d) => `<path d="M60 32 V17" stroke="${d}" stroke-width="4"/><circle cx="60" cy="13" r="6" fill="#ffd84d"/><path d="M44 96 v13 M76 96 v13" stroke="${d}" stroke-width="10" stroke-linecap="round"/><path d="M22 66 H12 V80 M98 66 H108 V80" stroke="${d}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="22" y="30" width="76" height="70" rx="20" fill="${c}"/><rect x="31" y="39" width="58" height="37" rx="11" fill="#1b1e2e"/><circle cx="47" cy="87" r="4" fill="${l}"/><circle cx="60" cy="87" r="4" fill="${d}"/><circle cx="73" cy="87" r="4" fill="${l}"/>` }
+        };
+        function petHat(hat, body) {
+            const y = body.top, w = body.wide;
+            if (hat === 'bow') return `<g transform="translate(${60 + w * 0.62} ${y + 8}) rotate(18)"><path d="M0 0 L-15 -10 V10Z M0 0 L15 -10 V10Z" fill="#ff5d8f"/><circle r="5" fill="#ffd1df"/></g>`;
+            if (hat === 'beanie') return `<path d="M${60 - w * 0.72} ${y + 10} Q${60 - w * 0.7} ${y - 20} 60 ${y - 20} Q${60 + w * 0.7} ${y - 20} ${60 + w * 0.72} ${y + 10}Z" fill="#3b4a8c"/><rect x="${60 - w * 0.8}" y="${y + 3}" width="${w * 1.6}" height="11" rx="5.5" fill="#f4d35e"/><circle cx="60" cy="${y - 22}" r="7" fill="#f4d35e"/>`;
+            if (hat === 'headphones') return `<path d="M${60 - w - 7} ${body.eyes} Q${60 - w - 5} ${y - 10} 60 ${y - 10} Q${60 + w + 5} ${y - 10} ${60 + w + 7} ${body.eyes}" stroke="#22253a" stroke-width="6" fill="none"/><rect x="${60 - w - 15}" y="${body.eyes - 11}" width="15" height="25" rx="7" fill="#ff4f64"/><rect x="${60 + w}" y="${body.eyes - 11}" width="15" height="25" rx="7" fill="#ff4f64"/>`;
+            if (hat === 'crown') return `<path d="M${60 - 20} ${y + 6} L${60 - 24} ${y - 18} L${60 - 10} ${y - 7} L60 ${y - 23} L70 ${y - 7} L84 ${y - 18} L80 ${y + 6}Z" fill="#ffcf3f" stroke="#c98a12" stroke-width="2" stroke-linejoin="round"/><circle cx="60" cy="${y - 2}" r="3.5" fill="#ff4f64"/><circle cx="47" cy="${y - 1}" r="2.6" fill="#5ab0f2"/><circle cx="73" cy="${y - 1}" r="2.6" fill="#5ab0f2"/>`;
+            if (hat === 'halo') return `<ellipse cx="60" cy="${y - 14}" rx="23" ry="7" fill="none" stroke="#ffe27a" stroke-width="5"/>`;
+            return '';
+        }
+        function petArt(pet, className = 'pet-art') {
+            const body = PET_BODIES[pet.kind] || PET_BODIES.blip;
+            const [c, l, d] = PET_COLORS[pet.tint] || PET_COLORS.coral;
+            const ink = body.screen ? '#8df7e0' : '#1c1a26';
+            const y = body.eyes, asleep = pet.mood === 'sleepy';
+            const eye = x => asleep
+                ? `<path d="M${x - 7} ${y} Q${x} ${y + 6} ${x + 7} ${y}" stroke="${ink}" stroke-width="3.4" fill="none" stroke-linecap="round"/>`
+                : `<ellipse cx="${x}" cy="${y}" rx="5.6" ry="7.4" fill="${ink}"/>${body.screen ? '' : `<circle cx="${x + 2}" cy="${y - 3}" r="2.2" fill="#fff"/>`}`;
+            const face = `<g class="pet-eyes">${eye(60 - body.gap)}${eye(60 + body.gap)}</g>`;
+            const mouth = pet.kind === 'owlet' ? `<path d="M54 ${y + 5} H66 L60 ${y + 14}Z" fill="#f0a43a"/>`
+                : pet.mood === 'happy' ? `<path d="M52 ${y + 9} Q60 ${y + 19} 68 ${y + 9}" stroke="${ink}" stroke-width="3" fill="none" stroke-linecap="round"/>`
+                    : `<path d="M55 ${y + 12} H65" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`;
+            const cheeks = body.screen || pet.kind === 'owlet' || asleep ? '' : `<ellipse cx="${60 - body.gap - 12}" cy="${y + 11}" rx="5.5" ry="3.6" fill="#ff6f8d" opacity=".5"/><ellipse cx="${60 + body.gap + 12}" cy="${y + 11}" rx="5.5" ry="3.6" fill="#ff6f8d" opacity=".5"/>`;
+            const snooze = asleep ? `<text x="96" y="30" font-size="17" font-weight="800" fill="currentColor" opacity=".75">z</text><text x="106" y="18" font-size="12" font-weight="800" fill="currentColor" opacity=".55">z</text>` : '';
+            return svgArt(`<g class="pet-body">${body.draw(c, l, d)}${cheeks}${face}${mouth}${petHat(pet.hat, body)}</g>${snooze}`, '0 -4 120 116', `${className} pet-s${pet.size || 2}${pet.kind === 'wisp' ? ' floats' : ''}`);
+        }
+
+        const PIECE_PATHS = {
+            p: '<circle cx="22.5" cy="13" r="6.2"/><path d="M17 20.5h11l-2.2 3.4c.4 4.3 2.2 7.4 5.4 10.1H13.8c3.2-2.7 5-5.8 5.4-10.1z"/><path d="M11.5 35h22v4.5h-22z"/>',
+            r: '<path d="M11 8h5v3.6h4V8h5v3.6h4V8h5v9l-3.5 3v11l3.5 3H11l3.5-3V20L11 17z"/><path d="M9 35h27v4.5H9z"/>',
+            n: '<path d="M14 34c0-7.6 6.7-9.6 7.6-15.4-2.9 2.6-5.9 2.7-7.7 5.4-1.4 1.9-4.4 1.2-5.2-1-.6-1.7 0-3.2 1-4.7l5-8.2L14.5 5.500l5.2 2.600C28.8 8.7 34 15.5 34 25c0 3.4-.3 6.2-1 9z"/><circle class="piece-eye" cx="17.2" cy="13.6" r="1.5"/><path d="M11 35h24v4.500H11z"/>',
+            b: '<circle cx="22.5" cy="7.2" r="2.7"/><path d="M22.5 9.500c5 3.7 8.3 8 8.3 12.5 0 3-1.5 5.2-3.6 6.600l1.8 5.400H16l1.8-5.400c-2.1-1.4-3.6-3.6-3.6-6.6 0-4.5 3.3-8.8 8.3-12.500z"/><path class="piece-cut" d="M22.5 15.500v8M18.8 19.300h7.4"/><path d="M11 35h23v4.500H11z"/>',
+            q: '<circle cx="8" cy="12.5" r="2.5"/><circle cx="17.5" cy="8.5" r="2.5"/><circle cx="27.5" cy="8.5" r="2.5"/><circle cx="37" cy="12.5" r="2.5"/><path d="M8.2 14l4.6 12 4.7-15 5 14.5 5-14.5 4.7 15 4.6-12-3.3 20h-22z"/><path d="M10.5 35h24v4.500h-24z"/>',
+            k: '<path d="M20.7 3h3.600v3.400h3.400V10h-3.400v4h-3.600v-4h-3.400V6.400h3.400z"/><path d="M22.5 16.500c2-3.5 5.5-4.5 8.8-3.3 4.7 1.7 5.7 7 3 11.300L31 30l1 4H13l1-4-3.3-5.500c-2.7-4.3-1.7-9.6 3-11.3 3.3-1.2 6.8-.2 8.8 3.300z"/><path class="piece-cut" d="M22.5 18v11"/><path d="M10.5 35h24v4.500h-24z"/>'
+        };
+        const PIECE_NAMES = { p: 'pawn', r: 'rook', n: 'knight', b: 'bishop', q: 'queen', k: 'king' };
+        function pieceArt(piece) {
+            const white = piece < 'a';
+            return svgArt(PIECE_PATHS[piece.toLowerCase()], '0 0 45 45', `piece ${white ? 'white' : 'black'}`);
+        }
+
+        // ==============================================================================
+        // Playroom: the dock and pets, Sketchy, board games, alert words, quiet hours
+        // ==============================================================================
+        const playPost = (path, body = {}) => request(`/api/play/${path}`, { method: 'POST', body: JSON.stringify(body) });
+        const playSound = (notes, loud = 0.07) => { if (chatSoundVolume() > 0) chime(notes, loud * chatSoundVolume() / 100); };
+        const plainMotion = () => document.documentElement.classList.contains('perf-lite') || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const play = { pet: null };
+
+        async function loadPlay() {
+            try {
+                const data = await request('/api/play');
+                play.pet = data.pet;
+                paintPerch();
+                paintPlayBadges(data);
+            } catch (error) {
+                console.warn('Playroom did not load:', error.message);
+            }
+        }
+        // After a dropped connection, fetch whatever was missed. The first connection has nothing to catch up on.
+        function catchUpPlay() {
+            if (!play.connected) { play.connected = true; return; }
+            loadPlay();
+            if (kitById('sketch-dialog').open) loadSketch();
+            if (kitById('tables-dialog').open) loadBoards(boards.game?.id);
+        }
+        function paintPlayBadges({ tables: counts, sketchRooms }) {
+            if (counts) {
+                const waiting = counts.turns + counts.invites;
+                kitById('tables-badge').hidden = !waiting;
+                kitById('tables-badge').textContent = waiting;
+            }
+            if (sketchRooms !== undefined) {
+                kitById('sketch-badge').hidden = !sketchRooms;
+                kitById('sketch-badge').textContent = `${sketchRooms} open`;
+            }
+        }
+        function resetPlay() {
+            clearInterval(sketch.clock);
+            clearTimeout(dock.timer);
+            Object.assign(dock, { data: null, cast: null, phase: 'idle' });
+            Object.assign(sketch, { room: null, strokes: [], lines: [] });
+            Object.assign(boards, { lobby: null, game: null, picked: null });
+            Object.assign(play, { pet: null, connected: false });
+            kit.words = [];
+            kit.quiet = null;
+            paintPerch();
+            paintPlayBadges({ tables: { turns: 0, invites: 0 }, sketchRooms: 0 });
+            closeReactPanel();
+        }
+
+        // ---- The dock ------------------------------------------------------------------
+        const dock = { data: null, tab: 'fish', phase: 'idle', cast: null, timer: null };
+        const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+        const cmText = cm => cm >= 100 ? `${(cm / 100).toFixed(2)} m` : `${cm} cm`;
+        const dockIsDay = () => { const hour = new Date().getHours(); return hour >= 6 && hour < 19; };
+
+        async function loadDock() {
+            kitById('dock-scene').classList.toggle('day', dockIsDay());
+            try {
+                takeDock(await request('/api/play/dock'));
+                renderDock();
+            } catch (error) {
+                kitError('dock-body', error);
+            }
+        }
+        function takeDock(data) {
+            dock.data = data;
+            play.pet = data.pet;
+            paintPerch();
+            paintDockBar();
+        }
+        function paintDockBar() {
+            const { bait, eddies, pet } = dock.data;
+            const cast = kitById('dock-cast');
+            const busy = dock.phase === 'waiting' || dock.phase === 'bite';
+            cast.textContent = busy ? 'Reel in' : 'Cast';
+            cast.disabled = dock.phase === 'sending' || (!busy && bait.left < 1);
+            const pips = el('div', 'dock-pips');
+            for (let i = 0; i < bait.max; i += 1) pips.append(el('i', i < bait.left ? 'on' : ''));
+            kitById('dock-bait').replaceChildren(pips, el('span', '', bait.left ? `${bait.left} of ${bait.max} bait` : `Out of bait. Next one in ${kitCountdown(bait.nextAt)}.`));
+            kitById('dock-money').textContent = `€$${eddies.toLocaleString()}`;
+            kitById('dock-pet').replaceChildren(...(pet ? [petArt(pet)] : []));
+        }
+        function dockPhase(phase) {
+            dock.phase = phase;
+            const scene = kitById('dock-scene');
+            scene.classList.toggle('waiting', phase === 'waiting');
+            scene.classList.toggle('bite', phase === 'bite');
+            if (dock.data) paintDockBar();
+        }
+        const dockSay = text => { kitById('dock-status').textContent = text; };
+        async function dockPress() {
+            if (dock.phase === 'sending') return;
+            kitById('dock-scene').querySelector('.dock-catch')?.remove();
+            if (dock.phase === 'idle') {
+                dockPhase('sending');
+                try {
+                    const { cast, bait } = await playPost('dock/cast', { hour: new Date().getHours() });
+                    dock.cast = cast;
+                    dock.data.bait = bait;
+                    dockPhase('waiting');
+                    dockSay('Your line is in the water.');
+                    dock.timer = setTimeout(() => {
+                        dockPhase('bite');
+                        dockSay('Something’s biting. Reel in!');
+                        playSound([[880, 0, 0.08], [1175, 0.08, 0.14]], 0.1);
+                        dock.timer = setTimeout(() => finishCast(), cast.window);
+                    }, cast.wait);
+                } catch (error) {
+                    dockPhase('idle');
+                    showToast(error.message);
+                }
+                return;
+            }
+            clearTimeout(dock.timer);
+            await finishCast();
+        }
+        async function finishCast() {
+            const cast = dock.cast;
+            if (!cast) return;
+            dock.cast = null;
+            const wasBite = dock.phase === 'bite';
+            dockPhase('sending');
+            try {
+                const result = await playPost('dock/reel', { id: cast.id });
+                if (result.caught) {
+                    takeDock(result);
+                    showCatch(result.caught);
+                    renderDock();
+                } else {
+                    showMiss(result.missed === 'early' ? 'Too soon. It swam off.' : 'It got away.');
+                }
+            } catch (error) {
+                showToast(wasBite ? error.message : 'The line came up empty.');
+            } finally {
+                dockPhase('idle');
+            }
+        }
+        function sceneCard(...parts) {
+            kitById('dock-scene').querySelector('.dock-catch')?.remove();
+            const card = el('div', 'dock-catch');
+            card.append(...parts);
+            card.addEventListener('click', () => card.remove());
+            kitById('dock-scene').append(card);
+        }
+        function showMiss(text) {
+            sceneCard(el('strong', '', text), el('small', '', 'Wait for the splash, then reel in fast.'));
+            dockSay(text);
+        }
+        function showCatch(caught) {
+            const tags = el('div', 'dock-tags');
+            for (const tag of [caught.fresh && `New fish, +${caught.xp} XP`, caught.record && 'Biggest on the server', caught.best && !caught.record && 'Your biggest yet']) if (tag) tags.append(el('b', '', tag));
+            sceneCard(fishArt(caught), el('strong', '', caught.name), el('span', '', `${cmText(caught.cm)}, ${caught.rarity}`), el('small', '', `Worth €$${caught.value}`), tags);
+            dockSay(`You caught a ${caught.name}, ${cmText(caught.cm)}.`);
+            const big = RARITY_ORDER.indexOf(caught.rarity) >= 2;
+            playSound(big ? [[523, 0, 0.14], [659, 0.1, 0.14], [784, 0.2, 0.14], [1047, 0.3, 0.4]] : [[659, 0, 0.12], [880, 0.1, 0.22]], 0.09);
+        }
+        async function dockDo(path, body, after) {
+            const data = await playPost(`dock/${path}`, body);
+            takeDock(data);
+            renderDock();
+            after?.(data);
+        }
+        function renderDock() {
+            document.querySelectorAll('[data-dock-tab]').forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.dockTab === dock.tab)));
+            const body = kitById('dock-body');
+            const top = body.scrollTop;
+            body.replaceChildren(...(dock.tab === 'fish' ? fishTab(dock.data) : petTab(dock.data)));
+            body.scrollTop = top;
+        }
+        function fishTab(data) {
+            const held = data.fish.reduce((sum, fish) => sum + fish.held, 0);
+            const worth = data.fish.reduce((sum, fish) => sum + fish.held * (fish.value || 0), 0);
+            const found = data.fish.filter(fish => fish.caught).length;
+            const bar = el('div', 'kit-bar');
+            bar.style.margin = '0 0 12px';
+            bar.append(el('p', 'kit-muted', `${found} of ${data.fish.length} kinds found. Some only bite by day, some at night.`));
+            if (held) bar.append(kitButton(`Sell all ${held} for €$${worth.toLocaleString()}`, 'btn-soft', () => dockDo('sell', { id: 'all' }, done => showToast(`Sold ${done.sold.count} fish for €$${done.sold.total.toLocaleString()}.`))));
+            const grid = el('div', 'fish-grid');
+            for (const fish of data.fish) {
+                const card = el('div', `fish-card r-${fish.rarity}`);
+                card.append(fishArt(fish), el('strong', '', fish.name || '???'), el('span', 'fish-rarity', fish.rarity));
+                if (fish.caught) {
+                    card.append(el('small', '', `Caught ${fish.caught}, best ${cmText(fish.best)}`));
+                    if (fish.record) card.append(el('small', '', `Record: ${cmText(fish.record.cm)} by ${displayName(fish.record.username)}`));
+                    if (fish.held) {
+                        const actions = el('div', 'kit-actions');
+                        actions.append(kitButton(`Sell 1 of ${fish.held}, €$${fish.value}`, 'btn-soft', () => dockDo('sell', { id: fish.id })));
+                        if (data.pet) actions.append(kitButton('Feed', 'btn-soft', () => dockDo('feed', { id: fish.id }, petFed)));
+                        card.append(actions);
+                    }
+                } else card.append(el('small', '', fish.when === 'night' ? 'Bites at night' : fish.when === 'day' ? 'Bites by day' : 'Not caught yet'));
+                grid.append(card);
+            }
+            return [bar, grid];
+        }
+        function hop(holder) {
+            if (!holder || plainMotion()) return;
+            holder.classList.remove('pet-hop');
+            void holder.offsetWidth;
+            holder.classList.add('pet-hop');
+            clearTimeout(holder.hopTimer);
+            holder.hopTimer = setTimeout(() => holder.classList.remove('pet-hop'), 600);
+        }
+        function petFed(data) {
+            hop(kitById('dock-pet'));
+            hop(kitById('pet-stage'));
+            playSound([[784, 0, 0.08], [988, 0.08, 0.1]], 0.06);
+            if (data.levelUp) {
+                const opened = data.pet.hats.find(hat => hat.level === data.pet.level);
+                showToast(`${data.pet.name} is level ${data.pet.level}!${opened ? ` It can wear a ${HAT_LABELS[opened.id].toLowerCase()} now.` : ''}`);
+            }
+        }
+        function petTab(data) {
+            const { pet } = data;
+            if (!pet) return [adoptForm(data)];
+            const room = el('div', 'pet-room');
+            const stage = el('div', 'pet-stage');
+            stage.id = 'pet-stage';
+            const touch = el('button', 'pet-touch');
+            touch.type = 'button';
+            touch.setAttribute('aria-label', `Pat ${pet.name}`);
+            touch.append(petArt(pet));
+            touch.addEventListener('click', async () => {
+                hop(stage);
+                if (Date.now() < pet.patAt) return;
+                try { await dockDo('pat', {}, done => { hop(kitById('pet-stage')); if (done.levelUp) petFed(done); }); } catch (error) { showToast(error.message); }
+            });
+            stage.append(touch, el('strong', '', pet.name), el('small', '', `Level ${pet.level} ${PET_LABELS[pet.kind]}`), el('small', '', pet.pats ? `Patted by others ${pet.pats} ${pet.pats === 1 ? 'time' : 'times'}` : 'People can pat it from your profile'));
+            const side = el('div', 'pet-side');
+            const meter = (label, value, part) => {
+                const wrap = el('div', 'pet-meter');
+                const head = el('div'), track = el('div'), fill = el('i');
+                head.append(el('span', '', label), el('span', '', value));
+                fill.style.width = `${Math.round(part * 100)}%`;
+                track.append(fill);
+                wrap.append(head, track);
+                return wrap;
+            };
+            side.append(meter('Food', pet.full > 55 ? 'Happy' : pet.full > 15 ? 'Getting hungry' : 'Too hungry to play', pet.full / 100),
+                meter('Growing', pet.level >= pet.maxLevel ? 'Fully grown' : `Level ${pet.level + 1} next`, pet.progress));
+            const food = data.fish.filter(fish => fish.held);
+            const feed = el('div');
+            feed.append(el('h3', 'kit-heading', 'Feed it'));
+            if (food.length) {
+                const chips = el('div', 'kit-chips');
+                for (const fish of food) chips.append(kitButton(`${fish.name} ×${fish.held}`, '', () => dockDo('feed', { id: fish.id }, petFed)));
+                feed.append(chips);
+            } else feed.append(el('p', 'kit-muted', 'You have no fish. Catch one first.'));
+            const looks = el('div');
+            looks.append(el('h3', 'kit-heading', 'Color'), petTints(data.tints, pet.tint, tint => dockDo('style', { tint })));
+            const hats = el('div');
+            const hatRow = el('div', 'kit-chips');
+            for (const hat of pet.hats) {
+                const button = kitButton(hat.open ? HAT_LABELS[hat.id] : `${HAT_LABELS[hat.id]}, level ${hat.level}`, '', () => dockDo('style', { hat: hat.id }));
+                button.setAttribute('aria-pressed', String(pet.hat === hat.id));
+                button.disabled = !hat.open;
+                hatRow.append(button);
+            }
+            hats.append(el('h3', 'kit-heading', 'Wearing'), hatRow);
+            const name = el('form', 'alert-add');
+            const input = el('input');
+            Object.assign(input, { value: pet.name, maxLength: 20 });
+            input.setAttribute('aria-label', 'Pet name');
+            const rename = el('button', 'btn-soft', 'Rename');
+            name.append(input, rename);
+            name.addEventListener('submit', async event => {
+                event.preventDefault();
+                try { await dockDo('style', { name: input.value }, done => showToast(`Say hi to ${done.pet.name}.`)); } catch (error) { showToast(error.message); }
+            });
+            const show = el('label', 'quiet-switch');
+            const box = el('input');
+            Object.assign(box, { type: 'checkbox', checked: pet.show });
+            box.addEventListener('change', () => dockDo('style', { show: box.checked }).catch(error => showToast(error.message)));
+            show.append(box, 'Let it sit by my name in the sidebar');
+            const swap = el('div');
+            swap.append(el('h3', 'kit-heading', `Turn it into something else, €$${data.swapCost}`));
+            const kinds = el('div', 'kit-chips');
+            for (const kind of data.kinds) if (kind !== pet.kind) kinds.append(kitButton(PET_LABELS[kind], '', () => dockDo('swap', { kind }, done => showToast(`${done.pet.name} is ${/^[AEO]/.test(PET_LABELS[kind]) ? 'an' : 'a'} ${PET_LABELS[kind]} now. It kept its level.`))));
+            swap.append(kinds);
+            side.append(feed, looks, hats, name, show, swap);
+            room.append(stage, side);
+            return [room];
+        }
+        function petTints(tints, current, choose) {
+            const row = el('div', 'kit-chips pet-tints');
+            for (const tint of tints) {
+                const button = kitButton('', '', () => choose(tint));
+                button.setAttribute('aria-label', tint);
+                button.setAttribute('aria-pressed', String(tint === current));
+                const dot = el('i');
+                dot.style.background = PET_COLORS[tint][0];
+                button.append(dot);
+                row.append(button);
+            }
+            return row;
+        }
+        function adoptForm(data) {
+            const choice = { kind: data.kinds[0], tint: data.tints[0] };
+            const form = el('form', 'pet-side');
+            const picks = el('div', 'pet-picks'), tints = el('div');
+            const paint = () => {
+                picks.replaceChildren(...data.kinds.map(kind => {
+                    const button = kitButton('', '', () => { choice.kind = kind; paint(); picks.querySelector('[aria-pressed="true"]').focus(); });
+                    button.append(petArt({ kind, tint: choice.tint, mood: 'happy', hat: 'none' }), PET_LABELS[kind]);
+                    button.setAttribute('aria-pressed', String(kind === choice.kind));
+                    return button;
+                }));
+                tints.replaceChildren(petTints(data.tints, choice.tint, tint => { choice.tint = tint; paint(); tints.querySelector('[aria-pressed="true"]').focus(); }));
+            };
+            paint();
+            const row = el('div', 'alert-add');
+            const input = el('input');
+            Object.assign(input, { placeholder: 'Name', maxLength: 20 });
+            input.setAttribute('aria-label', 'Pet name');
+            row.append(input, el('button', 'btn-primary', 'Adopt'));
+            form.append(el('p', 'kit-muted', 'Adopt one for free. It grows as you feed it, wears hats, and never dies. If you forget about it, it just naps.'), picks, tints, row);
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                try { await dockDo('adopt', { ...choice, name: input.value }, done => { hop(kitById('pet-stage')); showToast(`${done.pet.name} is yours.`); }); } catch (error) { showToast(error.message); }
+            });
+            return form;
+        }
+        kitById('dock-cast').addEventListener('click', dockPress);
+        kitById('dock-open').addEventListener('click', () => openPlusDialog('dock-dialog', loadDock));
+        document.querySelectorAll('[data-dock-tab]').forEach(tab => tab.addEventListener('click', () => { dock.tab = tab.dataset.dockTab; if (dock.data) renderDock(); }));
+
+        // Your pet sits on your name in the sidebar and perks up when you type.
+        function paintPerch() {
+            const perch = kitById('pet-perch');
+            const { pet } = play;
+            perch.hidden = !pet || pet.show === false;
+            if (perch.hidden) { perch.replaceChildren(); return; }
+            const look = [pet.kind, pet.tint, pet.hat, pet.mood, pet.size].join();
+            if (perch.dataset.look !== look || !perch.firstChild) {
+                perch.replaceChildren(petArt(pet));
+                perch.dataset.look = look;
+            }
+            perch.setAttribute('aria-label', `${pet.name}, your pet. Open the dock.`);
+            perch.title = pet.name;
+        }
+        kitById('pet-perch').addEventListener('click', () => { dock.tab = 'pet'; openPlusDialog('dock-dialog', loadDock); });
+        kitById('message-form').addEventListener('submit', () => { if (messageInput.value.trim()) hop(kitById('pet-perch')); }, true);
+        function petLive({ by, name }) {
+            hop(kitById('pet-perch'));
+            showToast(`${displayName(by)} patted ${name}.`);
+        }
+        // Someone's pet on their profile.
+        function profilePet(username) {
+            const card = el('div', 'pet-card');
+            card.hidden = true;
+            request(`/api/play/pet?user=${encodeURIComponent(username)}`).then(({ pet, patted }) => {
+                if (!pet) return;
+                const copy = el('div');
+                const pats = el('small');
+                const paint = pet => { pats.textContent = `Level ${pet.level} ${PET_LABELS[pet.kind]}${pet.pats ? `, patted ${pet.pats} ${pet.pats === 1 ? 'time' : 'times'}` : ''}`; };
+                paint(pet);
+                copy.append(el('strong', '', pet.name), pats);
+                card.append(petArt(pet), copy);
+                if (username.toLowerCase() !== appState.user?.name.toLowerCase()) {
+                    const pat = kitButton(patted ? 'Patted today' : 'Pat', 'btn-soft', async () => {
+                        const done = await playPost('pet/pat', { username });
+                        hop(card);
+                        paint(done.pet);
+                        pat.textContent = 'Patted today';
+                        setTimeout(() => { pat.disabled = true; });
+                    });
+                    pat.disabled = patted;
+                    card.append(pat);
+                }
+                card.hidden = false;
+            }).catch(() => {});
+            return card;
+        }
+
+        // ---- Sketchy -------------------------------------------------------------------
+        const SKETCH_COLORS = ['#ffffff', '#1d1d26', '#8b8d98', '#7a4b2a', '#e5484d', '#ff8a3d', '#ffd23f', '#f7c9a9', '#30a46c', '#9be15d', '#1c7ed6', '#74c7ff', '#6e56cf', '#c08bff', '#e93d82', '#ffb3d1'];
+        const SKETCH_SIZES = [4, 9, 18, 34];
+        const sketch = { room: null, rooms: [], strokes: [], lines: [], color: 1, size: 9, erase: false, queue: [], sending: false, stroke: 0, last: null, clock: null, endsAt: 0, canvas: null, ctx: null };
+
+        function takeSketch(data) {
+            sketch.room = data.room;
+            sketch.rooms = data.rooms || [];
+            if (data.strokes) {
+                sketch.strokes = data.strokes;
+                sketch.stroke = data.strokes.reduce((most, stroke) => Math.max(most, stroke.s), 0);
+            }
+            sketch.endsAt = data.room?.endsIn ? Date.now() + data.room.endsIn : 0;
+        }
+        async function loadSketch() {
+            try {
+                takeSketch(await request('/api/play/sketch'));
+                renderSketch(true);
+            } catch (error) {
+                kitError('sketch-body', error);
+            }
+        }
+        async function sketchDo(path, body = {}) {
+            const wasIn = Boolean(sketch.room);
+            takeSketch(await playPost(`sketch/${path}`, body));
+            if (!wasIn) sketch.lines = [];
+            renderSketch(!wasIn || !sketch.room);
+        }
+        const sketchPlaying = () => ['pick', 'draw', 'reveal'].includes(sketch.room?.phase);
+
+        function renderSketch(rebuild = false) {
+            const { room } = sketch;
+            const body = kitById('sketch-body');
+            clearInterval(sketch.clock);
+            if (!room) {
+                kitById('sketch-sub').textContent = 'One person draws, everyone else guesses.';
+                body.replaceChildren(sketchHome());
+                return;
+            }
+            kitById('sketch-sub').textContent = `${displayName(room.host)}’s room`;
+            if (rebuild || !kitById('sketch-paper')) buildSketchRoom(body);
+            const word = kitById('sketch-word');
+            word.classList.toggle('masked', Boolean(room.word) && !room.knows);
+            word.textContent = room.word || '';
+            if (room.word && !room.knows) word.setAttribute('aria-label', `${room.word.length} letters`); else word.removeAttribute('aria-label');
+            kitById('sketch-round').textContent = sketchPlaying() ? `Turn ${Math.min(room.turn, room.turns)} of ${room.turns}` : '';
+            kitById('sketch-players').replaceChildren(...room.players.map(player => {
+                const row = el('li', player.got ? 'got' : room.drawer === player.username ? 'drawing' : '');
+                const avatar = el('span', 'avatar');
+                setAvatar(avatar, player.username, appState.memberProfiles.get(player.username.toLowerCase())?.avatar || null);
+                const name = el('span', '', `${displayName(player.username)}${room.drawer === player.username && sketchPlaying() ? ' is drawing' : ''}`);
+                row.append(avatar, name, el('b', '', room.phase === 'lobby' ? '' : String(player.score)));
+                if (room.isHost && !player.you && !sketchPlaying()) row.lastChild.replaceWith(kitButton('Remove', 'btn-soft', () => sketchDo('kick', { username: player.username })));
+                return row;
+            }));
+            kitById('sketch-paper').classList.toggle('mine', room.drawing && room.phase === 'draw');
+            kitById('sketch-tools').hidden = !(room.drawing && room.phase === 'draw');
+            const input = kitById('sketch-guess');
+            const muted = room.drawing && room.phase === 'draw';
+            input.disabled = muted;
+            input.placeholder = muted ? 'You’re drawing' : room.phase === 'draw' && !room.knows ? 'Type your guess' : 'Say something';
+            sketchOverlay();
+            paintSketchClock();
+            sketch.clock = setInterval(paintSketchClock, 250);
+        }
+        function paintSketchClock() {
+            const clock = kitById('sketch-clock');
+            if (!clock) return;
+            const left = Math.max(0, Math.ceil((sketch.endsAt - Date.now()) / 1000));
+            clock.hidden = !sketch.endsAt || sketch.room?.phase !== 'draw';
+            clock.textContent = left;
+            clock.classList.toggle('low', left <= 10);
+        }
+        function sketchHome() {
+            const wrap = el('div', 'sketch-rooms');
+            const bar = el('div', 'kit-actions');
+            const rounds = el('select');
+            rounds.setAttribute('aria-label', 'Rounds');
+            for (const count of [1, 2, 3]) rounds.append(new Option(`${count} ${count === 1 ? 'round' : 'rounds'}`, count, count === 2, count === 2));
+            bar.append(rounds, kitButton('Open a room', 'btn-primary', () => sketchDo('create', { rounds: Number(rounds.value) })));
+            wrap.append(bar);
+            if (!sketch.rooms.length) wrap.append(el('p', 'kit-empty', 'Nobody’s playing right now. Open a room and invite people from chat.'));
+            for (const room of sketch.rooms) {
+                const row = el('div', 'sketch-room'), copy = el('div');
+                copy.append(el('strong', '', `${displayName(room.host)}’s room`), el('small', '', `${room.players} of ${room.max} people, ${room.phase === 'lobby' || room.phase === 'over' ? 'waiting to start' : 'playing now'}`));
+                row.append(copy, kitButton('Join', 'btn-soft', () => sketchDo('join', { room: room.id })));
+                wrap.append(row);
+            }
+            wrap.append(el('p', 'kit-muted', 'Two to ten people. Guess fast for more points. The winner gets 40 XP and everyone else who scored gets 15, for your first five games a day.'));
+            return wrap;
+        }
+        function buildSketchRoom(body) {
+            const layout = el('div', 'sketch-layout'), main = el('div', 'sketch-main'), side = el('div', 'sketch-side');
+            const top = el('div', 'sketch-top');
+            const part = (tag, className, id) => { const node = el(tag, className); node.id = id; return node; };
+            top.append(part('span', 'kit-muted', 'sketch-round'), part('div', 'sketch-word', 'sketch-word'), part('span', 'sketch-clock', 'sketch-clock'));
+            const paper = part('div', 'sketch-paper', 'sketch-paper');
+            const canvas = el('canvas');
+            canvas.setAttribute('role', 'img');
+            canvas.setAttribute('aria-label', 'The drawing');
+            const scale = Math.min(2, window.devicePixelRatio || 1);
+            canvas.width = 800 * scale;
+            canvas.height = 500 * scale;
+            sketch.canvas = canvas;
+            sketch.ctx = canvas.getContext('2d');
+            sketch.ctx.scale(scale, scale);
+            sketch.ctx.lineCap = sketch.ctx.lineJoin = 'round';
+            paper.append(canvas);
+            canvas.addEventListener('pointerdown', sketchDown);
+            canvas.addEventListener('pointermove', sketchMove);
+            for (const name of ['pointerup', 'pointercancel']) canvas.addEventListener(name, sketchUp);
+            const tools = part('div', 'sketch-tools', 'sketch-tools');
+            main.append(top, paper, tools);
+            const chat = part('div', 'sketch-chat', 'sketch-chat');
+            chat.setAttribute('role', 'log');
+            const form = el('form', 'sketch-form'), input = part('input', '', 'sketch-guess');
+            Object.assign(input, { maxLength: 80, autocomplete: 'off' });
+            input.setAttribute('aria-label', 'Guess or say something');
+            form.append(input, el('button', 'btn-soft', 'Send'));
+            form.addEventListener('submit', sendGuess);
+            side.append(part('ul', 'sketch-players', 'sketch-players'), chat, form);
+            layout.append(main, side);
+            body.replaceChildren(layout);
+            paintSketchTools();
+            repaintSketch();
+            sketch.lines.forEach(line => chat.append(el('p', line.kind, line.text)));
+        }
+        function paintSketchTools() {
+            const colors = el('div', 'sketch-colors');
+            SKETCH_COLORS.forEach((color, index) => {
+                const button = el('button');
+                button.type = 'button';
+                button.style.background = color;
+                button.setAttribute('aria-label', index ? `Color ${index}` : 'White, erases');
+                button.setAttribute('aria-pressed', String(sketch.color === index));
+                button.addEventListener('click', () => { sketch.color = index; paintSketchTools(); });
+                colors.append(button);
+            });
+            const sizes = el('div', 'sketch-sizes');
+            for (const size of SKETCH_SIZES) {
+                const button = el('button'), dot = el('i');
+                button.type = 'button';
+                dot.style.width = dot.style.height = `${Math.max(4, size * 0.62)}px`;
+                button.append(dot);
+                button.setAttribute('aria-label', `Brush size ${size}`);
+                button.setAttribute('aria-pressed', String(sketch.size === size));
+                button.addEventListener('click', () => { sketch.size = size; paintSketchTools(); });
+                sizes.append(button);
+            }
+            const actions = el('div', 'kit-actions');
+            actions.append(
+                kitButton('Undo', 'btn-soft', () => {
+                    const last = sketch.strokes.at(-1)?.s;
+                    if (last === undefined) return;
+                    sketch.strokes = sketch.strokes.filter(stroke => stroke.s !== last);
+                    repaintSketch();
+                    sendSketch({ op: 'undo' });
+                }),
+                kitButton('Clear', 'btn-soft', () => {
+                    sketch.strokes = [];
+                    repaintSketch();
+                    sendSketch({ op: 'clear' });
+                })
+            );
+            kitById('sketch-tools').replaceChildren(colors, sizes, actions);
+        }
+        function sketchOverlay() {
+            const { room } = sketch;
+            const paper = kitById('sketch-paper');
+            paper.querySelector('.sketch-over')?.remove();
+            const over = el('div', 'sketch-over');
+            const actions = el('div', 'kit-actions');
+            if (room.phase === 'lobby' || room.phase === 'over') {
+                const ready = room.players.length >= 2;
+                if (room.phase === 'over') {
+                    over.append(el('h3', '', room.winners?.length ? `${room.winners.map(displayName).join(' and ')} ${room.winners.length > 1 ? 'tie' : 'wins'}!` : 'Game over'));
+                    const top = room.players[0];
+                    over.append(el('p', '', room.winners?.length ? `${top.score} points` : 'Nobody scored this time.'));
+                } else over.append(el('h3', '', ready ? 'Ready when you are' : 'Waiting for one more person'));
+                if (room.isHost && ready) actions.append(kitButton(room.phase === 'over' ? 'Play again' : 'Start', 'btn-primary', () => sketchDo('start')));
+                else if (!room.isHost) over.append(el('p', '', `${displayName(room.host)} starts the game.`));
+                actions.append(kitButton('Invite from chat', 'btn-soft', () => {
+                    const channel = appState.activeDm ? 'general' : appState.channel;
+                    return request('/api/messages', { method: 'POST', body: JSON.stringify({ channel, content: 'I’ve got a Sketchy room open. Pick “Sketchy” in the sidebar to join.' }) })
+                        .then(() => showToast(`Posted in #${channelDetails[channel]?.name || channel}.`));
+                }));
+                over.append(actions);
+            } else if (room.phase === 'pick') {
+                over.append(el('h3', '', room.drawing ? 'Your turn. Pick a word.' : `${displayName(room.drawer)} is picking a word`));
+                if (room.drawing) {
+                    actions.append(...room.choices.map(word => kitButton(word, 'btn-primary', () => sketchDo('pick', { word }))));
+                    over.append(actions);
+                }
+            } else return;
+            paper.append(over);
+        }
+        function drawSketchLine(stroke) {
+            const { ctx } = sketch;
+            const { pts } = stroke;
+            ctx.strokeStyle = ctx.fillStyle = SKETCH_COLORS[stroke.color];
+            ctx.lineWidth = stroke.size;
+            ctx.beginPath();
+            ctx.moveTo(pts[0], pts[1]);
+            if (pts.length === 2) ctx.lineTo(pts[0] + 0.1, pts[1]);
+            for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+            ctx.stroke();
+        }
+        function repaintSketch() {
+            if (!sketch.ctx) return;
+            sketch.ctx.fillStyle = '#fff';
+            sketch.ctx.fillRect(0, 0, 800, 500);
+            sketch.strokes.forEach(drawSketchLine);
+        }
+        function sketchPoint(event) {
+            const box = sketch.canvas.getBoundingClientRect();
+            return [Math.round(Math.min(800, Math.max(0, (event.clientX - box.left) / box.width * 800))), Math.round(Math.min(500, Math.max(0, (event.clientY - box.top) / box.height * 500)))];
+        }
+        function sketchDown(event) {
+            if (!sketch.room?.drawing || sketch.room.phase !== 'draw' || event.button) return;
+            event.preventDefault();
+            sketch.canvas.setPointerCapture(event.pointerId);
+            sketch.stroke += 1;
+            sketch.last = sketchPoint(event);
+            pushSketch(sketch.last);
+        }
+        function sketchMove(event) {
+            if (!sketch.last) return;
+            const events = event.getCoalescedEvents?.() || [];
+            const pts = [...sketch.last];
+            for (const step of events.length ? events : [event]) {
+                const point = sketchPoint(step);
+                if (Math.abs(point[0] - pts.at(-2)) + Math.abs(point[1] - pts.at(-1)) >= 2) pts.push(...point);
+            }
+            if (pts.length < 4) return;
+            sketch.last = pts.slice(-2);
+            pushSketch(pts);
+        }
+        function sketchUp() {
+            sketch.last = null;
+            flushSketch();
+        }
+        // Drawn on your screen right away, sent to the others about ten times a second.
+        function pushSketch(pts) {
+            const stroke = { s: sketch.stroke, color: sketch.color, size: sketch.size, pts };
+            drawSketchLine(stroke);
+            sketch.strokes.push(stroke);
+            const waiting = sketch.queue.at(-1);
+            if (waiting && waiting.s === stroke.s && waiting.pts.length < 400) waiting.pts.push(...(pts.length > 2 ? pts.slice(2) : pts));
+            else sketch.queue.push({ ...stroke, pts: [...pts] });
+            sketch.flushTimer ||= setTimeout(flushSketch, 100);
+        }
+        function sendSketch(item) {
+            sketch.queue.push(item);
+            flushSketch();
+        }
+        async function flushSketch() {
+            clearTimeout(sketch.flushTimer);
+            sketch.flushTimer = null;
+            if (sketch.sending) return;
+            sketch.sending = true;
+            while (sketch.queue.length) {
+                const item = sketch.queue.shift();
+                try {
+                    await playPost('sketch/draw', item);
+                } catch (error) {
+                    sketch.queue = [];
+                    if (sketch.room?.drawing && sketch.room.phase === 'draw') showToast(error.message);
+                }
+            }
+            sketch.sending = false;
+        }
+        function sketchSay(text, kind) {
+            sketch.lines.push({ text, kind });
+            sketch.lines = sketch.lines.slice(-120);
+            const chat = kitById('sketch-chat');
+            if (!chat) return;
+            const stick = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 60;
+            chat.append(el('p', kind, text));
+            while (chat.childElementCount > 120) chat.firstChild.remove();
+            if (stick) chat.scrollTop = chat.scrollHeight;
+        }
+        async function sendGuess(event) {
+            event.preventDefault();
+            const input = kitById('sketch-guess');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+            try {
+                const result = await playPost('sketch/guess', { text });
+                if (result.close) sketchSay(`“${text}” is really close!`, 'close');
+                if (result.got) { sketchSay(`You got it, +${result.gained} points`, 'got'); playSound([[659, 0, 0.1], [988, 0.09, 0.2]], 0.08); }
+            } catch (error) {
+                sketchSay(error.message, 'note');
+            }
+        }
+        function sketchLive(data) {
+            const open = kitById('sketch-dialog').open;
+            if (data.type === 'xp') { showToast(`+${data.xp} XP from Sketchy`); return; }
+            if (data.type === 'closed') {
+                sketch.room = null;
+                if (open) { showToast(data.kicked ? 'The host removed you from the room.' : 'That room was closed.'); loadSketch(); }
+                return;
+            }
+            if (!open || !sketch.room) return;
+            if (data.type === 'line') {
+                if (data.line.kind === 'got' && data.line.text.startsWith(`${appState.user.name} `)) return;
+                sketchSay(data.line.by ? `${displayName(data.line.by)}: ${data.line.text}` : data.line.text, data.line.kind);
+            } else if (data.type === 'stroke') {
+                const { stroke } = data;
+                if (stroke.op === 'clear') sketch.strokes = [];
+                else if (stroke.op === 'undo') sketch.strokes = sketch.strokes.filter(item => item.s !== stroke.s);
+                else { sketch.strokes.push(stroke); drawSketchLine(stroke); return; }
+                repaintSketch();
+            } else if (data.type === 'room') {
+                const before = sketch.room;
+                takeSketch({ room: data.room });
+                if (data.room.phase === 'pick' && (before.phase !== 'pick' || before.turn !== data.room.turn)) {
+                    Object.assign(sketch, { strokes: [], queue: [], last: null, stroke: 0 });
+                    repaintSketch();
+                    if (data.room.drawing) playSound([[523, 0, 0.12], [784, 0.12, 0.24]], 0.09);
+                }
+                renderSketch();
+            }
+        }
+        kitById('sketch-open').addEventListener('click', () => openPlusDialog('sketch-dialog', loadSketch));
+        // Esc is easy to hit by accident mid-game, so only Close leaves.
+        kitById('sketch-dialog').addEventListener('cancel', event => { if (sketchPlaying()) event.preventDefault(); });
+        kitById('sketch-dialog').addEventListener('close', () => {
+            clearInterval(sketch.clock);
+            if (sketch.room && appState.user) {
+                if (sketchPlaying()) showToast('You left the Sketchy room.');
+                playPost('sketch/leave').catch(() => {});
+            }
+            Object.assign(sketch, { room: null, strokes: [], lines: [], queue: [], last: null });
+        });
+
+        // ---- Chess and four in a row ---------------------------------------------------
+        const BOARD_NAMES = { chess: 'Chess', four: 'Four in a row' };
+        const boards = { lobby: null, game: null, picked: null, promo: null, dropped: -1, poll: null, form: { game: 'chess', stake: 0, username: '' } };
+
+        async function loadBoards(id = null) {
+            try {
+                boards.lobby = await request('/api/play/tables');
+                paintPlayBadges({ tables: { turns: boards.lobby.games.filter(game => game.yours && !game.cpu).length, invites: boards.lobby.games.filter(game => game.status === 'invite' && game.invitedBy.toLowerCase() !== myId()).length } });
+                if (id) await openBoard(id);
+                else renderBoards();
+            } catch (error) {
+                kitError('tables-body', error);
+            }
+        }
+        async function openBoard(id) {
+            const { game } = await request(`/api/play/tables/${id}`);
+            showBoard(game);
+        }
+        function showBoard(game) {
+            boards.dropped = game.kind === 'four' && game.id === boards.game?.id && game.moves.length > boards.game.moves.length ? game.last[0] : -1;
+            boards.game = game;
+            boards.picked = boards.promo = null;
+            clearInterval(boards.poll);
+            // Moves in games you're only watching aren't pushed to you.
+            if (game.side < 0 && game.status === 'on') boards.poll = setInterval(() => { if (!document.hidden) openBoard(game.id).catch(() => clearInterval(boards.poll)); }, 4000);
+            renderBoards();
+        }
+        const rivalOf = game => game.players[game.side === 1 ? 0 : 1];
+        function boardIcon(kind) {
+            if (kind === 'chess') return pieceArt('N');
+            const mini = el('span', 'table-mini');
+            for (let i = 0; i < 4; i += 1) mini.append(el('i'));
+            return mini;
+        }
+        function gameStatus(game) {
+            if (game.status === 'invite') return game.invitedBy.toLowerCase() === myId() ? 'Waiting for them to accept' : `Wants to play${game.stake ? ` for €$${game.stake.toLocaleString()}` : ''}`;
+            if (game.status === 'over') {
+                const result = game.winner === null ? 'Draw' : game.side < 0 ? `${displayName(game.players[game.winner])} won` : game.winner === game.side ? 'You won' : 'You lost';
+                return `${result}, ${game.reason}`;
+            }
+            return game.yours ? 'Your turn' : game.side < 0 ? `${displayName(game.players[game.turn])} to move` : 'Their turn';
+        }
+        function renderBoards() {
+            const body = kitById('tables-body');
+            const top = body.scrollTop;
+            body.replaceChildren(boards.game ? boardView(boards.game) : boardsHome());
+            body.scrollTop = top;
+            const moves = body.querySelector('.table-moves');
+            if (moves) moves.scrollTop = moves.scrollHeight;
+        }
+        function boardsHome() {
+            const { games, watch, best, stats } = boards.lobby;
+            const home = el('div', 'tables-home'), left = el('div'), right = el('div');
+            const mine = el('div', 'kit-list');
+            mine.append(el('h3', 'kit-heading', 'Your games'));
+            for (const game of games) {
+                const invited = game.status === 'invite' && game.invitedBy.toLowerCase() !== myId();
+                const row = el(invited ? 'div' : 'button', `table-row${game.yours || invited ? ' yours' : ''}`);
+                const copy = el('div');
+                copy.append(el('strong', '', displayName(rivalOf(game))), el('small', '', `${BOARD_NAMES[game.kind]}. ${gameStatus(game)}`));
+                row.append(boardIcon(game.kind), copy);
+                if (invited) {
+                    const actions = el('div', 'kit-actions');
+                    actions.append(
+                        kitButton('Play', 'btn-primary', async () => showBoard((await playPost(`tables/${game.id}/accept`)).game)),
+                        kitButton('No thanks', 'btn-soft', async () => { await playPost(`tables/${game.id}/decline`); await loadBoards(); })
+                    );
+                    row.append(actions);
+                } else {
+                    row.type = 'button';
+                    row.addEventListener('click', () => openBoard(game.id).catch(error => showToast(error.message)));
+                    row.append(el('small', '', kitAgo(game.movedAt)));
+                }
+                mine.append(row);
+            }
+            if (!games.length) mine.append(el('p', 'kit-muted', 'No games yet. Challenge someone, or practice against Orbit.'));
+            left.append(mine);
+            if (watch.length) {
+                const list = el('div', 'kit-list');
+                list.append(el('h3', 'kit-heading', 'Watch a game'));
+                for (const game of watch) {
+                    const row = el('button', 'table-row'), copy = el('div');
+                    row.type = 'button';
+                    copy.append(el('strong', '', game.players.map(displayName).join(' vs ')), el('small', '', `${BOARD_NAMES[game.kind]}, ${game.moves} moves${game.stake ? `, €$${(game.stake * 2).toLocaleString()} on it` : ''}`));
+                    row.append(boardIcon(game.kind), copy);
+                    row.addEventListener('click', () => openBoard(game.id).catch(error => showToast(error.message)));
+                    list.append(row);
+                }
+                left.append(list);
+            }
+            right.append(newBoardForm());
+            for (const kind of ['chess', 'four']) {
+                if (!best[kind].length) continue;
+                const box = el('div'), ranks = el('ol', 'kit-ranks');
+                box.append(el('h3', 'kit-heading', `Most wins in ${BOARD_NAMES[kind].toLowerCase()}`));
+                for (const person of best[kind]) ranks.append(kitRank(person.username, `${person.w} ${person.w === 1 ? 'win' : 'wins'}`));
+                box.append(ranks);
+                right.append(box);
+            }
+            const played = ['chess', 'four'].filter(kind => stats[kind].w + stats[kind].l + stats[kind].d);
+            if (played.length) right.append(el('p', 'kit-muted', `Your record: ${played.map(kind => `${BOARD_NAMES[kind].toLowerCase()} ${stats[kind].w} won, ${stats[kind].l} lost, ${stats[kind].d} drawn`).join('. ')}.`));
+            home.append(left, right);
+            return home;
+        }
+        function newBoardForm() {
+            const { form } = boards;
+            const box = el('form', 'table-new');
+            const games = el('div', 'segmented');
+            for (const kind of ['chess', 'four']) {
+                const button = el('button', '', BOARD_NAMES[kind]);
+                button.type = 'button';
+                button.setAttribute('aria-pressed', String(form.game === kind));
+                button.addEventListener('click', () => { form.game = kind; games.querySelectorAll('button').forEach(item => item.setAttribute('aria-pressed', String(item === button))); });
+                games.append(button);
+            }
+            const who = el('label', '', 'Play against'), input = el('input');
+            Object.assign(input, { placeholder: 'Someone’s username', autocomplete: 'off', value: form.username });
+            const names = el('datalist');
+            names.id = 'tables-names';
+            input.setAttribute('list', names.id);
+            names.append(...[...appState.memberProfiles.values()].filter(member => member.username.toLowerCase() !== myId()).slice(0, 200).map(member => new Option(member.username, member.username)));
+            input.addEventListener('input', () => { form.username = input.value; });
+            who.append(input);
+            const stakes = el('label', '', `Eddies on it, if you want (you have €$${boards.lobby.eddies.toLocaleString()})`), stake = el('input');
+            Object.assign(stake, { type: 'number', min: 0, max: boards.lobby.maxStake, step: 1, placeholder: '0', inputMode: 'numeric' });
+            stakes.append(stake);
+            const actions = el('div', 'kit-actions');
+            const send = el('button', 'btn-primary', 'Send challenge');
+            actions.append(send, kitButton('Practice against Orbit', 'btn-soft', async () => showBoard((await playPost('tables/challenge', { cpu: true, game: form.game })).game)));
+            box.append(games, who, names, stakes, actions, el('p', 'kit-muted', 'You get two days per move. The first four wins a day are worth 25 XP each.'));
+            box.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (!input.value.trim()) { input.focus(); return; }
+                send.disabled = true;
+                try {
+                    const { game } = await playPost('tables/challenge', { username: input.value, game: form.game, stake: Number(stake.value) || 0 });
+                    showToast(`Challenge sent to ${displayName(rivalOf(game))}.`);
+                    form.username = '';
+                    await loadBoards();
+                } catch (error) {
+                    showToast(error.message);
+                    send.disabled = false;
+                }
+            });
+            return box;
+        }
+        async function boardMove(move) {
+            const { game } = boards;
+            try {
+                const { game: next } = await playPost(`tables/${game.id}/move`, { move });
+                showBoard(next);
+                playSound(next.status === 'over' && next.winner === next.side ? [[523, 0, 0.12], [659, 0.1, 0.12], [784, 0.2, 0.3]] : [[320, 0, 0.07]], 0.08);
+            } catch (error) {
+                showToast(error.message);
+                openBoard(game.id).catch(() => {});
+            }
+        }
+        function boardView(game) {
+            const wrap = el('div', 'table-play'), main = el('div'), panel = el('div', 'table-panel');
+            const flipped = game.side === 1;
+            const seat = side => {
+                const row = el('div', `table-seat${game.status === 'on' && game.turn === side ? ' turn' : ''}`), avatar = el('span', 'avatar'), dot = el('i');
+                setAvatar(avatar, game.players[side], appState.memberProfiles.get(game.players[side].toLowerCase())?.avatar || null);
+                dot.style.background = game.kind === 'chess' ? (side ? '#2a2733' : '#fbfaf5') : side ? '#ffd23f' : '#ff5468';
+                row.dataset.turn = side === game.side ? 'Your turn' : 'Thinking';
+                row.append(avatar, dot, el('span', '', displayName(game.players[side])));
+                return row;
+            };
+            main.append(seat(flipped ? 0 : 1), game.kind === 'chess' ? chessBoard(game, flipped) : fourBoard(game), seat(flipped ? 1 : 0));
+            if (boards.promo) {
+                const row = el('div', 'chess-promo');
+                for (const kind of ['q', 'r', 'b', 'n']) {
+                    const button = kitButton('', '', () => boardMove(boards.promo + kind));
+                    button.append(pieceArt(game.side === 0 ? kind.toUpperCase() : kind));
+                    button.setAttribute('aria-label', `Promote to ${PIECE_NAMES[kind]}`);
+                    row.append(button);
+                }
+                main.append(row);
+            }
+            panel.append(kitButton('All games', 'btn-soft', () => { boards.game = null; clearInterval(boards.poll); return loadBoards(); }));
+            const status = el('div', `table-status${game.status === 'over' && game.winner === game.side ? ' good' : ''}`);
+            const over = game.status === 'over';
+            status.append(el('strong', '', over ? gameStatus(game).split(', ')[0] : game.check ? `${gameStatus(game)}, check` : gameStatus(game)));
+            const notes = [
+                over && game.reason && `By ${game.reason}.`.replace('By the ', 'The ').replace('By not', 'Not').replace('By time ran out', 'Time ran out').replace('By fifty', 'Fifty').replace('By called off', 'Called off').replace('By stalemate', 'Stalemate'),
+                over && game.xp && `+${game.xp} XP.`,
+                game.stake && (over ? (game.winner === null ? 'The eddies went back to both of you.' : `€$${(game.stake * 2).toLocaleString()} went to ${game.winner === game.side ? 'you' : displayName(game.players[game.winner])}.`) : `€$${(game.stake * 2).toLocaleString()} on this one.`),
+                !over && game.deadline && `${game.status === 'invite' ? 'Runs out' : game.yours ? 'You have until' : 'They have until'} ${kitWhen(game.deadline)}.`,
+                game.offer === 'theirs' && `${displayName(rivalOf(game))} offers a draw.`,
+                game.offer === 'mine' && 'You offered a draw.'
+            ].filter(Boolean);
+            if (notes.length) status.append(el('small', '', notes.join(' ')));
+            panel.append(status);
+            if (game.kind === 'chess' && game.moves.length) {
+                const list = el('div', 'table-moves');
+                for (let i = 0; i < game.moves.length; i += 2) list.append(el('span', '', `${i / 2 + 1}.`), el('span', '', game.moves[i]), el('span', '', game.moves[i + 1] || ''));
+                panel.append(list);
+            }
+            const actions = el('div', 'kit-actions');
+            if (game.status === 'on' && game.side >= 0) {
+                const act = async path => showBoard((await playPost(`tables/${game.id}/${path}`)).game);
+                if (!game.cpu && game.offer !== 'mine') actions.append(kitButton(game.offer === 'theirs' ? 'Accept draw' : 'Offer draw', 'btn-soft', () => act('draw')));
+                const label = game.moves.length < 2 ? 'Call it off' : 'Resign';
+                // Two presses, so nobody throws a game with a stray click.
+                const quit = kitButton(label, 'btn-soft', async () => {
+                    if (quit.dataset.sure) { await act('resign'); return; }
+                    quit.dataset.sure = '1';
+                    quit.textContent = `${label}? Press again`;
+                    setTimeout(() => { delete quit.dataset.sure; quit.textContent = label; }, 3500);
+                });
+                actions.append(quit);
+            } else if (over && game.side >= 0) {
+                actions.append(kitButton('Play again', 'btn-primary', async () => {
+                    const { game: next } = await playPost('tables/challenge', game.cpu ? { cpu: true, game: game.kind } : { username: rivalOf(game), game: game.kind, stake: game.stake });
+                    if (!game.cpu) showToast(`Challenge sent to ${displayName(rivalOf(game))}.`);
+                    showBoard(next);
+                }), kitButton('Remove from list', 'btn-soft', async () => { await playPost(`tables/${game.id}/hide`); boards.game = null; await loadBoards(); }));
+            }
+            panel.append(actions);
+            wrap.append(main, panel);
+            return wrap;
+        }
+        function chessBoard(game, flipped) {
+            const board = el('div', 'chess-board');
+            const name = index => 'abcdefgh'[index % 8] + (8 - Math.floor(index / 8));
+            const legal = game.legal || [];
+            const from = boards.picked === null ? [] : legal.filter(move => move.startsWith(name(boards.picked)));
+            const king = game.check ? game.board.indexOf(game.turn === 0 ? 'K' : 'k') : -1;
+            for (let spot = 0; spot < 64; spot += 1) {
+                const index = flipped ? 63 - spot : spot;
+                const piece = game.board[index], square = name(index);
+                const mine = piece !== '.' && game.yours && (piece < 'a') === (game.side === 0);
+                const goes = from.filter(move => move.slice(2, 4) === square);
+                const button = el('button', [((index >> 3) + index) % 2 ? 'dark' : '', index === king ? 'check' : boards.picked === index ? 'picked' : game.last.includes(index) ? 'last' : '', goes.length ? `target${piece === '.' ? '' : ' full'}` : ''].filter(Boolean).join(' '));
+                button.type = 'button';
+                button.disabled = !mine && !goes.length;
+                button.dataset.square = square;
+                button.setAttribute('aria-label', `${square}${piece === '.' ? '' : `, ${piece < 'a' ? 'white' : 'black'} ${PIECE_NAMES[piece.toLowerCase()]}`}`);
+                if (piece !== '.') button.append(pieceArt(piece));
+                if (spot >= 56) button.append(el('small', '', square[0]));
+                button.addEventListener('click', () => {
+                    if (goes.length > 1) { boards.promo = goes[0].slice(0, 4); renderBoards(); return; }
+                    if (goes.length) { boardMove(goes[0]); return; }
+                    boards.promo = null;
+                    boards.picked = boards.picked === index ? null : index;
+                    renderBoards();
+                    kitById('tables-body').querySelector(`[data-square="${square}"]`)?.focus({ preventScroll: true });
+                });
+                board.append(button);
+            }
+            return board;
+        }
+        function fourBoard(game) {
+            const board = el('div', 'four-board');
+            for (let col = 0; col < 7; col += 1) {
+                const column = el('button', 'four-col');
+                column.type = 'button';
+                column.disabled = !game.yours || game.board[col] !== '.';
+                column.setAttribute('aria-label', `Column ${col + 1}`);
+                for (let row = 0; row < 6; row += 1) {
+                    const index = row * 7 + col;
+                    column.append(el('span', `four-hole${game.board[index] === '.' ? '' : ` d${game.board[index]}`}${index === boards.dropped && !plainMotion() ? ' drop' : ''}${game.line.includes(index) ? ' win' : ''}`));
+                }
+                column.addEventListener('click', () => boardMove(col));
+                board.append(column);
+            }
+            return board;
+        }
+        function tablesLive(data) {
+            const open = kitById('tables-dialog').open;
+            if (open && boards.game?.id === data.id) {
+                if (data.gone) { boards.game = null; showToast(`${displayName(data.by)} passed on the game.`); loadBoards(); } else openBoard(data.id).then(() => { if (data.move && boards.game.yours) playSound([[420, 0, 0.07]], 0.08); }).catch(() => {});
+                return;
+            }
+            if (open && !boards.game) loadBoards();
+            else request('/api/play').then(paintPlayBadges).catch(() => {});
+            if (data.by?.toLowerCase() === myId()) return;
+            const say = data.from ? `${displayName(data.from)} challenged you to ${BOARD_NAMES[data.kind].toLowerCase()}${data.stake ? ` for €$${data.stake.toLocaleString()}` : ''}.`
+                : data.gone ? `${displayName(data.by)} passed on your game.`
+                    : data.started ? `${displayName(data.by)} accepted. The game is on.`
+                        : data.timeout ? 'One of your board games ran out of time.'
+                            : data.status === 'over' ? `Your game with ${displayName(data.by)} is over.`
+                                : data.offer ? `${displayName(data.by)} offers a draw.` : `${displayName(data.by)} made a move. Your turn.`;
+            if (!open) { showToast(say); if (!quietNow()) playSound([[587, 0, 0.1], [880, 0.09, 0.18]], 0.06); }
+        }
+        kitById('tables-open').addEventListener('click', () => { boards.game = null; openPlusDialog('tables-dialog', loadBoards); });
+        kitById('tables-dialog').addEventListener('close', () => { clearInterval(boards.poll); boards.game = null; });
+
+        // ---- Alert words and quiet hours -----------------------------------------------
+        // The same whole-word rule the server uses for phone notifications.
+        function alertWordHit(content) {
+            if (!kit.words?.length || !content) return false;
+            const text = ` ${content.toLowerCase()} `;
+            const letter = /[\p{L}\p{N}_]/u;
+            return kit.words.some(word => {
+                for (let at = text.indexOf(word); at > 0; at = text.indexOf(word, at + 1)) if (!letter.test(text[at - 1]) && !letter.test(text[at + word.length])) return true;
+                return false;
+            });
+        }
+        function quietNow() {
+            const { quiet } = kit;
+            if (!quiet) return false;
+            if (quiet.until > Date.now()) return true;
+            if (!quiet.on) return false;
+            const clock = new Date().toTimeString().slice(0, 5);
+            return quiet.from <= quiet.to ? clock >= quiet.from && clock < quiet.to : clock >= quiet.from || clock < quiet.to;
+        }
+        function takeAlerts(data) {
+            kit.words = data.words;
+            kit.quiet = data.quiet;
+        }
+        const saveAlerts = async body => { takeAlerts(await kitPost('alerts', body)); renderAlerts(); };
+        async function quietFor(minutes) {
+            await saveAlerts({ quiet: { minutes } });
+            showToast(minutes ? `Quiet until ${dtf({ timeStyle: 'short' }).format(new Date(kit.quiet.until))}.` : 'Sounds are back on.');
+        }
+        function renderAlerts() {
+            const quiet = kit.quiet || { on: false, from: '23:00', to: '08:00', until: 0 };
+            const words = el('section', 'alert-section');
+            words.append(el('h3', 'kit-heading', 'Alert words'), el('p', 'kit-muted', 'Get pinged when someone says one of these, like a mention. Only you can see your list.'));
+            if (kit.words?.length) {
+                const list = el('div', 'alert-words');
+                for (const word of kit.words) {
+                    const chip = kitButton(word, '', () => saveAlerts({ words: kit.words.filter(item => item !== word) }));
+                    chip.setAttribute('aria-label', `Remove ${word}`);
+                    list.append(chip);
+                }
+                words.append(list);
+            }
+            const add = el('form', 'alert-add'), input = el('input');
+            Object.assign(input, { id: 'alert-word', maxLength: 30, placeholder: 'A word or short phrase', autocomplete: 'off' });
+            input.setAttribute('aria-label', 'New alert word');
+            add.append(input, el('button', 'btn-soft', 'Add'));
+            add.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (!input.value.trim()) return;
+                try { await saveAlerts({ words: [...(kit.words || []), input.value] }); kitById('alert-word').focus(); } catch (error) { showToast(error.message); }
+            });
+            words.append(add);
+            const hush = el('section', 'alert-section');
+            hush.append(el('h3', 'kit-heading', 'Quiet hours'), el('p', 'kit-muted', 'No message sounds, ringtones or phone notifications. Everything is still there when you look, and reminders you set still go off.'));
+            const times = el('div', 'quiet-times');
+            const toggle = el('label', 'quiet-switch'), box = el('input');
+            Object.assign(box, { type: 'checkbox', checked: quiet.on });
+            toggle.append(box, 'Every night');
+            const time = (label, key) => {
+                const wrap = el('label', '', label), field = el('input');
+                Object.assign(field, { type: 'time', value: quiet[key], required: true });
+                field.addEventListener('change', () => save());
+                wrap.append(field);
+                return [wrap, field];
+            };
+            const [fromWrap, from] = time('From', 'from'), [toWrap, to] = time('To', 'to');
+            const save = () => saveAlerts({ quiet: { on: box.checked, from: from.value, to: to.value, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' } }).catch(error => { showToast(error.message); renderAlerts(); });
+            box.addEventListener('change', save);
+            times.append(toggle, fromWrap, toWrap);
+            const now = el('div', 'kit-chips');
+            if (quiet.until > Date.now()) {
+                hush.append(times, el('p', 'kit-muted', `Quiet right now, until ${kitWhen(quiet.until)}.`));
+                now.append(kitButton('Turn sounds back on', '', () => quietFor(0)));
+            } else {
+                hush.append(times, el('p', 'kit-muted', quietNow() ? 'Quiet hours are on right now.' : 'Or go quiet for a while:'));
+                for (const [label, minutes] of [['1 hour', 60], ['3 hours', 180], ['8 hours', 480]]) now.append(kitButton(label, '', () => quietFor(minutes)));
+            }
+            hush.append(now);
+            kitById('alerts-body').replaceChildren(words, hush);
+        }
+        kitById('alerts-open').addEventListener('click', () => openPlusDialog('alerts-dialog', renderAlerts));
+
+        // ---- React with any emoji ------------------------------------------------------
+        // Each entry is the emoji followed by words to find it by.
+        const EMOJI_LIST = {
+            'Smileys': '😀 grin happy|😁 beam|😂 joy laugh lol|🤣 rofl laugh|😅 sweat phew|😊 blush smile|🙂 smile|😉 wink|😍 love heart eyes|🥰 love adore|😘 kiss|😋 yum tasty|😎 cool sunglasses|🤩 starstruck wow|🥳 party birthday|🤔 think hmm|🤨 suspicious eyebrow|😐 neutral meh|🙄 eyeroll|😏 smirk|😬 grimace awkward|😴 sleep tired|🤤 drool|😪 sleepy|🥱 yawn bored|😮 wow surprised|😲 shock|🤯 mind blown|😳 flushed embarrassed|🥺 please puppy|🥹 touched tears|😢 sad cry|😭 sob cry|😤 huff proud|😠 angry|😡 rage mad|🤬 swear|😱 scream scared|😰 anxious|🤗 hug|🫡 salute|🤫 shush quiet|🤭 oops giggle|🫠 melt|🤡 clown|👻 ghost|💀 skull dead|☠️ crossbones|👽 alien|🤖 robot|💩 poop|😈 devil|👹 ogre|🎃 pumpkin halloween|🤓 nerd|🧐 monocle inspect|🥴 woozy|🤢 sick gross|🤮 vomit|🤧 sneeze|🥶 cold freezing|🥵 hot|🤑 money|🤠 cowboy',
+            'Hands and hearts': '👍 thumbs up yes like|👎 thumbs down no dislike|👏 clap|🙌 hooray praise|🙏 please thanks pray|🤝 deal handshake|✌️ peace|🤞 fingers crossed luck|🤘 rock|🤙 call me|👌 ok perfect|🤌 chef pinched|👋 wave hi bye|✋ stop high five|👊 punch bump|💪 strong muscle|🫶 heart hands|👀 eyes look|🧠 brain smart|❤️ heart love red|🧡 orange heart|💛 yellow heart|💚 green heart|💙 blue heart|💜 purple heart|🖤 black heart|🤍 white heart|💔 broken heart|💖 sparkle heart|💯 hundred perfect',
+            'Signs': '🔥 fire hot lit|✨ sparkles|⭐ star|🌟 glowing star|⚡ zap lightning|💥 boom|💫 dizzy|💤 zzz|💢 anger|💬 speech|✅ check done yes|☑️ checked|❌ cross no wrong|❓ question|❗ exclamation|‼️ double exclamation|⚠️ warning|🚫 banned no|🔔 bell|🆒 cool|🆕 new|♻️ recycle|➕ plus|➖ minus|🎯 bullseye target|🏆 trophy win|🥇 gold first|🥈 silver second|🥉 bronze third|🎖️ medal',
+            'Animals and nature': '🐶 dog|🐱 cat|🐭 mouse|🐹 hamster|🐰 rabbit bunny|🦊 fox|🐻 bear|🐼 panda|🐨 koala|🐯 tiger|🦁 lion|🐮 cow|🐷 pig|🐸 frog|🐵 monkey|🙈 see no evil|🙉 hear no evil|🙊 speak no evil|🐔 chicken|🐧 penguin|🐦 bird|🦉 owl|🦄 unicorn|🐝 bee|🦋 butterfly|🐌 snail|🐞 ladybug|🐢 turtle|🐍 snake|🦖 dinosaur rex|🐙 octopus|🦀 crab|🐟 fish|🐠 tropical fish|🐬 dolphin|🐳 whale|🦈 shark|🐊 crocodile|🦥 sloth|🐾 paws|🌵 cactus|🌲 tree|🌴 palm|🍀 clover luck|🌸 blossom flower|🌹 rose|🌻 sunflower|🍁 leaf autumn|🍄 mushroom|🌙 moon|☀️ sun|🌈 rainbow|☁️ cloud|🌧️ rain|❄️ snow|🌊 wave ocean|🌍 earth world|🪐 planet saturn orbit',
+            'Food': '🍎 apple|🍌 banana|🍉 watermelon|🍓 strawberry|🍑 peach|🍒 cherry|🥑 avocado|🌽 corn|🥕 carrot|🍞 bread|🧀 cheese|🍗 chicken|🥓 bacon|🍔 burger|🍟 fries|🍕 pizza|🌭 hot dog|🌮 taco|🍣 sushi|🍜 ramen noodles|🍿 popcorn|🍩 donut|🍪 cookie|🎂 cake birthday|🍰 cake slice|🍫 chocolate|🍦 ice cream|☕ coffee|🍵 tea|🧃 juice|🥤 soda|🧂 salt',
+            'Things': '🎉 party tada|🎊 confetti|🎁 gift present|🎈 balloon|🎄 christmas tree|🎮 game controller|🕹️ joystick|🎲 dice|♟️ chess|🧩 puzzle|🎨 art paint|🎵 music note|🎶 music notes|🎤 mic sing|🎧 headphones|🎸 guitar|🥁 drum|🎬 movie|📸 camera photo|💻 laptop|📱 phone|⌨️ keyboard|💡 idea bulb|🔧 wrench fix|🔨 hammer ban|🛠️ tools|⚙️ gear|🔒 lock|🔑 key|💣 bomb|🗡️ dagger sword|⚔️ swords fight|🛡️ shield|💰 money bag|💎 gem diamond|💸 money fly|📈 up chart|📉 down chart|📌 pin|📝 memo note|📚 books|⏰ alarm clock|⏳ hourglass wait|🚀 rocket launch|✈️ plane|🚗 car|🚲 bike|🏠 home|🗿 moai stone|👑 crown king queen|💍 ring|🧢 cap lie|👟 shoe|🪙 coin|⚽ football soccer|🏀 basketball|🏈 american football|🎣 fishing',
+            'Flags': '🏁 finish|🚩 red flag|🏳️ white flag surrender|🏳️‍🌈 pride rainbow|🏳️‍⚧️ trans|🏴‍☠️ pirate|🇺🇸 usa america|🇬🇧 uk britain|🇨🇦 canada|🇦🇺 australia|🇳🇿 new zealand|🇮🇪 ireland|🇲🇽 mexico|🇧🇷 brazil|🇦🇷 argentina|🇫🇷 france|🇩🇪 germany|🇪🇸 spain|🇮🇹 italy|🇵🇹 portugal|🇳🇱 netherlands|🇸🇪 sweden|🇵🇱 poland|🇺🇦 ukraine|🇹🇷 turkey|🇮🇳 india|🇵🇰 pakistan|🇵🇭 philippines|🇯🇵 japan|🇰🇷 korea|🇨🇳 china|🇿🇦 south africa|🇳🇬 nigeria|🇪🇬 egypt'
+        };
+        const EMOJI_GROUPS = Object.entries(EMOJI_LIST).map(([name, list]) => [name, list.split('|').map(entry => { const cut = entry.indexOf(' '); return { char: entry.slice(0, cut), words: entry.slice(cut + 1) }; })]);
+        const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '😮'];
+        function recentEmoji() {
+            try { return JSON.parse(localStorage.getItem('orbit-recent-emoji') || '[]').filter(item => typeof item === 'string').slice(0, 16); } catch { return []; }
+        }
+        function rememberEmoji(char) {
+            try { localStorage.setItem('orbit-recent-emoji', JSON.stringify([char, ...recentEmoji().filter(item => item !== char)].slice(0, 16))); } catch {}
+        }
+        // Fills a grid with emoji, matching any of the search words.
+        function fillEmojiGrid(grid, search, choose, before = []) {
+            const wanted = search.trim().toLowerCase();
+            const button = ({ char, words }) => {
+                const node = el('button', 'emoji-picker-unicode', char);
+                node.type = 'button';
+                node.title = words;
+                node.setAttribute('aria-label', words);
+                node.addEventListener('click', () => { rememberEmoji(char); choose(char); });
+                return node;
+            };
+            const parts = [];
+            if (!wanted) {
+                const recent = recentEmoji();
+                const all = EMOJI_GROUPS.flatMap(([, list]) => list);
+                if (recent.length) parts.push(el('h4', '', 'Recent'), ...recent.map(char => button(all.find(item => item.char === char) || { char, words: char })));
+                parts.push(...before);
+                for (const [name, list] of EMOJI_GROUPS) parts.push(el('h4', '', name), ...list.map(button));
+            } else {
+                const hits = EMOJI_GROUPS.flatMap(([, list]) => list).filter(item => item.char === wanted || item.words.split(' ').some(word => word.startsWith(wanted)) || item.words.includes(wanted));
+                parts.push(...before, ...hits.map(button));
+                if (!parts.length) parts.push(el('p', 'kit-empty', 'Nothing by that name.'));
+            }
+            grid.replaceChildren(...parts);
+        }
+        const reactPanel = kitById('react-panel');
+        let reactChoose = null;
+        function openReactPanel(anchor, choose) {
+            reactChoose = choose;
+            const search = kitById('react-search');
+            search.value = '';
+            reactPanel.hidden = false;
+            fillEmojiGrid(kitById('react-grid'), '', pickReaction);
+            kitById('react-grid').scrollTop = 0;
+            const box = anchor.getBoundingClientRect(), width = reactPanel.offsetWidth, height = reactPanel.offsetHeight;
+            reactPanel.style.left = `${Math.max(8, Math.min(window.innerWidth - width - 8, box.right - width))}px`;
+            reactPanel.style.top = `${box.top - height - 8 > 8 ? box.top - height - 8 : Math.max(8, Math.min(window.innerHeight - height - 8, box.bottom + 8))}px`;
+            if (!window.matchMedia('(hover: none)').matches) search.focus();
+        }
+        function pickReaction(char) {
+            const choose = reactChoose;
+            closeReactPanel();
+            choose?.(char);
+        }
+        function closeReactPanel() {
+            reactPanel.hidden = true;
+            reactChoose = null;
+        }
+        kitById('emoji-search').addEventListener('input', renderEmojiPicker);
+        kitById('react-search').addEventListener('input', event => fillEmojiGrid(kitById('react-grid'), event.target.value, pickReaction));
+        reactPanel.addEventListener('keydown', event => {
+            if (event.key === 'Escape') { event.stopPropagation(); closeReactPanel(); }
+            else if (event.key === 'Enter' && event.target.id === 'react-search' && event.target.value.trim()) kitById('react-grid').querySelector('button')?.click();
+        });
+        document.addEventListener('pointerdown', event => {
+            if (!reactPanel.hidden && !reactPanel.contains(event.target) && !event.target.closest?.('.react-more')) closeReactPanel();
+        });
+        messageScroll.addEventListener('scroll', () => { if (!reactPanel.hidden) closeReactPanel(); }, { passive: true });
 
         request('/api/session').then(async result => {
             appState.vortex = result.vortex || { linked: false };
