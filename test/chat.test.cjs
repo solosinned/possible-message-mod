@@ -21,11 +21,13 @@ function createMockSupabaseClients(initialRows = [], { maxRows = 1000, timeoutAb
     // timeoutAboveRows fails like a Postgres statement timeout.
     const selectQuery = () => {
         let afterId = null;
+        let lastId = null;
         let limit = Infinity;
         let ordered = false;
         const query = {
             order(column) { assert.equal(column, 'id'); ordered = true; return query; },
             gt(column, value) { assert.equal(column, 'id'); afterId = value; return query; },
+            lte(column, value) { assert.equal(column, 'id'); lastId = value; return query; },
             limit(count) { limit = count; return query; },
             then(resolve, reject) {
                 const requested = Math.min(limit, maxRows);
@@ -39,6 +41,7 @@ function createMockSupabaseClients(initialRows = [], { maxRows = 1000, timeoutAb
                 let rows = [...storedRows.values()];
                 if (ordered) rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
                 if (afterId !== null) rows = rows.filter(row => row.id > afterId);
+                if (lastId !== null) rows = rows.filter(row => row.id <= lastId);
                 return Promise.resolve({ data: rows.slice(0, requested), error: null }).then(resolve, reject);
             }
         };
@@ -411,6 +414,35 @@ test('loads every Supabase row in pages despite row caps and statement timeouts'
     assert.equal(snapshot.accounts.length, 1);
     assert.ok(supabase.getSelectPageSizes().every(size => Number.isFinite(size)), 'every select is bounded');
     assert.ok(supabase.getSelectPageSizes().includes(12), 'page size shrinks after a timeout');
+});
+
+test('loads Supabase data several ranges at a time, each row exactly once', async () => {
+    const rows = Array.from({ length: 1234 }, (_, id) => ({ id: `message:general:${id}`, data: { id } }));
+    const supabase = createMockSupabaseClients(rows);
+    const admin = supabase.clients.admin;
+    let open = 0;
+    let most = 0;
+    const slow = {
+        from(table) {
+            return {
+                select(columns) {
+                    const query = admin.from(table).select(columns);
+                    const run = query.then;
+                    query.then = async (resolve, reject) => {
+                        most = Math.max(most, ++open);
+                        await new Promise(done => setTimeout(done, 2));
+                        open -= 1;
+                        return run(resolve, reject);
+                    };
+                    return query;
+                }
+            };
+        }
+    };
+    const loaded = (await new SupabaseStore(slow).fetchAllRows()).map(row => row.id);
+    assert.deepEqual([...loaded].sort(), rows.map(row => row.id).sort());
+    assert.equal(most, 4, 'reads run in parallel, but never more than four at once');
+    assert.deepEqual(await new SupabaseStore(createMockSupabaseClients([]).clients.admin).fetchAllRows(), [], 'an empty table is fine');
 });
 
 test('saving accounts skips unchanged media without deleting it', async () => {

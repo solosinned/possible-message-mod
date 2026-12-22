@@ -10,6 +10,9 @@ const MAX_UPSERT_BATCH_BYTES = 512 * 1024;
 const DELETE_BATCH_SIZE = 100;
 const LOAD_PAGE_SIZE = 50;
 const LOAD_TIMEOUT_RETRIES = 3;
+const LOAD_ID_PAGE_SIZE = 1000;
+const LOAD_RANGE_ROWS = 200;
+const LOAD_WORKERS = 4;
 const CHUNK_SIZE = 200 * 1024;
 const CHUNK_SUFFIX = '#chunk#';
 const ACCOUNT_MEDIA_FIELDS = ['avatar', 'banner', 'music'];
@@ -336,22 +339,23 @@ class SupabaseStore {
         this.legacyState = false;
     }
 
-    // Reads the table in primary-key order, one page at a time. A single
-    // unbounded select hits Supabase's statement timeout once media rows add
-    // up, and PostgREST also caps each response (1000 rows by default), so
-    // pages stay small and shrink whenever one times out.
-    async fetchAllRows() {
+    // Reads rows in primary-key order, one page at a time. A single unbounded
+    // select hits Supabase's statement timeout once media rows add up, and
+    // PostgREST also caps each response (1000 rows by default), so pages stay
+    // small and shrink whenever one times out. The range is (after, upTo];
+    // a null bound leaves that end open.
+    async fetchRange(columns, { after = null, upTo = null, pageSize = LOAD_PAGE_SIZE } = {}) {
         const rows = [];
-        let pageSize = LOAD_PAGE_SIZE;
-        let lastId = null;
+        let lastId = after;
         let timeouts = 0;
         for (;;) {
             let query = this.adminClient
                 .from('orbit_state')
-                .select('id,data')
+                .select(columns)
                 .order('id', { ascending: true })
                 .limit(pageSize);
             if (lastId !== null) query = query.gt('id', lastId);
+            if (upTo !== null) query = query.lte('id', upTo);
             const { data, error } = await query;
             if (error) {
                 if (isStatementTimeout(error) && (pageSize > 1 || timeouts < LOAD_TIMEOUT_RETRIES)) {
@@ -367,13 +371,40 @@ class SupabaseStore {
             lastId = page[page.length - 1].id;
             timeouts = 0;
             // A short page can mean the end of the table or a server-side row cap
-            // smaller than pageSize; only an empty page proves we are done.
+            // smaller than pageSize; only an empty page or the last ID proves we are done.
+            if (lastId === upTo) break;
         }
         return rows;
     }
 
+    // The site is offline until this finishes, so list the IDs first (cheap) and
+    // then read the data for several ID ranges at once. The ranges touch and the
+    // last one is open-ended, so together they cover the whole table.
+    async fetchAllRows() {
+        const ids = (await this.fetchRange('id', { pageSize: LOAD_ID_PAGE_SIZE })).map(row => row.id);
+        const ranges = [];
+        let after = null;
+        for (let end = LOAD_RANGE_ROWS; end < ids.length; end += LOAD_RANGE_ROWS) {
+            ranges.push({ after, upTo: ids[end - 1] });
+            after = ids[end - 1];
+        }
+        ranges.push({ after });
+        const results = new Array(ranges.length);
+        let next = 0;
+        const worker = async () => {
+            while (next < ranges.length) {
+                const index = next++;
+                results[index] = await this.fetchRange('id,data', ranges[index]);
+            }
+        };
+        await Promise.all(Array.from({ length: Math.min(LOAD_WORKERS, ranges.length) }, worker));
+        return results.flat();
+    }
+
     async load() {
+        const startedAt = Date.now();
         const rows = await this.fetchAllRows();
+        console.log(`Loaded ${rows.length} Supabase rows in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
         this.hasState = rows.length > 0;
         this.legacyState = rows.some(row => row.id === LEGACY_ROW_ID);
         this.rowCache = new Map();
