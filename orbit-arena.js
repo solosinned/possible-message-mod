@@ -20,6 +20,8 @@ const STEP = 1 / 60;
 const RECORD_EVERY = 4; // 15 frames a second; the browser smooths between them
 const MAX_SECONDS = 45;
 const CHALLENGE_MS = 60 * 1000;
+// A challenge can't be answered right away, so everyone else gets a moment to bet.
+const ANSWER_WAIT_MS = 5 * 1000;
 const CHALLENGE_COOLDOWN_MS = 30 * 1000;
 const MAX_BATTLES_KEPT = 30;
 const MIN_BOUNTY = 10;
@@ -3659,6 +3661,7 @@ async function challengeRoute(ctx) {
         to: userId(target),
         channel: channelId,
         expires: Date.now() + CHALLENGE_MS,
+        opens: Date.now() + ANSWER_WAIT_MS,
         squad: body.squad ? [userId(account)] : null,
         rules: squadRules(ballOf(target))
     };
@@ -3672,7 +3675,7 @@ async function challengeRoute(ctx) {
         const refundTimer = setTimeout(() => refundBets(state, d, book, `${target.username} never answered.`).catch(() => {}), CHALLENGE_MS + 3000);
         refundTimer.unref?.();
         await d.postChannelMessage(state, channelId, 'System',
-            `⚔️ **${account.username}** (${BALLS[ballOf(account)].name}) challenged **${target.username}** (${BALLS[ballOf(target)].name})! Place your bets before they answer.`,
+            `⚔️ **${account.username}** (${BALLS[ballOf(account)].name}) challenged **${target.username}** (${BALLS[ballOf(target)].name})! Place your bets! They can answer in ${ANSWER_WAIT_MS / 1000} seconds.`,
             'system', { betId: book.id }).catch(() => {});
     }
     if (challenge.squad) {
@@ -3701,6 +3704,7 @@ function challengeView(state, challenge, d) {
         id: challenge.id,
         from: fighter(from, d),
         expires: challenge.expires,
+        opensIn: Math.max(0, challenge.opens - Date.now()),
         squad: challenge.squad ? challenge.squad.map(id => state.accounts.get(id)?.username).filter(Boolean) : null,
         wanted: Boolean(openBounty(state, challenge.to)),
         rules: challenge.squad ? { size: challenge.rules.size, hp: challenge.rules.hp, power: challenge.rules.power } : undefined
@@ -3761,6 +3765,8 @@ async function answerRoute(ctx, match) {
     const challenge = memory.challenges.get(match[1]);
     if (challenge && challenge.expires < Date.now()) memory.challenges.delete(match[1]);
     if (!challenge || challenge.to !== userId(account) || challenge.expires < Date.now()) throw httpError(404, 'That challenge has run out.');
+    const early = challenge.opens - Date.now();
+    if (early > 0) throw httpError(425, `Give people a chance to bet first. You can answer in ${Math.ceil(early / 1000)}s.`);
     if (challenge.squad && match[2] === 'decline' && openBounty(state, challenge.to)) throw httpError(403, 'You’re wanted, so you can’t turn down a squad.');
     memory.challenges.delete(challenge.id);
     const challenger = state.accounts.get(challenge.from);

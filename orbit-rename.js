@@ -15,7 +15,7 @@ const SKIP_KEYS = new Set(['vortex', 'tokens']);
 
 const TEXT_KEYS = new Set([
     'text', 'content', 'bio', 'nickname', 'title', 'description', 'caption', 'note',
-    'email', 'passwordHash', 'passwordSalt', 'salt', 'hash', 'url', 'src', 'avatar', 'banner', 'image'
+    'email', 'passwordHash', 'passwordSalt', 'salt', 'hash', 'url', 'src', 'avatar', 'banner', 'bgImage', 'image'
 ]);
 
 function renameAccess(account, isOwnerTool) {
