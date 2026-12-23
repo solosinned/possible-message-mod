@@ -28,6 +28,7 @@ const casino = require('./orbit-casino.js');
 const toolkit = require('./orbit-toolkit.js');
 const playroom = require('./orbit-playroom.js');
 const parlor = require('./orbit-parlor.js');
+const powers = require('./orbit-powers.js');
 const mirrors = require('./orbit-mirrors.js');
 const nexus = require('./orbit-nexus.js');
 const colosseum = require('./orbit-colosseum.js');
@@ -2363,7 +2364,7 @@ function readJson(request) {
 function sendJson(response, statusCode, payload, headers = {}) {
     // Strips anonymous poll voters, hidden results and trivia answers for this viewer,
     // and swaps stored chat images for links so they aren't re-sent with every poll.
-    const privacy = features.messagePrivacyReplacer(response.orbitViewer);
+    const privacy = features.messagePrivacyReplacer(response.orbitViewer, { peek: response.orbitPeek });
     const state = response.orbitState;
     const viewerName = String(response.orbitViewer || '').toLowerCase();
     let viewerIsStaff = null;
@@ -2791,6 +2792,7 @@ async function createChatServer({
     state.arenaDeps = { ...state.funDeps, mediaUrl, sendSharedJson, isFixer: account => OWNER_TOOL_ROLES.has(account.role), addTurf: nexus.addTurf };
     state.nexusDeps = {
         ...state.arenaDeps,
+        mysteryRoles: mystery.pickableRoles,
         getChannelMessage,
         canAccessChannel,
         canSeeMessage: (current, channelId, message, viewerId) => canAccessChannel(current, channelId, viewerId)
@@ -3029,6 +3031,7 @@ async function createChatServer({
         }
         response.orbitViewer = session ? state.accounts.get(session.userId)?.username || null : null;
         response.orbitState = state;
+        response.orbitPeek = Boolean(session) && powers.on(state.accounts.get(session.userId), 'trivia');
 
         if (request.method === 'GET' && pathname === '/api/session') {
             const sessionAccount = session ? state.accounts.get(session.userId) : null;
@@ -3677,6 +3680,10 @@ async function createChatServer({
         }
         if (pathname === '/api/play' || pathname.startsWith('/api/play/')) {
             if (await playroom.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        // Only one account has these; for everyone else the address doesn't exist.
+        if (pathname === '/api/powers' && powers.owns(signedInAccount)) {
+            if (await powers.handle({ request, response, account: signedInAccount, deps: state.nexusDeps, roles: mystery.pickableRoles() })) return;
         }
         if (pathname === '/api/parlor' || pathname.startsWith('/api/parlor/')) {
             if (await parlor.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
@@ -7053,7 +7060,7 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'Voice messages can be up to 2 minutes and 1 MB, and can’t include an image.' });
                     return;
                 }
-                const command = content.startsWith('/') && !image && !audio && !attachment ? features.runCommand(content, { people: () => recentTalkers(state, channel.id, session.userId) }) : null;
+                const command = content.startsWith('/') && !image && !audio && !attachment ? features.runCommand(content, { people: () => recentTalkers(state, channel.id, session.userId), rig: powers.on(state.accounts.get(session.userId), 'chat') }) : null;
                 if (command?.error) {
                     sendJson(response, 400, { error: command.error });
                     return;

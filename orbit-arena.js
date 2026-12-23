@@ -12,6 +12,7 @@ const chrome = require('./orbit-chrome.js');
 
 const crypto = require('node:crypto');
 const features = require('./features.js');
+const powers = require('./orbit-powers.js');
 
 const ARENA_SIZE = 360;
 const OVERSHIELD = 45;
@@ -260,7 +261,7 @@ const TIMER_OWNER = { mines: 'sapper', shell: 'turtle', hook: 'grappler' };
 // A fighter's clocks all exist from the start, so the object keeps one fast shape.
 const freshTimers = () => { const timers = { gun: 0, poisonTick: 0, burnTick: 0 }; for (const key of TIMER_KEYS) timers[key] = 0; return timers; };
 
-function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong, deathSongs, hazard: hazardId = null } = {}) {
+function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong, deathSongs, hazard: hazardId = null, favor = null } = {}) {
     const SIZE = ARENA_SIZE_OPTION;
     const random = seededRandom(seed);
     // The hazard gets its own random stream, so it never changes how the balls themselves roll.
@@ -2910,7 +2911,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
     if (winner === null && finalStart !== null) {
         // The song ran out with Solo still standing: Solo wins the final battle.
         timeout = true;
-        winner = sinnerTeam;
+        winner = favor ?? sinnerTeam;
     }
     if (winner === null) {
         timeout = true;
@@ -2918,7 +2919,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             const side = balls.filter(ball => ball.team === team);
             return side.reduce((sum, ball) => sum + ball.hp, 0) / side.reduce((sum, ball) => sum + ball.maxHp, 0);
         });
-        winner = ratios[0] === ratios[1] ? (random() < 0.5 ? 0 : 1) : ratios[0] > ratios[1] ? 0 : 1;
+        winner = favor ?? (ratios[0] === ratios[1] ? (random() < 0.5 ? 0 : 1) : ratios[0] > ratios[1] ? 0 : 1);
     }
     return {
         seed,
@@ -3226,15 +3227,37 @@ function deathSongsFor(state, types) {
     return Object.keys(songs).length ? songs : undefined;
 }
 const deathSongUrl = type => (type === 'solosinned' ? '/media/arena/death-song' : `/media/arena/death-song/${type}`);
-function fightSides(left, right, { size, maxSeconds, deathSong, deathSongs, hazard } = {}) {
+// Runs a fight. With a side to favor (a dev power), it rolls again until that side wins, giving
+// it a bigger push each time. On the last push it can't be hurt, and it also wins if time runs out.
+const FAVORS = [{}, {}, { hp: 1.5, power: 1.6 }, { hp: 3, power: 4 }, { hp: 3, power: 9, invincible: true }];
+function runFight(sides, options, favor = null) {
+    for (let step = 0; ; step += 1) {
+        const push = FAVORS[step];
+        const used = !push.hp ? sides : sides.map((members, team) => team !== favor ? members : members.map(member => ({
+            ...member,
+            hp: Math.round((member.hp || BALLS[member.type]?.hp || 80) * push.hp),
+            power: (member.power || 1) * push.power,
+            ...(push.invincible ? { invincible: true } : {})
+        })));
+        const seed = crypto.randomInt(2 ** 31), rules = push.invincible ? { ...options, favor } : options;
+        const fight = simulateFight(used, seed, rules);
+        if (favor === null || fight.winner === favor || push.invincible) return { fight, seed, sides: used, options: rules };
+    }
+}
+// Which side of a fight between these accounts the power is on: 0, 1 or null.
+function favoredSide(left, right) {
+    if (left.some(account => powers.on(account, 'arena'))) return 0;
+    return right.some(account => powers.on(account, 'arena')) ? 1 : null;
+}
+
+function fightSides(left, right, { size, maxSeconds, deathSong, deathSongs, hazard, favor = null } = {}) {
     const army = left.army || right.army;
-    const seed = crypto.randomInt(2 ** 31);
     const options = { size: size || (army ? RAID_ARENA : ARENA_SIZE), maxSeconds: maxSeconds || (army ? RAID_MAX_SECONDS : MAX_SECONDS), deathSong, deathSongs };
     // Raids and armies keep their own rules; everything else can take today's hazard.
     if (hazard && hazard !== 'calm' && !army) options.hazard = hazard;
-    const fight = simulateFight([left.members, right.members], seed, options);
+    const { fight, seed, sides, options: used } = runFight([left.members, right.members], options, favor);
     // Enough to replay the exact same fight later without keeping every frame.
-    Object.defineProperty(fight, 'recipe', { value: { sides: [left.members, right.members], seed, options }, enumerable: false });
+    Object.defineProperty(fight, 'recipe', { value: { sides, seed, options: used }, enumerable: false });
     return { fight, fighters: [...left.fighters, ...right.fighters], armies: army ? [left.army, right.army] : null };
 }
 
@@ -3273,7 +3296,9 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
         d.liveSend(state, null, 'arenaBets', betView(state, book));
     }
     const hazard = cyberpsycho ? null : currentHazard(state, now).id;
-    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds, deathSongs, hazard } : { deathSongs, hazard });
+    const fixed = book?.bets.find(bet => powers.on(state.accounts.get(bet.user), 'bets'));
+    const favor = favoredSide(team, [target]) ?? (fixed ? (fixed.side === 'from' ? 0 : 1) : null);
+    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds, deathSongs, hazard, favor } : { deathSongs, hazard, favor });
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const battle = {
         id: crypto.randomBytes(6).toString('hex'),
@@ -3399,7 +3424,8 @@ function practiceBattle(ctx, account, botBall, force = false, nemesis = false) {
         // Practice fights get today's arena hazard too; nemesis and cyberpsycho keep their own rules.
         fightOpts = { hazard: currentHazard(ctx.state).id };
     }
-    const { fight, fighters, armies } = fightSides(left, right, fightOpts);
+    // Nobody beats the Nemesis: it's there to be survived.
+    const { fight, fighters, armies } = fightSides(left, right, { ...fightOpts, favor: nemesis ? null : favoredSide([account], []) });
     const now = Date.now();
     const battle = {
         id: crypto.randomBytes(6).toString('hex'),
@@ -3559,7 +3585,7 @@ async function bossRoute(ctx, match) {
     const { fight, fighters, armies } = fightSides(
         sideFor(players[0], withChrome(account, players[0].ball, levelBoost(players[0].level, players[0].ball))),
         { members: [{ type: 'behemoth', hp: startHp }], fighters: [players[1]], army: 0 },
-        { maxSeconds: 30 }
+        { maxSeconds: 30, favor: favoredSide([account], []) }
     );
     const last = fight.frames.at(-1).b;
     const bossBall = last[last.length - 1];
@@ -3829,13 +3855,13 @@ async function launchRaid(ctx, lobby) {
     const generalHp = 80 + crypto.randomInt(41);
     const partyFighters = party.map(account => ({ ...fighter(account, d), ball: 'musketeer' }));
     const general = { username: GENERAL_NAME, ball: 'general', avatar: null, bot: true };
-    const fight = simulateFight([
+    const { fight } = runFight([
         partyFighters.map(() => ({ type: 'musketeer', hp: RAID_PLAYER_HP })),
         [
             ...Array.from({ length: enemies }, () => ({ type: 'musketeer', hp: RAID_ENEMY_HP, reserve: true })),
             { type: 'general', hp: generalHp, reserve: true }
         ]
-    ], undefined, { size: RAID_ARENA, maxSeconds: RAID_MAX_SECONDS });
+    ], { size: RAID_ARENA, maxSeconds: RAID_MAX_SECONDS }, favoredSide(party, []));
     const now = Date.now();
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const battle = {
@@ -4085,6 +4111,8 @@ async function handle(ctx) {
 }
 
 module.exports = {
+    favoredSide,
+    runFight,
     arenaMemory,
     battleSummary,
     roster,

@@ -10,6 +10,7 @@
 
 const crypto = require('node:crypto');
 const features = require('./features.js');
+const powers = require('./orbit-powers.js');
 
 const SANTA_MATCH_DAY = 20;
 const SANTA_REVEAL_DAY = 25;
@@ -282,11 +283,12 @@ async function snowballRoute(ctx) {
     if (userId(target) === userId(account)) throw httpError(400, 'You can’t hit yourself. Well, you could, but it would be sad.');
     const cooldowns = state.snowballCooldowns ||= new Map();
     const now = Date.now();
-    const wait = SNOWBALL_COOLDOWN_MS - (now - (cooldowns.get(userId(account)) || 0));
+    const sure = powers.on(account, 'snowballs');
+    const wait = (sure ? 1000 : SNOWBALL_COOLDOWN_MS) - (now - (cooldowns.get(userId(account)) || 0));
     if (wait > 0) throw httpError(429, `Packing the next snowball… ${Math.ceil(wait / 1000)}s.`);
     cooldowns.set(userId(account), now);
     const snowballs = holidayStore(state).snowballs;
-    const hit = crypto.randomInt(1000) < SNOWBALL_HIT_CHANCE * 1000;
+    const hit = sure || crypto.randomInt(1000) < SNOWBALL_HIT_CHANCE * 1000;
     const id = userId(account);
     snowballs.thrown[id] = (snowballs.thrown[id] || 0) + 1;
     if (hit) snowballs.hits[id] = (snowballs.hits[id] || 0) + 1;

@@ -10,6 +10,7 @@
 const crypto = require('node:crypto');
 const features = require('./features.js');
 const plus = require('./orbit-plus.js');
+const powers = require('./orbit-powers.js');
 
 const DAY_MS = 86400000;
 const dayNumber = now => Math.floor(now / DAY_MS);
@@ -105,7 +106,7 @@ function voteView(state, d, account, now) {
         total: a.length + b.length,
         vote,
         // The split stays hidden until you pick, so nobody just follows the crowd.
-        ...(vote ? { a: a.slice(0, 60), b: b.slice(0, 60), counts: [a.length, b.length] } : {}),
+        ...(vote ? { a: a.slice(0, 60), b: b.slice(0, 60), counts: [a.length, b.length] } : powers.on(account, 'vote') ? { peek: [a.length, b.length] } : {}),
         streak: own.day >= data.day - 1 ? own.streak || 0 : 0,
         xp: VOTE_XP,
         past: data.past.map(item => ({ ...questionView(questionFor(item.day)), day: item.day, counts: [item.a, item.b] }))
@@ -243,7 +244,7 @@ function fieldView(state, d, account, now) {
     const ranking = Object.entries(data.done).filter(([id]) => listed(state, d, id, uid)).sort(([, a], [, b]) => a.hits - b.hits || a.ms - b.ms);
     return {
         width: FIELD_W, height: FIELD_H, mines: FIELD_MINES, lives: FIELD_LIVES - run.hits.length, maxLives: FIELD_LIVES,
-        cells, day: data.day, endsAt: (data.day + 1) * DAY_MS,
+        cells, ...(!ended && powers.on(account, 'minefield') ? { peek: data.mines } : {}), day: data.day, endsAt: (data.day + 1) * DAY_MS,
         elapsed: run.startedAt ? (run.endedAt || now) - run.startedAt : 0,
         started: Boolean(run.startedAt), over: ended ? (run.won ? 'won' : 'lost') : null,
         streak: run.streak || 0, xp: FIELD_XP[Math.min(run.hits.length, FIELD_XP.length - 1)],

@@ -7,6 +7,7 @@
 
 const crypto = require('node:crypto');
 const features = require('./features.js');
+const powers = require('./orbit-powers.js');
 
 const ENTRY_FEE = 100;
 const MIN_CREW = 2;
@@ -154,7 +155,7 @@ async function runHeist(state) {
         return;
     }
     const chance = successChance(crew.length);
-    const success = crypto.randomInt(100) < chance;
+    const success = crew.some(member => powers.on(member.account, 'heist')) || crypto.randomInt(100) < chance;
     const failAt = success ? -1 : 1 + crypto.randomInt(3);
     const stages = stagesFor(lobby, state, success, failAt);
     const pot = store.vault;

@@ -11,6 +11,7 @@
 const crypto = require('node:crypto');
 const features = require('./features.js');
 const cyber = require('./orbit-cyber.js');
+const powers = require('./orbit-powers.js');
 
 function httpError(status, message) {
     return Object.assign(new Error(message), { statusCode: status });
@@ -292,6 +293,8 @@ function resolveCrash(game, now) {
         return capPayout(game.stake, game.auto);
     }
     if (now - game.startedAt >= crashedMs) {
+        // With the "always win" power, a rocket nobody cashed out pays at the very top.
+        if (game.sure) { game.status = 'cashed'; game.cashedAt = game.point; return capPayout(game.stake, game.point); }
         game.status = 'crashed';
         return 0;
     }
@@ -312,6 +315,31 @@ function noteWin(state, account, game, stake, payout) {
 }
 
 // ---- HTTP ----------------------------------------------------------------------------
+// ---- Dev powers ------------------------------------------------------------------
+// What the games do when the "always win" power is on.
+const luckyReels = () => { const { id } = SLOT_SYMBOLS[roll(SLOT_SYMBOLS.length)]; return [id, id, id]; };
+function luckyCard(cards) {
+    let card = drawCard();
+    while (handValue([...cards, card]).total > 21) card = drawCard();
+    return card;
+}
+// Replays the dealer's hand until you beat it. The face-up card stays, and the hidden one only
+// changes when there's no way to win against it.
+function luckyBlackjack(game) {
+    const [up, hole] = game.dealer;
+    for (let tries = 0; tries < 2000; tries += 1) {
+        const hand = { ...game, dealer: [up, tries < 200 ? hole : drawCard()] };
+        const payout = finishBlackjack(hand);
+        if (payout > game.stake.amount) { Object.assign(game, { dealer: hand.dealer, outcome: hand.outcome }); return payout; }
+    }
+    return finishBlackjack(game);
+}
+// Slides a mine out from under the square you pressed.
+function dodgeMine(game, tile) {
+    const free = Array.from({ length: MINE_TILES }, (_, i) => i).filter(i => i !== tile && !game.layout.includes(i) && !game.revealed.includes(i));
+    game.layout = [...game.layout.filter(mine => mine !== tile), ...(free.length ? [free[roll(free.length)]] : [])].sort((a, b) => a - b);
+}
+
 async function handle(ctx) {
     const { request, response, pathname, state, account, deps } = ctx;
     if (!pathname.startsWith('/api/casino')) return false;
@@ -320,6 +348,13 @@ async function handle(ctx) {
     const now = Date.now();
     const uid = account.username.toLowerCase();
     const games = openGames(account);
+    const lucky = powers.on(account, 'casino');
+    const sight = powers.on(account, 'casino-sight');
+    const showing = (game, view, secret) => sight && game.status === 'playing' ? { ...view, peek: secret() } : view;
+    const showBlackjack = (game, final) => showing(game, blackjackView(game, final), () => game.dealer[1]);
+    const showMines = (game, final) => showing(game, minesView(game, final), () => game.layout);
+    const showHilo = game => showing(game, hiloView(game), () => game.next ||= drawCard());
+    const showCrash = (game, at) => showing(game, crashView(game, at), () => game.point);
 
     const routes = {
         '/api/casino': overviewRoute,
@@ -369,10 +404,10 @@ async function handle(ctx) {
             maxMultiplier: MAX_MULTIPLIER,
             slots: { symbols: SLOT_SYMBOLS.map(({ id, three, pair }) => ({ id, three, pair })), rtp: Math.round(slotsReturn() * 1000) / 10 },
             open: {
-                blackjack: games.blackjack ? blackjackView(games.blackjack) : null,
-                mines: games.mines ? minesView(games.mines) : null,
-                hilo: games.hilo ? hiloView(games.hilo) : null,
-                crash: games.crash ? crashView(games.crash, now) : null
+                blackjack: games.blackjack ? showBlackjack(games.blackjack) : null,
+                mines: games.mines ? showMines(games.mines) : null,
+                hilo: games.hilo ? showHilo(games.hilo) : null,
+                crash: games.crash ? showCrash(games.crash, now) : null
             },
             feed: casinoStore(state).feed
         });
@@ -380,7 +415,7 @@ async function handle(ctx) {
 
     async function slotsRoute(data) {
         const stake = takeStake(account, readBet(data), deps);
-        const reels = [spinReel(), spinReel(), spinReel()];
+        const reels = lucky ? luckyReels() : [spinReel(), spinReel(), spinReel()];
         const multiplier = slotMultiplier(reels);
         const game = { stake };
         settle('slots', game, capPayout(stake, multiplier));
@@ -392,7 +427,7 @@ async function handle(ctx) {
         const chance = Math.floor(Number(data.chance));
         if (!Number.isFinite(chance) || chance < 2 || chance > 95) throw httpError(400, 'Pick a win chance between 2% and 95%.');
         const stake = takeStake(account, readBet(data), deps);
-        const rolled = roll(10000) / 100; // 0.00 – 99.99
+        const rolled = roll(lucky ? chance * 100 : 10000) / 100; // 0.00 – 99.99
         const won = rolled < chance;
         const multiplier = diceMultiplier(chance);
         const game = { stake };
@@ -408,6 +443,7 @@ async function handle(ctx) {
             if (game) throw httpError(409, 'Finish the hand you’re playing first.');
             game = { stake: takeStake(account, readBet(data), deps), player: [drawCard(), drawCard()], dealer: [drawCard(), drawCard()], status: 'playing', doubled: false };
             games.blackjack = game;
+            while (lucky && isBlackjack(game.dealer)) game.dealer = [drawCard(), drawCard()];
             const playerBj = isBlackjack(game.player);
             const dealerBj = isBlackjack(game.dealer);
             if (playerBj || dealerBj) {
@@ -417,36 +453,38 @@ async function handle(ctx) {
                 settle('blackjack', game, payout);
             }
             await save();
-            return reply({ blackjack: blackjackView(game, game.status !== 'playing') });
+            return reply({ blackjack: showBlackjack(game, game.status !== 'playing') });
         }
         if (!game || game.status !== 'playing') throw httpError(409, 'Deal a new hand first.');
+        const finishHand = lucky ? luckyBlackjack : finishBlackjack;
+        const nextCard = () => lucky ? luckyCard(game.player) : drawCard();
         if (action === 'hit') {
-            game.player.push(drawCard());
+            game.player.push(nextCard());
             if (handValue(game.player).total > 21) {
                 game.status = 'done';
                 game.outcome = 'bust';
                 settle('blackjack', game, 0);
             } else if (handValue(game.player).total === 21) {
                 game.status = 'done';
-                settle('blackjack', game, finishBlackjack(game));
+                settle('blackjack', game, finishHand(game));
             }
         } else if (action === 'stand') {
             game.status = 'done';
-            settle('blackjack', game, finishBlackjack(game));
+            settle('blackjack', game, finishHand(game));
         } else if (action === 'double') {
             if (game.player.length !== 2 || game.doubled) throw httpError(409, 'You can only double on your first two cards.');
             // Doubling puts up a second, equal bet; the two are paid out as one stake.
             takeStake(account, { currency: game.stake.currency, amount: game.stake.amount }, deps);
             game.stake = { ...game.stake, amount: game.stake.amount * 2 };
             game.doubled = true;
-            game.player.push(drawCard());
+            game.player.push(nextCard());
             game.status = 'done';
-            settle('blackjack', game, finishBlackjack(game));
+            settle('blackjack', game, finishHand(game));
         } else {
             throw httpError(400, 'Unknown move.');
         }
         await save();
-        return reply({ blackjack: blackjackView(game, game.status !== 'playing') });
+        return reply({ blackjack: showBlackjack(game, game.status !== 'playing') });
     }
 
     async function minesRoute(data) {
@@ -462,13 +500,14 @@ async function handle(ctx) {
             game = { stake, count, layout: tiles.slice(0, count).sort((a, b) => a - b), revealed: [], status: 'playing' };
             games.mines = game;
             await save();
-            return reply({ mines: minesView(game) });
+            return reply({ mines: showMines(game) });
         }
         if (!game || game.status !== 'playing') throw httpError(409, 'Start a new board first.');
         if (action === 'reveal') {
             const tile = Math.floor(Number(data.tile));
             if (!Number.isInteger(tile) || tile < 0 || tile >= MINE_TILES) throw httpError(400, 'That tile isn’t on the board.');
-            if (game.revealed.includes(tile)) return reply({ mines: minesView(game) });
+            if (game.revealed.includes(tile)) return reply({ mines: showMines(game) });
+            if (lucky && game.layout.includes(tile)) dodgeMine(game, tile);
             if (game.layout.includes(tile)) {
                 game.status = 'boom';
                 game.boom = tile;
@@ -489,7 +528,7 @@ async function handle(ctx) {
             throw httpError(400, 'Unknown move.');
         }
         await save();
-        return reply({ mines: minesView(game, game.status !== 'playing') });
+        return reply({ mines: showMines(game, game.status !== 'playing') });
     }
 
     async function hiloRoute(data) {
@@ -500,15 +539,18 @@ async function handle(ctx) {
             game = { stake: takeStake(account, readBet(data), deps), card: drawCard(), history: [], fair: 1, status: 'playing' };
             games.hilo = game;
             await save();
-            return reply({ hilo: hiloView(game) });
+            return reply({ hilo: showHilo(game) });
         }
         if (!game || game.status !== 'playing') throw httpError(409, 'Start a new run first.');
         if (action === 'guess') {
             const guess = data.guess === 'lower' ? 'lower' : data.guess === 'higher' ? 'higher' : null;
             if (!guess) throw httpError(400, 'Call higher or lower.');
             const chance = hiloChance(game.card.rank, guess);
-            const next = drawCard();
-            const right = guess === 'higher' ? next.rank >= game.card.rank : next.rank <= game.card.rank;
+            const fits = card => guess === 'higher' ? card.rank >= game.card.rank : card.rank <= game.card.rank;
+            let next = game.next || drawCard();
+            delete game.next;
+            while (lucky && !fits(next)) next = drawCard();
+            const right = fits(next);
             game.last = { from: game.card, to: next, guess, right };
             game.history.push(game.card);
             game.card = next;
@@ -531,7 +573,7 @@ async function handle(ctx) {
             throw httpError(400, 'Unknown move.');
         }
         await save();
-        return reply({ hilo: hiloView(game) });
+        return reply({ hilo: showHilo(game) });
     }
 
     async function crashRoute(data) {
@@ -545,13 +587,13 @@ async function handle(ctx) {
             }
             let auto = data.auto === undefined || data.auto === null || data.auto === '' ? null : Math.round(Number(data.auto) * 100) / 100;
             if (auto !== null && (!Number.isFinite(auto) || auto < 1.01 || auto > CRASH_CAP)) throw httpError(400, `Auto cash-out must be between 1.01x and ${CRASH_CAP}x.`);
-            game = { stake: takeStake(account, readBet(data), deps), point: crashPoint(), startedAt: now, auto, status: 'playing' };
+            game = { stake: takeStake(account, readBet(data), deps), point: lucky ? CRASH_CAP : crashPoint(), startedAt: now, auto, status: 'playing', ...(lucky ? { sure: true } : {}) };
             games.crash = game;
             // A 1.00x round crashes on the spot.
             const instant = resolveCrash(game, now);
             if (instant !== null) settle('crash', game, instant);
             await save();
-            return reply({ crash: crashView(game, now) });
+            return reply({ crash: showCrash(game, now) });
         }
         if (!game) throw httpError(409, 'Launch a rocket first.');
         let payout = resolveCrash(game, now);
@@ -563,7 +605,7 @@ async function handle(ctx) {
             throw httpError(400, 'Unknown move.');
         }
         if (payout !== null) { settle('crash', game, payout); await save(); }
-        return reply({ crash: crashView(game, now) });
+        return reply({ crash: showCrash(game, now) });
     }
 }
 
@@ -572,6 +614,6 @@ module.exports = {
     LIMITS, MAX_MULTIPLIER, EDGE,
     SLOT_SYMBOLS, slotMultiplier, slotsReturn, spinReel,
     diceMultiplier, handValue, isBlackjack, finishBlackjack,
-    minesMultiplier, hiloChance, crashPoint, crashAt, crashTime, resolveCrash,
+    minesMultiplier, hiloChance, crashPoint, crashAt, crashTime, resolveCrash, luckyBlackjack, dodgeMine,
     takeStake, payOut, readBet
 };

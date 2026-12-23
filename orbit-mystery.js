@@ -7,6 +7,7 @@
 // The server keeps every secret: players only ever receive the view their role is allowed to see.
 
 const crypto = require('node:crypto');
+const powers = require('./orbit-powers.js');
 
 const MIN_PLAYERS = 5;
 const MAX_PLAYERS = 15;
@@ -207,10 +208,30 @@ function createGame(state, host, seed = crypto.randomInt(2 ** 31)) {
     return game;
 }
 
-function assignRoles(game) {
+// Gives one seat the role its player picked (a dev power). If someone else was dealt it, the two
+// swap. Otherwise it replaces a spare role of the same kind, so the sides stay the same size.
+const KEY_ROLES = new Set(['hollowlord', 'constable', 'physician', 'twin']);
+function dealPicked(roles, seat, role) {
+    if (!ROLES[role] || role === 'twin') return;
+    let from = roles.indexOf(role);
+    if (from < 0) {
+        const spare = test => roles.findIndex(item => !KEY_ROLES.has(item) && test(ROLES[item].faction));
+        from = spare(faction => faction === ROLES[role].faction);
+        // A small game has room for one Hollow, and that's the Lord.
+        if (from < 0 && ROLES[role].faction === 'hollow') from = roles.indexOf('hollowlord');
+        else if (from < 0) from = spare(faction => faction === 'town');
+        if (from < 0) return;
+        if (roles[from] !== 'hollowlord') roles[from] = role;
+    }
+    [roles[from], roles[seat]] = [roles[seat], roles[from]];
+}
+
+function assignRoles(game, picks = {}) {
     const random = seededRandom(game.seed);
     const roles = shuffle(roleList(game.players.length, random), random);
-    game.players = shuffle(game.players, random).map((player, seat) => ({
+    const seated = shuffle(game.players, random);
+    seated.forEach((player, seat) => { if (picks[player.id]) dealPicked(roles, seat, picks[player.id]); });
+    game.players = seated.map((player, seat) => ({
         ...player,
         seat,
         alive: true,
@@ -384,6 +405,7 @@ function resolveNight(game, random = Math.random) {
     const deaths = [];
     const killed = (victim, how) => { if (!deaths.some(([dead]) => dead === victim)) deaths.push([victim, how]); };
     const attack = (attacker, target, how) => {
+        if (target.shielded) return;
         if (deaths.some(([dead]) => dead === attacker)) return;
         const guard = guards.get(target.id);
         if (guard && guard !== attacker && !deaths.some(([dead]) => dead === guard)) {
@@ -819,12 +841,14 @@ function view(state, account, d = null) {
     const over = game.phase === 'over';
     const counts = game.phase === 'day' ? voteCounts(game) : {};
     const cast = game.phase === 'day' ? effectiveVotes(game) : {};
+    const peek = powers.on(account, 'mystery-sight') && !over;
     const players = game.players.map(player => {
         const shown = over ? player.startRole
             : player === me ? player.role
                 : !player.alive ? player.revealedAs
                     : me?.role && player.role && isHollow(me) && isHollow(player) ? player.role
-                        : me?.startRole === 'twin' && player.startRole === 'twin' ? player.startRole : null;
+                        : me?.startRole === 'twin' && player.startRole === 'twin' ? player.startRole
+                            : peek ? player.role || null : null;
         return {
             id: player.id,
             name: player.name,
@@ -893,8 +917,8 @@ function view(state, account, d = null) {
                 voteWeight: voteWeight(me),
                 chat: chatChannel(game, me)
             } : null,
-            log: game.log.filter(line => canSeeLine(game, line, me)).slice(-150).map(line => {
-                const overheard = line.to === 'hollow' && me && !isHollow(me) && !over;
+            log: game.log.filter(line => canSeeLine(game, line, me) || (peek && typeof line.to === 'string')).slice(-150).map(line => {
+                const overheard = line.to === 'hollow' && me && !isHollow(me) && !over && !peek;
                 return {
                     id: line.id,
                     text: overheard ? line.text.replace(/^🩸 \*\*[^*]+:\*\*/, '👂 **A voice in the dark:**') : line.text,
@@ -957,9 +981,15 @@ function schedule(state, d) {
     state.mystery.timer.unref?.();
 }
 
+// Keeps the "can't be killed at night" power up to date before a night is worked out.
+function shieldPlayers(state, game) {
+    for (const player of game.players) player.shielded = powers.on(state.accounts?.get(player.id), 'mystery-shield');
+}
+
 function tick(state, d, now = Date.now()) {
     const game = store(state).game;
     if (!game) return;
+    shieldPlayers(state, game);
     if (game.phase === 'lobby') {
         if (now >= game.endsAt) {
             say(game, '⌛ Nobody started the game in time, so the lobby closed.');
@@ -1088,7 +1118,7 @@ async function startRoute(ctx) {
     if (game.phase !== 'lobby') throw httpError(409, 'This game has already started.');
     if (game.host !== userId(account)) throw httpError(403, 'Only the host can start the game.');
     if (game.players.length < MIN_PLAYERS) throw httpError(409, `You need at least ${MIN_PLAYERS} players.`);
-    assignRoles(game);
+    assignRoles(game, Object.fromEntries(game.players.map(player => [player.id, powers.pickedRole(state.accounts.get(player.id))])));
     say(game, `🎲 Roles are dealt to ${game.players.length} players. Check your role card, and trust no one.`);
     startNight(game);
     schedule(state, d);
@@ -1303,6 +1333,9 @@ async function handle(ctx) {
 }
 
 module.exports = {
+    // The roles the dev power can pick from. Twins only come in pairs, so they're left out.
+    pickableRoles: () => Object.entries(ROLES).filter(([id]) => id !== 'twin').map(([id, role]) => ({ id, name: role.name, icon: role.icon, faction: FACTIONS[role.faction].name })),
+    dealPicked,
     ROLES,
     FACTIONS,
     MIN_PLAYERS,

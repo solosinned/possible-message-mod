@@ -11,6 +11,7 @@
 const crypto = require('node:crypto');
 const features = require('./features.js');
 const cyber = require('./orbit-cyber.js');
+const powers = require('./orbit-powers.js');
 
 function httpError(status, message) {
     return Object.assign(new Error(message), { statusCode: status });
@@ -683,7 +684,10 @@ function duelView(state, duel, d, viewer = null) {
         startsAt: duel.startsAt || null,
         endsAt: duel.endsAt || null,
         // The grid is only sent once the countdown is over, so nobody gets a head start.
-        puzzle: started && Date.now() >= (duel.startsAt || 0) - 150 ? { grid: duel.grid, target: duel.target, size: DUEL_SIZE } : null,
+        puzzle: started && Date.now() >= (duel.startsAt || 0) - 150 ? {
+            grid: duel.grid, target: duel.target, size: DUEL_SIZE,
+            ...(viewer && duel.status === 'live' && powers.on(state.accounts.get(viewer), 'breach') ? { peek: powers.breachPath(duel.grid, duel.target, DUEL_SIZE) } : {})
+        } : null,
         winner: duel.winner ? person(duel.winner).username : null,
         time: duel.time || null,
         lockedUntil: viewer ? memory(state).duelLocks.get(`${duel.id}:${viewer}`) || 0 : 0

@@ -7,6 +7,7 @@
 // sells things the normal shop never will.
 
 const arena = require('./orbit-arena.js');
+const powers = require('./orbit-powers.js');
 
 const JAIL_CHANNEL_ID = 'jail';
 
@@ -237,7 +238,7 @@ function overview(state, account, d) {
         unlimited: d.hasUnlimitedXp(account),
         jailedUntil: jailedUntil(account),
         jailReason: jailedUntil(account) ? account.jailReason || '' : '',
-        jailbreakTried: Boolean(account.jailbreakTried),
+        jailbreakTried: Boolean(account.jailbreakTried) && !powers.on(account, 'jail'),
         bail: bailCost(account),
         prisoners: prisoners(state),
         market: marketView(state, account, d)
@@ -348,10 +349,11 @@ async function jailbreakRoute(ctx) {
         d.sendJson(ctx.response, 200, { ...overview(state, account, d), escaped: true, key: true });
         return true;
     }
-    if (account.jailbreakTried) throw httpError(409, 'You already tried breaking out this time. The guards are watching you now.');
+    const sure = powers.on(account, 'jail');
+    if (account.jailbreakTried && !sure) throw httpError(409, 'You already tried breaking out this time. The guards are watching you now.');
     const hits = Math.max(0, Math.min(3, Math.floor(Number(body.hits) || 0)));
     const chance = Math.min(0.75, JAILBREAK_BASE + hits * JAILBREAK_PER_HIT);
-    const escaped = Math.random() < chance;
+    const escaped = sure || Math.random() < chance;
     account.jailbreakTried = true;
     let poster = null;
     if (escaped) {

@@ -10,6 +10,7 @@ const features = require('./features.js');
 const cyber = require('./orbit-cyber.js');
 const plus = require('./orbit-plus.js');
 const tables = require('./orbit-tables.js');
+const powers = require('./orbit-powers.js');
 
 const DAY_MS = 86400000;
 
@@ -178,6 +179,13 @@ function rollSize(fish) {
     return Math.round((fish.min + (fish.max - fish.min) * spread) * 10) / 10;
 }
 
+// The dev power's catch: legendary, starting with ones you haven't caught, and a big one.
+function luckyFish(dock) {
+    const best = FISH.filter(fish => fish.rarity === 'legendary');
+    const fish = pick(best.filter(item => !dock.log[item.id]?.n).concat(best).slice(0, best.length));
+    return { fish, cm: Math.round((fish.max - (fish.max - fish.min) * 0.15 * chance()) * 10) / 10 };
+}
+
 async function dockRoute(ctx, match) {
     const { request, response, state, account, deps: d } = ctx;
     const now = Date.now();
@@ -190,6 +198,7 @@ async function dockRoute(ctx, match) {
     const body = await d.readJson(request);
     const dock = dockOf(account, now);
     const casts = memory(state).casts;
+    const lucky = powers.on(account, 'fishing');
     const done = async (extra = {}) => {
         await d.saveAccountsNow([uid]);
         d.sendJson(response, 200, { ...dockView(state, account, now), ...extra });
@@ -197,10 +206,12 @@ async function dockRoute(ctx, match) {
     if (match[1] === 'cast') {
         const open = casts.get(uid);
         if (open && now < open.until) throw httpError(409, 'Your line is already in the water.');
-        if (dock.bait < 1) throw httpError(429, 'You’re out of bait. You get one back every few minutes.');
-        dock.bait -= 1;
+        if (!lucky) {
+            if (dock.bait < 1) throw httpError(429, 'You’re out of bait. You get one back every few minutes.');
+            dock.bait -= 1;
+        }
         const hour = Number.isInteger(body.hour) && body.hour >= 0 && body.hour < 24 ? body.hour : new Date(now).getUTCHours();
-        const wait = 1800 + crypto.randomInt(4200);
+        const wait = lucky ? 500 : 1800 + crypto.randomInt(4200);
         const cast = { id: crypto.randomBytes(6).toString('hex'), biteAt: now + wait, until: now + wait + BITE_WINDOW + REEL_GRACE, hour };
         casts.set(uid, cast);
         await d.saveAccountsNow([uid]);
@@ -211,10 +222,9 @@ async function dockRoute(ctx, match) {
         const cast = casts.get(uid);
         if (!cast || cast.id !== body.id) throw httpError(409, 'Your line isn’t in the water.');
         casts.delete(uid);
-        if (now < cast.biteAt - 60) { d.sendJson(response, 200, { missed: 'early' }); return; }
-        if (now > cast.until) { d.sendJson(response, 200, { missed: 'late' }); return; }
-        const fish = rollFish(cast.hour);
-        const cm = rollSize(fish);
+        if (!lucky && now < cast.biteAt - 60) { d.sendJson(response, 200, { missed: 'early' }); return; }
+        if (!lucky && now > cast.until) { d.sendJson(response, 200, { missed: 'late' }); return; }
+        const { fish, cm } = lucky ? luckyFish(dock) : (rolled => ({ fish: rolled, cm: rollSize(rolled) }))(rollFish(cast.hour));
         const entry = dock.log[fish.id] ||= { n: 0, best: 0 };
         const fresh = entry.n === 0;
         const best = cm > entry.best;
@@ -398,6 +408,7 @@ function roomView(state, room, uid) {
         endsIn: room.endsAt ? Math.max(0, room.endsAt - Date.now()) : null,
         choices: drawer && room.phase === 'pick' ? room.choices : null,
         word: room.word ? (knows ? room.word : mask(room)) : null,
+        ...(room.word && !knows && powers.on(state.accounts.get(uid), 'sketch') ? { peek: room.word } : {}),
         knows,
         players: [...room.players].map(([id, player]) => ({ username: nameIn(state, id), score: player.score, gained: player.gained, got: Boolean(player.got), you: id === uid }))
             .sort((a, b) => b.score - a.score),
