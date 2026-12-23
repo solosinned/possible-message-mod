@@ -116,6 +116,34 @@ test('stacked message bonuses stop at triple and stay whole numbers', async t =>
     assert.ok(Number.isInteger(mine.xp) && Number.isInteger(mine.weeklyXp));
 });
 
+test('developers can reset weekly XP without touching levels', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    const alice = await join(baseUrl, 'Alice');
+    await join(baseUrl, 'Bobby');
+    state.accounts.get('devon').role = 'developer';
+    state.accounts.get('bobby').role = 'owner';
+    const weeklyXpWeek = require('../features.js').weekKey(Date.now());
+    Object.assign(state.accounts.get('alice'), { xp: 90000, spentXp: 400, weeklyXp: 80000, weeklyXpWeek });
+    Object.assign(state.accounts.get('bobby'), { xp: 500, weeklyXp: 500, weeklyXpWeek });
+    assert.equal((await alice.post('/api/fun/weekly-reset')).status, 403);
+    assert.equal(state.accounts.get('alice').weeklyXp, 80000);
+
+    const done = await dev.post('/api/fun/weekly-reset');
+    assert.equal(done.status, 200);
+    assert.equal(done.json.reset, 2);
+    const board = (await alice.get('/api/leaderboard')).json;
+    assert.deepEqual(board.weekly, []);
+    assert.equal(board.allTime[0].xp, 90000);
+    const { xp, spentXp, weeklyXp } = state.accounts.get('alice');
+    assert.deepEqual({ xp, spentXp, weeklyXp }, { xp: 90000, spentXp: 400, weeklyXp: 0 });
+
+    // Chatting puts people straight back on the board.
+    await say(alice, 'general', 'fresh start');
+    assert.equal((await alice.get('/api/leaderboard')).json.weekly[0].username, 'Alice');
+    assert.equal((await dev.post('/api/fun/weekly-reset')).json.reset, 1);
+});
+
 test('giveaways pick winners and deliver the prize as a gift', async t => {
     const { baseUrl, state } = await startServer(t);
     const owner = await join(baseUrl, 'Olive');

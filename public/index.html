@@ -1595,6 +1595,9 @@
         .leaderboard-empty { padding: 32px 12px; color: var(--muted); font-size: var(--t-md); text-align: center; list-style: none; }
         .leaderboard-me { padding: 12px 20px; border-top: 1px solid var(--line); color: var(--fg-2); background: var(--side); font-size: var(--t-md); }
         .leaderboard-me:empty { display: none; }
+        .leaderboard-reset { flex: none; align-self: flex-end; margin: 10px 20px; padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-md); color: var(--danger, #f87171); background: transparent; font-size: var(--t-sm); font-weight: 600; cursor: pointer; }
+        .leaderboard-reset:hover { background: var(--hover, rgba(255, 255, 255, .06)); }
+        .leaderboard-reset[hidden] { display: none; }
 
         /* scheduling */
         .scheduled-list-wrap { padding-top: 14px; border-top: 1px solid var(--line); }
@@ -7119,6 +7122,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 <button type="button" role="tab" data-board="listeners" aria-selected="false">Top listeners</button>
             </div>
             <ol class="leaderboard-list" id="leaderboard-list"></ol>
+            <button class="leaderboard-reset" id="leaderboard-reset" type="button" hidden>Reset this week</button>
             <footer class="leaderboard-me" id="leaderboard-me"></footer>
         </div>
     </dialog>
@@ -18116,6 +18120,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 });
                 list.append(item);
             });
+            document.getElementById('leaderboard-reset').hidden = leaderboardPeriod !== 'weekly' || !entries.length || appState.profile?.role !== 'developer';
             const me = leaderboardData?.me;
             const footer = document.getElementById('leaderboard-me');
             if (me && listening) {
@@ -18126,6 +18131,17 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 footer.textContent = `You: Level ${me.level} · ${(leaderboardPeriod === 'weekly' ? me.weeklyXp : me.xp).toLocaleString()} XP${rank ? ` · #${rank}` : ''}${me.streak ? ` · 🔥 ${me.streak}-day streak` : ''}`;
             }
         }
+        document.getElementById('leaderboard-reset').addEventListener('click', async event => {
+            if (!confirm('Set everyone’s weekly XP back to 0? Levels and total XP stay the same. This can’t be undone.')) return;
+            const button = event.currentTarget;
+            button.disabled = true;
+            try {
+                const { reset } = await request('/api/fun/weekly-reset', { method: 'POST' });
+                leaderboardData = await request('/api/leaderboard');
+                renderLeaderboard();
+                showToast(`Weekly XP reset for ${reset} member${reset === 1 ? '' : 's'}.`);
+            } catch (error) { showToast(error.message); } finally { button.disabled = false; }
+        });
         // Support the server: opens the owner's Ko-fi page in a new tab.
         const SUPPORT_URL = 'https://ko-fi.com/solosinned';
         document.getElementById('support-open')?.addEventListener('click', () => {
