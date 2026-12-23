@@ -352,6 +352,9 @@ const WALL_EMPTY = '.';
 const WALL_BANK = 60;
 const WALL_REFILL_MS = 2000;
 const WALL_BATCH = 60;
+// One account paints without a limit. The name is reserved, so nobody else can take it.
+const WALL_ENDLESS = 'solosinned';
+const WALL_RELOAD_AT = 700;
 const WALL_GALLERY = 6;
 const WALL_VIEWER_MS = 10 * 60000;
 const NAME_DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -412,7 +415,9 @@ function wallBank(account, now) {
     account.wallBank = { left, at: left >= WALL_BANK ? now : (Number(bank.at) || now) + gained * WALL_REFILL_MS };
     return account.wallBank;
 }
-function bankView(bank) {
+const wallEndless = account => userId(account) === WALL_ENDLESS;
+function bankView(bank, account) {
+    if (wallEndless(account)) return { left: WALL_CELLS, max: WALL_CELLS, refillMs: WALL_REFILL_MS, nextAt: null, endless: true };
     return { left: bank.left, max: WALL_BANK, refillMs: WALL_REFILL_MS, nextAt: bank.left >= WALL_BANK ? null : bank.at + WALL_REFILL_MS };
 }
 function watchWall(state, uid, now = Date.now()) {
@@ -433,7 +438,9 @@ function broadcastWall(state, pixels, message = null) {
         mem.wallTimer = null;
         const queued = mem.wallQueue;
         mem.wallQueue = [];
-        if (queued.length) send({ pixels: queued });
+        // A huge fill is cheaper to fetch as one picture than to send dot by dot.
+        if (queued.length > WALL_RELOAD_AT) send({ reload: true, by: queued.at(-1)[2] });
+        else if (queued.length) send({ pixels: queued });
     }, 250);
     mem.wallTimer.unref?.();
 }
@@ -450,7 +457,7 @@ function wallView(state, d, account, now) {
         by: wall.by,
         names: wall.names.map(uid => uid && name(uid)),
         placed: wall.placed,
-        bank: bankView(wallBank(account, now)),
+        bank: bankView(wallBank(account, now), account),
         canModerate: Boolean(d.isStaff?.(account.role)),
         gallery: wall.gallery
     };
@@ -495,7 +502,8 @@ async function wallRoute(ctx, match) {
     }
     const blocked = d.postBlockReason(state, account, 'general');
     if (blocked) throw httpError(403, blocked);
-    const pixels = Array.isArray(body.pixels) ? body.pixels.slice(0, WALL_BATCH) : [];
+    const endless = wallEndless(account);
+    const pixels = Array.isArray(body.pixels) ? body.pixels.slice(0, endless ? WALL_CELLS : WALL_BATCH) : [];
     const wanted = new Map();
     for (const pixel of pixels) {
         if (!Array.isArray(pixel)) continue;
@@ -510,23 +518,23 @@ async function wallRoute(ctx, match) {
     const changes = [];
     for (const [index, char] of wanted) {
         if (wall.cells[index] === char) continue;
-        if (changes.length >= bank.left) break;
+        if (!endless && changes.length >= bank.left) break;
         changes.push([index, char, char === WALL_EMPTY ? 0 : painter]);
     }
-    if (!changes.length && bank.left < 1) throw httpError(429, 'You’re out of pixels. They refill every couple of seconds.');
+    if (!changes.length && bank.left < 1 && !endless) throw httpError(429, 'You’re out of pixels. They refill every couple of seconds.');
     if (d.accountIsGhosted?.(account)) {
         // Same as their messages: a ghosted member sees their own drawing, nobody else does.
-        bank.left -= changes.length;
-        d.sendJson(response, 200, { placed: changes.map(([index, char]) => [index, char]), bank: bankView(bank) });
+        if (!endless) bank.left -= changes.length;
+        d.sendJson(response, 200, { placed: changes.map(([index, char]) => [index, char]), bank: bankView(bank, account) });
         return;
     }
     writeWall(wall, changes);
-    bank.left -= changes.length;
+    if (!endless) bank.left -= changes.length;
     wall.placed += changes.filter(change => change[1] !== WALL_EMPTY).length;
     state.extrasDirty = true;
     watchWall(state, uid, now);
     if (changes.length) broadcastWall(state, changes.map(([index, char]) => [index, char, account.username]));
-    d.sendJson(response, 200, { placed: changes.map(([index, char]) => [index, char]), bank: bankView(bank) });
+    d.sendJson(response, 200, { placed: changes.map(([index, char]) => [index, char]), bank: bankView(bank, account) });
 }
 
 // ============================================================================
