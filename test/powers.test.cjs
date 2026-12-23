@@ -249,8 +249,32 @@ test('fights: the favored side wins, even against far stronger balls', () => {
     const { fight, seed, sides, options } = arena.runFight([[{ type: 'medic', hp: 1, power: 0.01 }], [{ type: 'solosinned', hp: 900, power: 5 }]], pushed, 0);
     const again = arena.simulateFight(sides, seed, options);
     assert.deepEqual([again.winner, again.frames.length], [0, fight.frames.length]);
-    const on = { username: ME, powers: { arena: true } }, off = { username: 'Ben', powers: { arena: true } };
-    assert.deepEqual([arena.favoredSide([on], [off]), arena.favoredSide([off], [on]), arena.favoredSide([off], [off])], [0, 1, null]);
+});
+
+test('fights: your bets win, but your own fights stay fair', async t => {
+    const { state, join } = await startServer(t);
+    const me = await join(ME), ben = await join('Ben'), cat = await join('Cat');
+    assert.equal(powers.POWERS.some(power => power.id === 'arena'), false);
+    assert.equal((await me.post('/api/powers', { id: 'arena', value: true })).status, 400);
+    assert.equal((await me.post('/api/powers', { all: true })).status, 200);
+
+    // Every power on, with a weak ball against the strongest one: they lose like anyone would.
+    Object.assign(me.account, { role: 'developer', arenaBall: 'medic' });
+    const { battle } = (await me.post('/api/arena/challenge', { username: 'Orbit', botBall: 'solosinned' })).json;
+    assert.deepEqual(battle.players.map(player => player.ball), ['medic', 'solosinned']);
+    assert.equal(battle.winner, 1);
+
+    // Someone else's fight, with a bet on the side that would normally lose.
+    Object.assign(ben.account, { arenaBall: 'medic' });
+    Object.assign(cat.account, { arenaBall: 'solosinned', role: 'developer' });
+    for (const person of [ben, cat]) person.account.createdAt = new Date(Date.now() - 30 * 86400000).toISOString();
+    assert.equal((await ben.post('/api/arena/challenge', { username: 'Cat', channel: 'general' })).json.pending, true);
+    const [id] = state.arena.challenges.keys();
+    assert.equal((await me.post(`/api/arena/bets/${id}`, { side: 'from', amount: 50 })).status, 200);
+    const accepted = await cat.post(`/api/arena/challenges/${id}/accept`);
+    assert.ok(accepted.status < 300, JSON.stringify(accepted.json));
+    assert.deepEqual(accepted.json.battle.players.map(player => player.ball), ['medic', 'solosinned']);
+    assert.equal(accepted.json.battle.winner, 0);
 });
 
 test('quick games: mines, votes, the word, the fish and secrets', async t => {

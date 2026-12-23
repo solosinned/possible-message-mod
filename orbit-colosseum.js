@@ -12,7 +12,6 @@ const crypto = require('node:crypto');
 const arena = require('./orbit-arena.js');
 const cyber = require('./orbit-cyber.js');
 const features = require('./features.js');
-const powers = require('./orbit-powers.js');
 
 function httpError(status, message) {
     return Object.assign(new Error(message), { statusCode: status });
@@ -296,7 +295,7 @@ function runMatch(state, d, t, roundIndex, matchIndex, now) {
     const players = [left, right].map(account => ({ ...arena.fighter(account, d), ball: tournamentBall(t, account) }));
     players.forEach((player, index) => { player.level = arena.ballLevel(store, userId([left, right][index]), player.ball); });
     const sides = [left, right].map((account, index) => arena.sideFor(players[index], arena.withChrome(account, players[index].ball, arena.levelBoost(players[index].level, players[index].ball))));
-    const { fight, fighters, armies } = arena.fightSides(sides[0], sides[1], { hazard: t.hazard, favor: arena.favoredSide([left], [right]) });
+    const { fight, fighters, armies } = arena.fightSides(sides[0], sides[1], { hazard: t.hazard });
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const label = roundLabel(t, roundIndex);
     const battle = {
