@@ -399,6 +399,7 @@ async function handle(ctx) {
         [/^\/api\/fun\/mystery-box$/, mysteryBoxRoute],
         [/^\/api\/fun\/tip$/, tipRoute],
         [/^\/api\/fun\/gift-online$/, giftOnlineRoute],
+        [/^\/api\/fun\/weekly-reset$/, weeklyResetRoute],
         [/^\/api\/fun\/dev\/(sudo|effect|rain|spotlight)$/, devCommandRoute],
         [/^\/api\/fun\/sounds(?:\/([a-f0-9]{24}|builtin-[a-z]+)(?:\/(play))?)?$/, soundboardRoute],
         [/^\/api\/fun\/song\/(play|stop)$/, songBlastRoute],
@@ -873,6 +874,26 @@ async function giftOnlineRoute(ctx) {
     }
     for (const [id, gift] of gifts) d.liveSend(state, [id], 'xpGift', gift);
     d.sendJson(ctx.response, 200, { ok: true, gifted: ids.length });
+    return true;
+}
+
+// Puts everyone's weekly XP back to 0. Levels, total XP and balances stay as they are.
+async function weeklyResetRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    requireDeveloper(ctx);
+    const before = [...state.accounts].filter(([, member]) => member.weeklyXp > 0).map(([id, member]) => [id, member.weeklyXp]);
+    for (const [id] of before) state.accounts.get(id).weeklyXp = 0;
+    try {
+        if (before.length) await d.saveAccountsNow(before.map(([id]) => id));
+    } catch (error) {
+        // Add back rather than overwrite, so XP earned while saving isn't lost.
+        for (const [id, xp] of before) state.accounts.get(id).weeklyXp += xp;
+        throw error;
+    }
+    state.usersCache = null;
+    d.recordAudit?.(state, { actor: account.username, action: 'xp.weeklyReset', target: 'Weekly XP', details: `${before.length} member${before.length === 1 ? '' : 's'}` });
+    d.sendJson(ctx.response, 200, { ok: true, reset: before.length });
     return true;
 }
 
