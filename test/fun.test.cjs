@@ -92,6 +92,30 @@ test('XP events multiply message XP and show a banner', async t => {
     assert.equal((await alice.get('/api/fun')).json.xpEvent, null);
 });
 
+test('stacked message bonuses stop at triple and stay whole numbers', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const owner = await join(baseUrl, 'Olive');
+    const alice = await join(baseUrl, 'Alice');
+    state.accounts.get('olive').role = 'owner';
+    const account = state.accounts.get('alice');
+    account.chrome = { owned: ['synapse-burner'], equipped: { frontalCortex: 'synapse-burner' }, stacks: { frontalCortex: 3 } };
+    account.xp = 100.795;
+    account.weeklyXp = 0.795;
+    const boost = require('../orbit-chrome.js').xpMultiplier(state, account);
+    assert.ok(boost > 1.2, `implants are on: ${boost}`);
+    const first = (await say(alice, 'general', 'implants only')).json.progress.gained;
+    assert.ok(Number.isInteger(first) && first >= Math.floor(15 * boost) && first <= Math.ceil(25 * boost), `${first}`);
+    assert.equal(account.xp, 100 + first, 'old fractions are cleaned up');
+
+    assert.equal((await owner.post('/api/fun/xp-event', { multiplier: 3, minutes: 30, title: 'Boost' })).status, 200);
+    account.lastXpAt = 0;
+    await new Promise(resolve => setTimeout(resolve, 350));
+    const second = (await say(alice, 'general', 'implants and triple XP')).json.progress.gained;
+    assert.ok(Number.isInteger(second) && second >= 45 && second <= 75, `capped at triple: ${second}`);
+    const mine = (await alice.get('/api/leaderboard')).json.me;
+    assert.ok(Number.isInteger(mine.xp) && Number.isInteger(mine.weeklyXp));
+});
+
 test('giveaways pick winners and deliver the prize as a gift', async t => {
     const { baseUrl, state } = await startServer(t);
     const owner = await join(baseUrl, 'Olive');

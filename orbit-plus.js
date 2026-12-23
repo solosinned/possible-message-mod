@@ -406,7 +406,8 @@ function ensureAccount(account) {
     if (!Array.isArray(account.kudosInbox)) account.kudosInbox = [];
     if (!Array.isArray(account.warningInbox)) account.warningInbox = [];
     if (!plainObject(account.achievements)) account.achievements = {};
-    if (!Number.isFinite(account.spentXp) || account.spentXp < 0) account.spentXp = 0;
+    // Below zero is fine: loans and gambling wins are spendable on top of earned XP.
+    if (!Number.isFinite(account.spentXp)) account.spentXp = 0;
     if (!Array.isArray(account.owned)) account.owned = [];
     if (!plainObject(account.equipped)) account.equipped = {};
     if (!plainObject(account.daily)) account.daily = { lastDay: null, count: 0, streak: 0 };

@@ -107,6 +107,31 @@ test('casino: eddies bets charge and pay in eddies', async t => {
     assert.equal((await kai.post('/api/casino/slots', { bet: 100, currency: 'eddies' })).status, 400);
 });
 
+test('casino: XP bets never raise a level or the weekly board', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const rae = await join(baseUrl, 'Rae');
+    const account = state.accounts.get('rae');
+    account.xp = 20000;
+    account.spentXp = 20000 - 1000;
+    for (let round = 0; round < 8; round++) {
+        const start = await rae.post('/api/casino/mines', { action: 'start', bet: 500, currency: 'xp', mines: 3 });
+        assert.equal(start.status, 200, JSON.stringify(start.json));
+        const layout = account.casino.mines.layout;
+        await rae.post('/api/casino/mines', { action: 'reveal', tile: [...Array(25).keys()].find(i => !layout.includes(i)) });
+        assert.equal((await rae.post('/api/casino/mines', { action: 'cashout' })).json.mines.status, 'cashed');
+    }
+    const each = Math.floor(500 * casino.minesMultiplier(3, 1)) - 500;
+    assert.ok(each > 0);
+    assert.equal(spendable(account), 1000 + each * 8, 'every win can be spent');
+    assert.equal(account.xp, 20000, 'level XP is untouched');
+    assert.ok(!account.weeklyXp);
+
+    // Winnings above everything ever earned survive a visit to the shop.
+    account.spentXp = -700;
+    assert.equal((await rae.get('/api/shop')).json.balance, 20700);
+    assert.equal(account.spentXp, -700);
+});
+
 test('casino: blackjack hides the hole card and settles a hand', async t => {
     const { baseUrl, state } = await startServer(t);
     const ana = await join(baseUrl, 'Ana');

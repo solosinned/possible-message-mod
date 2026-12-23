@@ -80,6 +80,7 @@ test('loans add XP, charge interest, and can be paid back', async t => {
     assert.equal(borrowed.status, 200);
     assert.equal(borrowed.json.loan.owed, 600);
     assert.equal(borrowed.json.balance, 2500);
+    assert.equal((await alice.get('/api/shop')).json.balance, 2500, 'opening the shop doesn’t lose the loan');
     assert.equal((await alice.post('/api/crime/borrow', { amount: 200 })).status, 409, 'one loan at a time');
     const part = await alice.post('/api/crime/repay', { amount: 100 });
     assert.equal(part.json.loan.owed, 500);

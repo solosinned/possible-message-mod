@@ -145,7 +145,7 @@ async function runHeist(state) {
     const crew = lobby.crew.map(member => ({ ...member, account: state.accounts.get(member.id) })).filter(member => member.account);
     if (crew.length < MIN_CREW) {
         for (const member of crew) {
-            if (member.paid) member.account.spentXp = Math.max(0, (Number(member.account.spentXp) || 0) - member.paid);
+            if (member.paid) features.addBalance(member.account, member.paid);
         }
         await d.saveAccountsNow(crew.map(member => member.id)).catch(() => {});
         state.usersCache = null;
@@ -226,7 +226,7 @@ async function joinRoute(ctx) {
     checkCanJoin(state, account);
     const paid = await chargeFee(state, d, account);
     if (state.heistLobby !== lobby || lobby.running) {
-        account.spentXp = Math.max(0, (Number(account.spentXp) || 0) - paid);
+        features.addBalance(account, paid);
         await d.saveAccountsNow([userId(account)]).catch(() => {});
         throw httpError(409, 'The crew already left.');
     }

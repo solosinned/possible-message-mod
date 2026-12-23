@@ -282,7 +282,7 @@ function pushTable(state, deps, table, frames) {
     }
 }
 
-// Pay out a finished table: the winner takes the pot (as real XP) plus an eddie
+// Pay out a finished table: the winner takes the pot (as spendable XP) plus an eddie
 // and street-cred bonus. Everyone else already paid their ante on start.
 async function settleTable(state, deps, table) {
     if (table.settled) return;
@@ -291,7 +291,7 @@ async function settleTable(state, deps, table) {
     if (table.winnerKey && !table.winnerKey.startsWith('::')) {
         const winner = state.accounts.get(table.winnerKey);
         if (winner) {
-            if (!deps.hasUnlimitedXp(winner)) features.addXp(winner, table.pot);
+            if (!deps.hasUnlimitedXp(winner)) features.addBalance(winner, table.pot);
             grantEddies(winner, ROULETTE_WIN_EDDIES);
             addCred(winner, ROULETTE_WIN_CRED);
             touched.push(table.winnerKey);

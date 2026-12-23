@@ -59,7 +59,7 @@ function takeStake(account, bet, deps) {
 }
 
 // Settles a stake: `payout` is the total returned (0 = lost, stake = push).
-// XP winnings above the stake are real earned XP; losses come out of spendable XP.
+// XP bets only move spendable XP, never levels or the weekly board.
 function payOut(account, stake, payout) {
     payout = Math.max(0, Math.floor(payout));
     const stats = casinoStats(account);
@@ -74,10 +74,7 @@ function payOut(account, stake, payout) {
         return payout;
     }
     if (stake.free) return payout;
-    account.spentXp = (Number(account.spentXp) || 0) - stake.amount;
-    const net = payout - stake.amount;
-    if (net > 0) features.addXp(account, net);
-    else account.spentXp += -net;
+    features.addBalance(account, payout);
     return payout;
 }
 

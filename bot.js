@@ -42,6 +42,7 @@ const HOST = resolveHost();
 const PORT = resolvePort();
 const MAX_BODY_BYTES = 9 * 1024 * 1024;
 const MAX_MESSAGE_LENGTH = 1000;
+const MAX_MESSAGE_XP_MULTIPLIER = 3; // implants, XP events and Double XP days together
 const MESSAGE_HISTORY_LIMIT = 200;
 // The page offers Undo for 6 seconds; the rest is for slow connections.
 const UNDO_SEND_MS = 15 * 1000;
@@ -7214,10 +7215,12 @@ async function createChatServer({
                 }
                 const progress = features.awardMessageXp(currentAccount, now);
                 // XP events (manual + the auto Double XP calendar events) multiply message XP.
-                const multiplier = Math.min(fun.messageXpMultiplier(state, now) * calendar.messageXpMultiplier(state, now) * chrome.xpMultiplier(state, currentAccount), 6);
-                if (progress.gained && multiplier > 1) {
-                    const bonus = features.addXp(currentAccount, progress.gained * (multiplier - 1), now);
-                    progress.gained *= multiplier;
+                // Stacked together they stop at triple.
+                const multiplier = Math.min(fun.messageXpMultiplier(state, now) * calendar.messageXpMultiplier(state, now) * chrome.xpMultiplier(state, currentAccount), MAX_MESSAGE_XP_MULTIPLIER);
+                const extra = Math.round(progress.gained * (multiplier - 1));
+                if (extra > 0) {
+                    const bonus = features.addXp(currentAccount, extra, now);
+                    progress.gained += extra;
                     progress.levelUp = bonus.levelUp || progress.levelUp;
                 }
                 features.updateStreak(currentAccount, now);

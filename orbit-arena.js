@@ -3124,7 +3124,7 @@ async function refundBets(state, d, book, reason) {
     for (const bet of book.bets) {
         const account = state.accounts.get(bet.user);
         if (!account || !bet.paid) continue;
-        account.spentXp = Math.max(0, (Number(account.spentXp) || 0) - bet.paid);
+        features.addBalance(account, bet.paid);
         changed.push(bet.user);
     }
     if (changed.length) {
@@ -3144,7 +3144,7 @@ async function settleBets(state, d, book, winnerSide) {
         if (!account) continue;
         const won = bet.side === winnerSide;
         const payout = won ? Math.floor(bet.amount * bet.odds) : 0;
-        if (payout && !d.hasUnlimitedXp(account)) features.addXp(account, payout);
+        if (payout && !d.hasUnlimitedXp(account)) features.addBalance(account, payout);
         changed.push(bet.user);
         d.liveSend(state, [bet.user], 'arenaBetResult', { ...betView(state, book, bet.user), won, payout });
     }
@@ -4105,6 +4105,7 @@ async function handle(ctx) {
 }
 
 module.exports = {
+    settleBets,
     runFight,
     arenaMemory,
     battleSummary,
