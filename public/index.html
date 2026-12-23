@@ -1889,6 +1889,44 @@
         .profile-editor-preview-card .profile-banner { height: 100px; }
         .profile-editor-preview-card .profile-card-body { padding: 0 16px 16px; }
         .profile-editor-preview-card .profile-card-avatar { width: 60px; height: 60px; }
+
+        /* A member's own background. Text and panels switch to light-on-dark or
+           dark-on-light. If the colors still need help, a faint veil covers the
+           card, or a see-through panel sits behind the text (see applyProfileBg). */
+        .profile-card.has-bg {
+            --fg: #fff; --fg-2: rgb(255 255 255 / .94); --muted: rgb(255 255 255 / .9); --fg-3: rgb(255 255 255 / .9);
+            --line: rgb(255 255 255 / .2); --line-strong: rgb(255 255 255 / .3); --hover: rgb(0 0 0 / .22); --selected: rgb(0 0 0 / .3);
+            --sunken: rgb(0 0 0 / .24); --panel: rgb(0 0 0 / .62); --raised: rgb(0 0 0 / .62); --input-bg: rgb(0 0 0 / .5); --theme-control-bg: rgb(0 0 0 / .62);
+            --accent-text: #fff; --accent-soft: rgb(0 0 0 / .3); --accent-line: rgb(255 255 255 / .5); --profile-shade: 0 0 0;
+            color: var(--fg); background: linear-gradient(var(--profile-veil) 0 0), var(--profile-bg);
+        }
+        .profile-card.has-bg.bg-light {
+            --fg: #0c0c10; --fg-2: rgb(12 12 16 / .94); --muted: rgb(12 12 16 / .9); --fg-3: rgb(12 12 16 / .9);
+            --line: rgb(12 12 16 / .16); --line-strong: rgb(12 12 16 / .28); --hover: rgb(255 255 255 / .35); --selected: rgb(255 255 255 / .5);
+            --sunken: rgb(255 255 255 / .34); --panel: rgb(255 255 255 / .72); --raised: rgb(255 255 255 / .72); --input-bg: rgb(255 255 255 / .62); --theme-control-bg: rgb(255 255 255 / .72);
+            --accent-text: #0c0c10; --accent-soft: rgb(255 255 255 / .45); --accent-line: rgb(12 12 16 / .45); --profile-shade: 255 255 255;
+        }
+        .profile-card.has-bg > .profile-card-body::before { content: ''; position: absolute; z-index: -1; inset: 90px 10px 10px; border-radius: var(--r-lg); background: rgb(var(--profile-shade) / var(--profile-shade-alpha, 0)); }
+        .profile-card.has-bg .profile-card-avatar { border-color: var(--profile-ring); }
+        .profile-card.has-bg .profile-xp-fill { background: var(--fg); }
+        .profile-card.has-bg :is(.profile-rank, .club-tag) { background: #1b1b21; }
+        .profile-card.has-bg :is(.primary, .profile-level-badge) { box-shadow: 0 0 0 1px var(--line-strong); }
+        .profile-bg-field { display: grid; gap: 10px; justify-items: start; }
+        .profile-bg-title { color: var(--fg-2); font-size: var(--t-md); font-weight: 500; }
+        .profile-bg-options { display: grid; gap: 10px; width: 100%; }
+        .profile-bg-options[hidden], .profile-bg-options [hidden] { display: none; }
+        .profile-bg-swatch { height: 34px; border: 1px solid var(--line-strong); border-radius: var(--r-md); }
+        .profile-bg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--fg-2); font-size: var(--t-sm); }
+        .profile-bg-row input[type="color"] { width: 44px; height: 34px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); cursor: pointer; }
+        .profile-bg-row input[type="range"] { flex: 1 1 130px; min-width: 0; accent-color: var(--accent); }
+        .profile-bg-row output { min-width: 38px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+        .profile-bg-arrows { display: grid; grid-template-columns: repeat(8, minmax(0, 40px)); gap: 4px; }
+        .profile-edit-form .profile-bg-arrows button { min-height: 0; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg-2); background: var(--sunken); font-size: 15px; line-height: 1; }
+        .profile-edit-form .profile-bg-arrows button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-fg); background: var(--accent); }
+        .profile-bg-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+        .profile-edit-form .profile-bg-presets button { min-height: 0; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; }
+        .profile-edit-form .profile-bg-field .segmented button { border: 0; color: var(--muted); background: transparent; }
+        .profile-edit-form .profile-bg-field .segmented button[aria-pressed="true"] { color: var(--accent-fg); background: var(--accent); box-shadow: none; }
         .profile-edit-form label, .profile-effect-label { display: block; margin-bottom: 6px; color: var(--fg-2); font-size: var(--t-md); font-weight: 500; }
         .profile-effect-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; margin-top: 6px; padding: 2px; }
         .profile-edit-form .profile-effect-option { min-width: 0; padding: 4px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-md); color: var(--fg-2); background: var(--sunken); text-align: left; }
@@ -11693,6 +11731,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const banner = document.createElement('div');
             banner.className = 'profile-banner';
             if (profile.banner) banner.style.backgroundImage = `url("${profile.banner}")`;
+            applyProfileBg(card, profile.profileBg);
             const body = document.createElement('div');
             body.className = 'profile-card-body';
             const head = document.createElement('div');
@@ -12038,6 +12077,136 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             }
         }
 
+        // ---- Profile background: one color, or a gradient and its direction ----
+        const PROFILE_BG_PRESETS = [
+            ['Sunset', '#ff3c6e', '#ffb347', 160], ['Grape', '#3b0764', '#db2777', 135], ['Ocean', '#0b3d91', '#22b8cf', 135], ['Forest', '#0b3d2e', '#5fb36a', 180],
+            ['Ember', '#2b0a0a', '#c2410c', 0], ['Midnight', '#0f172a', '#475569', 180], ['Candy', '#ff9ecf', '#a8c7ff', 90], ['Mint', '#a7f3d0', '#fef9c3', 135]
+        ];
+        const PROFILE_BG_ARROWS = [[0, '↑', 'Up'], [45, '↗', 'Up and right'], [90, '→', 'Right'], [135, '↘', 'Down and right'], [180, '↓', 'Down'], [225, '↙', 'Down and left'], [270, '←', 'Left'], [315, '↖', 'Up and left']];
+        const profileBgCss = ({ colors, angle }) => colors.length > 1 ? `linear-gradient(${angle}deg, ${colors.join(', ')})` : colors[0];
+
+        // Picks light or dark text for a background, and how strong a panel the text
+        // needs behind it to stay readable everywhere on the gradient (often none).
+        function profileBgLook(colors) {
+            const rgb = colors.map(color => [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16)));
+            const mix = (from, to, amount) => from.map((value, index) => value + (to[index] - value) * amount);
+            const light = color => {
+                const [r, g, b] = color.map(value => value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4);
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            };
+            const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+            const along = [0, 0.25, 0.5, 0.75, 1].map(step => mix(rgb[0], rgb.at(-1), step));
+            const shadeFor = (text, shade) => {
+                for (let alpha = 0; alpha < 0.8; alpha += 0.02) {
+                    if (along.every(color => { const back = mix(color, shade, alpha); return contrast(mix(back, text, 0.9), back) >= 4.6; })) return alpha;
+                }
+                return 0.8;
+            };
+            const forWhite = shadeFor([255, 255, 255], [0, 0, 0]);
+            const forDark = shadeFor([12, 12, 16], [255, 255, 255]);
+            const dark = forDark < forWhite - 0.25;
+            return { dark, shade: dark ? forDark : forWhite, mix: (step, veil) => `rgb(${mix(mix(rgb[0], rgb.at(-1), step), dark ? [255, 255, 255] : [0, 0, 0], veil).map(Math.round).join(' ')})` };
+        }
+
+        function applyProfileBg(card, background) {
+            const colors = (Array.isArray(background?.colors) ? background.colors : []).filter(color => /^#[0-9a-f]{6}$/i.test(color)).slice(0, 2);
+            card.classList.toggle('has-bg', colors.length > 0);
+            card.classList.remove('bg-light');
+            if (!colors.length) return;
+            const angle = Number(background.angle) || 0;
+            const look = profileBgLook(colors);
+            card.classList.toggle('bg-light', look.dark);
+            card.style.setProperty('--profile-bg', profileBgCss({ colors, angle }));
+            // A little shade goes over everything, where nobody can tell. More than that goes
+            // on a panel behind the text, so the colors themselves stay exactly as picked.
+            const veil = look.shade <= 0.12 ? look.shade : 0;
+            card.style.setProperty('--profile-veil', `rgb(${look.dark ? '255 255 255' : '0 0 0'} / ${veil.toFixed(2)})`);
+            card.style.setProperty('--profile-shade-alpha', (look.shade - veil).toFixed(2));
+            // The ring around the picture matches the gradient about where the picture sits.
+            const [x, y, turn] = [-0.36, -0.3, angle * Math.PI / 180];
+            const along = 0.5 + (x * Math.sin(turn) - y * 1.4 * Math.cos(turn)) / (Math.abs(Math.sin(turn)) + 1.4 * Math.abs(Math.cos(turn)));
+            card.style.setProperty('--profile-ring', look.mix(Math.max(0, Math.min(1, along)), veil));
+        }
+
+        // The editor's controls. `value()` is what gets saved; `onChange` runs on every edit.
+        function profileBgPicker(saved, onChange) {
+            let mode = !saved ? 'none' : saved.colors.length > 1 ? 'gradient' : 'solid';
+            let angle = saved?.angle ?? 135;
+            const element = el('div', 'profile-bg-field');
+            const modes = el('div', 'segmented');
+            modes.setAttribute('role', 'group');
+            modes.setAttribute('aria-label', 'Profile background');
+            const modeButtons = [['none', 'Default'], ['solid', 'One color'], ['gradient', 'Gradient']].map(([id, label]) => {
+                const button = el('button', '', label);
+                button.type = 'button';
+                button.addEventListener('click', () => { mode = id; update(); });
+                return [id, button];
+            });
+            modes.append(...modeButtons.map(([, button]) => button));
+            const options = el('div', 'profile-bg-options');
+            const swatch = el('div', 'profile-bg-swatch');
+            const colorInput = (value, label) => {
+                const input = Object.assign(el('input'), { type: 'color', value });
+                input.setAttribute('aria-label', label);
+                input.addEventListener('input', () => update());
+                return input;
+            };
+            const first = colorInput(saved?.colors[0] || '#3b0764', 'Background color');
+            const second = colorInput(saved?.colors[1] || '#db2777', 'Second background color');
+            const swap = el('button', 'profile-music-remove', 'Swap colors');
+            swap.type = 'button';
+            swap.addEventListener('click', () => { [first.value, second.value] = [second.value, first.value]; update(); });
+            const colorRow = el('div', 'profile-bg-row');
+            colorRow.append(first, second, swap);
+            const arrows = el('div', 'profile-bg-arrows');
+            arrows.setAttribute('role', 'group');
+            arrows.setAttribute('aria-label', 'Gradient direction');
+            const arrowButtons = PROFILE_BG_ARROWS.map(([degrees, arrow, label]) => {
+                const button = el('button', '', `${arrow}\uFE0E`);
+                button.type = 'button';
+                button.title = label;
+                button.setAttribute('aria-label', label);
+                button.addEventListener('click', () => { angle = degrees; update(); });
+                arrows.append(button);
+                return [degrees, button];
+            });
+            const slider = Object.assign(el('input'), { type: 'range', min: '0', max: '359', step: '1' });
+            slider.setAttribute('aria-label', 'Gradient angle');
+            slider.addEventListener('input', () => { angle = Number(slider.value); update(); });
+            const degrees = el('output');
+            const angleRow = el('div', 'profile-bg-row');
+            angleRow.append(el('span', '', 'Angle'), slider, degrees);
+            const presets = el('div', 'profile-bg-presets');
+            for (const [name, from, to, turn] of PROFILE_BG_PRESETS) {
+                const button = el('button');
+                button.type = 'button';
+                button.title = name;
+                button.setAttribute('aria-label', `${name} gradient`);
+                button.style.background = `linear-gradient(${turn}deg, ${from}, ${to})`;
+                button.addEventListener('click', () => { [first.value, second.value, angle] = [from, to, turn]; update(); });
+                presets.append(button);
+            }
+            options.append(swatch, colorRow, arrows, angleRow, presets);
+            element.append(el('span', 'profile-bg-title', 'Profile background'), modes, options,
+                el('div', 'profile-edit-note', 'The color behind your info. Your banner stays on top, and text switches to light or dark so it’s easy to read.'));
+            const value = () => mode === 'none' ? null : { colors: mode === 'gradient' ? [first.value, second.value] : [first.value], angle: mode === 'gradient' ? angle : 180 };
+            const paint = () => {
+                const background = value();
+                const gradient = mode === 'gradient';
+                for (const [id, button] of modeButtons) button.setAttribute('aria-pressed', String(id === mode));
+                for (const [turn, button] of arrowButtons) button.setAttribute('aria-pressed', String(turn === angle));
+                options.hidden = !background;
+                second.hidden = swap.hidden = arrows.hidden = angleRow.hidden = presets.hidden = !gradient;
+                first.setAttribute('aria-label', gradient ? 'First background color' : 'Background color');
+                slider.value = String(angle);
+                degrees.textContent = `${angle}°`;
+                if (background) swatch.style.background = profileBgCss(background);
+            };
+            const update = () => { paint(); onChange(); };
+            paint();
+            return { element, value };
+        }
+
         function renderProfileEditor(profile, adminEditing = false) {
             stopProfileMusic();
             document.getElementById('profile-dialog').classList.add('editor-open');
@@ -12194,6 +12363,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 refreshPreview();
             });
             bannerLabel.append(bannerFile, bannerNote, removeBanner);
+            const background = profileBgPicker(profile.profileBg, () => applyProfileBg(previewCard, background.value()));
             const decorationLabel = document.createElement('label');
             decorationLabel.textContent = 'Avatar decoration';
             const decorationSelect = document.createElement('select');
@@ -12478,6 +12648,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     ? selectedProfileEffect : 'none';
                 previewCard.className = `profile-card profile-editor-preview-card${builtInEffect === 'none' ? '' : ` effect-${builtInEffect}`}`;
                 previewBanner.style.backgroundImage = selectedBanner ? `url("${selectedBanner}")` : '';
+                applyProfileBg(previewCard, background.value());
                 setAvatar(previewAvatar, profile.username, selectedAvatar);
                 setAvatarDecoration(previewAvatar, decorationSelect.value);
                 previewName.textContent = profile.username;
@@ -12528,7 +12699,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             save.textContent = 'Save changes';
             buttons.append(cancel, save);
             const communityFields = adminEditing ? null : buildCommunityFields(profile);
-            editorFields.append(avatarLabel, bannerLabel, decorationLabel, musicLabel, bioLabel);
+            editorFields.append(avatarLabel, bannerLabel, background.element, decorationLabel, musicLabel, bioLabel);
             requestAnimationFrame(syncViz);
             if (communityFields) editorFields.append(communityFields.element);
             editorLayout.append(editorFields, previewPanel);
@@ -12551,7 +12722,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                             status: profile.status,
                             banner: selectedBanner,
                             decoration: decorationSelect.value,
-                            profileEffect: selectedProfileEffect
+                            profileEffect: selectedProfileEffect,
+                            profileBg: background.value()
                         }, false);
                         document.getElementById('profile-dialog').close();
                         openAdminPanel();
@@ -12569,6 +12741,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                                 banner: selectedBanner,
                                 decoration: decorationSelect.value,
                                 profileEffect: selectedProfileEffect,
+                                profileBg: background.value(),
                                 ...communityFields.values()
                             })
                         });

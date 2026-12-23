@@ -921,6 +921,7 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
             ['status', value => PROFILE_STATUSES.has(value), 'online'],
             ['decoration', value => PROFILE_DECORATIONS.has(value), 'none'],
             ['profileEffect', value => PROFILE_EFFECTS.has(value), 'none'],
+            ['profileBg', value => value === null || value === undefined || Boolean(parseProfileBg(value)), null],
             ['onboarding', value => validOnboarding(value), { completed: false, steps: [], interests: [], notifications: 'mentions' }]
         ]) {
             if (!ok(account[field])) {
@@ -1153,6 +1154,16 @@ function parseMusicViz(value) {
     return { style: value.style, palette: value.palette, placement: value.placement || 'avatar', intensity: value.intensity || 'medium', beatFx: value.beatFx !== false, sync: value.sync !== false, colors: value.palette === 'custom' ? value.colors.map(color => color.toLowerCase()) : null };
 }
 
+// The color behind a profile: one color, or two with the angle the gradient runs at.
+function parseProfileBg(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const { colors, angle = 180 } = value;
+    if (!Array.isArray(colors) || colors.length < 1 || colors.length > 2
+        || !colors.every(color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color))) return null;
+    if (!Number.isInteger(angle) || angle < 0 || angle > 359) return null;
+    return { colors: colors.map(color => color.toLowerCase()), angle };
+}
+
 // Other people never see "invisible": to them you look like an ordinary offline member.
 function publicProfile(account, self = false) {
     return {
@@ -1168,6 +1179,7 @@ function publicProfile(account, self = false) {
         profileEffect: account.profileEffect || 'none',
         memberGlow: account.memberGlow || null,
         musicViz: account.musicViz || null,
+        profileBg: account.profileBg || null,
         nickname: account.nickname || '',
         timezone: account.timezone || null,
         birthday: account.birthday || null,
@@ -4777,7 +4789,8 @@ async function createChatServer({
                             || (status === 'invisible' && target.status !== 'invisible')
                             || (banner !== null && !validProfileImage(banner, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES))
                             || !PROFILE_DECORATIONS.has(decoration)
-                            || !PROFILE_EFFECTS.has(profileEffect)) {
+                            || !PROFILE_EFFECTS.has(profileEffect)
+                            || (body.profileBg && !parseProfileBg(body.profileBg))) {
                             sendJson(response, 400, { error: 'Profile details are invalid.' });
                             return;
                         }
@@ -4786,7 +4799,8 @@ async function createChatServer({
                             return;
                         }
                         const avatarPos = body.avatarPos === undefined ? (target.avatarPos ?? null) : parseAvatarPos(body.avatarPos);
-                        Object.assign(target, { bio, avatar, avatarPos, music, status, banner, decoration, profileEffect });
+                        const profileBg = body.profileBg === undefined ? (target.profileBg ?? null) : parseProfileBg(body.profileBg);
+                        Object.assign(target, { bio, avatar, avatarPos, music, status, banner, decoration, profileEffect, profileBg });
                     } else if (action === 'mute' || action === 'ghost' || action === 'timeout') {
                         const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
                         const minutes = Number(body.minutes);
@@ -5269,6 +5283,14 @@ async function createChatServer({
                         return;
                     }
                     extra.musicViz = viz;
+                }
+                if (body.profileBg !== undefined) {
+                    const background = parseProfileBg(body.profileBg);
+                    if (body.profileBg !== null && !background) {
+                        sendJson(response, 400, { error: 'Pick one or two colors for your profile background.' });
+                        return;
+                    }
+                    extra.profileBg = background;
                 }
                 if (body.showcase !== undefined) {
                     if (body.showcase === null) {

@@ -2380,6 +2380,48 @@ test('admins and up get alt detection, warning details, excusing, and can unban'
     assert.equal((await unban.json()).account.banned, false);
 });
 
+test('members can color their profile background, plain or as a gradient with a direction', async t => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-profile-bg-'));
+    t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+    const state = createChatState();
+    const baseUrl = await startServer(t, { userStorePath: path.join(directory, 'users.json'), state });
+    const { cookie } = await join(baseUrl, 'Painter');
+    const other = (await join(baseUrl, 'Visitor')).cookie;
+    const save = async body => {
+        const response = await fetch(`${baseUrl}/api/profile/me`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify(body) });
+        return { status: response.status, json: await response.json() };
+    };
+    const seen = async () => (await (await fetch(`${baseUrl}/api/profile/painter`, { headers: { Cookie: other } })).json()).profile.profileBg;
+    assert.equal(await seen(), null, 'nothing is set to begin with');
+
+    assert.equal((await save({ profileBg: { colors: ['#FF3C6E'] } })).status, 200);
+    assert.deepEqual(await seen(), { colors: ['#ff3c6e'], angle: 180 });
+    const gradient = { colors: ['#3b0764', '#db2777'], angle: 225 };
+    assert.deepEqual((await save({ profileBg: gradient })).json.profile.profileBg, gradient);
+    assert.deepEqual(await seen(), gradient);
+    await save({ bio: 'Only the bio changed' });
+    assert.deepEqual(await seen(), gradient, 'other edits leave it alone');
+
+    for (const bad of ['red', [], {}, { colors: [] }, { colors: ['red'] }, { colors: ['#fff'] }, { colors: ['#000000', '#111111', '#222222'] },
+        { colors: ['#000000;background:url(//x)'] }, { colors: ['#000000'], angle: 360 }, { colors: ['#000000'], angle: 1.5 }, { colors: ['#000000'], angle: '90deg' }]) {
+        assert.equal((await save({ profileBg: bad })).status, 400, JSON.stringify(bad));
+    }
+    assert.deepEqual(await seen(), gradient, 'bad values change nothing');
+
+    // Staff editing the profile keep the background unless they change it.
+    state.accounts.get('visitor').role = 'developer';
+    const staffEdit = async extra => (await fetch(`${baseUrl}/api/admin/accounts/painter`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: other }, body: JSON.stringify({ action: 'profile', bio: 'Tidied up', ...extra })
+    })).status;
+    assert.equal(await staffEdit({}), 200);
+    assert.deepEqual(await seen(), gradient);
+    assert.equal(await staffEdit({ profileBg: { colors: ['blue'] } }), 400);
+    assert.equal(await staffEdit({ profileBg: { colors: ['#0b3d91'] } }), 200);
+    assert.deepEqual(await seen(), { colors: ['#0b3d91'], angle: 180 });
+    assert.equal((await save({ profileBg: null })).status, 200);
+    assert.equal(await seen(), null);
+});
+
 test('a big GIF banner or a broken picture never stops the site from starting', async () => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-gif-load-'));
     const userStorePath = path.join(directory, 'users.json');
@@ -2399,12 +2441,16 @@ test('a big GIF banner or a broken picture never stops the site from starting', 
     const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(1024 * 1024, 7)]);
     const accounts = JSON.parse(await fs.readFile(userStorePath, 'utf8'));
     for (const account of accounts) {
-        if (account.username === 'GifFan') account.banner = `data:image/gif;base64,${gif.toString('base64')}`;
+        if (account.username === 'GifFan') {
+            account.banner = `data:image/gif;base64,${gif.toString('base64')}`;
+            account.profileBg = { colors: ['#112233', '#445566'], angle: 45 };
+        }
         if (account.username === 'Broken') {
             account.avatar = 'data:image/png;base64,bm90IGEgcG5n';
             account.status = 'not-a-status';
             account.decoration = 'not-a-decoration';
             account.bio = 42;
+            account.profileBg = { colors: ['nope'] };
         }
     }
     await fs.writeFile(userStorePath, JSON.stringify(accounts));
@@ -2413,8 +2459,10 @@ test('a big GIF banner or a broken picture never stops the site from starting', 
     const server = await createChatServer({ host: '127.0.0.1', port: 0, userStorePath, state });
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     assert.ok(state.accounts.get('giffan').banner.startsWith('data:image/gif'));
+    assert.deepEqual(state.accounts.get('giffan').profileBg, { colors: ['#112233', '#445566'], angle: 45 });
     const broken = state.accounts.get('broken');
     assert.equal(broken.avatar, null);
+    assert.equal(broken.profileBg, null);
     assert.equal(broken.status, 'online');
     assert.equal(broken.decoration, 'none');
     assert.equal(broken.bio, '');
