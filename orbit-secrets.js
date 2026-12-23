@@ -4,6 +4,7 @@
 // a leaderboard. The page notices most of them and reports the secret's code word here.
 
 const features = require('./features.js');
+const powers = require('./orbit-powers.js');
 
 const SECRETS = [
     { id: 'cheat-code', name: 'Cheat code', hint: 'Old-school gamers know the sequence. ↑↑…', xp: 150 },
@@ -59,7 +60,7 @@ function view(state, account) {
         found: mine.size,
         secrets: SECRETS.map(secret => mine.has(secret.id)
             ? { id: secret.id, name: secret.name, hint: secret.hint, xp: secret.xp, found: true }
-            : { id: secret.id, name: '???', hint: secret.hint, xp: secret.xp, found: false }),
+            : { id: secret.id, name: '???', hint: secret.hint, xp: secret.xp, found: false, ...(powers.on(account, 'secrets') ? { name: secret.name, claimable: secret.id !== 'collector' } : {}) }),
         leaderboard: board
     };
 }

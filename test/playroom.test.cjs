@@ -310,8 +310,8 @@ test('hints: only one account can ask for the best moves', async t => {
     assert.doesNotMatch(JSON.stringify(tables.tablesStore(state).games), /hint/i);
     assert.equal((await me.get('/api/play/tables/ffffffffffff/hint')).status, 404);
     const four = (await me.post('/api/play/tables/challenge', { cpu: true, game: 'four' })).json.game;
-    assert.equal(four.hints, undefined);
-    assert.equal((await me.get(`/api/play/tables/${four.id}/hint`)).status, 404);
+    assert.equal(four.hints, true);
+    assert.equal((await ben.get(`/api/play/tables/${four.id}/hint`)).status, 404);
 });
 
 test('tables: a chess game with a stake, start to checkmate', async t => {

@@ -3971,6 +3971,8 @@
 
         /* ---- Night City: breach, gigs, roulette ---------------------------------- */
         .cyber-dialog .feature-dialog-content { background: linear-gradient(160deg, #12081c, #0a0410); color: #e9e2f2; }
+        .cyber-dialog .feature-dialog-header { color: #e9e2f2; background: #12081c; }
+        .cyber-dialog .feature-dialog-header p, .cyber-dialog .feature-dialog-close { color: #b9a5c6; }
         .cyber-dialog .feature-dialog-body button { font: 600 13px/1 inherit; cursor: pointer; }
         .cyber-dialog .btn-primary { padding: 9px 16px; border-radius: 9px; border: 0; background: linear-gradient(180deg, #ff2e6e, #c01f52); color: #fff; box-shadow: 0 0 14px rgba(255,46,110,.35); }
         .cyber-dialog .btn-primary:hover { filter: brightness(1.08); }
@@ -4018,7 +4020,8 @@
 
         /* ---- Casino ---- */
         .casino-dialog .feature-dialog-content { background: radial-gradient(120% 80% at 50% 0%, #133a2a, #0b1d16 60%, #07120d); color: #eef6ef; }
-        .casino-dialog .feature-dialog-header p { color: #a9c7b4; }
+        .casino-dialog .feature-dialog-header { color: #eef6ef; background: #133a2a; }
+        .casino-dialog .feature-dialog-header p, .casino-dialog .feature-dialog-close { color: #a9c7b4; }
         .casino-dialog .segmented { margin: 0 0 10px; flex-wrap: wrap; background: rgba(0,0,0,.28); border-color: rgba(255,214,102,.22); }
         .casino-dialog .segmented button { color: #b9d3c2; }
         .casino-dialog .segmented [aria-selected="true"] { color: #1b1405; background: linear-gradient(180deg, #ffe08a, #e0a93a); box-shadow: none; }
@@ -5355,6 +5358,46 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         .quiet-switch { display: flex !important; grid-auto-flow: column; align-items: center; gap: 8px !important; min-height: 36px; color: var(--fg) !important; font-size: var(--t-md) !important; }
         .quiet-switch input { width: 18px; min-height: 18px; height: 18px; accent-color: var(--accent); }
 
+        /* Dev powers */
+        .power-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .power-chip { min-height: 26px; padding: 0 10px; border: 1px dashed var(--line-strong); border-radius: 999px; color: var(--muted); background: none; font: 500 var(--t-sm)/1 inherit; font-family: inherit; cursor: pointer; }
+        .power-chip:hover { color: var(--fg); background: var(--hover); }
+        .power-chip[aria-pressed="true"] { border-style: solid; border-color: #8b5cf6; color: var(--fg); background: rgb(139 92 246 / .2); }
+        .powers-dialog { width: min(560px, calc(100vw - 24px)); }
+        .powers-dialog input.power-switch { box-shadow: none; }
+        .power-head { display: flex; align-items: center; gap: 8px; }
+        .power-head strong { flex: 1; }
+        .power-group { display: grid; margin-top: 18px; }
+        .power-group .kit-heading { margin: 0 0 4px; }
+        .power-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 8px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+        .power-row:last-child { border-bottom: 0; }
+        .power-row > span { display: grid; gap: 2px; min-width: 0; }
+        .power-row b { color: var(--fg); font-size: var(--t-md); font-weight: 600; }
+        .power-row small { color: var(--muted); font-size: var(--t-sm); line-height: 1.4; }
+        .power-row select { width: 170px; min-height: 34px; flex-shrink: 0; }
+        input.power-switch { position: relative; width: 38px; min-width: 38px; height: 22px; min-height: 22px; flex-shrink: 0; margin: 0; padding: 0; border: 0; border-radius: 999px; background: var(--line-strong); appearance: none; cursor: pointer; transition: background .15s; }
+        input.power-switch::before { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; content: ''; transition: transform .15s; }
+        input.power-switch:checked { background: #8b5cf6; }
+        input.power-switch:checked::before { transform: translateX(16px); }
+        input.power-switch:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+        .peeked { outline: 2px dashed #8b5cf6 !important; outline-offset: -2px; }
+        .breach-cell.peeked { position: relative; }
+        .breach-cell.peeked::after { position: absolute; top: 4px; right: 4px; display: grid; width: 17px; height: 17px; place-items: center; border-radius: 50%; color: #fff; background: #7c3aed; font: 700 11px/1 system-ui, sans-serif; content: attr(data-step); }
+        .breach-cell.peeked:disabled { opacity: .8; }
+        .cyber-dialog .power-chip, .casino-dialog .power-chip { color: #d8cfe4; border-color: #ffffff3d; }
+        .cyber-dialog .power-chip[aria-pressed="true"], .casino-dialog .power-chip[aria-pressed="true"] { color: #fff; border-color: #a78bfa; background: rgb(139 92 246 / .35); }
+        .cyber-dialog .peek-text, .casino-dialog .peek-text { color: #c4b5fd !important; }
+        .secret-tile button { margin-top: 4px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--hover); font: inherit; font-size: var(--t-sm); cursor: pointer; }
+        .secret-tile button:hover { border-color: #8b5cf6; }
+        .mine-tile.peeked { opacity: .75; }
+        .hilo-current:has(.peeked) { display: flex; align-items: center; justify-content: center; gap: 14px; }
+        .peek-text { color: #a78bfa; font-weight: 600; }
+        .peek-box svg { width: 110px; height: 43px; flex-shrink: 0; }
+        .peek-box { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 12px; border: 1px dashed #8b5cf6; border-radius: var(--r-md); color: var(--fg); font-size: var(--t-md); }
+        .sketch-word .peek-text, #sketch-word .peek-text { margin-left: 12px; letter-spacing: 0; font-size: var(--t-md); }
+        [data-ui-theme="daylight"] .peek-text { color: #6d28d9; }
+        .perf-lite input.power-switch, .perf-lite input.power-switch::before { transition: none; }
+
         /* React with anything */
         .react-panel { position: fixed; z-index: 60; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; width: 324px; height: 340px; padding: 10px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); color: var(--fg); background: var(--raised, var(--panel)); box-shadow: var(--shadow-pop); }
         .react-panel[hidden] { display: none; }
@@ -6441,7 +6484,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
     <dialog class="feature-dialog casino-dialog" id="casino-dialog" aria-labelledby="casino-dialog-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
-                <div><h2 id="casino-dialog-title">Casino</h2><p>Bet XP or eddies. The bigger the risk, the bigger the payout.</p></div>
+                <div><h2 id="casino-dialog-title">Casino</h2><p>Bet XP or eddies. XP you win is yours to spend, but it doesn’t raise your level.</p></div>
                 <button class="feature-dialog-close" data-close-dialog="casino-dialog" type="button">Close</button>
             </header>
             <div id="casino-wallet" class="casino-wallet"></div>
@@ -15729,6 +15772,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 button.append(letter, text);
                 if (trivia.closed && trivia.counts) button.append(el('span', 'trivia-count', String(trivia.counts[index])));
                 if (trivia.myAnswer === index) button.classList.add('mine');
+                if (trivia.peek === index) peeked(button);
                 if (trivia.closed && trivia.answer === index) button.classList.add('correct');
                 else if (trivia.closed && trivia.myAnswer === index) button.classList.add('wrong');
                 button.disabled = trivia.closed || trivia.myAnswer !== null || startedByMe;
@@ -25907,7 +25951,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     const fresh = i >= seen[key] || (key === 'dealer' && i > 0 && seen.back > 0);
                     strip.append(casinoCard(card, fresh && !casinoLite(), fresh ? (delay += 140) - 140 : 0));
                 });
-                for (let i = 0; i < hidden; i++) strip.append(casinoCardBack(seen.back === 0 && !casinoLite(), delay + 140));
+                for (let i = 0; i < hidden; i++) strip.append(hand.peek ? peeked(casinoCard(hand.peek)) : casinoCardBack(seen.back === 0 && !casinoLite(), delay + 140));
                 line.append(head, strip);
                 return line;
             };
@@ -25969,6 +26013,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     cell.textContent = game.boom === tile ? '💥' : '💣';
                     cell.style.animationDelay = casinoLite() ? '0ms' : `${(tile % 7) * 40}ms`;
                 }
+                else if (playing && game.peek?.includes(tile)) { peeked(cell).textContent = '💣'; }
                 cell.disabled = !playing || game.revealed.includes(tile);
                 if (playing && !game.revealed.includes(tile)) {
                     cell.addEventListener('click', async () => {
@@ -26130,6 +26175,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 });
                 controls.append(cash);
                 result.textContent = game.auto ? `Auto cash-out at ${game.auto.toFixed(2)}×` : 'Cash out before it crashes. Closing this window doesn’t stop the rocket.';
+                if (game.peek) result.append(' ', el('b', 'peek-text', `Crashes at ${game.peek.toFixed(2)}×`));
                 requestAnimationFrame(() => { if (canvas.isConnected) startCrashLoop(game, canvas, label, cash); });
             } else {
                 if (game) {
@@ -26179,6 +26225,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 big.append(card);
                 const history = el('div', 'hilo-history');
                 game.history.slice(-10).forEach(item => history.append(casinoCard(item)));
+                if (playing && game.peek) big.append(peeked(casinoCard(game.peek)));
                 table.append(history, big);
             } else {
                 table.append(el('p', 'bj-empty', 'Call whether the next card is higher or lower. Every right call stacks the multiplier. One wrong call and the whole run is lost. Same rank counts as a win.'));
@@ -26416,6 +26463,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 if (picked > -1) cell.classList.add('picked');
                 else if (!b.solved && legal(index)) cell.classList.add('legal');
                 else cell.disabled = true;
+                peekStep(cell, b.peek, cyberUi.path, index);
                 cell.addEventListener('click', () => pickBreach(index));
                 grid.append(cell);
             });
@@ -26590,6 +26638,10 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             if (table.status === 'lobby') status.textContent = 'Waiting for players…';
             else if (table.status === 'over') status.textContent = table.winner ? `🏆 ${table.winner} walks away with ${table.pot} XP.` : 'Everyone’s out.';
             else status.textContent = table.yourTurn ? 'Your turn. Pull the trigger.' : `Waiting on ${table.turn}…`;
+            if (table.bulletAt !== undefined && table.status === 'playing') {
+                const pulls = table.bulletAt - table.cylinderPos;
+                status.append(' ', el('b', 'peek-text', pulls ? `${pulls} safe ${pulls === 1 ? 'pull' : 'pulls'} left` : table.yourTurn ? 'It’s in this chamber, but it’ll skip you' : 'The next pull fires'));
+            }
             wrap.append(status);
 
             const seats = el('div', 'roulette-seats');
@@ -26689,6 +26741,11 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             for (const secret of hunt.secrets) {
                 const tile = el('div', `secret-tile${secret.found ? ' found' : ''}`);
                 tile.append(el('strong', '', secret.name), el('small', '', secret.hint), el('small', '', secret.found ? `Found · +${secret.xp} XP` : `${secret.xp} XP`));
+                if (secret.claimable) tile.append(plusButton('Unlock', async () => {
+                    const { secret: got } = await request('/api/secrets/claim', { method: 'POST', body: JSON.stringify({ id: secret.id }) });
+                    showToast(`${got.name} unlocked. +${got.xp} XP`);
+                    await loadSecrets();
+                }));
                 grid.append(tile);
             }
             const board = el('ol', 'secret-board');
@@ -33523,6 +33580,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 if (picked > -1) cell.classList.add('picked');
                 else if (!locked && legal(index)) cell.classList.add('legal');
                 else cell.disabled = true;
+                if (!locked) peekStep(cell, puzzle.peek, duelUi.path, index);
                 cell.addEventListener('click', () => pickDuelCell(index));
                 grid.append(cell);
             });
@@ -34583,6 +34641,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 kit.reminders = data.reminders;
                 kit.notes = data.notes;
                 kit.sidebar = data.sidebar;
+                takePowers(data.powers);
                 takeAlerts(data.alerts);
                 applySidebar();
                 paintSavedButtons();
@@ -34604,6 +34663,171 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             paintReminderBadge();
             resetPlay();
             resetParlor();
+            takePowers(null);
+        }
+
+        // ---- Dev powers ----------------------------------------------------------------
+        // The server only sends these to one account. For everyone else the list never arrives,
+        // no button is made, and none of the "peek" details above are ever sent.
+        const powersUi = { list: null, roles: [], bars: null };
+        const powerOn = id => Boolean(powersUi.list?.find(power => power.id === id)?.value);
+        const barsHidden = () => { try { return localStorage.getItem('orbit-power-bars') === '0'; } catch { return false; } };
+        // Marks something you're only seeing because of a power.
+        function peeked(node) {
+            node.classList.add('peeked');
+            return node;
+        }
+        function peekStep(cell, path, picked, index) {
+            const step = path ? path.indexOf(index) : -1;
+            if (step < picked.length || !picked.every((spot, i) => spot === path[i])) return;
+            peeked(cell).dataset.step = step + 1;
+        }
+        const POWER_RELOAD = {
+            'casino-dialog': () => loadCasino(), 'cyber-dialog': () => loadCyber(), 'exchange-dialog': () => loadExchange(),
+            'crime-dialog': () => loadCrime(), 'mystery-dialog': () => loadMystery(), 'decoder-dialog': () => loadDecoder(),
+            'sketch-dialog': () => loadSketch(), 'secrets-dialog': () => loadSecrets(),
+            'parlor-dialog': () => parlor.tab === 'race' ? (parlor.race?.status === 'running' ? autoType() : null) : showParlorTab()
+        };
+        function takePowers(data) {
+            const button = kitById('powers-open');
+            powersUi.bars?.disconnect();
+            powersUi.bars = null;
+            powersUi.list = data?.powers || null;
+            if (!powersUi.list) {
+                button?.remove();
+                kitById('powers-dialog')?.remove();
+                document.querySelectorAll('.power-bar').forEach(bar => bar.remove());
+                return;
+            }
+            if (!button) {
+                const open = el('button', '', 'Dev powers');
+                Object.assign(open, { id: 'powers-open', type: 'button' });
+                open.dataset.icon = 'zap';
+                open.addEventListener('click', () => { buildPowersDialog(); openPlusDialog('powers-dialog', loadPowers); });
+                kitById('daily-open').before(open);
+            }
+            // Every game window with a power gets its switches in the header while it's open.
+            powersUi.bars = new MutationObserver(changes => {
+                for (const { target } of changes) if (target.open) paintPowerBar(target);
+            });
+            for (const id of new Set(powersUi.list.flatMap(power => power.where))) {
+                const dialog = kitById(id);
+                if (!dialog) continue;
+                powersUi.bars.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+                if (dialog.open) paintPowerBar(dialog);
+            }
+        }
+        async function setPower(change, dialog = null) {
+            try {
+                const data = await request('/api/powers', { method: 'POST', body: JSON.stringify(change) });
+                powersUi.list = data.powers;
+                document.querySelectorAll('dialog[open]').forEach(paintPowerBar);
+                if (kitById('powers-dialog')?.open) renderPowers();
+                // Trivia already in the chat needs a fresh copy to show or hide its answer.
+                if ((change.id === 'trivia' || 'all' in change) && document.querySelector('.trivia-card:not(.closed)')) loadChannel();
+                await POWER_RELOAD[dialog?.id]?.();
+            } catch (error) {
+                showToast(error.message);
+                if (kitById('powers-dialog')?.open) renderPowers();
+            }
+        }
+        function paintPowerBar(dialog) {
+            const mine = powersUi.list?.filter(power => power.where.includes(dialog.id)) || [];
+            if (!mine.length) return;
+            dialog.querySelector('.power-bar')?.remove();
+            if (barsHidden()) return;
+            const bar = el('div', 'power-bar');
+            bar.setAttribute('role', 'group');
+            bar.setAttribute('aria-label', 'Dev powers');
+            for (const power of mine) {
+                const chip = el('button', 'power-chip', power.pick ? `Role: ${power.valueName || 'random'}` : power.name);
+                chip.type = 'button';
+                chip.title = power.note;
+                if (power.pick) chip.addEventListener('click', () => kitById('powers-open').click());
+                else {
+                    chip.setAttribute('aria-pressed', String(power.value));
+                    chip.addEventListener('click', () => { chip.disabled = true; setPower({ id: power.id, value: !power.value }, dialog); });
+                }
+                bar.append(chip);
+            }
+            dialog.querySelector('.feature-dialog-header > div')?.append(bar);
+        }
+        function buildPowersDialog() {
+            if (kitById('powers-dialog')) return;
+            const dialog = el('dialog', 'feature-dialog nx-scope kit-scope powers-dialog');
+            dialog.id = 'powers-dialog';
+            dialog.setAttribute('aria-labelledby', 'powers-title');
+            const content = el('div', 'feature-dialog-content'), header = el('header', 'feature-dialog-header');
+            const words = el('div'), title = el('h2', '', 'Dev powers'), close = el('button', 'feature-dialog-close', 'Close'), body = el('div', 'feature-dialog-body');
+            title.id = 'powers-title';
+            body.id = 'powers-body';
+            close.type = 'button';
+            close.addEventListener('click', () => dialog.close());
+            words.append(title, el('p', '', 'Only your account has these.'));
+            header.append(words, close);
+            content.append(header, body);
+            dialog.append(content);
+            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            document.body.append(dialog);
+        }
+        async function loadPowers() {
+            try {
+                const data = await request('/api/powers');
+                Object.assign(powersUi, { list: data.powers, roles: data.roles });
+                renderPowers();
+            } catch (error) {
+                kitError('powers-body', error);
+            }
+        }
+        function renderPowers() {
+            const body = kitById('powers-body'), top = body.scrollTop, focused = document.activeElement?.dataset?.power;
+            const switches = powersUi.list.filter(power => !power.pick), count = switches.filter(power => power.value).length;
+            const head = el('div', 'power-head');
+            head.append(el('strong', '', count ? `${count} of ${switches.length} on` : 'Everything is off'),
+                kitButton('All on', 'btn-soft', () => setPower({ all: true })), kitButton('All off', 'btn-soft', () => setPower({ all: false })));
+            const parts = [head];
+            for (const group of new Set(powersUi.list.map(power => power.group))) {
+                const section = el('section', 'power-group');
+                section.append(el('h3', 'kit-heading', group));
+                for (const power of powersUi.list.filter(item => item.group === group)) {
+                    const row = el('label', 'power-row'), words = el('span');
+                    words.append(el('b', '', power.name), el('small', '', power.note));
+                    row.append(words, power.pick ? rolePicker(power) : powerSwitch(power.value, value => setPower({ id: power.id, value })));
+                    row.lastChild.dataset.power = power.id;
+                    section.append(row);
+                }
+                parts.push(section);
+            }
+            const look = el('section', 'power-group'), row = el('label', 'power-row'), words = el('span');
+            words.append(el('b', '', 'Switches inside games'), el('small', '', 'Turn off if you’re sharing your screen. This only changes how it looks on this device.'));
+            row.append(words, powerSwitch(!barsHidden(), value => {
+                try { localStorage.setItem('orbit-power-bars', value ? '1' : '0'); } catch {}
+                document.querySelectorAll('.power-bar').forEach(bar => bar.remove());
+            }));
+            look.append(el('h3', 'kit-heading', 'This panel'), row);
+            body.replaceChildren(...parts, look, el('p', 'kit-muted', 'In chess and four in a row, tick “Best moves” next to the board.'));
+            body.scrollTop = top;
+            if (focused) body.querySelector(`[data-power="${focused}"]`)?.focus({ preventScroll: true });
+        }
+        function powerSwitch(value, change) {
+            const input = el('input', 'power-switch');
+            Object.assign(input, { type: 'checkbox', checked: value });
+            input.setAttribute('role', 'switch');
+            input.addEventListener('change', () => change(input.checked));
+            return input;
+        }
+        function rolePicker(power) {
+            const select = el('select');
+            select.append(new Option('Random', ''));
+            for (const faction of new Set(powersUi.roles.map(role => role.faction))) {
+                const set = el('optgroup');
+                set.label = faction;
+                for (const role of powersUi.roles.filter(item => item.faction === faction)) set.append(new Option(`${role.icon} ${role.name}`, role.id));
+                select.append(set);
+            }
+            select.value = power.value;
+            select.addEventListener('change', () => setPower({ id: power.id, value: select.value }));
+            return select;
         }
 
         // ---- Saved messages ------------------------------------------------------------
@@ -35747,7 +35971,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const main = el('div', 'ex-main');
             const title = el('div', 'ex-title');
             title.append(el('h3', '', `${stock.icon} ${stock.name}`), el('span', 'ex-price', exPrice(stock.price)), el('p', '', `${stock.blurb} ${stock.risk} risk.`));
-            main.append(title, stockChart(stock), stockTrade(stock, data));
+            main.append(title, stockChart(stock), ...(stock.peek ? [stockPeek(stock)] : []), stockTrade(stock, data));
             const layout = el('div', 'ex-layout');
             layout.append(list, main);
 
@@ -35775,6 +35999,15 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             body.scrollTop = top;
             list.scrollLeft = across;
             if (typing) kitById('exchange-amount')?.focus();
+        }
+        function stockPeek(stock) {
+            const row = el('p', 'peek-box');
+            const best = Math.max(...stock.peek), at = stock.peek.indexOf(best) + 1;
+            const change = price => `${price >= stock.price ? '+' : ''}${((price / stock.price - 1) * 100).toFixed(1)}%`;
+            const minutes = Math.max(1, Math.round((exchangeUi.data.nextTickAt - Date.now()) / 60000) + (at - 1) * 5);
+            row.append(sparkline([stock.price, ...stock.peek]), el('span', '', best > stock.price
+                ? `Tops out at ${exPrice(best)} (${change(best)}) in about ${minutes} min` : `Only falls for the next 50 min, down to ${exPrice(Math.min(...stock.peek))} (${change(Math.min(...stock.peek))})`));
+            return row;
         }
         function sparkline(history) {
             const width = 56, height = 22;
@@ -35972,6 +36205,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 grid.append(row);
             }
             const parts = [grid];
+            if (data.peek) parts.push(el('p', 'peek-box', `Today’s word is ${data.peek}`));
             if (data.done) parts.push(decoderResult(data));
             else parts.push(decoderKeys(data), el('p', 'kit-muted', 'Green is the right spot. Dashed gold is in the word but somewhere else.'));
             if (data.board.length) {
@@ -36664,6 +36898,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const word = kitById('sketch-word');
             word.classList.toggle('masked', Boolean(room.word) && !room.knows);
             word.textContent = room.word || '';
+            if (room.peek) word.append(el('small', 'peek-text', room.peek));
             if (room.word && !room.knows) word.setAttribute('aria-label', `${room.word.length} letters`); else word.removeAttribute('aria-label');
             kitById('sketch-round').textContent = sketchPlaying() ? `Turn ${Math.min(room.turn, room.turns)} of ${room.turns}` : '';
             kitById('sketch-players').replaceChildren(...room.players.map(player => {
@@ -37194,7 +37429,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             });
         }
         function hintWords({ score, mate }) {
-            if (mate !== null) return mate > 0 ? `Checkmate in ${mate}` : `Loses in ${-mate}`;
+            if (mate !== null) return mate > 0 ? `${boards.game?.kind === 'four' ? 'Wins' : 'Checkmate'} in ${mate}` : `Loses in ${-mate}`;
             const pawns = Math.abs(score) / 100;
             return pawns < 0.5 ? 'Even' : `${pawns < 1.5 ? 'Slightly' : pawns < 4 ? 'Clearly' : 'Totally'} ${score > 0 ? 'winning' : 'losing'}`;
         }
@@ -37573,6 +37808,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     card.append(faces);
                 } else {
                     card.type = 'button';
+                    if (data.peek) card.append(el('span', 'peek-text', `${data.peek[at]} picked this`));
                     card.addEventListener('click', () => castVote(side, pair));
                 }
                 pair.append(card);
@@ -37710,6 +37946,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 const flagged = data.flags.has(cell);
                 const open = /\d/.test(char);
                 button.className = open ? 'open' : char === '*' ? `boom${cell === fresh ? ' fresh' : ''}` : '';
+                if (char === '.' && !flagged && data.peek?.includes(cell)) peeked(button);
                 if (open && char !== '0') button.dataset.n = char; else delete button.dataset.n;
                 button.textContent = open ? (char === '0' ? '' : char) : char === '*' ? '💥' : char === '!' ? (data.over === 'won' ? '🚩' : '💣') : flagged ? '🚩' : '';
                 button.setAttribute('aria-label', `Row ${Math.floor(cell / data.width) + 1}, column ${cell % data.width + 1}: ${open ? (char === '0' ? 'clear' : `${char} nearby`) : char === '*' ? 'mine, exploded' : char === '!' ? 'mine' : flagged ? 'flagged' : 'closed'}`);
@@ -37948,6 +38185,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 foot.id = 'race-foot';
                 body.replaceChildren(raceLanes(), text, input, foot);
                 input.focus();
+                autoType();
                 if (race.elapsed < 1500) playSound([[880, 0, 0.22]]);
                 parlor.clock = setInterval(paintRaceFoot, 500);
             } else {
@@ -38006,6 +38244,19 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             if (now - race.sentAt < 350) return;
             race.sentAt = now;
             parlorPost('race/progress', { id: race.id, done: raceDone() }).catch(() => {});
+        }
+        // With the "type for me" power, about 215 words a minute.
+        function autoType() {
+            clearInterval(parlor.auto);
+            if (!powerOn('race')) return;
+            parlor.auto = setInterval(() => {
+                const { race } = parlor, input = kitById('race-input');
+                if (!powerOn('race') || race?.status !== 'running' || !input || input.disabled || race.sending) { clearInterval(parlor.auto); return; }
+                const goal = Math.min(race.text.length, Math.floor((performance.now() - race.startedAt) / 56));
+                if (goal <= raceDone()) return;
+                input.value = race.text.slice(0, goal);
+                raceTyped();
+            }, 60);
         }
         async function finishRace() {
             const { race } = parlor;

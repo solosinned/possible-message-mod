@@ -11,6 +11,7 @@ const crypto = require('node:crypto');
 const features = require('./features.js');
 const cyber = require('./orbit-cyber.js');
 const plus = require('./orbit-plus.js');
+const powers = require('./orbit-powers.js');
 
 const DAY_MS = 86400000;
 const MINUTE_MS = 60000;
@@ -112,6 +113,7 @@ async function overviewRoute(ctx) {
         notes: Object.fromEntries(Object.entries(kit.notes).map(([name, note]) => [name, note.text])),
         sidebar: { pinned: kit.sidebar.pinned || [], hidden: kit.sidebar.hidden || [] },
         alerts: alertsView(kit),
+        ...(powers.owns(account) ? { powers: powers.view(account, d.mysteryRoles?.() || []) } : {}),
         decoder: { done: account.decoder?.day === dayKey(Date.now()) && Boolean(account.decoder.done) }
     });
 }
@@ -589,6 +591,19 @@ function stepPrice(price, vol, random = { gaussian, uniform }) {
     }
     return { price: next, jump };
 }
+// Prices that are already decided, for the power that shows them. Kept in memory only, and only
+// once someone looked: each step is still rolled the same way, just earlier.
+const PEEK_STEPS = 10;
+function futureSteps(state, stock) {
+    const ahead = memory(state).ahead ||= {};
+    const steps = ahead[stock.id] ||= [];
+    while (steps.length < PEEK_STEPS) steps.push(stepPrice(1, stock.vol));
+    return steps;
+}
+function futurePrices(state, stock, line) {
+    let price = line.price;
+    return futureSteps(state, stock).map(step => tidy((price *= step.price) * line.scale));
+}
 function advanceMarket(state, now = Date.now()) {
     const market = exchangeStore(state, now);
     const due = Math.floor((now - market.at) / EXCHANGE_TICK_MS);
@@ -598,7 +613,8 @@ function advanceMarket(state, now = Date.now()) {
         const at = now - (steps - 1 - step) * EXCHANGE_TICK_MS;
         for (const stock of STOCKS) {
             const line = market.stocks[stock.id];
-            const { price, jump } = stepPrice(line.price, stock.vol);
+            const known = memory(state).ahead?.[stock.id]?.shift();
+            const { price, jump } = known ? { price: line.price * known.price, jump: known.jump } : stepPrice(line.price, stock.vol);
             line.price = price;
             line.history.push(tidy(price));
             if (jump) {
@@ -633,6 +649,7 @@ function holdingsOf(account) {
 function exchangeView(state, account, now) {
     const market = advanceMarket(state, now);
     const mine = holdingsOf(account);
+    const peek = powers.on(account, 'exchange');
     const stocks = STOCKS.map(stock => {
         const line = market.stocks[stock.id];
         const held = mine.held[stock.id];
@@ -642,6 +659,7 @@ function exchangeView(state, account, now) {
             price: tidy(line.price * line.scale),
             history: line.history.map(price => tidy(price * line.scale)),
             change: Math.round((line.price / line.history[0] - 1) * 1000) / 10,
+            ...(peek ? { peek: futurePrices(state, stock, line) } : {}),
             held: held ? { shares: tidy(held.units / line.scale), cost: Math.round(held.cost), value: Math.floor(held.units * line.price) } : null
         };
     });
@@ -775,6 +793,7 @@ function decoderView(state, account, now) {
         guesses: mine.guesses.map(word => ({ word, marks: markGuess(word, answer) })),
         done: mine.done, won: mine.won,
         answer: mine.done ? answer : null,
+        ...(!mine.done && powers.on(account, 'decoder') ? { peek: answer } : {}),
         reward: mine.reward || null,
         stats: { played: mine.played, wins: mine.wins, streak: mine.streak, best: mine.best, spread: mine.spread },
         board,

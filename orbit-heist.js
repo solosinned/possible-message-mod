@@ -7,6 +7,7 @@
 
 const crypto = require('node:crypto');
 const features = require('./features.js');
+const powers = require('./orbit-powers.js');
 
 const ENTRY_FEE = 100;
 const MIN_CREW = 2;
@@ -144,7 +145,7 @@ async function runHeist(state) {
     const crew = lobby.crew.map(member => ({ ...member, account: state.accounts.get(member.id) })).filter(member => member.account);
     if (crew.length < MIN_CREW) {
         for (const member of crew) {
-            if (member.paid) member.account.spentXp = Math.max(0, (Number(member.account.spentXp) || 0) - member.paid);
+            if (member.paid) features.addBalance(member.account, member.paid);
         }
         await d.saveAccountsNow(crew.map(member => member.id)).catch(() => {});
         state.usersCache = null;
@@ -154,7 +155,7 @@ async function runHeist(state) {
         return;
     }
     const chance = successChance(crew.length);
-    const success = crypto.randomInt(100) < chance;
+    const success = crew.some(member => powers.on(member.account, 'heist')) || crypto.randomInt(100) < chance;
     const failAt = success ? -1 : 1 + crypto.randomInt(3);
     const stages = stagesFor(lobby, state, success, failAt);
     const pot = store.vault;
@@ -225,7 +226,7 @@ async function joinRoute(ctx) {
     checkCanJoin(state, account);
     const paid = await chargeFee(state, d, account);
     if (state.heistLobby !== lobby || lobby.running) {
-        account.spentXp = Math.max(0, (Number(account.spentXp) || 0) - paid);
+        features.addBalance(account, paid);
         await d.saveAccountsNow([userId(account)]).catch(() => {});
         throw httpError(409, 'The crew already left.');
     }

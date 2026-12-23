@@ -22,7 +22,7 @@ const WIN_XP_PER_DAY = 4;
 const MIN_REWARD_MOVES = 8;
 const CPU = '*orbit';
 const NAMES = { chess: 'chess', four: 'four in a row' };
-// The one account that can see the best chess moves. Nobody else can register or rename to it.
+// The one account that can see the best moves. Nobody else can register or rename to it.
 const HINTS_FOR = 'solosinned';
 
 function httpError(status, message) {
@@ -306,6 +306,21 @@ function fourCpu(board, side) {
     return best;
 }
 
+// The three best columns, with how soon each wins or loses.
+const FOUR_LOOK = 6;
+function fourHints(board, side) {
+    const moves = [];
+    for (const col of FOUR_ORDER) {
+        const next = dropFour(board, col, side);
+        if (!next) continue;
+        const score = -fourSearch(next.board, 1 - side, FOUR_LOOK, -Infinity, Infinity);
+        const left = Math.abs(score) - 10000;
+        const mate = left < 0 ? null : score > 0 ? (FOUR_LOOK - left) / 2 + 1 : -((FOUR_LOOK - 1 - left) / 2 + 1);
+        moves.push({ move: col, text: `Column ${col + 1}`, score, mate });
+    }
+    return moves.sort((a, b) => b.score - a.score).slice(0, 3);
+}
+
 // ============================================================================
 // Games
 // ============================================================================
@@ -419,8 +434,8 @@ function gameView(state, game, uid) {
     if (game.kind === 'chess' && game.status === 'on') {
         view.check = inCheck(game.position.board, game.position.white);
         if (yours) view.legal = chessMoves(game.position).map(moveCode);
-        if (side >= 0 && uid === HINTS_FOR) view.hints = true;
     }
+    if (game.status === 'on' && side >= 0 && uid === HINTS_FOR) view.hints = true;
     return view;
 }
 function tell(state, game, extra = {}) {
@@ -537,7 +552,7 @@ function hintFor(game) {
     const known = thinking.get(game);
     if (known?.ply === game.moves.length) return known.answer;
     const { position } = game;
-    const answer = hints.bestMoves(position).then(result => {
+    const answer = game.kind === 'four' ? Promise.resolve(fourHints(position.board, game.turn)) : hints.bestMoves(position).then(result => {
         const legal = chessMoves(position);
         return result.moves.map(item => {
             const move = legal.find(option => moveCode(option) === item.move);
@@ -554,7 +569,7 @@ async function hintRoute(ctx, match) {
     // For everyone else this address doesn't exist.
     if (request.method !== 'GET' || uid !== HINTS_FOR) throw httpError(404, 'Not found.');
     const game = tablesStore(state).games.find(item => item.id === match[1]);
-    if (!game || game.kind !== 'chess' || !game.players.includes(uid)) throw httpError(404, 'That game is gone.');
+    if (!game || !game.players.includes(uid)) throw httpError(404, 'That game is gone.');
     if (game.status !== 'on' || game.players[game.turn] !== uid) throw httpError(409, 'It’s not your turn.');
     const ply = game.moves.length;
     d.sendJson(response, 200, { ply, moves: await hintFor(game) });
@@ -665,5 +680,5 @@ const ROUTES = [
 
 module.exports = {
     ROUTES, tick, summary, tablesStore, newChess, chessMoves, applyChess, chessEnd, chessCpu, moveCode, moveText,
-    squareIndex, chessKey, newFour, dropFour, fourLine, fourCpu, playMove, INVITE_MS, TURN_MS, MAX_STAKE, WIN_XP
+    squareIndex, chessKey, newFour, dropFour, fourLine, fourCpu, fourHints, playMove, INVITE_MS, TURN_MS, MAX_STAKE, WIN_XP
 };

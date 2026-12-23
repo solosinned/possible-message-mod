@@ -565,6 +565,19 @@ test('arena: betting on a pending fight and ball levels', async t => {
     assert.equal(state.accounts.get('cara').spentXp, 100);
     assert.equal((await cara.post(`/api/arena/bets/${id}`, { side: 'from', amount: 50 })).status, 409, 'one bet per fight');
 
+    // A won bet is spendable, but never level XP.
+    const cara2 = state.accounts.get('cara');
+    const before = { spentXp: cara2.spentXp, xp: cara2.xp };
+    const settled = { ...state.arena.bets.get(id), status: 'locked' };
+    await require('../orbit-arena.js').settleBets(state, state.nexusDeps, settled, 'to');
+    assert.equal(settled.status, 'settled');
+    const payout = Math.floor(100 * settled.bets[0].odds);
+    assert.ok(payout > 100);
+    assert.equal(cara2.spentXp, before.spentXp - payout);
+    assert.equal(cara2.xp, before.xp);
+    assert.ok(!cara2.weeklyXp);
+    cara2.spentXp = before.spentXp;
+
     // Turning the fight down refunds everyone.
     assert.equal((await bobby.post(`/api/arena/challenges/${id}/decline`)).json.declined, true);
     assert.equal(state.accounts.get('cara').spentXp, 0);

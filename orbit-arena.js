@@ -12,6 +12,7 @@ const chrome = require('./orbit-chrome.js');
 
 const crypto = require('node:crypto');
 const features = require('./features.js');
+const powers = require('./orbit-powers.js');
 
 const ARENA_SIZE = 360;
 const OVERSHIELD = 45;
@@ -260,7 +261,7 @@ const TIMER_OWNER = { mines: 'sapper', shell: 'turtle', hook: 'grappler' };
 // A fighter's clocks all exist from the start, so the object keeps one fast shape.
 const freshTimers = () => { const timers = { gun: 0, poisonTick: 0, burnTick: 0 }; for (const key of TIMER_KEYS) timers[key] = 0; return timers; };
 
-function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong, deathSongs, hazard: hazardId = null } = {}) {
+function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong, deathSongs, hazard: hazardId = null, favor = null } = {}) {
     const SIZE = ARENA_SIZE_OPTION;
     const random = seededRandom(seed);
     // The hazard gets its own random stream, so it never changes how the balls themselves roll.
@@ -2910,7 +2911,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
     if (winner === null && finalStart !== null) {
         // The song ran out with Solo still standing: Solo wins the final battle.
         timeout = true;
-        winner = sinnerTeam;
+        winner = favor ?? sinnerTeam;
     }
     if (winner === null) {
         timeout = true;
@@ -2918,7 +2919,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             const side = balls.filter(ball => ball.team === team);
             return side.reduce((sum, ball) => sum + ball.hp, 0) / side.reduce((sum, ball) => sum + ball.maxHp, 0);
         });
-        winner = ratios[0] === ratios[1] ? (random() < 0.5 ? 0 : 1) : ratios[0] > ratios[1] ? 0 : 1;
+        winner = favor ?? (ratios[0] === ratios[1] ? (random() < 0.5 ? 0 : 1) : ratios[0] > ratios[1] ? 0 : 1);
     }
     return {
         seed,
@@ -3123,7 +3124,7 @@ async function refundBets(state, d, book, reason) {
     for (const bet of book.bets) {
         const account = state.accounts.get(bet.user);
         if (!account || !bet.paid) continue;
-        account.spentXp = Math.max(0, (Number(account.spentXp) || 0) - bet.paid);
+        features.addBalance(account, bet.paid);
         changed.push(bet.user);
     }
     if (changed.length) {
@@ -3143,7 +3144,7 @@ async function settleBets(state, d, book, winnerSide) {
         if (!account) continue;
         const won = bet.side === winnerSide;
         const payout = won ? Math.floor(bet.amount * bet.odds) : 0;
-        if (payout && !d.hasUnlimitedXp(account)) features.addXp(account, payout);
+        if (payout && !d.hasUnlimitedXp(account)) features.addBalance(account, payout);
         changed.push(bet.user);
         d.liveSend(state, [bet.user], 'arenaBetResult', { ...betView(state, book, bet.user), won, payout });
     }
@@ -3226,15 +3227,31 @@ function deathSongsFor(state, types) {
     return Object.keys(songs).length ? songs : undefined;
 }
 const deathSongUrl = type => (type === 'solosinned' ? '/media/arena/death-song' : `/media/arena/death-song/${type}`);
-function fightSides(left, right, { size, maxSeconds, deathSong, deathSongs, hazard } = {}) {
+// Runs a fight. With a side to favor (the "your bets win" dev power), it rolls again until that side wins, giving
+// it a bigger push each time. On the last push it can't be hurt, and it also wins if time runs out.
+const FAVORS = [{}, {}, { hp: 1.5, power: 1.6 }, { hp: 3, power: 4 }, { hp: 3, power: 9, invincible: true }];
+function runFight(sides, options, favor = null) {
+    for (let step = 0; ; step += 1) {
+        const push = FAVORS[step];
+        const used = !push.hp ? sides : sides.map((members, team) => team !== favor ? members : members.map(member => ({
+            ...member,
+            hp: Math.round((member.hp || BALLS[member.type]?.hp || 80) * push.hp),
+            power: (member.power || 1) * push.power,
+            ...(push.invincible ? { invincible: true } : {})
+        })));
+        const seed = crypto.randomInt(2 ** 31), rules = push.invincible ? { ...options, favor } : options;
+        const fight = simulateFight(used, seed, rules);
+        if (favor === null || fight.winner === favor || push.invincible) return { fight, seed, sides: used, options: rules };
+    }
+}
+function fightSides(left, right, { size, maxSeconds, deathSong, deathSongs, hazard, favor = null } = {}) {
     const army = left.army || right.army;
-    const seed = crypto.randomInt(2 ** 31);
     const options = { size: size || (army ? RAID_ARENA : ARENA_SIZE), maxSeconds: maxSeconds || (army ? RAID_MAX_SECONDS : MAX_SECONDS), deathSong, deathSongs };
     // Raids and armies keep their own rules; everything else can take today's hazard.
     if (hazard && hazard !== 'calm' && !army) options.hazard = hazard;
-    const fight = simulateFight([left.members, right.members], seed, options);
+    const { fight, seed, sides, options: used } = runFight([left.members, right.members], options, favor);
     // Enough to replay the exact same fight later without keeping every frame.
-    Object.defineProperty(fight, 'recipe', { value: { sides: [left.members, right.members], seed, options }, enumerable: false });
+    Object.defineProperty(fight, 'recipe', { value: { sides, seed, options: used }, enumerable: false });
     return { fight, fighters: [...left.fighters, ...right.fighters], armies: army ? [left.army, right.army] : null };
 }
 
@@ -3273,7 +3290,10 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
         d.liveSend(state, null, 'arenaBets', betView(state, book));
     }
     const hazard = cyberpsycho ? null : currentHazard(state, now).id;
-    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds, deathSongs, hazard } : { deathSongs, hazard });
+    // The "your bets win" power never touches a fight that person is in.
+    const fixed = book?.bets.find(bet => powers.on(state.accounts.get(bet.user), 'bets') && ![...team, target].some(member => userId(member) === bet.user));
+    const favor = fixed ? (fixed.side === 'from' ? 0 : 1) : null;
+    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds, deathSongs, hazard, favor } : { deathSongs, hazard, favor });
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const battle = {
         id: crypto.randomBytes(6).toString('hex'),
@@ -4085,6 +4105,8 @@ async function handle(ctx) {
 }
 
 module.exports = {
+    settleBets,
+    runFight,
     arenaMemory,
     battleSummary,
     roster,

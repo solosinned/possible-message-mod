@@ -6,6 +6,7 @@
 // assets, just the cyberpunk flavour the owner asked for.
 
 const features = require('./features.js');
+const powers = require('./orbit-powers.js');
 
 function httpError(status, message) {
     return Object.assign(new Error(message), { statusCode: status });
@@ -195,10 +196,17 @@ function advanceTurn(table) {
 
 // One trigger pull by whoever's turn it is. Mutates the table, returns a frame
 // the client animates: who pulled, click or bang, where the cylinder was.
-function resolvePull(table) {
+// `safe` is the dev power: the bullet moves to a later chamber instead of firing.
+function resolvePull(table, safe = false) {
     const seat = currentSeat(table);
     const chamber = table.cylinder.pos;
-    const fired = chamber === table.cylinder.bulletAt;
+    if (safe && chamber === table.cylinder.bulletAt) {
+        const left = ROULETTE_CHAMBERS - 1 - chamber;
+        // Out of later chambers: a fresh cylinder, which the next player starts from the top.
+        if (left > 0) table.cylinder.bulletAt = chamber + 1 + Math.floor(Math.random() * left);
+        else table.cylinder = { ...newCylinder(), pos: -1 };
+    }
+    const fired = chamber === table.cylinder.bulletAt && table.cylinder.pos === chamber;
     const frame = {
         seat: seat.username,
         house: !!seat.house,
@@ -230,8 +238,10 @@ function resolvePull(table) {
     return frame;
 }
 
-function publicTable(table, viewerKey) {
+function publicTable(table, viewerKey, peek = false) {
     return {
+        // Only sent to the account with the power to see it.
+        ...(peek && table.status === 'playing' && table.cylinder ? { bulletAt: table.cylinder.bulletAt } : {}),
         id: table.id,
         host: table.host,
         ante: table.ante,
@@ -260,16 +270,19 @@ function lobbyTable(table) {
     };
 }
 
+const sees = (state, key) => powers.on(state.accounts.get(key), 'roulette');
+const pull = (state, table) => resolvePull(table, sees(state, currentSeat(table)?.key));
+
 function tableParticipants(table) {
     return table.seats.filter(seat => !seat.house).map(seat => seat.key);
 }
 function pushTable(state, deps, table, frames) {
     for (const key of tableParticipants(table)) {
-        deps.liveSend(state, [key], 'roulette', { table: publicTable(table, key), frames: frames || [] });
+        deps.liveSend(state, [key], 'roulette', { table: publicTable(table, key, sees(state, key)), frames: frames || [] });
     }
 }
 
-// Pay out a finished table: the winner takes the pot (as real XP) plus an eddie
+// Pay out a finished table: the winner takes the pot (as spendable XP) plus an eddie
 // and street-cred bonus. Everyone else already paid their ante on start.
 async function settleTable(state, deps, table) {
     if (table.settled) return;
@@ -278,7 +291,7 @@ async function settleTable(state, deps, table) {
     if (table.winnerKey && !table.winnerKey.startsWith('::')) {
         const winner = state.accounts.get(table.winnerKey);
         if (winner) {
-            if (!deps.hasUnlimitedXp(winner)) features.addXp(winner, table.pot);
+            if (!deps.hasUnlimitedXp(winner)) features.addBalance(winner, table.pot);
             grantEddies(winner, ROULETTE_WIN_EDDIES);
             addCred(winner, ROULETTE_WIN_CRED);
             touched.push(table.winnerKey);
@@ -303,9 +316,9 @@ async function tick(state, now = Date.now()) {
         }
         if (table.status === 'playing' && now - table.lastActionAt > ROULETTE_TURN_MS) {
             // The current player stalled — pull for them, then run any house turns.
-            const frames = [resolvePull(table)];
+            const frames = [pull(state, table)];
             while (table.status === 'playing' && currentSeat(table) && currentSeat(table).house) {
-                frames.push(resolvePull(table));
+                frames.push(pull(state, table));
             }
             if (table.status === 'over') await settleTable(state, state.cyberDeps || {}, table);
             pushTable(state, state.cyberDeps || {}, table, frames);
@@ -394,7 +407,7 @@ async function handle(ctx) {
             me: meSummary(account, now),
             gigs: gigStore(state).map(gig => gigView(gig, account, deps)),
             isFixer: deps.isFixer(account),
-            roulette: { tables, yours: yourTable ? publicTable(yourTable, uid) : null }
+            roulette: { tables, yours: yourTable ? publicTable(yourTable, uid, sees(state, uid)) : null }
         };
     }
 
@@ -412,6 +425,7 @@ async function handle(ctx) {
                 grid: puzzle.grid,
                 target: puzzle.target,
                 solved: bs.solved,
+                ...(powers.on(account, 'breach') && !bs.solved ? { peek: powers.breachPath(puzzle.grid, puzzle.target, puzzle.size) } : {}),
                 reward: { eddies: BREACH_REWARD_EDDIES, cred: BREACH_REWARD_CRED }
             });
         }
@@ -560,7 +574,7 @@ async function handle(ctx) {
             createdAt: now, lastActionAt: now
         };
         store.tables.set(id, table);
-        return sendJson(200, { table: publicTable(table, uid) });
+        return sendJson(200, { table: publicTable(table, uid, sees(state, uid)) });
     }
 
     async function rouletteJoinRoute() {
@@ -569,14 +583,14 @@ async function handle(ctx) {
         const table = store.tables.get(String(data.id || ''));
         if (!table || table.status === 'over') throw httpError(404, 'That table is gone.');
         if (table.status !== 'lobby') throw httpError(409, 'That game already started.');
-        if (table.seats.some(seat => seat.key === uid)) return sendJson(200, { table: publicTable(table, uid) });
+        if (table.seats.some(seat => seat.key === uid)) return sendJson(200, { table: publicTable(table, uid, sees(state, uid)) });
         if (table.seats.length >= ROULETTE_MAX_PLAYERS) throw httpError(409, 'That table is full.');
         if (!deps.hasUnlimitedXp(account) && deps.spendableXp(account) < table.ante) {
             throw httpError(400, 'You can’t cover that ante.');
         }
         table.seats.push({ username: account.username, key: uid, alive: true });
         pushTable(state, deps, table);
-        return sendJson(200, { table: publicTable(table, uid) });
+        return sendJson(200, { table: publicTable(table, uid, sees(state, uid)) });
     }
 
     async function rouletteLeaveRoute() {
@@ -636,11 +650,11 @@ async function handle(ctx) {
         // If the House somehow leads, run its turns up front.
         const frames = [];
         while (table.status === 'playing' && currentSeat(table) && currentSeat(table).house) {
-            frames.push(resolvePull(table));
+            frames.push(pull(state, table));
         }
         if (table.status === 'over') await settleTable(state, deps, table);
         pushTable(state, deps, table, frames);
-        return sendJson(200, { table: publicTable(table, uid), frames });
+        return sendJson(200, { table: publicTable(table, uid, sees(state, uid)), frames });
     }
 
     async function roulettePullRoute() {
@@ -652,14 +666,14 @@ async function handle(ctx) {
         const seat = currentSeat(table);
         if (!seat || seat.key !== uid) throw httpError(409, 'It’s not your turn.');
 
-        const frames = [resolvePull(table)];
+        const frames = [pull(state, table)];
         // Resolve any House turns that follow, so the client can animate the volley.
         while (table.status === 'playing' && currentSeat(table) && currentSeat(table).house) {
-            frames.push(resolvePull(table));
+            frames.push(pull(state, table));
         }
         if (table.status === 'over') await settleTable(state, deps, table);
         pushTable(state, deps, table, frames);
-        return sendJson(200, { table: publicTable(table, uid), frames, me: meSummary(account, now) });
+        return sendJson(200, { table: publicTable(table, uid, sees(state, uid)), frames, me: meSummary(account, now) });
     }
 
     function notifyFixers(event, payload) {

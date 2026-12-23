@@ -10,6 +10,7 @@
 const crypto = require('node:crypto');
 const features = require('./features.js');
 const chrome = require('./orbit-chrome.js');
+const powers = require('./orbit-powers.js');
 
 const XP_EVENT_MULTIPLIERS = new Set([2, 3]);
 const XP_EVENT_MAX_MINUTES = 7 * 24 * 60;
@@ -574,7 +575,7 @@ function overviewRoute(ctx) {
         quest: quest ? { ...quest, contributors: undefined, contributorCount: Object.keys(quest.contributors || {}).length, mine: quest.contributors?.[viewer] || 0 } : null,
         updateLog: latest && account.seenUpdateLog !== latest.id ? latest : null,
         latestUpdateLog: latest,
-        mysteryBox: { cost: MYSTERY_BOX_COST, openedToday: account.mysteryBoxes.day === today ? account.mysteryBoxes.opened : 0, dailyLimit: MYSTERY_BOX_DAILY_LIMIT },
+        mysteryBox: { cost: MYSTERY_BOX_COST, openedToday: account.mysteryBoxes.day === today && !powers.on(account, 'boxes') ? account.mysteryBoxes.opened : 0, dailyLimit: MYSTERY_BOX_DAILY_LIMIT },
         tips: { sentToday: account.tips.day === today ? account.tips.sent : 0, dailyLimit: TIP_DAILY_LIMIT, min: TIP_MIN, max: TIP_MAX },
         parties,
         trollAccess: canTroll(state, account),
@@ -774,21 +775,22 @@ async function mysteryBoxRoute(ctx) {
     ensureFunAccount(account);
     const today = features.dayKey(Date.now(), 'UTC');
     const opened = account.mysteryBoxes.day === today ? account.mysteryBoxes.opened : 0;
-    if (opened >= MYSTERY_BOX_DAILY_LIMIT) throw httpError(429, `You can open ${MYSTERY_BOX_DAILY_LIMIT} boxes a day. Come back tomorrow.`);
+    const lucky = powers.on(account, 'boxes');
+    if (opened >= MYSTERY_BOX_DAILY_LIMIT && !lucky) throw httpError(429, `You can open ${MYSTERY_BOX_DAILY_LIMIT} boxes a day. Come back tomorrow.`);
     const unlimited = d.hasUnlimitedXp(account);
     if (!unlimited && d.spendableXp(account) < MYSTERY_BOX_COST) throw httpError(400, `You need ${MYSTERY_BOX_COST - d.spendableXp(account)} more XP to open a box.`);
     const before = structuredClone({ spentXp: account.spentXp, xp: account.xp, weeklyXp: account.weeklyXp, weeklyXpWeek: account.weeklyXpWeek, owned: account.owned, mysteryBoxes: account.mysteryBoxes });
     if (!unlimited) account.spentXp = (Number(account.spentXp) || 0) + MYSTERY_BOX_COST;
-    let reward = rollMysteryBox();
+    let reward = lucky ? { item: true } : rollMysteryBox();
     let prize;
     if (reward.item) {
         const choices = d.shopItems.filter(item => !account.owned.includes(item.id) && item.cost <= 1500 && !item.season && !item.exclusive);
         if (choices.length) {
-            const item = choices[crypto.randomInt(choices.length)];
+            const item = lucky ? choices.reduce((best, option) => option.cost > best.cost ? option : best) : choices[crypto.randomInt(choices.length)];
             account.owned = [...account.owned, item.id];
             prize = { kind: 'item', item: { id: item.id, name: item.name, slot: item.slot, description: item.description } };
         } else {
-            reward = { xp: 300 };
+            reward = lucky ? { xp: 600, jackpot: true } : { xp: 300 };
         }
     }
     if (!prize) {
@@ -802,7 +804,7 @@ async function mysteryBoxRoute(ctx) {
         Object.assign(account, before);
         throw error;
     }
-    d.sendJson(ctx.response, 200, { prize, balance: d.spendableXp(account), openedToday: account.mysteryBoxes.opened });
+    d.sendJson(ctx.response, 200, { prize, balance: d.spendableXp(account), openedToday: lucky ? 0 : account.mysteryBoxes.opened });
     return true;
 }
 

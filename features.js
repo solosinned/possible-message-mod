@@ -202,6 +202,9 @@ function levelForXp(xp) {
 function ensureProgress(account) {
     if (!Number.isFinite(account.xp) || account.xp < 0) account.xp = 0;
     if (!Number.isFinite(account.weeklyXp) || account.weeklyXp < 0) account.weeklyXp = 0;
+    // XP is whole numbers; older multipliers left fractions behind.
+    account.xp = Math.floor(account.xp);
+    account.weeklyXp = Math.floor(account.weeklyXp);
     if (typeof account.weeklyXpWeek !== 'string') account.weeklyXpWeek = null;
     if (!account.streak || typeof account.streak !== 'object') account.streak = { count: 0, best: 0, lastDay: null };
 }
@@ -218,6 +221,14 @@ function addXp(account, amount, now = Date.now()) {
     account.weeklyXp += amount;
     const levelAfter = levelForXp(account.xp);
     return { gained: amount, levelUp: levelAfter > levelBefore ? levelAfter : null };
+}
+
+// Adds to what someone can spend without touching their level or the weekly
+// board. Everything won by gambling goes through here: losses only ever come out
+// of the spendable balance, so counting wins as earned XP made levels go up even
+// while the player was losing.
+function addBalance(account, amount) {
+    account.spentXp = (Number(account.spentXp) || 0) - Math.max(0, Math.floor(Number(amount) || 0));
 }
 
 // Awards XP for a message at most once per cooldown, so spamming doesn't pay.
@@ -247,14 +258,14 @@ function currentStreak(account, now = Date.now()) {
 }
 
 function progressSummary(account, now = Date.now()) {
-    const xp = Number.isFinite(account.xp) ? account.xp : 0;
+    const xp = Number.isFinite(account.xp) ? Math.floor(account.xp) : 0;
     const level = levelForXp(xp);
     return {
         xp,
         level,
         levelXp: xp - xpForLevel(level),
         nextLevelXp: xpForLevel(level + 1) - xpForLevel(level),
-        weeklyXp: account.weeklyXpWeek === weekKey(now) ? account.weeklyXp || 0 : 0,
+        weeklyXp: account.weeklyXpWeek === weekKey(now) ? Math.floor(account.weeklyXp || 0) : 0,
         streak: currentStreak(account, now),
         bestStreak: account.streak?.best || 0
     };
@@ -285,12 +296,14 @@ function parseCommand(content) {
 
 // Returns null when the text is not a known command, { error } for bad input,
 // or the message fields to post.
-function runCommand(content, { people = () => [] } = {}) {
+// `rig` is a dev power: the person typing decides how dice, coins and the wheel land.
+function runCommand(content, { people = () => [], rig = false } = {}) {
     const command = parseCommand(content);
     if (!command) return null;
     const { name, args } = command;
     if (name === 'roll') {
-        const input = args || '1d6';
+        const [, plain, wish] = (rig && /^(.*?)\s*=\s*(\d{1,5})$/.exec(args)) || [null, args, null];
+        const input = plain || '1d6';
         const match = /^(\d{1,2})?d(\d{1,4})$/i.exec(input) || (/^\d{1,4}$/.test(input) ? [input, '1', input] : null);
         const count = match ? Number(match[1] || 1) : 0;
         const sides = match ? Number(match[2]) : 0;
@@ -298,6 +311,7 @@ function runCommand(content, { people = () => [] } = {}) {
             return { error: 'Use /roll, /roll 20, or /roll 2d6 (up to 20 dice with 2–1000 sides).' };
         }
         const rolls = Array.from({ length: count }, () => crypto.randomInt(1, sides + 1));
+        if (wish !== null) rollTo(rolls, sides, Number(wish));
         const total = rolls.reduce((sum, value) => sum + value, 0);
         const dice = `${count}d${sides}`;
         return {
@@ -307,16 +321,20 @@ function runCommand(content, { people = () => [] } = {}) {
     }
     if (name === 'wheel' || name === 'spin') {
         const everyone = /^(people|everyone|us)$/i.test(args);
-        const typed = args.split(/[,\n|]/).map(option => option.replace(/\s+/g, ' ').trim().slice(0, 40)).filter(Boolean);
+        let typed = args.split(/[,\n|]/).map(option => option.replace(/\s+/g, ' ').trim().slice(0, 40)).filter(Boolean);
+        const starred = rig ? typed.find(option => /[^*]\*$/.test(option))?.slice(0, -1).trim().toLowerCase() : undefined;
+        if (starred) typed = typed.map(option => option.replace(/\s*\*$/, ''));
         const options = [...new Map((everyone ? people() : typed).map(option => [option.toLowerCase(), option])).values()].slice(0, 12);
         if (options.length < 2) {
             return { error: everyone ? 'Not enough people have talked here lately to spin for one.' : 'Give the wheel 2 to 12 choices, like /wheel pizza, tacos, burgers. Or try /wheel people.' };
         }
-        const index = crypto.randomInt(options.length);
+        const wanted = starred ? options.findIndex(option => option.toLowerCase() === starred) : -1;
+        const index = wanted >= 0 ? wanted : crypto.randomInt(options.length);
         return { content: `🎡 spun the wheel: ${options[index]}`, game: { type: 'wheel', options, index } };
     }
     if (name === 'coinflip' || name === 'flip') {
-        const result = crypto.randomInt(0, 2) === 0 ? 'Heads' : 'Tails';
+        const called = rig ? /^(heads|tails)$/i.exec(args)?.[1].toLowerCase() : null;
+        const result = called ? (called === 'heads' ? 'Heads' : 'Tails') : crypto.randomInt(0, 2) === 0 ? 'Heads' : 'Tails';
         return { content: `🪙 flipped a coin: ${result}`, game: { type: 'coinflip', result } };
     }
     if (name === '8ball') {
@@ -337,6 +355,19 @@ function runCommand(content, { people = () => [] } = {}) {
     return null;
 }
 
+// Nudges random dice, one at a time, until they add up to the wanted total.
+function rollTo(rolls, sides, wanted) {
+    const goal = Math.max(rolls.length, Math.min(rolls.length * sides, wanted));
+    let gap = goal - rolls.reduce((sum, value) => sum + value, 0);
+    for (let i = 0; gap; i = (i + 1) % rolls.length) {
+        const room = gap > 0 ? sides - rolls[i] : rolls[i] - 1;
+        if (!room) continue;
+        const step = Math.min(room, Math.abs(gap), rolls.length === 1 ? room : crypto.randomInt(1, room + 1));
+        rolls[i] += Math.sign(gap) * step;
+        gap -= Math.sign(gap) * step;
+    }
+}
+
 function createTriviaRound(now = Date.now()) {
     const [question, options, answer] = TRIVIA_QUESTIONS[crypto.randomInt(0, TRIVIA_QUESTIONS.length)];
     return {
@@ -350,7 +381,7 @@ function createTriviaRound(now = Date.now()) {
 // Polls can be anonymous or hide results until they close, and trivia keeps
 // its answer secret until the round ends. Every API response passes through
 // this replacer so no route can leak those details.
-function messagePrivacyReplacer(viewerName) {
+function messagePrivacyReplacer(viewerName, { peek = false } = {}) {
     const viewer = String(viewerName || '').toLowerCase();
     return function replacer(key, value) {
         if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
@@ -386,6 +417,7 @@ function messagePrivacyReplacer(viewerName) {
                     endsAt: trivia.endsAt,
                     winner: trivia.winner,
                     answer: trivia.closed ? trivia.answer : null,
+                    ...(peek && !trivia.closed ? { peek: trivia.answer } : {}),
                     counts: trivia.closed ? counts : null,
                     totalAnswers: answers.length,
                     myAnswer: mine ? mine[1] : null
@@ -487,7 +519,7 @@ function analyticsSummary(extras, accounts, channelNames, now = Date.now(), days
     const accountList = [...accounts.values()];
     const weekAgo = now - 7 * 86400000;
     const topMembers = accountList
-        .map(account => ({ username: account.username, weeklyXp: account.weeklyXpWeek === weekKey(now) ? account.weeklyXp || 0 : 0, messages: account.messageCount || 0 }))
+        .map(account => ({ username: account.username, weeklyXp: account.weeklyXpWeek === weekKey(now) ? Math.floor(account.weeklyXp || 0) : 0, messages: account.messageCount || 0 }))
         .sort((a, b) => b.weeklyXp - a.weeklyXp || b.messages - a.messages)
         .slice(0, 5);
     return {
@@ -541,6 +573,7 @@ module.exports = {
     xpForLevel,
     levelForXp,
     addXp,
+    addBalance,
     awardMessageXp,
     updateStreak,
     currentStreak,

@@ -128,7 +128,8 @@ test('roulette solo vs the House: ante is charged, a winner takes the pot', asyn
     }
     assert.equal(table.status, 'over', 'game finishes');
     if (table.winner === 'Mia') {
-        assert.ok(account.xp >= 100000 + 100, 'winner took the pot as XP');
+        assert.equal(account.xp - account.spentXp, 100000 - 50 + 100, 'winner can spend the pot');
+        assert.equal(account.xp, 100000, 'but their level XP stays put');
         assert.equal(cyber.eddies(account), 30, 'winner eddie bonus');
     } else {
         assert.equal(table.winner, 'The House', 'otherwise the House wins');
@@ -164,7 +165,9 @@ test('roulette multiplayer: last one standing takes the whole pot', async t => {
     assert.equal(table.status, 'over');
     assert.ok(table.winner === 'Mia' || table.winner === 'Bob', 'a human wins');
     const winner = table.winner === 'Mia' ? miaAcct : bobAcct;
-    assert.equal(winner.xp, 100100, 'winner collected the 100 XP pot');
+    assert.equal(winner.xp - winner.spentXp, 100050, 'winner can spend the 100 XP pot');
+    assert.equal(winner.xp, 100000, 'swapping antes never raises a level');
+    assert.ok(!winner.weeklyXp, 'or the weekly board');
     assert.equal(cyber.eddies(winner), 30, 'winner got the eddie bonus');
 });
 
