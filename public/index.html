@@ -4962,6 +4962,15 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         .wall-main { display: grid; gap: 8px; min-width: 0; }
         .wall-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .wall-tools .segmented button { min-height: 30px; }
+        .wall-brush[hidden] { display: none; }
+        .wall-brush button { display: grid; place-items: center; width: 30px; padding: 0; }
+        .wall-brush button::before { content: ""; width: var(--dot); height: var(--dot); border-radius: 2px; background: currentColor; }
+        .wall-undo { min-height: 34px; }
+        .wall-undo:disabled { opacity: .45; cursor: default; }
+        .wall-stamp { display: grid; gap: 8px; }
+        .wall-stamp-size { display: flex; align-items: center; gap: 10px; color: var(--fg-2); font-size: var(--t-sm); }
+        .wall-stamp-size[hidden] { display: none; }
+        .wall-stamp-size input { flex: 1; min-width: 0; min-height: 0 !important; padding: 0 !important; border: 0 !important; accent-color: var(--accent); }
         .wall-zoom { display: inline-flex; gap: 4px; margin-left: auto; }
         .wall-zoom button { width: 32px; height: 32px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: 16px; line-height: 1; cursor: pointer; }
         .wall-zoom button:disabled { opacity: .4; cursor: default; }
@@ -4972,7 +4981,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         .wall-stage[data-tool="move"] canvas { cursor: grab; touch-action: auto; }
         .wall-stage[data-tool="pick"] canvas { cursor: cell; }
         .wall-grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(to right, rgb(0 0 0 / .09) 1px, transparent 1px), linear-gradient(to bottom, rgb(0 0 0 / .09) 1px, transparent 1px); background-size: var(--cell) var(--cell); }
-        .wall-cursor { position: absolute; width: var(--cell); height: var(--cell); pointer-events: none; box-shadow: 0 0 0 1.5px #111, 0 0 0 3px #fff; }
+        .wall-cursor { position: absolute; top: 0; left: 0; width: var(--cell); height: var(--cell); pointer-events: none; box-shadow: 0 0 0 1.5px #111, 0 0 0 3px #fff; }
+        .wall-cursor canvas { display: block; width: 100%; height: 100%; opacity: .75; image-rendering: pixelated; }
         .wall-status { min-height: 18px; margin: 0; color: var(--muted); font-size: var(--t-sm); }
         .wall-side { display: grid; gap: 16px; }
         .wall-palette { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
@@ -5387,9 +5397,146 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             .table-row { grid-template-columns: 34px minmax(0, 1fr); }
             .table-row > .kit-actions { grid-column: 1 / -1; }
         }
+        /* ==========================================================
+           Quick games, the chat wheel, search filters, undo send, focus mode
+           ========================================================== */
+        [data-icon="gamepad"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10a5 5 0 0 1 4.9 4.1l.6 3.6a2.7 2.7 0 0 1-4.7 2.2L15.6 15H8.4l-2.2 1.9a2.7 2.7 0 0 1-4.7-2.2l.6-3.6A5 5 0 0 1 7 7zM8 9.5v3M6.500 11h3M15.500 10.200h.01M17.500 12h.01'/%3E%3C/svg%3E"); }
+        [data-icon="focus"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 12h6'/%3E%3C/svg%3E"); }
+        .parlor-dialog.feature-dialog { width: min(680px, calc(100% - 32px)); max-width: 680px; max-height: min(94vh, 860px); }
+        .parlor-dialog .feature-dialog-content { max-height: min(94vh, 860px); }
+        .parlor-dialog .feature-dialog-content > :not(.feature-dialog-body) { flex-shrink: 0; }
+        .parlor-dialog .feature-dialog-body { display: grid; gap: 16px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+        .parlor-note { margin: 0; color: var(--muted); font-size: var(--t-sm); }
+
+        /* This or That */
+        .vote { --side-a: var(--accent); --side-b: #d9822b; display: grid; gap: 14px; }
+        .vote-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .vote-card { position: relative; display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 190px; padding: 20px 14px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-lg); color: var(--fg); background: var(--panel); font: inherit; text-align: center; transition: transform .16s var(--ease), border-color .16s; }
+        button.vote-card { cursor: pointer; }
+        button.vote-card:hover { transform: translateY(-3px); border-color: var(--side); }
+        button.vote-card:disabled { opacity: 1; cursor: default; transform: none; }
+        .vote-card:nth-child(1) { --side: var(--side-a); }
+        .vote-card:nth-child(2) { --side: var(--side-b); }
+        .vote-card.is-mine { border-color: var(--side); box-shadow: inset 0 0 0 1px var(--side); }
+        .vote-fill { position: absolute; inset: 0; background: color-mix(in srgb, var(--side) 24%, transparent); transform: scaleY(var(--share, 0)); transform-origin: bottom; transition: transform .8s cubic-bezier(.2, .8, .2, 1); }
+        .vote-card > :not(.vote-fill) { position: relative; }
+        .vote-icon { font-size: 44px; line-height: 1; }
+        .vote-name { font-size: var(--t-lg); font-weight: 600; line-height: 1.25; text-wrap: balance; }
+        .vote-share { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .vote-faces { display: flex; justify-content: center; min-height: 24px; }
+        .vote-faces .avatar { width: 24px; height: 24px; margin-left: -6px; border: 2px solid var(--panel); font-size: 10px; }
+        .vote-faces .avatar:first-child { margin-left: 0; }
+        .vote-faces > span:last-child:not(.avatar) { align-self: center; margin-left: 6px; color: var(--fg-2); font-size: var(--t-sm); }
+        .vote-line { margin: 0; color: var(--fg-2); font-size: var(--t-md); text-align: center; }
+        .vote-past { display: grid; margin: 0; padding: 0; list-style: none; }
+        .vote-past li { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 36px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--t-md); }
+        .vote-past li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .vote-past li > span:first-child { text-align: right; }
+        .vote-past .won { color: var(--fg); font-weight: 600; }
+        .vote-split { display: flex; gap: 2px; height: 8px; }
+        .vote-split i { min-width: 3px; border-radius: 3px; background: var(--side-a); }
+        .vote-split i:last-child { background: var(--side-b); }
+
+        /* Minefield */
+        .field-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; color: var(--fg-2); font-size: var(--t-md); font-variant-numeric: tabular-nums; }
+        .field-bar strong { color: var(--fg); }
+        .field-bar .segmented { margin-left: auto; }
+        .field-lives { letter-spacing: 2px; }
+        .field-layout { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 20px; align-items: start; }
+        .field-board { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; width: 100%; max-width: 430px; padding: 6px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--sunken); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+        .field-board button { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 5px; color: var(--fg); background: color-mix(in srgb, var(--fg) 17%, var(--panel)); box-shadow: inset 0 -2px 0 rgb(0 0 0 / .22), inset 0 1px 0 rgb(255 255 255 / .09); font: 700 clamp(12px, 3.4vw, 17px)/1 inherit; cursor: pointer; }
+        .field-board button:hover { background: color-mix(in srgb, var(--fg) 26%, var(--panel)); }
+        .field-board button:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+        .field-board button.open { background: transparent; box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
+        .field-board button.boom { background: color-mix(in srgb, var(--danger) 55%, var(--panel)); box-shadow: none; }
+        .field-board button.boom.fresh { animation: field-boom .4s var(--ease); }
+        .field-board.over button { cursor: default; }
+        .field-board [data-n="1"] { color: #5b9dff; } .field-board [data-n="2"] { color: #3fb950; } .field-board [data-n="3"] { color: #ff6b6b; }
+        .field-board [data-n="4"] { color: #b78bff; } .field-board [data-n="5"] { color: #f0963c; } .field-board [data-n="6"] { color: #35c2c9; }
+        html[data-ui-theme="daylight"] .field-board [data-n="1"] { color: #1d5fd1; } html[data-ui-theme="daylight"] .field-board [data-n="2"] { color: #1a7f37; } html[data-ui-theme="daylight"] .field-board [data-n="3"] { color: #cf222e; }
+        html[data-ui-theme="daylight"] .field-board [data-n="4"] { color: #7a3fd1; } html[data-ui-theme="daylight"] .field-board [data-n="5"] { color: #b35900; } html[data-ui-theme="daylight"] .field-board [data-n="6"] { color: #0f7b83; }
+        @keyframes field-boom { 30% { transform: scale(1.35) rotate(6deg); } }
+        .parlor-result { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; border: 1px solid var(--accent-line); border-radius: var(--r-md); background: var(--accent-soft); }
+        .parlor-result[hidden] { display: none; }
+        .parlor-result p { margin: 0; color: var(--fg-2); font-size: var(--t-md); }
+        .parlor-result strong { color: var(--fg); font-size: var(--t-lg); }
+        .parlor-result.lost { border-color: var(--line-strong); background: var(--sunken); }
+
+        /* Type race */
+        .race-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 18px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--sunken); }
+        .race-start p { margin: 2px 0 0; color: var(--muted); font-size: var(--t-md); }
+        .race-start strong { font-size: var(--t-lg); }
+        .race-count { min-width: 2ch; font-size: 46px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+        .race-actions { display: flex; gap: 8px; }
+        .race-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+        .race-stats div { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
+        .race-stats dt { color: var(--muted); font-size: var(--t-sm); }
+        .race-stats dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .race-tracks { display: grid; gap: 8px; }
+        .race-lane { display: grid; grid-template-columns: 104px minmax(0, 1fr) 84px; align-items: center; gap: 10px; font-size: var(--t-md); }
+        .race-lane > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .race-lane.me > span:first-child { font-weight: 700; }
+        .race-lane > span:last-child { color: var(--muted); font-size: var(--t-sm); font-variant-numeric: tabular-nums; text-align: right; }
+        .race-road { position: relative; height: 26px; overflow: hidden; border-radius: 13px; background: var(--sunken); container-type: inline-size; }
+        .race-car { position: absolute; top: 1px; left: 1px; width: 24px; height: 24px; font-size: 10px; transform: translateX(calc((100cqw - 26px) * var(--at, 0))); transition: transform .35s linear; }
+        .race-lane.gone { opacity: .45; }
+        .race-text { margin: 0; padding: 16px 18px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--panel); font-size: 19px; line-height: 1.65; user-select: none; -webkit-user-select: none; cursor: text; }
+        .race-text .ok { color: var(--fg-3); }
+        .race-text .bad { border-radius: 3px; color: #fff; background: var(--danger); }
+        .race-text .now { box-shadow: inset 0 -2px 0 var(--accent); }
+        .race-input { width: 100%; min-height: 44px !important; font-size: 17px !important; }
+        .race-input.bad { border-color: var(--danger) !important; }
+
+        /* The wheel in chat */
+        .wheel { display: grid; justify-items: center; width: min(220px, 100%); margin: 6px 0 2px; }
+        .wheel svg { display: block; width: 100%; height: auto; overflow: visible; }
+        .wheel-spin { transform-box: view-box; transform-origin: 0 0; }
+        .wheel text { fill: #fff; font: 600 8.5px/1 inherit; }
+
+        /* Search filters */
+        .search-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 20px 0; }
+        .search-has { display: flex; flex-wrap: wrap; gap: 6px; }
+        .search-has button { min-height: 28px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: transparent; font: inherit; font-size: var(--t-sm); cursor: pointer; }
+        .search-has button:hover { color: var(--fg); background: var(--hover); }
+        .search-has button[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); background: var(--accent-soft); }
+        .search-tip { margin: 0; padding: 8px 20px 10px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--t-sm); }
+        .search-place { display: block; padding: 10px 12px 0; color: var(--muted); font-size: var(--t-sm); font-weight: 600; }
+
+        /* Undo send */
+        .composer-wrap { position: relative; }
+        .undo-send { position: absolute; right: 20px; bottom: 100%; z-index: 4; display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 6px 0 14px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: var(--raised); box-shadow: var(--shadow-pop); font-size: var(--t-sm); }
+        .undo-send[hidden] { display: none; }
+        .undo-send button { min-height: 26px; padding: 0 10px; border: 0; border-radius: 999px; color: var(--accent-text); background: transparent; font: inherit; font-weight: 600; cursor: pointer; }
+        .undo-send button:hover { background: var(--hover); }
+
+        /* Focus mode */
+        .focus-exit { display: none; }
+        @media (min-width: 900px) {
+            body.focus-mode .app { grid-template-columns: minmax(0, 1fr) !important; }
+            body.focus-mode .app > :is(.servers, .channels, .members) { display: none !important; }
+            body.focus-mode .app > .chat { grid-column: 1 !important; }
+            body.focus-mode .focus-exit { position: fixed; right: 20px; bottom: 5px; z-index: 40; display: inline-flex; align-items: center; min-height: 24px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--fg-2); background: var(--raised); font: inherit; font-size: var(--t-sm); cursor: pointer; opacity: .7; }
+            body.focus-mode .focus-exit:hover, body.focus-mode .focus-exit:focus-visible { color: var(--fg); opacity: 1; }
+        }
+        @media (max-width: 620px) {
+            .field-layout { grid-template-columns: minmax(0, 1fr); }
+            .vote-card { min-height: 160px; padding: 16px 10px; }
+            .vote-icon { font-size: 36px; }
+            .race-lane { grid-template-columns: 76px minmax(0, 1fr) 70px; }
+            .race-text { font-size: 17px; }
+            .race-stats dd { font-size: 17px; }
+            .race-stats div { padding: 10px; }
+            .vote-past li { grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr); gap: 8px; padding: 6px 0; line-height: 1.3; }
+            .vote-past li > span { white-space: normal; }
+            .undo-send { right: 12px; }
+        }
+        @media (prefers-reduced-motion: reduce) { .vote-fill, .race-car, .vote-card { transition: none; } .field-board button.boom.fresh { animation: none; } }
+        .perf-lite .vote-fill, .perf-lite .race-car { transition: none; }
+        .perf-lite .field-board button.boom.fresh { animation: none; }
 </style>
 </head>
 <body>
+    <button class="focus-exit" id="focus-exit" type="button">Leave focus mode</button>
     <main class="app">
         <nav class="servers" aria-label="Servers">
             <div class="brand-mark" role="img" aria-label="Orbit"><svg viewBox="0 0 32 32" aria-hidden="true"><defs> <mask id="om1b"><rect x="-8" y="-8" width="48" height="48" fill="#fff"/><circle cx="16" cy="16" r="8.6" fill="#000"/></mask> <mask id="om1f"><rect x="-8" y="-8" width="48" height="48" fill="#fff"/><path d="M2.6 16A13.4 3.3 0 0 0 29.4 16" transform="rotate(-24 16 16)" fill="none" stroke="#000" stroke-width="4.6"/></mask></defs><g mask="url(#om1b)"><ellipse cx="16" cy="16" rx="13.4" ry="3.3" transform="rotate(-24 16 16)" fill="none" stroke="currentColor" stroke-width="2"/></g><circle cx="16" cy="16" r="7" fill="currentColor" mask="url(#om1f)"/><path d="M2.6 16A13.4 3.3 0 0 0 29.4 16" transform="rotate(-24 16 16)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="26.2" cy="7.6" r="1.9" fill="currentColor"/></svg></div>
@@ -5446,6 +5593,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     <button id="sketch-open" type="button" data-icon="pencil">Sketchy <span class="you-badge" id="sketch-badge" hidden></span></button>
                     <button id="tables-open" type="button" data-icon="pawn">Board games <span class="you-badge" id="tables-badge" hidden></span></button>
                     <button id="dock-open" type="button" data-icon="fish">The dock</button>
+                    <button id="parlor-open" type="button" data-icon="gamepad">Quick games <span class="you-badge" id="parlor-badge" hidden>New</span></button>
                     <button id="best-open" type="button" data-icon="star">Best of Orbit</button>
                     <button id="secrets-open" type="button" data-icon="search">Secret hunt</button>
                     <button id="highlights-open" type="button" data-icon="play">Replay theater</button>
@@ -5671,6 +5819,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     <div class="forum-tags" id="forum-tags" role="group" aria-label="Tags (up to 3)"></div>
                 </div>
                 <div class="vortex-banner" id="vortex-channel-notice" hidden></div>
+                <div class="undo-send" id="undo-send" hidden><span>Sent</span><button id="undo-send-go" type="button">Undo</button></div>
                 <div class="typing-indicator" id="typing-indicator" role="status" aria-live="polite"></div>
                 <div class="composer-context" id="reply-context" hidden>
                     <span class="composer-context-copy" id="reply-context-copy"></span>
@@ -6235,6 +6384,20 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 <button class="feature-dialog-close" data-close-dialog="tables-dialog" type="button">Close</button>
             </header>
             <div class="feature-dialog-body" id="tables-body"></div>
+        </div>
+    </dialog>
+    <dialog class="feature-dialog nx-scope kit-scope parlor-dialog" id="parlor-dialog" aria-labelledby="parlor-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="parlor-dialog-title">Quick games</h2><p>Two minutes, three things to do. Two of them are new every day.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="parlor-dialog" type="button">Close</button>
+            </header>
+            <div class="segmented play-tabs" role="group" aria-label="Quick games">
+                <button type="button" data-parlor-tab="vote" aria-pressed="true">This or That</button>
+                <button type="button" data-parlor-tab="field" aria-pressed="false">Minefield</button>
+                <button type="button" data-parlor-tab="race" aria-pressed="false">Type race</button>
+            </div>
+            <div class="feature-dialog-body" id="parlor-body"></div>
         </div>
     </dialog>
     <dialog class="feature-dialog nx-scope kit-scope" id="alerts-dialog" aria-labelledby="alerts-dialog-title">
@@ -6822,11 +6985,25 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             </header>
             <form class="feature-dialog-form" id="message-search-form">
                 <label class="visually-hidden" for="message-search-query">Search message text</label>
-                <input id="message-search-query" type="search" maxlength="100" placeholder="Search message text">
+                <input id="message-search-query" type="search" maxlength="100" placeholder="Search message text" autocomplete="off">
                 <label class="visually-hidden" for="message-search-author">Filter by author</label>
                 <input id="message-search-author" type="search" maxlength="24" placeholder="Author username">
                 <button type="submit">Search</button>
             </form>
+            <div class="search-filters">
+                <div class="segmented" role="group" aria-label="Where to search">
+                    <button type="button" data-search-scope="here" aria-pressed="true">This channel</button>
+                    <button type="button" data-search-scope="all" aria-pressed="false">Everywhere</button>
+                </div>
+                <div class="search-has" role="group" aria-label="Only messages with">
+                    <button type="button" data-search-has="image" aria-pressed="false">Images</button>
+                    <button type="button" data-search-has="link" aria-pressed="false">Links</button>
+                    <button type="button" data-search-has="file" aria-pressed="false">Files</button>
+                    <button type="button" data-search-has="voice" aria-pressed="false">Voice</button>
+                    <button type="button" data-search-has="poll" aria-pressed="false">Polls</button>
+                </div>
+            </div>
+            <p class="search-tip">You can type filters too: from:name, has:link, in:general, before:2026-12-31, on:yesterday</p>
             <div class="kit-date">
                 <label for="message-search-date">Or jump to a day</label>
                 <input id="message-search-date" type="date">
@@ -8151,9 +8328,12 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         let bottomScrollFrame = 0;
         function scrollMessagesToBottom() {
             if (bottomScrollFrame) return;
+            const drop = () => { messageScroll.scrollTop = messageScroll.scrollHeight; };
             bottomScrollFrame = requestAnimationFrame(() => {
-                bottomScrollFrame = 0;
-                messageScroll.scrollTop = messageScroll.scrollHeight;
+                drop();
+                // A message that hasn't been drawn yet counts as 60px tall. Tall ones (a wheel, a
+                // poll) get their real height a frame later, so finish the scroll then.
+                bottomScrollFrame = requestAnimationFrame(() => { bottomScrollFrame = 0; drop(); });
             });
         }
 
@@ -8175,6 +8355,12 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 return;
             }
             const existing = targetList.querySelector(`[data-message-id="${message.id}"]`);
+            // Taken back with Undo: gone, with no "deleted" line.
+            if (message.unsent) {
+                existing?.remove();
+                if (existing && targetList === messageList) regroupMessages();
+                return;
+            }
             // A batch measures this once up front instead of once per message.
             const atBottom = targetList === messageList
                 && (wasAtBottom ?? messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100);
@@ -8469,14 +8655,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 || targetList === document.getElementById('pins-list')) {
                 row.addEventListener('click', event => {
                     if (event.target.closest('button')) return;
-                    if (message.channelId !== appState.channel) return;
-                    appendMessage(message);
                     document.getElementById(targetList === document.getElementById('pins-list')
                         ? 'pins-dialog' : 'message-search-dialog').close();
-                    document.querySelector(`[data-message-id="${message.id}"]`)?.scrollIntoView({
-                        behavior: prefersReducedMotion.matches ? 'auto' : 'smooth',
-                        block: 'center'
-                    });
+                    jumpToMessage(message.channelId, message.id);
                 });
             }
             if (existing) existing.replaceWith(row);
@@ -9978,29 +10159,6 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 appendMessage(result.message);
             } catch (error) {
                 showToast(error.message);
-            }
-        }
-
-        async function searchMessages(event) {
-            event.preventDefault();
-            const query = document.getElementById('message-search-query').value.trim();
-            const author = document.getElementById('message-search-author').value.trim();
-            const params = new URLSearchParams({ channel: appState.channel });
-            if (query) params.set('q', query);
-            if (author) params.set('author', author);
-            const list = document.getElementById('message-search-results');
-            try {
-                const result = await request(`/api/search?${params}`);
-                list.replaceChildren();
-                if (!result.messages.length) {
-                    emptyFeatureList(list, 'No matching messages.');
-                    return;
-                }
-                for (const message of result.messages) {
-                    appendMessage(message, { targetList: list, trackCursor: false });
-                }
-            } catch (error) {
-                emptyFeatureList(list, error.message);
             }
         }
 
@@ -14008,7 +14166,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         });
         document.getElementById('message-search-open').addEventListener('click', () => {
             if (appState.activeDm) return;
-            emptyFeatureList(document.getElementById('message-search-results'), 'Search this channel by text or author.');
+            emptyFeatureList(document.getElementById('message-search-results'), 'Search by words, by person, or by what the message has in it.');
             document.getElementById('message-search-dialog').showModal();
             document.getElementById('message-search-query').focus();
         });
@@ -14845,6 +15003,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 clearReplyTarget();
                 clearSelectedImage();
                 appendMessage(result.message);
+                offerUndoSend(result.message, content);
                 if (forumPost) clearForumCompose();
                 if (result.progress?.levelUp) celebrateLevelUp(result.progress.levelUp);
                 showAchievements(result.achievements);
@@ -15685,6 +15844,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 row.classList.add('is-action');
             }
             if (message.game) text.classList.add('message-game');
+            if (message.game?.type === 'wheel') content.append(renderWheel(message, row, text));
             if (message.kind === 'system' && message.qotd) {
                 row.classList.add('is-qotd');
                 text.before(el('div', 'qotd-kicker', 'Question of the day'));
@@ -18256,6 +18416,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         const slashCommands = [
             ['roll', 'Roll dice', '/roll 2d6'],
             ['coinflip', 'Flip a coin', '/coinflip'],
+            ['wheel', 'Spin a wheel, or try /wheel people', '/wheel pizza, tacos, burgers'],
             ['8ball', 'Ask the magic 8-ball', '/8ball will it rain?'],
             ['trivia', 'Start a trivia round', '/trivia'],
             ['me', 'Describe an action', '/me waves'],
@@ -33809,6 +33970,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             on('sketch', sketchLive);
             on('sketchRooms', data => paintPlayBadges({ sketchRooms: data.open }));
             on('tables', tablesLive);
+            on('parlor', parlorLive);
             on('pet', petLive);
             on('soundReaction', data => {
                 const key = `${data.id}:${data.sound}`;
@@ -34210,7 +34372,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         function plusSignedIn() {
             loadPlus();
             loadFun();
-            loadKit(); loadPlay();
+            loadKit(); loadPlay(); loadParlor();
             loadCalendar();
             startLive();
             refreshFriends();
@@ -34434,13 +34596,14 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         function resetKit() {
             Object.assign(kit, { saved: new Set(), reminders: [], notes: {}, sidebar: { pinned: [], hidden: [] } });
             kitById('kit-due').replaceChildren();
-            for (const id of ['saved', 'reminder', 'sidebar', 'wall', 'exchange', 'decoder', 'best', 'recap', 'dock', 'sketch', 'tables', 'alerts']) {
+            for (const id of ['saved', 'reminder', 'sidebar', 'wall', 'exchange', 'decoder', 'best', 'recap', 'dock', 'sketch', 'tables', 'alerts', 'parlor']) {
                 const dialog = kitById(`${id}-dialog`);
                 if (dialog.open) dialog.close();
             }
             applySidebar();
             paintReminderBadge();
             resetPlay();
+            resetParlor();
         }
 
         // ---- Saved messages ------------------------------------------------------------
@@ -34812,6 +34975,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 ['Jump to a channel, person or feature', [mod, 'K']],
                 ['Next channel with something new', [mod, 'Shift', '↓']],
                 ['Previous channel with something new', [mod, 'Shift', '↑']],
+                ['Focus mode: just the chat', [mod, '.']],
                 ['Edit your last message', ['↑']],
                 ['New line in a message', ['Shift', 'Enter']],
                 ['Cancel a reply', ['Esc']],
@@ -34862,7 +35026,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 { kind: 'feature', label: 'New reminder', hint: 'Action', icon: 'clock', key: 'new reminder', run: () => openReminder() },
                 { kind: 'feature', label: kit.quiet?.until > Date.now() ? 'Turn sounds back on' : 'Go quiet for an hour', hint: 'Action', icon: 'bell-off', key: 'quiet hour mute sounds back on', run: () => quietFor(kit.quiet?.until > Date.now() ? 0 : 60).catch(error => showToast(error.message)) },
                 { kind: 'feature', label: 'Customize sidebar', hint: 'Action', icon: 'sliders', key: 'customize sidebar', run: () => openPlusDialog('sidebar-dialog', renderSidebarEditor) },
-                { kind: 'feature', label: 'Keyboard shortcuts', hint: 'Action', icon: 'keyboard', key: 'keyboard shortcuts', run: openShortcuts }
+                { kind: 'feature', label: 'Keyboard shortcuts', hint: 'Action', icon: 'keyboard', key: 'keyboard shortcuts', run: openShortcuts },
+                ...parlorQuickItems()
             ];
         }
         kitById('message-search-date-go').addEventListener('click', async () => {
@@ -34884,11 +35049,13 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         // ---- The pixel wall ------------------------------------------------------------
         const wallUi = {
             data: null, cells: [], by: [], rgb: [], color: 5, tool: 'draw', zoom: 1, queue: new Map(), sending: false,
-            timer: null, last: null, cursor: null, bank: { left: 0, max: 60, refillMs: 2000, at: 0 }, ticker: null, canvas: null
+            timer: null, last: null, cursor: null, bank: { left: 0, max: 60, refillMs: 2000, at: 0 }, ticker: null, canvas: null,
+            brush: 1, stroke: null, strokes: [], stamp: null
         };
         const wallOpen = () => kitById('wall-dialog').open && Boolean(wallUi.canvas);
         function wallSettle() {
             const bank = wallUi.bank;
+            if (bank.endless) return Infinity;
             const gained = Math.floor((performance.now() - bank.at) / bank.refillMs);
             if (bank.left >= bank.max) bank.at = performance.now();
             else if (gained > 0) {
@@ -34899,15 +35066,15 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         }
         function wallSetBank(bank) {
             // Pixels painted since that reply was sent are already spent on this side.
-            wallUi.bank = { left: Math.max(0, bank.left - wallUi.queue.size), max: bank.max, refillMs: bank.refillMs, at: performance.now() };
+            wallUi.bank = { left: Math.max(0, bank.left - wallUi.queue.size), max: bank.max, refillMs: bank.refillMs, at: performance.now(), endless: Boolean(bank.endless) };
             paintWallBank();
         }
         function paintWallBank() {
             const bar = kitById('wall-bank-bar');
             if (!bar) return;
             const left = wallSettle();
-            bar.style.transform = `scaleX(${left / wallUi.bank.max})`;
-            kitById('wall-bank-count').textContent = `${left} of ${wallUi.bank.max}`;
+            bar.style.transform = `scaleX(${wallUi.bank.endless ? 1 : left / wallUi.bank.max})`;
+            kitById('wall-bank-count').textContent = wallUi.bank.endless ? '∞' : `${left} of ${wallUi.bank.max}`;
         }
         function paintWallPainters() {
             wallUi.painterDirty = false;
@@ -34987,18 +35154,23 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         function wallSetTool(tool) {
             wallUi.tool = tool;
             wallUi.stage.dataset.tool = tool;
+            wallUi.marker.replaceChildren(...(tool === 'stamp' && wallUi.stamp ? [wallUi.stamp.preview] : []));
+            document.querySelector('.wall-brush').hidden = !['draw', 'erase'].includes(tool);
             document.querySelectorAll('[data-wall-tool]').forEach(button => button.setAttribute('aria-selected', String(button.dataset.wallTool === tool)));
         }
         function wallSetColor(color) {
             wallUi.color = color;
             document.querySelectorAll('.wall-palette button').forEach((button, index) => button.setAttribute('aria-checked', String(index === color)));
-            if (wallUi.tool !== 'draw') wallSetTool('draw');
+            if (!['draw', 'fill'].includes(wallUi.tool)) wallSetTool('draw');
         }
         function wallMoveCursor(x, y, follow = true) {
             wallUi.cursor = [x, y];
             const { marker, cell, scroll } = wallUi;
+            const [left, top, wide, high] = wallReach(x, y);
             marker.hidden = false;
-            marker.style.transform = `translate(${x * cell}px, ${y * cell}px)`;
+            marker.style.width = `${wide * cell}px`;
+            marker.style.height = `${high * cell}px`;
+            marker.style.transform = `translate(${left * cell}px, ${top * cell}px)`;
             if (follow) {
                 if (x * cell < scroll.scrollLeft) scroll.scrollLeft = x * cell - cell * 4;
                 else if ((x + 1) * cell > scroll.scrollLeft + scroll.clientWidth) scroll.scrollLeft = (x + 5) * cell - scroll.clientWidth;
@@ -35006,41 +35178,179 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 else if ((y + 1) * cell > scroll.scrollTop + scroll.clientHeight) scroll.scrollTop = (y + 5) * cell - scroll.clientHeight;
             }
         }
-        function wallPaint(x, y) {
-            const { width, height } = wallUi.data;
-            if (x < 0 || y < 0 || x >= width || y >= height) return;
-            const index = y * width + x;
-            if (wallUi.tool === 'pick') {
-                if (wallUi.cells[index] !== '.') wallSetColor(wallUi.cells[index].charCodeAt(0) - 97);
-                return;
-            }
-            const color = wallUi.tool === 'erase' ? -1 : wallUi.color;
+        // The squares the current tool touches when it is at x, y.
+        function wallReach(x, y) {
+            if (wallUi.tool === 'stamp' && wallUi.stamp) return [x - (wallUi.stamp.width >> 1), y - (wallUi.stamp.height >> 1), wallUi.stamp.width, wallUi.stamp.height];
+            const size = ['draw', 'erase'].includes(wallUi.tool) ? wallUi.brush : 1;
+            const back = (size - 1) >> 1;
+            return [x - back, y - back, size, size];
+        }
+        // Colors one square. False once there are no pixels left to spend.
+        function wallPut(index, color) {
             const char = color < 0 ? '.' : String.fromCharCode(97 + color);
-            if (wallUi.cells[index] === char) return;
+            const before = wallUi.cells[index];
+            if (before === char) return true;
             if (wallSettle() < 1) {
                 wallStatus('Out of pixels. You get one back every 2 seconds.');
-                return;
+                return false;
             }
-            if (!wallUi.queue.has(index)) wallUi.bank.left -= 1;
+            if (!wallUi.queue.has(index) && !wallUi.bank.endless) wallUi.bank.left -= 1;
+            wallUi.stroke?.set(index, { before: wallUi.stroke.get(index)?.before ?? before, after: char });
             wallUi.cells[index] = char;
             wallUi.by[index] = color < 0 ? '' : appState.user.name;
-            wallUi.queue.set(index, [x, y, color]);
-            wallUi.painterDirty = true;
+            wallUi.queue.set(index, [index % wallUi.data.width, Math.floor(index / wallUi.data.width), color]);
             wallDot(index);
+            return true;
+        }
+        function wallSend() {
+            wallUi.painterDirty = true;
             paintWallBank();
-            if (!wallUi.timer) wallUi.timer = setTimeout(flushWall, 200);
+            if (wallUi.queue.size && !wallUi.timer) wallUi.timer = setTimeout(flushWall, 200);
+        }
+        // Everything between these two is one step for Undo.
+        function wallBeginStroke() { wallUi.stroke = new Map(); }
+        function wallEndStroke() {
+            if (wallUi.stroke?.size) {
+                wallUi.strokes.push(wallUi.stroke);
+                if (wallUi.strokes.length > 40) wallUi.strokes.shift();
+            }
+            wallUi.stroke = null;
+            if (kitById('wall-undo')) kitById('wall-undo').disabled = !wallUi.strokes.length;
+        }
+        function wallUndo() {
+            wallEndStroke();
+            const stroke = wallUi.strokes.pop();
+            if (!stroke) return;
+            let undone = 0;
+            for (const [index, { before, after }] of stroke) {
+                // Leave a square alone if someone has painted over it since.
+                if (wallUi.cells[index] !== after) continue;
+                if (!wallPut(index, before === '.' ? -1 : before.charCodeAt(0) - 97)) break;
+                undone += 1;
+            }
+            wallSend();
+            if (undone) wallStatus(`Undid ${undone} ${undone === 1 ? 'pixel' : 'pixels'}.`);
+            kitById('wall-undo').disabled = !wallUi.strokes.length;
+        }
+        function wallFill(index) {
+            const { width, height } = wallUi.data;
+            const from = wallUi.cells[index];
+            if (from === String.fromCharCode(97 + wallUi.color)) return;
+            const queue = [index], seen = new Set(queue);
+            let filled = 0;
+            for (let at = 0; at < queue.length; at += 1) {
+                const cell = queue[at], x = cell % width, y = Math.floor(cell / width);
+                if (!wallPut(cell, wallUi.color)) break;
+                filled += 1;
+                for (const [next, ok] of [[cell - 1, x > 0], [cell + 1, x < width - 1], [cell - width, y > 0], [cell + width, y < height - 1]]) {
+                    if (ok && !seen.has(next) && wallUi.cells[next] === from) { seen.add(next); queue.push(next); }
+                }
+            }
+            wallStatus(filled < queue.length ? `Filled ${filled} of them and ran out of pixels.` : `Filled ${filled.toLocaleString()} ${filled === 1 ? 'pixel' : 'pixels'}.`);
+        }
+        function wallPaint(x, y) {
+            const { width, height } = wallUi.data;
+            const inside = (px, py) => px >= 0 && py >= 0 && px < width && py < height;
+            if (wallUi.tool === 'pick' || wallUi.tool === 'fill') {
+                if (!inside(x, y)) return;
+                const index = y * width + x;
+                if (wallUi.tool === 'fill') wallFill(index);
+                else if (wallUi.cells[index] !== '.') wallSetColor(wallUi.cells[index].charCodeAt(0) - 97);
+                wallSend();
+                return;
+            }
+            const [left, top, wide, high] = wallReach(x, y);
+            const stamp = wallUi.tool === 'stamp' ? wallUi.stamp : null;
+            for (let dy = 0; dy < high; dy += 1) {
+                for (let dx = 0; dx < wide; dx += 1) {
+                    if (!inside(left + dx, top + dy)) continue;
+                    const color = stamp ? stamp.colors[dy * wide + dx] : wallUi.tool === 'erase' ? -1 : wallUi.color;
+                    if (color === null) continue;
+                    if (!wallPut((top + dy) * width + left + dx, color)) { wallSend(); return; }
+                }
+            }
+            wallSend();
+        }
+        // Turns a picture into wall colors. Only offered to someone with endless pixels, because
+        // even a small one is thousands of squares.
+        function wallMakeStamp() {
+            const { picture, size } = wallUi.stampSource;
+            const width = Math.min(size, wallUi.data.width);
+            const height = Math.max(1, Math.min(wallUi.data.height, Math.round(width * picture.height / picture.width)));
+            const small = document.createElement('canvas');
+            small.width = width;
+            small.height = height;
+            const ctx = small.getContext('2d', { willReadFrequently: true });
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(picture, 0, 0, width, height);
+            const { data } = ctx.getImageData(0, 0, width, height);
+            const colors = [];
+            for (let i = 0; i < data.length; i += 4) {
+                if (data[i + 3] < 128) { colors.push(null); continue; }
+                let best = 0, nearest = Infinity;
+                wallUi.rgb.forEach(([r, g, b], color) => {
+                    // Weighted the way eyes see it: green counts most, blue least.
+                    const far = 2 * (data[i] - r) ** 2 + 4 * (data[i + 1] - g) ** 2 + 3 * (data[i + 2] - b) ** 2;
+                    if (far < nearest) { nearest = far; best = color; }
+                });
+                colors.push(best);
+            }
+            wallUi.stamp = { width, height, colors };
+            const preview = document.createElement('canvas');
+            preview.width = width;
+            preview.height = height;
+            wallImage(preview.getContext('2d'), colors.map(color => color === null ? '.' : String.fromCharCode(97 + color)), wallUi.rgb, width, height);
+            wallUi.stamp.preview = preview;
+            wallSetTool('stamp');
+            wallMoveCursor(...(wallUi.cursor || [wallUi.data.width >> 1, wallUi.data.height >> 1]), false);
+            wallStatus('Click the wall to stamp it. Undo takes it off again.');
+        }
+        function wallStampTools() {
+            const wrap = el('div', 'wall-stamp');
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.className = 'visually-hidden';
+            input.id = 'wall-stamp-file';
+            const size = document.createElement('input');
+            size.type = 'range';
+            size.min = '8';
+            size.max = String(wallUi.data.width);
+            size.value = String(wallUi.stampSource?.size || 32);
+            size.id = 'wall-stamp-size';
+            const label = el('label', 'wall-stamp-size', 'Size');
+            label.append(size);
+            label.hidden = !wallUi.stampSource;
+            input.addEventListener('change', async () => {
+                const file = input.files[0];
+                input.value = '';
+                if (!file) return;
+                try {
+                    wallUi.stampSource = { picture: await createImageBitmap(file), size: Number(size.value) };
+                    label.hidden = false;
+                    wallMakeStamp();
+                } catch {
+                    showToast('That file isn’t a picture this browser can open.');
+                }
+            });
+            size.addEventListener('input', () => { wallUi.stampSource.size = Number(size.value); wallMakeStamp(); });
+            const pick = el('button', 'btn-soft', 'Stamp a picture');
+            pick.type = 'button';
+            pick.addEventListener('click', () => input.click());
+            wrap.append(pick, input, label);
+            return wrap;
         }
         async function flushWall() {
             wallUi.timer = null;
             if (wallUi.sending || !wallUi.queue.size) return;
-            const batch = [...wallUi.queue].slice(0, 60);
+            const batch = [...wallUi.queue].slice(0, wallUi.bank.endless ? wallUi.data.width * wallUi.data.height : 60);
             for (const [index] of batch) wallUi.queue.delete(index);
             wallUi.sending = true;
             try {
                 const result = await kitPost('wall', { pixels: batch.map(entry => entry[1]) });
                 wallSetBank(result.bank);
                 // The server ran out before we thought we did: show what's really there.
-                if (result.placed.length < batch.length && result.bank.left < 1 && wallOpen()) await loadWall();
+                if (!result.bank.endless && result.placed.length < batch.length && result.bank.left < 1 && wallOpen()) await loadWall();
             } catch (error) {
                 wallUi.queue.clear();
                 showToast(error.message);
@@ -35078,9 +35388,12 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 }
                 canvas.setPointerCapture(event.pointerId);
                 const spot = at(event);
-                const picking = wallUi.tool === 'pick';
+                const drags = ['draw', 'erase'].includes(wallUi.tool);
+                wallMoveCursor(spot[0], spot[1], false);
+                wallBeginStroke();
                 wallPaint(...spot);
-                wallUi.last = picking ? null : spot;
+                if (!drags) wallEndStroke();
+                wallUi.last = drags ? spot : null;
             });
             canvas.addEventListener('pointermove', event => {
                 if (drag) {
@@ -35097,7 +35410,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     wallUi.last = spot;
                 } else if (inside(spot)) wallDescribe(...spot);
             });
-            const stop = () => { wallUi.last = null; drag = null; };
+            const stop = () => { wallUi.last = null; drag = null; if (wallUi.stroke) wallEndStroke(); };
             canvas.addEventListener('pointerup', stop);
             canvas.addEventListener('pointercancel', stop);
             canvas.addEventListener('contextmenu', event => {
@@ -35107,6 +35420,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 if (char && char !== '.') wallSetColor(char.charCodeAt(0) - 97);
             });
             canvas.addEventListener('keydown', event => {
+                if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') { event.preventDefault(); wallUndo(); return; }
                 const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
                 const [x, y] = wallUi.cursor || [Math.floor(wallUi.data.width / 2), Math.floor(wallUi.data.height / 2)];
                 if (step) {
@@ -35117,7 +35431,9 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 } else if (event.key === ' ' || event.key === 'Enter') {
                     event.preventDefault();
                     wallMoveCursor(x, y);
+                    wallBeginStroke();
                     wallPaint(x, y);
+                    wallEndStroke();
                 }
             });
         }
@@ -35148,7 +35464,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const segmented = el('div', 'segmented');
             segmented.setAttribute('role', 'tablist');
             segmented.setAttribute('aria-label', 'Tool');
-            for (const [tool, label] of [['draw', 'Draw'], ['erase', 'Erase'], ['pick', 'Pick color'], ['move', 'Move']]) {
+            for (const [tool, label] of [['draw', 'Draw'], ['fill', 'Fill'], ['erase', 'Erase'], ['pick', 'Pick'], ['move', 'Move']]) {
                 const button = el('button', '', label);
                 button.type = 'button';
                 button.dataset.wallTool = tool;
@@ -35156,6 +35472,27 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 button.addEventListener('click', () => wallSetTool(tool));
                 segmented.append(button);
             }
+            const brush = el('div', 'segmented wall-brush');
+            brush.setAttribute('role', 'group');
+            brush.setAttribute('aria-label', 'Brush size');
+            for (const size of [1, 2, 3, 5]) {
+                const button = el('button');
+                button.type = 'button';
+                button.style.setProperty('--dot', `${3 + size * 2}px`);
+                button.setAttribute('aria-label', `${size} by ${size}`);
+                button.setAttribute('aria-pressed', String(wallUi.brush === size));
+                button.addEventListener('click', () => {
+                    wallUi.brush = size;
+                    for (const other of brush.children) other.setAttribute('aria-pressed', String(other === button));
+                    if (wallUi.cursor) wallMoveCursor(...wallUi.cursor, false);
+                });
+                brush.append(button);
+            }
+            const undo = el('button', 'btn-soft wall-undo', 'Undo');
+            undo.type = 'button';
+            undo.id = 'wall-undo';
+            undo.disabled = !wallUi.strokes.length;
+            undo.addEventListener('click', wallUndo);
             const zoom = el('div', 'wall-zoom');
             for (const [id, label, text, change] of [['wall-zoom-out', 'Zoom out', '−', -1], ['wall-zoom-in', 'Zoom in', '+', 1]]) {
                 const button = el('button', '', text);
@@ -35165,7 +35502,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 button.addEventListener('click', () => wallSetZoom(wallUi.zoom + change));
                 zoom.append(button);
             }
-            tools.append(segmented, zoom);
+            tools.append(segmented, brush, undo, zoom);
             const status = el('p', 'wall-status', window.matchMedia('(hover: none)').matches ? 'Pick a color and tap. Switch to Move to look around.' : 'Pick a color and draw. Right-click copies a color.');
             status.id = 'wall-status';
             const main = el('div', 'wall-main');
@@ -35212,7 +35549,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 link.href = big.toDataURL('image/png');
                 link.click();
             });
-            side.append(bank, palette, painters, save);
+            side.append(bank, palette, ...(data.bank.endless ? [wallStampTools()] : []), painters, save);
             if (data.canModerate) side.append(wallModTools(data));
 
             const layout = el('div', 'wall-layout');
@@ -35282,7 +35619,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         }
         function wallLive(data) {
             if (!wallOpen()) return;
-            if (data.reload) { loadWall(); return; }
+            // Your own big fill is already on your screen.
+            if (data.reload) { if (data.by !== appState.user?.name) loadWall(); return; }
             for (const [index, char, username] of data.pixels || []) {
                 if (wallUi.queue.has(index)) continue;
                 wallUi.cells[index] = char;
@@ -35928,6 +36266,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         function catchUpPlay() {
             if (!play.connected) { play.connected = true; return; }
             loadPlay();
+            loadParlor();
             if (kitById('sketch-dialog').open) loadSketch();
             if (kitById('tables-dialog').open) loadBoards(boards.game?.id);
         }
@@ -37127,6 +37466,738 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             if (!reactPanel.hidden && !reactPanel.contains(event.target) && !event.target.closest?.('.react-more')) closeReactPanel();
         });
         messageScroll.addEventListener('scroll', () => { if (!reactPanel.hidden) closeReactPanel(); }, { passive: true });
+
+        // ================================================================================
+        // Quick games: This or That, Minefield, Type race
+        // ================================================================================
+        const parlor = { tab: 'vote', vote: null, field: null, race: null, raceInfo: null, clock: null, raceOpenUntil: 0, voted: true };
+        const parlorOpen = tab => kitById('parlor-dialog').open && (!tab || parlor.tab === tab);
+        const parlorPost = (path, body = {}) => request(`/api/parlor/${path}`, { method: 'POST', body: JSON.stringify(body) });
+        const clockText = ms => { const seconds = Math.floor(ms / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
+        const parlorLoaders = { vote: loadVote, field: loadField, race: loadRace };
+        async function loadParlor() {
+            try {
+                const data = await request('/api/parlor');
+                parlor.voted = data.voted;
+                parlor.raceOpenUntil = data.raceIn ? Date.now() + data.raceIn : 0;
+                paintParlorBadge();
+            } catch (error) {
+                console.warn('Quick games did not load:', error.message);
+            }
+        }
+        let parlorBadgeTimer = null;
+        function paintParlorBadge() {
+            clearTimeout(parlorBadgeTimer);
+            const left = parlor.raceOpenUntil - Date.now();
+            const badge = kitById('parlor-badge');
+            badge.hidden = left <= 0 && parlor.voted;
+            badge.textContent = left > 0 ? 'Race' : 'New';
+            if (left > 0) parlorBadgeTimer = setTimeout(paintParlorBadge, left + 50);
+        }
+        function openParlor(tab = parlor.tab) {
+            parlor.tab = tab;
+            return openPlusDialog('parlor-dialog', showParlorTab);
+        }
+        async function showParlorTab() {
+            clearInterval(parlor.clock);
+            document.querySelectorAll('[data-parlor-tab]').forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.parlorTab === parlor.tab)));
+            const tab = parlor.tab;
+            try {
+                await parlorLoaders[tab]();
+            } catch (error) {
+                if (parlor.tab === tab) kitError('parlor-body', error);
+            }
+        }
+        // Puts a line in the message box so people choose what they share.
+        function parlorShare(text) {
+            leaveRace();
+            kitById('parlor-dialog').close();
+            insertIntoComposer(text);
+        }
+        kitById('parlor-open').addEventListener('click', () => {
+            const racing = parlor.raceOpenUntil > Date.now();
+            openParlor(racing ? 'race' : parlor.tab);
+        });
+        document.querySelectorAll('[data-parlor-tab]').forEach(tab => tab.addEventListener('click', () => {
+            if (parlor.tab === tab.dataset.parlorTab) return;
+            leaveRace();
+            parlor.tab = tab.dataset.parlorTab;
+            showParlorTab();
+        }));
+        kitById('parlor-dialog').addEventListener('close', () => { clearInterval(parlor.clock); leaveRace(); });
+        function parlorLive(data) {
+            if (data.kind === 'vote') {
+                const { vote } = parlor;
+                if (!vote?.vote || data.day !== vote.day || vote[data.side].includes(data.username)) return;
+                vote[data.side].unshift(data.username);
+                vote.counts[data.side === 'a' ? 0 : 1] += 1;
+                vote.total += 1;
+                if (parlorOpen('vote')) renderVote();
+            } else if (data.kind === 'raceOpen') {
+                parlor.raceOpenUntil = data.startsIn ? Date.now() + data.startsIn : 0;
+                paintParlorBadge();
+                if (parlorOpen('race') && !parlor.race) loadRace().catch(() => {});
+            } else if (data.kind === 'race' && parlor.race?.id === data.race.id) takeRace(data.race);
+        }
+
+        // ---- This or That ----
+        async function loadVote() {
+            parlor.vote = await request('/api/parlor/vote');
+            if (parlorOpen('vote')) renderVote();
+        }
+        function renderVote() {
+            const { vote: data } = parlor;
+            const [aCount, bCount] = data.counts || [0, 0];
+            const share = [aCount, bCount].map(count => data.total ? count / data.total : 0);
+            const wrap = el('div', 'vote');
+            const pair = el('div', 'vote-pair');
+            for (const [at, side] of ['a', 'b'].entries()) {
+                const card = el(data.vote ? 'div' : 'button', `vote-card${data.vote === side ? ' is-mine' : ''}`);
+                const icon = el('span', 'vote-icon', data.question[`${side}Icon`]);
+                icon.setAttribute('aria-hidden', 'true');
+                card.append(el('span', 'vote-fill'), icon, el('span', 'vote-name', data.question[side]));
+                if (data.vote) {
+                    // The bars rise from where they were, so a new vote is a small nudge.
+                    const from = parlor.voteShown?.[at] ?? 0;
+                    card.style.setProperty('--share', from);
+                    requestAnimationFrame(() => requestAnimationFrame(() => card.style.setProperty('--share', share[at])));
+                    card.append(el('span', 'vote-share', `${Math.round(share[at] * 100)}%`));
+                    const faces = el('span', 'vote-faces');
+                    for (const name of data[side].slice(0, 6)) {
+                        const avatar = el('span', 'avatar');
+                        avatar.title = displayName(name);
+                        setAvatar(avatar, name, appState.memberProfiles.get(name.toLowerCase())?.avatar || null);
+                        faces.append(avatar);
+                    }
+                    if (data.counts[at] > 6) faces.append(el('span', '', `+${data.counts[at] - 6}`));
+                    card.append(faces);
+                } else {
+                    card.type = 'button';
+                    card.addEventListener('click', () => castVote(side, pair));
+                }
+                pair.append(card);
+            }
+            parlor.voteShown = data.vote ? share : null;
+            const winning = aCount === bCount ? null : aCount > bCount ? 'a' : 'b';
+            const line = !data.vote
+                ? `${data.total ? `${data.total} ${data.total === 1 ? 'person has' : 'people have'} picked. ` : ''}Choose a side to see the split. +${data.xp} XP.`
+                : data.total === 1 ? 'You’re the first one in. Check back once more people have picked.'
+                    : `${winning === null ? 'Dead even so far.' : winning === data.vote ? 'You’re with the majority.' : 'You’re in the minority. Respect.'} ${data.total} votes, next question in ${kitCountdown(data.endsAt)}.`;
+            wrap.append(pair, Object.assign(el('p', 'vote-line', line), { role: 'status' }));
+            if (data.streak > 1) wrap.append(el('p', 'vote-line', `🔥 ${data.streak} days in a row`));
+            if (data.vote) {
+                const row = el('div', 'race-actions');
+                row.style.justifyContent = 'center';
+                row.append(kitButton('Start the argument in chat', 'btn-soft', () => parlorShare(`${data.question.aIcon} ${data.question.a} or ${data.question.b} ${data.question.bIcon}? I said ${data.question[data.vote].toLowerCase()}, and I’m right.`)));
+                wrap.append(row);
+            }
+            if (data.past.length) {
+                const list = el('ul', 'vote-past');
+                for (const item of data.past) {
+                    const row = el('li');
+                    const split = el('span', 'vote-split');
+                    split.append(...item.counts.map(count => Object.assign(el('i'), { style: `flex: ${count || 0.02}` })));
+                    row.append(el('span', item.counts[0] > item.counts[1] ? 'won' : '', `${item.a} ${item.aIcon}`), split, el('span', item.counts[1] > item.counts[0] ? 'won' : '', `${item.bIcon} ${item.b}`));
+                    row.title = `${item.counts[0]} to ${item.counts[1]}`;
+                    list.append(row);
+                }
+                const past = el('div');
+                past.append(el('h3', 'kit-heading', 'Earlier questions'), list);
+                wrap.append(past);
+            }
+            kitById('parlor-body').replaceChildren(wrap);
+        }
+        async function castVote(side, pair) {
+            for (const card of pair.children) card.disabled = true;
+            try {
+                parlor.vote = await parlorPost('vote', { side });
+                parlor.voted = true;
+                paintParlorBadge();
+                playSound([[520, 0, 0.1], [780, 0.08, 0.16]]);
+            } catch (error) {
+                showToast(error.message);
+                await loadVote();
+                return;
+            }
+            if (parlorOpen('vote')) renderVote();
+        }
+
+        // ---- Minefield ----
+        const fieldFlagsKey = () => `orbit-field-${appState.user?.name.toLowerCase()}`;
+        async function loadField() {
+            takeField(await request('/api/parlor/field'));
+            if (parlorOpen('field')) renderField();
+        }
+        function takeField(data) {
+            const saved = plusRead(fieldFlagsKey(), null);
+            const flags = parlor.field?.day === data.day ? parlor.field.flags : new Set(saved?.day === data.day ? saved.flags : []);
+            for (const cell of [...flags]) if (data.cells[cell] !== '.') flags.delete(cell);
+            parlor.field = { ...data, flags, busy: false, mode: parlor.field?.mode || 'dig', at: performance.now() };
+        }
+        function plusRead(key, fallback) {
+            try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+        }
+        const fieldNear = (cell, { width, height }) => {
+            const x = cell % width, y = Math.floor(cell / width), list = [];
+            for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+                if ((dx || dy) && x + dx >= 0 && x + dx < width && y + dy >= 0 && y + dy < height) list.push((y + dy) * width + x + dx);
+            }
+            return list;
+        };
+        function renderField() {
+            const { field: data } = parlor;
+            clearInterval(parlor.clock);
+            const wrap = document.createDocumentFragment();
+            const bar = el('div', 'field-bar');
+            const lives = el('span', 'field-lives');
+            lives.id = 'field-lives';
+            const left = el('span');
+            left.id = 'field-left';
+            const time = el('span');
+            time.id = 'field-time';
+            const modes = el('div', 'segmented');
+            modes.setAttribute('role', 'group');
+            modes.setAttribute('aria-label', 'What a tap does');
+            for (const [mode, label] of [['dig', 'Dig'], ['flag', '🚩 Flag']]) {
+                const button = el('button', '', label);
+                button.type = 'button';
+                button.setAttribute('aria-pressed', String(data.mode === mode));
+                button.addEventListener('click', () => {
+                    parlor.field.mode = mode;
+                    for (const other of modes.children) other.setAttribute('aria-pressed', String(other === button));
+                });
+                modes.append(button);
+            }
+            bar.append(lives, left, time, modes);
+            const board = el('div', 'field-board');
+            board.id = 'field-board';
+            board.setAttribute('role', 'grid');
+            board.setAttribute('aria-label', 'Minefield. Arrow keys move, Enter digs, F flags.');
+            for (let cell = 0; cell < data.cells.length; cell += 1) {
+                const button = el('button');
+                button.type = 'button';
+                button.dataset.cell = cell;
+                button.tabIndex = cell === 0 ? 0 : -1;
+                board.append(button);
+            }
+            wireField(board);
+            const side = el('div');
+            side.id = 'field-side';
+            const layout = el('div', 'field-layout');
+            layout.append(board, side);
+            const result = el('div');
+            result.id = 'field-result';
+            result.hidden = true;
+            wrap.append(result, bar, layout, el('p', 'parlor-note', 'Everyone gets the same board today, and you never have to guess. Right-click or hold to flag. Click a number with all its mines flagged to open the rest.'));
+            kitById('parlor-body').replaceChildren(wrap);
+            paintField();
+            parlor.clock = setInterval(paintFieldTime, 500);
+        }
+        function paintFieldTime() {
+            const { field: data } = parlor;
+            const label = kitById('field-time');
+            if (!label || !data) return;
+            const ms = data.elapsed + (data.started && !data.over ? performance.now() - data.at : 0);
+            label.textContent = `⏱ ${clockText(ms)}`;
+        }
+        function paintField(fresh = -1) {
+            const { field: data } = parlor;
+            const board = kitById('field-board');
+            if (!board) return;
+            board.classList.toggle('over', Boolean(data.over));
+            [...board.children].forEach((button, cell) => {
+                const char = data.cells[cell];
+                const flagged = data.flags.has(cell);
+                const open = /\d/.test(char);
+                button.className = open ? 'open' : char === '*' ? `boom${cell === fresh ? ' fresh' : ''}` : '';
+                if (open && char !== '0') button.dataset.n = char; else delete button.dataset.n;
+                button.textContent = open ? (char === '0' ? '' : char) : char === '*' ? '💥' : char === '!' ? (data.over === 'won' ? '🚩' : '💣') : flagged ? '🚩' : '';
+                button.setAttribute('aria-label', `Row ${Math.floor(cell / data.width) + 1}, column ${cell % data.width + 1}: ${open ? (char === '0' ? 'clear' : `${char} nearby`) : char === '*' ? 'mine, exploded' : char === '!' ? 'mine' : flagged ? 'flagged' : 'closed'}`);
+            });
+            kitById('field-lives').textContent = '❤️'.repeat(data.lives) + '🖤'.repeat(data.maxLives - data.lives);
+            kitById('field-lives').setAttribute('aria-label', `${data.lives} of ${data.maxLives} lives left`);
+            const found = data.cells.split('*').length - 1;
+            kitById('field-left').textContent = `💣 ${data.over ? 0 : Math.max(0, data.mines - data.flags.size - found)} left`;
+            paintFieldTime();
+            const side = kitById('field-side');
+            side.replaceChildren(el('h3', 'kit-heading', 'Fastest today'));
+            if (data.ranking.length) {
+                const ranks = el('ol', 'kit-ranks');
+                for (const row of data.ranking) ranks.append(kitRank(row.username, `${clockText(row.ms)}${row.hits ? ` · ${row.hits} 💥` : ''}`));
+                side.append(ranks);
+            } else side.append(el('p', 'kit-muted', 'Nobody has cleared it yet.'));
+            const result = kitById('field-result');
+            result.hidden = !data.over;
+            result.className = `parlor-result${data.over === 'lost' ? ' lost' : ''}`;
+            if (data.over) {
+                const copy = el('div');
+                const hits = data.maxLives - data.lives;
+                copy.append(el('strong', '', data.over === 'won' ? `Cleared in ${clockText(data.elapsed)}` : 'Boom. That was the last life.'),
+                    el('p', '', `${data.over === 'won' ? `${hits ? `${hits} ${hits === 1 ? 'mine' : 'mines'} hit` : 'Not a single mine hit'}, number ${data.place} of ${data.finished} today.` : ''} New board in ${kitCountdown(data.endsAt)}.${data.streak > 1 ? ` 🔥 ${data.streak} days in a row.` : ''}`.trim()));
+                result.replaceChildren(copy, kitButton('Share in chat', 'btn-soft', () => parlorShare(data.over === 'won'
+                    ? `💣 Cleared today’s minefield in ${clockText(data.elapsed)} ${'❤️'.repeat(data.lives)}` : '💥 Today’s minefield got me. Your turn.')));
+            }
+        }
+        function fieldFlag(cell) {
+            const { field: data } = parlor;
+            if (data.over || data.cells[cell] !== '.') return;
+            if (!data.flags.delete(cell)) data.flags.add(cell);
+            try { localStorage.setItem(fieldFlagsKey(), JSON.stringify({ day: data.day, flags: [...data.flags] })); } catch { /* Private windows can't save flags. */ }
+            paintField();
+        }
+        async function fieldDig(cell) {
+            const { field: data } = parlor;
+            if (data.over || data.busy) return;
+            const char = data.cells[cell];
+            let cells = [cell];
+            if (/[1-8]/.test(char)) {
+                const near = fieldNear(cell, data);
+                const marked = near.filter(next => data.flags.has(next) || data.cells[next] === '*').length;
+                cells = marked === Number(char) ? near.filter(next => data.cells[next] === '.' && !data.flags.has(next)) : [];
+            } else if (char !== '.' || data.flags.has(cell)) return;
+            if (!cells.length) return;
+            data.busy = true;
+            try {
+                const result = await parlorPost('field', { day: data.day, cells });
+                takeField(result);
+                if (!parlorOpen('field')) return;
+                paintField(result.hit ? cells.find(next => result.cells[next] === '*') : -1);
+                if (result.over === 'won') playSound([[523, 0, 0.12], [659, 0.1, 0.12], [784, 0.2, 0.26]]);
+                else if (result.hit) playSound([[110, 0, 0.28], [82, 0.05, 0.3]], 0.12);
+                if (result.gained) showToast(`Board cleared. +${result.gained} XP`);
+            } catch (error) {
+                showToast(error.message);
+                await loadField().catch(() => {});
+            } finally {
+                if (parlor.field) parlor.field.busy = false;
+            }
+        }
+        function wireField(board) {
+            let hold = null, held = false;
+            const cellOf = event => { const button = event.target.closest('[data-cell]'); return button ? Number(button.dataset.cell) : -1; };
+            board.addEventListener('click', event => {
+                const cell = cellOf(event);
+                if (cell < 0) return;
+                if (held) { held = false; return; }
+                if (parlor.field.mode === 'flag' && parlor.field.cells[cell] === '.') fieldFlag(cell);
+                else fieldDig(cell);
+            });
+            board.addEventListener('contextmenu', event => { event.preventDefault(); if (event.pointerType === 'touch' || held) return; const cell = cellOf(event); if (cell >= 0) fieldFlag(cell); });
+            board.addEventListener('pointerdown', event => {
+                held = false;
+                if (event.pointerType === 'mouse') return;
+                const cell = cellOf(event);
+                clearTimeout(hold);
+                hold = setTimeout(() => { held = true; fieldFlag(cell); navigator.vibrate?.(15); }, 380);
+            });
+            for (const type of ['pointerup', 'pointercancel', 'pointerleave']) board.addEventListener(type, () => clearTimeout(hold));
+            board.addEventListener('keydown', event => {
+                const cell = cellOf(event);
+                if (cell < 0) return;
+                const { width, height } = parlor.field;
+                const x = cell % width, y = Math.floor(cell / width);
+                const next = { ArrowLeft: [x - 1, y], ArrowRight: [x + 1, y], ArrowUp: [x, y - 1], ArrowDown: [x, y + 1] }[event.key];
+                if (next) {
+                    event.preventDefault();
+                    if (next[0] < 0 || next[1] < 0 || next[0] >= width || next[1] >= height) return;
+                    const target = board.children[next[1] * width + next[0]];
+                    event.target.tabIndex = -1;
+                    target.tabIndex = 0;
+                    target.focus();
+                } else if (event.key.toLowerCase() === 'f') { event.preventDefault(); fieldFlag(cell); }
+            });
+        }
+
+        // ---- Type race ----
+        async function loadRace() {
+            const data = await request('/api/parlor/race');
+            parlor.raceInfo = data;
+            if (!parlorOpen('race')) return;
+            if (data.race) takeRace(data.race);
+            else { parlor.race = null; renderRaceLobby(); }
+        }
+        function leaveRace() {
+            const { race } = parlor;
+            parlor.race = null;
+            if (race && race.status !== 'done') parlorPost('race/leave', { id: race.id }).catch(() => {});
+        }
+        function takeRace(next) {
+            const before = parlor.race;
+            const same = before?.id === next.id && before.status === next.status;
+            const now = performance.now();
+            parlor.race = { ...next, typed: same ? before.typed : '', errors: same ? before.errors : 0, sent: same ? before.sent : 0, sentAt: same ? before.sentAt : 0,
+                sending: same && before.sending, startAt: now + next.startsIn, startedAt: now - next.elapsed, beep: same ? before.beep : 0 };
+            if (!parlorOpen('race')) return;
+            if (!same) renderRace();
+            else paintRace();
+        }
+        async function joinRace() {
+            const { race } = await parlorPost('race/join');
+            takeRace(race);
+        }
+        function raceRanking() {
+            const box = el('div');
+            box.append(el('h3', 'kit-heading', 'Fastest typists'));
+            const ranks = el('ol', 'kit-ranks');
+            for (const row of parlor.raceInfo?.ranking || []) ranks.append(kitRank(row.username, `${row.wpm} wpm`));
+            box.append(ranks.children.length ? ranks : el('p', 'kit-muted', 'No times yet. Set the first one.'));
+            return box;
+        }
+        function renderRaceLobby() {
+            clearInterval(parlor.clock);
+            const { raceInfo: info } = parlor;
+            const start = el('div', 'race-start');
+            const copy = el('div');
+            const line = el('p');
+            const closes = info.open ? performance.now() + info.open.startsIn : 0;
+            const describe = () => {
+                const left = Math.max(0, Math.ceil((closes - performance.now()) / 1000));
+                line.textContent = info.open ? `${info.open.players.map(displayName).join(', ')} ${info.open.players.length === 1 ? 'is' : 'are'} waiting. Starts in ${left}.` : 'Opens a race for 20 seconds so others can jump in.';
+                if (info.open && !left) { clearInterval(parlor.clock); setTimeout(() => { if (parlorOpen('race') && !parlor.race) loadRace().catch(() => {}); }, 600); }
+            };
+            copy.append(el('strong', '', info.open ? 'A race is about to start' : 'Type the same sentence, first one done wins'), line);
+            start.append(copy, kitButton(info.open ? 'Join the race' : 'Start a race', 'btn-primary', () => joinRace().catch(error => showToast(error.message))));
+            const stats = el('dl', 'race-stats');
+            for (const [label, value] of [['Your best', info.best ? `${info.best} wpm` : 'None yet'], ['Races', info.races], ['Wins', info.wins]]) {
+                const box = el('div');
+                box.append(el('dt', '', label), el('dd', '', String(value)));
+                stats.append(box);
+            }
+            kitById('parlor-body').replaceChildren(start, stats, raceRanking());
+            describe();
+            if (info.open) parlor.clock = setInterval(describe, 250);
+        }
+        function raceLanes() {
+            const tracks = el('div', 'race-tracks');
+            tracks.id = 'race-tracks';
+            return tracks;
+        }
+        function paintLanes() {
+            const tracks = kitById('race-tracks');
+            const { race } = parlor;
+            if (!tracks) return;
+            for (const player of race.players) {
+                let lane = [...tracks.children].find(item => item.dataset.name === player.username);
+                if (!lane) {
+                    lane = el('div', `race-lane${player.username === appState.user.name ? ' me' : ''}`);
+                    lane.dataset.name = player.username;
+                    const road = el('span', 'race-road');
+                    const car = el('span', 'avatar race-car');
+                    setAvatar(car, player.username, appState.memberProfiles.get(player.username.toLowerCase())?.avatar || null);
+                    road.append(car);
+                    lane.append(el('span', '', displayName(player.username)), road, el('span'));
+                    tracks.append(lane);
+                }
+                const mine = player.username === appState.user.name && race.status === 'running' && !player.place;
+                lane.querySelector('.race-car').style.setProperty('--at', mine ? raceDone() / race.text.length : player.done);
+                lane.classList.toggle('gone', player.left);
+                lane.lastChild.textContent = player.place ? `${['🥇', '🥈', '🥉'][player.place - 1] || `${player.place}th`} ${player.wpm} wpm` : player.left ? 'left' : race.status === 'done' ? 'didn’t finish' : '';
+            }
+            for (const lane of [...tracks.children]) if (!race.players.some(player => player.username === lane.dataset.name)) lane.remove();
+        }
+        // How many letters from the start are right.
+        function raceDone() {
+            const { race } = parlor;
+            let at = 0;
+            while (at < race.typed.length && race.typed[at] === race.text[at]) at += 1;
+            return at;
+        }
+        function renderRace() {
+            clearInterval(parlor.clock);
+            const { race } = parlor;
+            const body = kitById('parlor-body');
+            if (race.status === 'waiting') {
+                const start = el('div', 'race-start');
+                const copy = el('div');
+                copy.append(el('strong', '', 'Get ready'), el('p', '', 'The sentence shows up when the clock hits zero.'));
+                const count = el('span', 'race-count');
+                count.id = 'race-count';
+                const actions = el('div', 'race-actions');
+                actions.append(
+                    kitButton('Leave', 'btn-soft', () => { leaveRace(); return loadRace(); }),
+                    kitButton('Start now', 'btn-primary', () => parlorPost('race/start', { id: parlor.race.id }).then(result => takeRace(result.race)).catch(error => showToast(error.message)))
+                );
+                start.append(copy, count, actions);
+                body.replaceChildren(start, raceLanes());
+                const tick = () => {
+                    if (!parlor.race || parlor.race.status !== 'waiting') return;
+                    const left = Math.ceil((parlor.race.startAt - performance.now()) / 1000);
+                    count.textContent = Math.max(0, left);
+                    if (left <= 3 && left > 0 && parlor.race.beep !== left) { parlor.race.beep = left; playSound([[440, 0, 0.09]]); }
+                    // The start normally arrives by itself. If the connection dropped it, go and ask.
+                    if (left < -1) { clearInterval(parlor.clock); loadRace().catch(() => {}); }
+                };
+                tick();
+                parlor.clock = setInterval(tick, 200);
+            } else if (race.status === 'running') {
+                const text = el('p', 'race-text');
+                text.id = 'race-text';
+                text.append(el('span', 'ok'), el('span', 'bad'), el('span', 'now'), el('span'));
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'race-input';
+                input.id = 'race-input';
+                input.setAttribute('aria-label', 'Type the sentence here');
+                for (const [name, value] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'off'], ['spellcheck', 'false']]) input.setAttribute(name, value);
+                input.value = race.typed;
+                input.addEventListener('paste', event => { event.preventDefault(); showToast('Nice try. You have to type it.'); });
+                input.addEventListener('drop', event => event.preventDefault());
+                input.addEventListener('input', raceTyped);
+                text.addEventListener('click', () => input.focus());
+                const foot = el('p', 'parlor-note');
+                foot.id = 'race-foot';
+                body.replaceChildren(raceLanes(), text, input, foot);
+                input.focus();
+                if (race.elapsed < 1500) playSound([[880, 0, 0.22]]);
+                parlor.clock = setInterval(paintRaceFoot, 500);
+            } else {
+                const me = race.players.find(player => player.username === appState.user.name);
+                const result = el('div', `parlor-result${me?.place ? '' : ' lost'}`);
+                const copy = el('div');
+                copy.append(el('strong', '', !me?.place ? 'Time’s up' : race.players.length > 1 ? (me.place === 1 ? 'You won!' : `You came ${['', 'first', 'second', 'third'][me.place] || `${me.place}th`}`) : `${me.wpm} words a minute`),
+                    el('p', '', me?.place ? `${me.wpm} wpm, ${me.accuracy}% accurate${me.xp ? `, +${me.xp} XP` : ''}${me.record ? '. Your best yet!' : '.'}` : 'Nobody minds. Go again.'));
+                const actions = el('div', 'race-actions');
+                if (me?.place) actions.append(kitButton('Share in chat', 'btn-soft', () => parlorShare(`⌨️ ${me.wpm} words a minute in a type race. Who’s next?`)));
+                actions.append(kitButton('Race again', 'btn-primary', () => joinRace().catch(error => showToast(error.message))));
+                result.append(copy, actions);
+                const sentence = el('p', 'parlor-note', race.text);
+                const ranking = el('div');
+                body.replaceChildren(result, raceLanes(), sentence, ranking);
+                if (me?.place === 1 && race.players.length > 1) playSound([[523, 0, 0.12], [659, 0.1, 0.12], [784, 0.2, 0.26]]);
+                request('/api/parlor/race').then(info => { parlor.raceInfo = info; if (ranking.isConnected) ranking.replaceWith(raceRanking()); }).catch(() => {});
+            }
+            paintRace();
+        }
+        function paintRaceFoot() {
+            const { race } = parlor;
+            const foot = kitById('race-foot');
+            if (!foot || race?.status !== 'running') return;
+            const me = race.players.find(player => player.username === appState.user.name);
+            const minutes = (performance.now() - race.startedAt) / 60000;
+            foot.textContent = me?.place ? `Done! ${me.wpm} wpm. Waiting for the others.` : `${Math.round(raceDone() / 5 / Math.max(minutes, 0.02))} wpm · ${clockText(minutes * 60000)}`;
+        }
+        function paintRace() {
+            const { race } = parlor;
+            paintLanes();
+            const text = kitById('race-text');
+            if (race.status !== 'running' || !text) return;
+            const done = raceDone();
+            const wrong = Math.max(0, race.typed.length - done);
+            const [ok, bad, now, rest] = text.children;
+            ok.textContent = race.text.slice(0, done);
+            bad.textContent = race.text.slice(done, done + wrong);
+            now.textContent = race.text.slice(done + wrong, done + wrong + 1);
+            rest.textContent = race.text.slice(done + wrong + 1);
+            const input = kitById('race-input');
+            input.classList.toggle('bad', wrong > 0);
+            input.disabled = race.players.some(player => player.username === appState.user.name && player.place);
+            paintRaceFoot();
+        }
+        function raceTyped() {
+            const { race } = parlor;
+            const input = kitById('race-input');
+            // Phones like to swap in curly marks and double spaces.
+            const typed = input.value.replace(/[\u2018\u2019]/g, "'").slice(0, race.text.length + 12);
+            if (typed.length > race.typed.length && typed.at(-1) !== race.text[typed.length - 1]) race.errors += 1;
+            race.typed = typed;
+            paintRace();
+            if (typed.trimEnd() === race.text) { finishRace(); return; }
+            const now = performance.now();
+            if (now - race.sentAt < 350) return;
+            race.sentAt = now;
+            parlorPost('race/progress', { id: race.id, done: raceDone() }).catch(() => {});
+        }
+        async function finishRace() {
+            const { race } = parlor;
+            if (race.sending) return;
+            race.sending = true;
+            race.typed = race.text;
+            try {
+                const result = await parlorPost('race/finish', { id: race.id, typed: race.text, errors: race.errors });
+                if (parlor.race?.id === result.race.id) takeRace(result.race);
+            } catch (error) {
+                showToast(error.message);
+                await loadRace().catch(() => {});
+            }
+        }
+
+        // ================================================================================
+        // The wheel in chat
+        // ================================================================================
+        const WHEEL_COLORS = ['#c2415b', '#2f6fd1', '#b7791f', '#2f855a', '#7c4dcf', '#c05621', '#1f7f8c', '#a3459b', '#52606d', '#8b5a2b', '#4a63c9', '#6b8e23'];
+        const WHEEL_MS = 4200;
+        const wheelStarts = new Map();
+        function renderWheel(message, row, text) {
+            const { options, index } = message.game;
+            const slice = 360 / options.length;
+            const at = degrees => { const turn = (degrees - 90) * Math.PI / 180; return `${(Math.cos(turn) * 96).toFixed(2)} ${(Math.sin(turn) * 96).toFixed(2)}`; };
+            const box = el('div', 'wheel');
+            const art = svg('svg', { viewBox: '-100 -106 200 206', role: 'img', 'aria-label': `Wheel with ${options.join(', ')}. It landed on ${options[index]}.` });
+            const spin = svg('g', { class: 'wheel-spin' });
+            const long = Math.max(8, 19 - Math.max(0, options.length - 8));
+            options.forEach((option, i) => {
+                spin.append(svg('path', { d: `M0 0L${at(i * slice)}A96 96 0 ${slice > 180 ? 1 : 0} 1 ${at((i + 1) * slice)}Z`, fill: WHEEL_COLORS[i % WHEEL_COLORS.length], stroke: '#0003', 'stroke-width': 1 }));
+                spin.append(svg('text', { transform: `rotate(${(i + 0.5) * slice - 90}) translate(90 3)`, 'text-anchor': 'end' }, option.length > long ? `${option.slice(0, long - 1)}…` : option));
+            });
+            const rest = -(index + 0.5) * slice;
+            spin.style.transform = `rotate(${rest}deg)`;
+            art.append(spin, svg('circle', { r: 11, fill: '#fff', stroke: '#0004' }), svg('path', { d: 'M-8 -106H8L0 -88Z', fill: '#fff', stroke: '#0006', 'stroke-width': 1 }));
+            box.append(art);
+            // Spins once, for people who are watching when it lands. Reactions redraw the message,
+            // so a wheel that is still turning picks up where it was.
+            const fresh = row.classList.contains('message-enter') && Date.now() - Date.parse(message.createdAt) < 60000;
+            if (fresh && !wheelStarts.has(message.id)) wheelStarts.set(message.id, performance.now());
+            const elapsed = performance.now() - (wheelStarts.get(message.id) ?? -Infinity);
+            if (elapsed < WHEEL_MS && !plainMotion()) {
+                const answer = [...text.childNodes];
+                text.replaceChildren('🎡 is spinning the wheel…');
+                const turning = spin.animate([{ transform: `rotate(${rest - 1980}deg)` }, { transform: `rotate(${rest}deg)` }], { duration: WHEEL_MS, easing: 'cubic-bezier(.1, .7, .12, 1)' });
+                turning.currentTime = elapsed;
+                turning.onfinish = () => {
+                    text.replaceChildren(...answer);
+                    if (box.isConnected && !document.hidden) playSound([[660, 0, 0.1], [880, 0.09, 0.2]]);
+                };
+            }
+            return box;
+        }
+
+        // ================================================================================
+        // Search filters: has:, from:, in:, before:, after: and buttons for the same things
+        // ================================================================================
+        const searchUi = { everywhere: false, has: '' };
+        const searchDay = (value, next = 0) => {
+            const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : value === 'today' || value === 'yesterday' ? new Date(new Date().setHours(0, 0, 0, 0)) : null;
+            if (!date || Number.isNaN(date.getTime())) return null;
+            date.setDate(date.getDate() + next - (value === 'yesterday' ? 1 : 0));
+            return date.getTime();
+        };
+        // "from:ana has:link pizza" becomes its filters plus the words that are left.
+        function parseSearch(text) {
+            const filters = {};
+            const words = text.replace(/(^|\s)(from|has|in|before|after|on):\s*(\S+)/gi, (all, space, name, value) => {
+                const key = name.toLowerCase();
+                if (key === 'from') filters.author = value.replace(/^@/, '');
+                else if (key === 'has') filters.has = { images: 'image', picture: 'image', videos: 'video', links: 'link', files: 'file', polls: 'poll', audio: 'voice' }[value.toLowerCase()] || value.toLowerCase();
+                else if (key === 'in') filters.place = value.replace(/^#/, '').toLowerCase();
+                else {
+                    const start = searchDay(value.toLowerCase()), end = searchDay(value.toLowerCase(), 1);
+                    if (start === null) filters.problem = `“${value}” isn’t a day. Write it like 2026-12-31, or use today or yesterday.`;
+                    else if (key === 'before') filters.until = start;
+                    else if (key === 'after') filters.since = end;
+                    else { filters.since = start; filters.until = end; }
+                }
+                return space;
+            });
+            return { ...filters, query: words.replace(/\s+/g, ' ').trim() };
+        }
+        async function searchMessages(event) {
+            event?.preventDefault();
+            const list = kitById('message-search-results');
+            const { query, place, problem, ...typed } = parseSearch(kitById('message-search-query').value);
+            const author = typed.author || kitById('message-search-author').value.trim();
+            const has = typed.has || searchUi.has;
+            if (problem) { emptyFeatureList(list, problem); return; }
+            const params = new URLSearchParams();
+            if (place && !['everywhere', 'all'].includes(place)) {
+                const channel = appState.channels.find(item => item.id.toLowerCase() === place || item.name.toLowerCase().replace(/\s+/g, '-') === place);
+                if (!channel) { emptyFeatureList(list, `There’s no channel called “${place}”.`); return; }
+                params.set('channel', channel.id);
+            } else if (!place && !searchUi.everywhere) params.set('channel', appState.channel);
+            for (const [key, value] of Object.entries({ q: query, author, has, since: typed.since, until: typed.until })) if (value) params.set(key, value);
+            const asked = searchUi.asked = (searchUi.asked || 0) + 1;
+            try {
+                const result = await request(`/api/search?${params}`);
+                if (asked !== searchUi.asked) return;
+                list.replaceChildren();
+                if (!result.messages.length) { emptyFeatureList(list, 'No matching messages.'); return; }
+                let last = null;
+                for (const message of result.messages) {
+                    if (!params.has('channel') && message.channelId !== last) {
+                        last = message.channelId;
+                        list.append(el('span', 'search-place', `#${appState.channels.find(channel => channel.id === last)?.name || last}`));
+                    }
+                    appendMessage(message, { targetList: list, trackCursor: false });
+                }
+            } catch (error) {
+                if (asked === searchUi.asked) emptyFeatureList(list, error.message);
+            }
+        }
+        for (const button of document.querySelectorAll('[data-search-scope]')) button.addEventListener('click', () => {
+            searchUi.everywhere = button.dataset.searchScope === 'all';
+            for (const other of document.querySelectorAll('[data-search-scope]')) other.setAttribute('aria-pressed', String(other === button));
+            if (searchUi.asked) searchMessages();
+        });
+        for (const button of document.querySelectorAll('[data-search-has]')) button.addEventListener('click', () => {
+            searchUi.has = searchUi.has === button.dataset.searchHas ? '' : button.dataset.searchHas;
+            for (const other of document.querySelectorAll('[data-search-has]')) other.setAttribute('aria-pressed', String(other.dataset.searchHas === searchUi.has));
+            if (searchUi.has || kitById('message-search-query').value.trim() || kitById('message-search-author').value.trim()) searchMessages();
+            else emptyFeatureList(kitById('message-search-results'), 'Type something, or pick what the message should have.');
+        });
+
+        // ================================================================================
+        // Undo send: a few seconds to take a message back
+        // ================================================================================
+        const UNDO_SHOW_MS = 6000;
+        let undoSend = null;
+        function hideUndoSend() {
+            clearTimeout(undoSend?.timer);
+            undoSend = null;
+            kitById('undo-send').hidden = true;
+        }
+        function offerUndoSend(message, typed) {
+            hideUndoSend();
+            if (!message?.channelId || message.kind !== 'user') return;
+            undoSend = { id: message.id, channel: message.channelId, typed, timer: setTimeout(hideUndoSend, UNDO_SHOW_MS) };
+            kitById('undo-send').hidden = false;
+        }
+        kitById('undo-send-go').addEventListener('click', async () => {
+            const sent = undoSend;
+            hideUndoSend();
+            if (!sent) return;
+            try {
+                const { message } = await request(`/api/messages/${sent.id}?channel=${encodeURIComponent(sent.channel)}&undo=1`, { method: 'DELETE' });
+                if (appState.channel === sent.channel && !appState.activeDm) appendMessage(message);
+                // Back in the box, in front of anything typed since.
+                if (sent.typed && !sent.typed.startsWith('/')) {
+                    messageInput.value = [sent.typed, messageInput.value].filter(Boolean).join('\n');
+                    messageInput.dispatchEvent(new Event('input'));
+                }
+                messageInput.focus();
+            } catch (error) {
+                showToast(error.message);
+            }
+        });
+
+        // ================================================================================
+        // Focus mode: just the chat
+        // ================================================================================
+        function toggleFocusMode(on = !document.body.classList.contains('focus-mode')) {
+            if (on && window.innerWidth < 900) { showToast('Focus mode is for bigger screens. This one is already just the chat.'); return; }
+            document.body.classList.toggle('focus-mode', on);
+            if (on) messageInput.focus();
+        }
+        kitById('focus-exit').addEventListener('click', () => toggleFocusMode(false));
+        document.addEventListener('keydown', event => {
+            if (event.key !== '.' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || !appState.user || document.querySelector('dialog[open]')) return;
+            event.preventDefault();
+            toggleFocusMode();
+        });
+        function parlorQuickItems() {
+            const feature = (label, icon, key, run) => ({ kind: 'feature', label, hint: 'Action', icon, key, run });
+            return [
+                feature('This or That', 'gamepad', 'this or that vote question daily', () => openParlor('vote')),
+                feature('Minefield', 'gamepad', 'minefield mines daily puzzle', () => openParlor('field')),
+                feature('Type race', 'keyboard', 'type race typing speed wpm', () => openParlor('race')),
+                feature(document.body.classList.contains('focus-mode') ? 'Leave focus mode' : 'Focus mode', 'focus', 'focus mode zen hide sidebars', () => toggleFocusMode())
+            ];
+        }
+        function resetParlor() {
+            clearInterval(parlor.clock);
+            hideUndoSend();
+            document.body.classList.remove('focus-mode');
+            Object.assign(parlor, { vote: null, voteShown: null, field: null, race: null, raceInfo: null, raceOpenUntil: 0, voted: true });
+            paintParlorBadge();
+        }
 
         request('/api/session').then(async result => {
             appState.vortex = result.vortex || { linked: false };

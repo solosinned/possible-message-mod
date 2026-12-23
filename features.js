@@ -285,7 +285,7 @@ function parseCommand(content) {
 
 // Returns null when the text is not a known command, { error } for bad input,
 // or the message fields to post.
-function runCommand(content) {
+function runCommand(content, { people = () => [] } = {}) {
     const command = parseCommand(content);
     if (!command) return null;
     const { name, args } = command;
@@ -304,6 +304,16 @@ function runCommand(content) {
             content: count === 1 ? `🎲 rolled ${dice}: ${total}` : `🎲 rolled ${dice}: ${rolls.join(' + ')} = ${total}`,
             game: { type: 'roll', dice, rolls, total }
         };
+    }
+    if (name === 'wheel' || name === 'spin') {
+        const everyone = /^(people|everyone|us)$/i.test(args);
+        const typed = args.split(/[,\n|]/).map(option => option.replace(/\s+/g, ' ').trim().slice(0, 40)).filter(Boolean);
+        const options = [...new Map((everyone ? people() : typed).map(option => [option.toLowerCase(), option])).values()].slice(0, 12);
+        if (options.length < 2) {
+            return { error: everyone ? 'Not enough people have talked here lately to spin for one.' : 'Give the wheel 2 to 12 choices, like /wheel pizza, tacos, burgers. Or try /wheel people.' };
+        }
+        const index = crypto.randomInt(options.length);
+        return { content: `🎡 spun the wheel: ${options[index]}`, game: { type: 'wheel', options, index } };
     }
     if (name === 'coinflip' || name === 'flip') {
         const result = crypto.randomInt(0, 2) === 0 ? 'Heads' : 'Tails';

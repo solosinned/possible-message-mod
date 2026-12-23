@@ -27,6 +27,7 @@ const cyber = require('./orbit-cyber.js');
 const casino = require('./orbit-casino.js');
 const toolkit = require('./orbit-toolkit.js');
 const playroom = require('./orbit-playroom.js');
+const parlor = require('./orbit-parlor.js');
 const mirrors = require('./orbit-mirrors.js');
 const nexus = require('./orbit-nexus.js');
 const colosseum = require('./orbit-colosseum.js');
@@ -41,6 +42,8 @@ const PORT = resolvePort();
 const MAX_BODY_BYTES = 9 * 1024 * 1024;
 const MAX_MESSAGE_LENGTH = 1000;
 const MESSAGE_HISTORY_LIMIT = 200;
+// The page offers Undo for 6 seconds; the rest is for slow connections.
+const UNDO_SEND_MS = 15 * 1000;
 const MAX_AVATAR_BYTES = 256 * 1024;
 const MAX_BANNER_BYTES = 512 * 1024;
 // Animated GIF avatars and banners get a larger cap since they can't be shrunk.
@@ -2530,6 +2533,29 @@ function createMessage(state, channelId, author, content, kind = 'user') {
     return message;
 }
 
+// The people who talked in a channel most recently, for /wheel people.
+function recentTalkers(state, channelId, viewerId) {
+    const names = new Map();
+    for (const message of [...getVisibleChannelHistory(state, channelId, viewerId)].reverse()) {
+        const id = message.author.toLowerCase();
+        const account = state.accounts.get(id);
+        if (message.kind === 'system' || !account || account.banned || accountIsGhosted(account)) continue;
+        names.set(id, account.username);
+        if (names.size === 12) break;
+    }
+    return [...names.values()];
+}
+
+// What a message can be searched for with "has:".
+const SEARCH_HAS = {
+    image: message => Boolean(message.image) || message.attachment?.kind === 'image',
+    video: message => message.attachment?.kind === 'video',
+    file: message => Boolean(message.attachment),
+    link: message => /https?:\/\//i.test(message.content || ''),
+    voice: message => Boolean(message.audio),
+    poll: message => message.kind === 'poll'
+};
+
 function getMessages(state, channelId, after, before = 0, limit = 50) {
     const channelMessages = state.messages.get(channelId) || [];
     if (after > 0) return channelMessages.filter(message => message.id > after);
@@ -3651,6 +3677,9 @@ async function createChatServer({
         }
         if (pathname === '/api/play' || pathname.startsWith('/api/play/')) {
             if (await playroom.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname === '/api/parlor' || pathname.startsWith('/api/parlor/')) {
+            if (await parlor.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
         }
         if (pathname.startsWith('/api/nexus/')) {
             if (await nexus.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
@@ -6475,7 +6504,14 @@ async function createChatServer({
             const query = (url.searchParams.get('q') || '').trim().toLocaleLowerCase();
             const author = (url.searchParams.get('author') || '').trim().toLocaleLowerCase();
             const channelFilter = url.searchParams.get('channel') || '';
-            if ((!query && !author) || query.length > 100 || author.length > 24
+            const has = (url.searchParams.get('has') || '').toLowerCase();
+            const since = Number(url.searchParams.get('since')) || 0;
+            const until = Number(url.searchParams.get('until')) || Infinity;
+            if (has && !Object.hasOwn(SEARCH_HAS, has)) {
+                sendJson(response, 400, { error: `You can search for has:${Object.keys(SEARCH_HAS).join(', has:')}.` });
+                return;
+            }
+            if ((!query && !author && !has && !since && until === Infinity) || query.length > 100 || author.length > 24
                 || (channelFilter && !canAccessChannel(state, channelFilter, session.userId))) {
                 sendJson(response, 400, { error: 'Enter a search term or username, and choose a valid channel.' });
                 return;
@@ -6486,7 +6522,9 @@ async function createChatServer({
                 .flatMap(([channelId]) => getVisibleChannelHistory(state, channelId, session.userId))
                 .filter(message => !message.deleted
                     && (!query || `${message.content} ${message.image ? 'image' : ''}`.toLocaleLowerCase().includes(query))
-                    && (!author || message.author.toLocaleLowerCase().includes(author)))
+                    && (!author || message.author.toLocaleLowerCase().includes(author))
+                    && (!has || SEARCH_HAS[has](message))
+                    && ((!since && until === Infinity) || (Date.parse(message.createdAt) >= since && Date.parse(message.createdAt) < until)))
                 .sort((a, b) => b.id - a.id)
                 .slice(0, 50);
             sendJson(response, 200, { messages: results });
@@ -6809,6 +6847,12 @@ async function createChatServer({
                 return;
             }
             const isAuthor = message.author.toLowerCase() === session.userId;
+            // "Undo" right after sending takes the message away without leaving a "deleted" line behind.
+            const undo = request.method === 'DELETE' && new URL(request.url || '/', 'http://localhost').searchParams.get('undo') === '1';
+            if (undo && (!isAuthor || Date.now() - Date.parse(message.createdAt) > UNDO_SEND_MS)) {
+                sendJson(response, 409, { error: 'Too late to undo that one. You can still delete it.' });
+                return;
+            }
             if (!isAuthor && !canModerateMessage(state, state.accounts.get(session.userId), message)) {
                 sendJson(response, 403, { error: 'You cannot change this message.' });
                 return;
@@ -6860,6 +6904,7 @@ async function createChatServer({
                         }
                     }
                     message.deleted = true;
+                    if (undo) message.unsent = true;
                     message.content = '';
                     message.image = null;
                     if (message.audio) message.audio = null;
@@ -6899,7 +6944,7 @@ async function createChatServer({
                     });
                 } catch (error) {
                     Object.assign(message, previousMessage);
-                    for (const key of ['editedAt', 'deleted', 'image', 'audio', 'pinned', 'replyTo']) {
+                    for (const key of ['editedAt', 'deleted', 'unsent', 'image', 'audio', 'pinned', 'replyTo']) {
                         if (previousMessage[key] === undefined) delete message[key];
                     }
                     for (const related of previousRelated) {
@@ -7008,7 +7053,7 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'Voice messages can be up to 2 minutes and 1 MB, and can’t include an image.' });
                     return;
                 }
-                const command = content.startsWith('/') && !image && !audio && !attachment ? features.runCommand(content) : null;
+                const command = content.startsWith('/') && !image && !audio && !attachment ? features.runCommand(content, { people: () => recentTalkers(state, channel.id, session.userId) }) : null;
                 if (command?.error) {
                     sendJson(response, 400, { error: command.error });
                     return;
