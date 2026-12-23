@@ -1351,6 +1351,20 @@
         .composer-count.low { color: var(--danger); font-weight: 600; }
         .composer-count[hidden] { display: none; }
         .chat.dragging-file .composer { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+        /* Your own picture behind the messages (Appearance settings). The picture itself is set by
+           the #chat-picture-style sheet; small text gets brighter so it reads well on top. */
+        html.chat-picture .chat .message-scroll {
+            --fg-2: color-mix(in srgb, var(--fg) 96%, transparent); --muted: color-mix(in srgb, var(--fg) 92%, transparent); --fg-3: color-mix(in srgb, var(--fg) 92%, transparent);
+            --accent-text: color-mix(in srgb, var(--accent) 25%, var(--fg));
+            will-change: transform;
+        }
+        .chat-picture-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+        .chat-picture-preview { display: grid; align-content: center; gap: 7px; width: 132px; height: 76px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); }
+        .chat-picture-preview i { height: 6px; border-radius: 3px; background: var(--fg); opacity: .9; }
+        .chat-picture-preview i:last-child { width: 62%; }
+        .chat-picture-strength { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted); font-size: var(--t-sm); }
+        .chat-picture-strength[hidden], .chat-picture-row [hidden] { display: none; }
+        .chat-picture-strength input { flex: 1; min-width: 0; accent-color: var(--accent); }
         .chat.dragging-file .message-scroll { outline: 2px dashed var(--accent-line); outline-offset: -10px; border-radius: var(--r-lg); }
         .message-image { cursor: zoom-in; }
         .message-video { display: block; width: min(480px, 100%); max-height: 360px; margin-top: 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: #000; }
@@ -1911,11 +1925,17 @@
         .profile-card.has-bg .profile-xp-fill { background: var(--fg); }
         .profile-card.has-bg :is(.profile-rank, .club-tag) { background: #1b1b21; }
         .profile-card.has-bg :is(.primary, .profile-level-badge) { box-shadow: 0 0 0 1px var(--line-strong); }
+        /* A picture as the background. It stays put while a long profile scrolls over it. */
+        .profile-card.has-image { isolation: isolate; overflow: hidden; overflow: clip; }
+        .profile-bg-picture { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+        .profile-bg-picture i { position: sticky; top: 0; display: block; height: min(100%, 90vh); background: center / cover no-repeat; }
+        .profile-card.has-image:not(.effect-aurora, .effect-starlight, .effect-ember) .profile-banner.is-default { background: none; }
         .profile-bg-field { display: grid; gap: 10px; justify-items: start; }
         .profile-bg-title { color: var(--fg-2); font-size: var(--t-md); font-weight: 500; }
         .profile-bg-options { display: grid; gap: 10px; width: 100%; }
         .profile-bg-options[hidden], .profile-bg-options [hidden] { display: none; }
         .profile-bg-swatch { height: 34px; border: 1px solid var(--line-strong); border-radius: var(--r-md); }
+        .profile-bg-swatch.is-picture { height: 120px; background: var(--sunken) center / cover no-repeat; }
         .profile-bg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--fg-2); font-size: var(--t-sm); }
         .profile-bg-row input[type="color"] { width: 44px; height: 34px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); cursor: pointer; }
         .profile-bg-row input[type="range"] { flex: 1 1 130px; min-width: 0; accent-color: var(--accent); }
@@ -5617,6 +5637,12 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         @media (prefers-reduced-motion: reduce) { .vote-fill, .race-car, .vote-card { transition: none; } .field-board button.boom.fresh { animation: none; } }
         .perf-lite .vote-fill, .perf-lite .race-car { transition: none; }
         .perf-lite .field-board button.boom.fresh { animation: none; }
+/* Over a chat background picture, themes that color names and times switch to colors that stay readable. */
+html:where(.chat-picture):is([data-ui-theme="retro"], [data-ui-theme="terminal"], [data-ui-theme="notebook"], [data-ui-theme="hud"]) :where(.message-scroll) .message-author { color: var(--accent-text) !important; }
+html:where(.chat-picture)[data-ui-theme="neon"] :where(.message-scroll) .message-author { color: color-mix(in srgb, #7af3ff 60%, var(--fg)) !important; }
+html:where(.chat-picture)[data-ui-theme="sunset"] :where(.message-scroll) .message-author { color: color-mix(in srgb, #00e5ff 28%, var(--fg)) !important; }
+html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .message-time { color: var(--muted) !important; }
+html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .message-author::before, html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .message-author::after { color: inherit; }
 </style>
 </head>
 <body>
@@ -7207,6 +7233,17 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 <legend>Site theme</legend>
                 <div class="ui-theme-grid" id="ui-theme-options"></div>
                 <small class="volume-note">Some themes also change the layout on big screens. On phones and small windows, they just change the look.</small>
+            </fieldset>
+            <fieldset class="appearance-group">
+                <legend>Chat background</legend>
+                <div class="chat-picture-row">
+                    <span class="chat-picture-preview" id="chat-picture-preview" aria-hidden="true"><i></i><i></i></span>
+                    <input id="chat-picture-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Choose a chat background picture" hidden>
+                    <button class="btn" id="chat-picture-choose" type="button">Choose picture</button>
+                    <button class="btn" id="chat-picture-remove" type="button" hidden>Remove</button>
+                </div>
+                <div class="chat-picture-strength" id="chat-picture-strength-row" hidden><span>Faint</span><input id="chat-picture-strength" type="range" min="0" max="100" step="5" aria-label="How strongly the picture shows"><span>Bold</span></div>
+                <small class="volume-note" id="chat-picture-note" role="status"></small>
             </fieldset>
             <fieldset class="appearance-group">
                 <legend>Accent color</legend>
@@ -11731,7 +11768,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             const banner = document.createElement('div');
             banner.className = 'profile-banner';
             if (profile.banner) banner.style.backgroundImage = `url("${profile.banner}")`;
-            applyProfileBg(card, profile.profileBg);
+            else banner.classList.add('is-default');
+            applyProfileBg(card, profile.profileBg, profile.bgImage);
             const body = document.createElement('div');
             body.className = 'profile-card-body';
             const head = document.createElement('div');
@@ -12010,6 +12048,55 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             });
         }
 
+        // The canvas as a picture that fits in `maxBytes`, or null if even low quality doesn't.
+        function encodeCanvas(canvas, maxBytes) {
+            const limit = maxBytes * 4 / 3;
+            for (const quality of [0.86, 0.72, 0.58, 0.44]) {
+                let image = canvas.toDataURL('image/webp', quality);
+                // Safari can't write WebP and hands back a PNG, which is far bigger for photos.
+                if (image.length > limit && !image.startsWith('data:image/webp')) image = canvas.toDataURL('image/jpeg', quality);
+                if (image.length <= limit) return image;
+            }
+            return null;
+        }
+
+        // Shrinks a picture to use as a background, keeping its shape. It comes back with its darkest
+        // and lightest colors, which decide how much shade the text on top needs.
+        async function prepareBackgroundPicture(file, maxSide, maxBytes, gifMaxBytes = 0) {
+            if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) throw new Error('Choose a PNG, JPEG, WebP, or GIF image.');
+            if (file.type === 'image/gif' && gifMaxBytes) {
+                if (file.size > gifMaxBytes) throw new Error(`That GIF is too large. Choose one up to ${Math.round(gifMaxBytes / 1024 / 1024)} MB.`);
+                // Its frames can be any brightness, so plan for all of them.
+                return { image: await readFileAsDataUrl(file), colors: ['#000000', '#ffffff'] };
+            }
+            if (file.size > 12 * 1024 * 1024) throw new Error('Choose an image smaller than 12 MB.');
+            const bitmap = await createImageBitmap(file).catch(() => { throw new Error('That picture could not be read. Try a different one.'); });
+            try {
+                const draw = (width, height) => {
+                    const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) });
+                    const context = canvas.getContext('2d');
+                    if (!context) throw new Error('Your browser could not prepare that image.');
+                    context.fillStyle = '#131316';
+                    context.fillRect(0, 0, canvas.width, canvas.height);
+                    context.imageSmoothingQuality = 'high';
+                    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                    return { canvas, context };
+                };
+                const { context } = draw(40, 40);
+                const data = context.getImageData(0, 0, 40, 40).data;
+                const pixels = Array.from({ length: 1600 }, (_, index) => [...data.subarray(index * 4, index * 4 + 3)]).sort((a, b) => rgbLight(a) - rgbLight(b));
+                const colors = [pixels[24], pixels[1575]].map(rgb => mix(rgb, rgb, 0));
+                const fit = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+                for (const shrink of [1, 0.7, 0.45]) {
+                    const image = encodeCanvas(draw(bitmap.width * fit * shrink, bitmap.height * fit * shrink).canvas, maxBytes);
+                    if (image) return { image, colors };
+                }
+                throw new Error('That image is too detailed to use. Try a different one.');
+            } finally {
+                bitmap.close();
+            }
+        }
+
         async function prepareProfileImage(file, width, height, maxBytes, gifMaxBytes) {
             // Animated GIFs are kept whole so they still move; they're only framed
             // by object-fit and the reposition handle, not re-encoded to a still.
@@ -12043,10 +12130,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     width,
                     height
                 );
-                for (const quality of [0.86, 0.72, 0.58, 0.44]) {
-                    const image = canvas.toDataURL('image/webp', quality);
-                    if (image.length <= maxBytes * 1.4) return image;
-                }
+                const image = encodeCanvas(canvas, maxBytes);
+                if (image) return image;
                 throw new Error(`That image is too large. Choose a smaller image (up to ${Math.round(maxBytes / 1024)} KB).`);
             } finally {
                 bitmap.close();
@@ -12085,31 +12170,47 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         const PROFILE_BG_ARROWS = [[0, '↑', 'Up'], [45, '↗', 'Up and right'], [90, '→', 'Right'], [135, '↘', 'Down and right'], [180, '↓', 'Down'], [225, '↙', 'Down and left'], [270, '←', 'Left'], [315, '↖', 'Up and left']];
         const profileBgCss = ({ colors, angle }) => colors.length > 1 ? `linear-gradient(${angle}deg, ${colors.join(', ')})` : colors[0];
 
-        // Picks light or dark text for a background, and how strong a panel the text
-        // needs behind it to stay readable everywhere on the gradient (often none).
-        function profileBgLook(colors) {
-            const rgb = colors.map(color => [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16)));
-            const mix = (from, to, amount) => from.map((value, index) => value + (to[index] - value) * amount);
-            const light = color => {
-                const [r, g, b] = color.map(value => value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4);
-                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            };
-            const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
-            const along = [0, 0.25, 0.5, 0.75, 1].map(step => mix(rgb[0], rgb.at(-1), step));
-            const shadeFor = (text, shade) => {
-                for (let alpha = 0; alpha < 0.8; alpha += 0.02) {
-                    if (along.every(color => { const back = mix(color, shade, alpha); return contrast(mix(back, text, 0.9), back) >= 4.6; })) return alpha;
-                }
-                return 0.8;
-            };
-            const forWhite = shadeFor([255, 255, 255], [0, 0, 0]);
-            const forDark = shadeFor([12, 12, 16], [255, 255, 255]);
-            const dark = forDark < forWhite - 0.25;
-            return { dark, shade: dark ? forDark : forWhite, mix: (step, veil) => `rgb(${mix(mix(rgb[0], rgb.at(-1), step), dark ? [255, 255, 255] : [0, 0, 0], veil).map(Math.round).join(' ')})` };
+        const rgbMix = (from, to, amount) => from.map((value, index) => value + (to[index] - value) * amount);
+        const rgbLight = color => {
+            const [r, g, b] = color.map(value => value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4);
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const rgbContrast = (a, b) => (Math.max(rgbLight(a), rgbLight(b)) + 0.05) / (Math.min(rgbLight(a), rgbLight(b)) + 0.05);
+        // How strongly `shade` has to cover everything between two colors before `text` is easy to read on all of it.
+        function shadeNeeded(colors, text, shade, most, goal = 4.6) {
+            const along = [0, 0.25, 0.5, 0.75, 1].map(step => rgbMix(colors[0], colors.at(-1), step));
+            for (let alpha = 0; alpha < most; alpha += 0.02) {
+                if (along.every(color => { const back = rgbMix(color, shade, alpha); return rgbContrast(rgbMix(back, text, 0.9), back) >= goal; })) return alpha;
+            }
+            return most;
         }
 
-        function applyProfileBg(card, background) {
-            const colors = (Array.isArray(background?.colors) ? background.colors : []).filter(color => /^#[0-9a-f]{6}$/i.test(color)).slice(0, 2);
+        // Picks light or dark text for a background, and how strong a panel the text
+        // needs behind it to stay readable everywhere on it (often none).
+        function profileBgLook(colors) {
+            const rgb = colors.map(hexToRgb);
+            const forWhite = shadeNeeded(rgb, [255, 255, 255], [0, 0, 0], 0.8);
+            const forDark = shadeNeeded(rgb, [12, 12, 16], [255, 255, 255], 0.8);
+            const dark = forDark < forWhite - 0.25;
+            return { dark, shade: dark ? forDark : forWhite, mix: (step, veil) => `rgb(${rgbMix(rgbMix(rgb[0], rgb.at(-1), step), dark ? [255, 255, 255] : [0, 0, 0], veil).map(Math.round).join(' ')})` };
+        }
+
+        // With a picture, the colors are its darkest and lightest ones (they also fill in while it loads).
+        function applyProfileBg(card, background, image = null) {
+            const picture = /^(\/media\/|data:image\/)[^"\\]+$/.test(image || '') ? image : '';
+            let colors = (Array.isArray(background?.colors) ? background.colors : []).filter(color => /^#[0-9a-f]{6}$/i.test(color)).slice(0, 2);
+            if (picture && !colors.length) colors = ['#000000', '#ffffff'];
+            card.classList.toggle('has-image', Boolean(picture));
+            let layer = card.querySelector(':scope > .profile-bg-picture');
+            if (!picture) layer?.remove();
+            else if (layer?.picture !== picture) {
+                layer?.remove();
+                layer = el('div', 'profile-bg-picture');
+                layer.picture = picture;
+                layer.append(el('i'));
+                layer.firstChild.style.backgroundImage = `linear-gradient(var(--profile-veil) 0 0), url("${picture}")`;
+                card.prepend(layer);
+            }
             card.classList.toggle('has-bg', colors.length > 0);
             card.classList.remove('bg-light');
             if (!colors.length) return;
@@ -12125,18 +12226,20 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             // The ring around the picture matches the gradient about where the picture sits.
             const [x, y, turn] = [-0.36, -0.3, angle * Math.PI / 180];
             const along = 0.5 + (x * Math.sin(turn) - y * 1.4 * Math.cos(turn)) / (Math.abs(Math.sin(turn)) + 1.4 * Math.abs(Math.cos(turn)));
-            card.style.setProperty('--profile-ring', look.mix(Math.max(0, Math.min(1, along)), veil));
+            card.style.setProperty('--profile-ring', picture ? look.mix(look.dark ? 1 : 0, 0) : look.mix(Math.max(0, Math.min(1, along)), veil));
         }
 
-        // The editor's controls. `value()` is what gets saved; `onChange` runs on every edit.
-        function profileBgPicker(saved, onChange) {
-            let mode = !saved ? 'none' : saved.colors.length > 1 ? 'gradient' : 'solid';
+        // The editor's controls. `value()` and `image()` are what gets saved; `onChange` runs on every edit.
+        function profileBgPicker(saved, savedImage, onChange) {
+            let mode = savedImage ? 'image' : !saved ? 'none' : saved.colors.length > 1 ? 'gradient' : 'solid';
+            let picture = savedImage ? { image: savedImage, colors: saved?.colors || ['#000000', '#ffffff'] } : null;
+            if (savedImage) saved = null;
             let angle = saved?.angle ?? 135;
             const element = el('div', 'profile-bg-field');
             const modes = el('div', 'segmented');
             modes.setAttribute('role', 'group');
             modes.setAttribute('aria-label', 'Profile background');
-            const modeButtons = [['none', 'Default'], ['solid', 'One color'], ['gradient', 'Gradient']].map(([id, label]) => {
+            const modeButtons = [['none', 'Default'], ['solid', 'One color'], ['gradient', 'Gradient'], ['image', 'Image']].map(([id, label]) => {
                 const button = el('button', '', label);
                 button.type = 'button';
                 button.addEventListener('click', () => { mode = id; update(); });
@@ -12186,25 +12289,49 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 button.addEventListener('click', () => { [first.value, second.value, angle] = [from, to, turn]; update(); });
                 presets.append(button);
             }
-            options.append(swatch, colorRow, arrows, angleRow, presets);
+            const pictureFile = Object.assign(el('input'), { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif' });
+            pictureFile.setAttribute('aria-label', 'Choose a profile background picture');
+            const pictureNote = el('div', 'profile-edit-note');
+            pictureNote.setAttribute('role', 'status');
+            const describePicture = () => { pictureNote.textContent = picture ? 'Choose another picture to swap it, or pick Default to take it off.' : 'Choose a PNG, JPEG or WebP picture, or a GIF up to 2 MB.'; };
+            describePicture();
+            pictureFile.addEventListener('change', async () => {
+                const picked = pictureFile.files[0];
+                if (!picked) return;
+                try {
+                    picture = await prepareBackgroundPicture(picked, 1400, 512 * 1024, 2 * 1024 * 1024);
+                    describePicture();
+                    update();
+                } catch (failure) {
+                    pictureFile.value = '';
+                    pictureNote.textContent = failure.message || 'Could not read that picture.';
+                }
+            });
+            options.append(swatch, colorRow, arrows, angleRow, presets, pictureFile, pictureNote);
             element.append(el('span', 'profile-bg-title', 'Profile background'), modes, options,
-                el('div', 'profile-edit-note', 'The color behind your info. Your banner stays on top, and text switches to light or dark so it’s easy to read.'));
-            const value = () => mode === 'none' ? null : { colors: mode === 'gradient' ? [first.value, second.value] : [first.value], angle: mode === 'gradient' ? angle : 180 };
+                el('div', 'profile-edit-note', 'What shows behind your info. Your banner stays on top, and text switches to light or dark so it’s easy to read.'));
+            const image = () => mode === 'image' && picture ? picture.image : null;
+            const value = () => mode === 'none' || (mode === 'image' && !picture) ? null : mode === 'image' ? { colors: picture.colors, angle: 180 } : { colors: mode === 'gradient' ? [first.value, second.value] : [first.value], angle: mode === 'gradient' ? angle : 180 };
             const paint = () => {
                 const background = value();
                 const gradient = mode === 'gradient';
                 for (const [id, button] of modeButtons) button.setAttribute('aria-pressed', String(id === mode));
                 for (const [turn, button] of arrowButtons) button.setAttribute('aria-pressed', String(turn === angle));
-                options.hidden = !background;
+                options.hidden = mode === 'none';
                 second.hidden = swap.hidden = arrows.hidden = angleRow.hidden = presets.hidden = !gradient;
+                colorRow.hidden = mode === 'image';
+                pictureFile.hidden = pictureNote.hidden = mode !== 'image';
+                swatch.hidden = !background;
+                swatch.classList.toggle('is-picture', Boolean(image()));
                 first.setAttribute('aria-label', gradient ? 'First background color' : 'Background color');
                 slider.value = String(angle);
                 degrees.textContent = `${angle}°`;
-                if (background) swatch.style.background = profileBgCss(background);
+                swatch.style.background = image() ? '' : background ? profileBgCss(background) : '';
+                swatch.style.backgroundImage = image() ? `url("${image()}")` : swatch.style.backgroundImage;
             };
             const update = () => { paint(); onChange(); };
             paint();
-            return { element, value };
+            return { element, value, image };
         }
 
         function renderProfileEditor(profile, adminEditing = false) {
@@ -12363,7 +12490,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                 refreshPreview();
             });
             bannerLabel.append(bannerFile, bannerNote, removeBanner);
-            const background = profileBgPicker(profile.profileBg, () => applyProfileBg(previewCard, background.value()));
+            const background = profileBgPicker(profile.profileBg, profile.bgImage, () => applyProfileBg(previewCard, background.value(), background.image()));
             const decorationLabel = document.createElement('label');
             decorationLabel.textContent = 'Avatar decoration';
             const decorationSelect = document.createElement('select');
@@ -12648,7 +12775,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                     ? selectedProfileEffect : 'none';
                 previewCard.className = `profile-card profile-editor-preview-card${builtInEffect === 'none' ? '' : ` effect-${builtInEffect}`}`;
                 previewBanner.style.backgroundImage = selectedBanner ? `url("${selectedBanner}")` : '';
-                applyProfileBg(previewCard, background.value());
+                previewBanner.classList.toggle('is-default', !selectedBanner);
+                applyProfileBg(previewCard, background.value(), background.image());
                 setAvatar(previewAvatar, profile.username, selectedAvatar);
                 setAvatarDecoration(previewAvatar, decorationSelect.value);
                 previewName.textContent = profile.username;
@@ -12723,7 +12851,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                             banner: selectedBanner,
                             decoration: decorationSelect.value,
                             profileEffect: selectedProfileEffect,
-                            profileBg: background.value()
+                            profileBg: background.value(), bgImage: background.image()
                         }, false);
                         document.getElementById('profile-dialog').close();
                         openAdminPanel();
@@ -12741,7 +12869,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
                                 banner: selectedBanner,
                                 decoration: decorationSelect.value,
                                 profileEffect: selectedProfileEffect,
-                                profileBg: background.value(),
+                                profileBg: background.value(), bgImage: background.image(),
                                 ...communityFields.values()
                             })
                         });
@@ -18364,6 +18492,58 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         let appearance = { ...APPEARANCE_DEFAULTS };
         try { appearance = { ...appearance, ...JSON.parse(localStorage.getItem(APPEARANCE_KEY) || '{}') }; } catch {}
 
+        // Your own picture behind the chat. Only you see it, and it's kept on this device
+        // (apart from the other settings, since those are rewritten on every small change).
+        const CHAT_PICTURE_KEY = 'orbit-chat-picture';
+        const chatPictureStyle = document.createElement('style');
+        chatPictureStyle.id = 'chat-picture-style';
+        document.head.append(chatPictureStyle);
+        let chatPicture = null;
+        const validChatPicture = value => /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(value?.image || '')
+            && Array.isArray(value.colors) && value.colors.length === 2 && value.colors.every(color => /^#[0-9a-f]{6}$/i.test(color));
+        try {
+            const saved = JSON.parse(localStorage.getItem(CHAT_PICTURE_KEY) || 'null');
+            if (validChatPicture(saved)) chatPicture = saved;
+        } catch {}
+        // Shades the picture with the theme's own chat color: at "Bold" just enough for text
+        // to stay readable on every part of it, and more from there down to "Faint".
+        function applyChatPicture() {
+            const root = document.documentElement;
+            const scroll = document.getElementById('message-scroll');
+            const preview = document.getElementById('chat-picture-preview');
+            const strength = Math.max(0, Math.min(100, Number(appearance.chatPicture ?? 80) || 0));
+            root.classList.toggle('chat-picture', Boolean(chatPicture));
+            document.getElementById('chat-picture-remove').hidden = !chatPicture;
+            document.getElementById('chat-picture-strength-row').hidden = !chatPicture;
+            document.getElementById('chat-picture-strength').value = String(strength);
+            document.getElementById('chat-picture-choose').textContent = chatPicture ? 'Change picture' : 'Choose picture';
+            if (chatPictureStyle.picture !== chatPicture?.image) {
+                chatPictureStyle.picture = chatPicture?.image;
+                chatPictureStyle.textContent = chatPicture ? `html.chat-picture .chat .message-scroll, .chat-picture-row .chat-picture-preview { background: linear-gradient(var(--chat-veil) 0 0), url("${chatPicture.image}") center / cover no-repeat !important; }` : '';
+            }
+            if (!chatPicture) return;
+            const styles = getComputedStyle(root);
+            const theme = UI_THEMES.find(item => item.id === appearance.uiTheme) || UI_THEMES[0];
+            const color = (name, fallback) => hexToRgb(styles.getPropertyValue(name).trim().replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3')) || hexToRgb(fallback);
+            const base = color('--bg', theme.colors[1]);
+            const least = shadeNeeded(chatPicture.colors.map(hexToRgb), color('--fg', theme.colors[2]), base, 0.92, 5.2);
+            const veil = `rgb(${base.join(' ')} / ${(least + (0.95 - least) * (1 - strength / 100)).toFixed(3)})`;
+            for (const element of [scroll, preview]) element.style.setProperty('--chat-veil', veil);
+        }
+        function setChatPicture(next) {
+            chatPicture = next;
+            applyChatPicture();
+            const note = document.getElementById('chat-picture-note');
+            note.textContent = CHAT_PICTURE_NOTE;
+            try {
+                if (next) localStorage.setItem(CHAT_PICTURE_KEY, JSON.stringify(next));
+                else localStorage.removeItem(CHAT_PICTURE_KEY);
+            } catch {
+                note.textContent = 'This browser has no room left to save the picture, so it will be gone after a refresh.';
+            }
+        }
+        const CHAT_PICTURE_NOTE = 'Shows behind your messages in every channel and DM. Only you see it. GIFs show as a still picture.';
+
         function hexToRgb(hex) {
             const value = /^#([0-9a-f]{6})$/i.exec(hex)?.[1];
             if (!value) return null;
@@ -18415,6 +18595,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             document.querySelectorAll('[data-holiday]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.holiday === holidayMode)));
             document.querySelectorAll('[data-snow]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.snow === (appearance.snow === false ? 'off' : 'on'))));
             holidaySnow.set(holidayOn && appearance.snow !== false);
+            applyChatPicture();
         }
         function inHolidaySeason(date = new Date()) {
             const month = date.getMonth();
@@ -18595,8 +18776,28 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             appearance.textSize = button.dataset.textSize;
             saveAppearance();
         });
+        document.getElementById('chat-picture-note').textContent = CHAT_PICTURE_NOTE;
+        document.getElementById('chat-picture-choose').addEventListener('click', () => document.getElementById('chat-picture-file').click());
+        document.getElementById('chat-picture-remove').addEventListener('click', () => setChatPicture(null));
+        document.getElementById('chat-picture-file').addEventListener('change', async event => {
+            const input = event.target;
+            const picked = input.files[0];
+            if (!picked) return;
+            try {
+                setChatPicture(await prepareBackgroundPicture(picked, 1920, 700 * 1024));
+            } catch (failure) {
+                document.getElementById('chat-picture-note').textContent = failure.message || 'Could not read that picture.';
+            }
+            input.value = '';
+        });
+        document.getElementById('chat-picture-strength').addEventListener('input', event => {
+            appearance.chatPicture = Number(event.target.value);
+            applyChatPicture();
+        });
+        document.getElementById('chat-picture-strength').addEventListener('change', () => saveAppearance());
         document.getElementById('appearance-reset').addEventListener('click', () => {
             appearance = { ...APPEARANCE_DEFAULTS };
+            setChatPicture(null);
             saveAppearance();
         });
         document.getElementById('appearance-open').addEventListener('click', () => {
@@ -21726,6 +21927,8 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         let challengeCurrent = null;
         let challengeTick = null;
         function queueChallenge(challenge) {
+            // Counted from now rather than by the clock, which can be off on some devices.
+            challenge.opensAt = Date.now() + (challenge.opensIn || 0);
             // A squad challenge is sent again as people join it.
             if (challengeCurrent?.id === challenge.id) {
                 Object.assign(challengeCurrent, challenge);
@@ -21752,8 +21955,15 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             vs.replaceChildren(ballOrb(from.ball), el('b', '', 'VS'), ...(mine ? [ballOrb(mine)] : []));
             document.getElementById('arena-challenge-error').textContent = '';
             const body = document.getElementById('arena-challenge-body');
+            const yes = document.getElementById('arena-challenge-yes');
+            const no = document.getElementById('arena-challenge-no');
             const update = () => {
                 if (!challengeCurrent) return;
+                // Both answers wait a few seconds so people can bet; the server holds to the same wait.
+                const locked = Math.max(0, Math.ceil((challengeCurrent.opensAt - Date.now()) / 1000));
+                yes.disabled = no.disabled = locked > 0 || challengeCurrent.answering === true;
+                yes.textContent = locked ? `Fight! (${locked})` : 'Fight!';
+                no.textContent = locked ? `Decline (${locked})` : 'Decline';
                 const left = Math.max(0, Math.ceil((challengeCurrent.expires - Date.now()) / 1000));
                 const squad = challengeCurrent.squad;
                 document.getElementById('arena-challenge-title').textContent = squad
@@ -21768,9 +21978,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
             challengeCurrent.refresh = update;
             update();
             clearInterval(challengeTick);
-            challengeTick = setInterval(update, 1000);
-            document.getElementById('arena-challenge-yes').disabled = false;
-            document.getElementById('arena-challenge-no').disabled = false;
+            challengeTick = setInterval(update, 250);
             if (!dialog.open) dialog.showModal();
             if (!arenaState.balls) request('/api/arena').then(data => {
                 arenaState.data = data;
@@ -21790,15 +21998,19 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         }
         async function answerChallenge(accept) {
             const challenge = challengeCurrent;
-            if (!challenge) return;
-            document.getElementById('arena-challenge-yes').disabled = true;
-            document.getElementById('arena-challenge-no').disabled = true;
+            if (!challenge || challenge.answering || challenge.opensAt > Date.now()) return;
+            challenge.answering = true;
+            challenge.refresh?.();
             try {
                 const result = await request(`/api/arena/challenges/${challenge.id}/${accept ? 'accept' : 'decline'}`, { method: 'POST', body: '{}' });
                 finishChallenge();
                 if (result.battle) await openBattle(result.battle.id);
             } catch (error) {
                 document.getElementById('arena-challenge-error').textContent = error.message;
+                if (error.status === 425) {
+                    challenge.answering = false;
+                    return;
+                }
                 setTimeout(finishChallenge, 1500);
             }
         }

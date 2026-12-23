@@ -51,6 +51,8 @@ const MAX_BANNER_BYTES = 512 * 1024;
 // Animated GIF avatars and banners get a larger cap since they can't be shrunk.
 const MAX_AVATAR_GIF_BYTES = 2 * 1024 * 1024;
 const MAX_BANNER_GIF_BYTES = 4 * 1024 * 1024;
+const MAX_BACKGROUND_BYTES = 512 * 1024;
+const MAX_BACKGROUND_GIF_BYTES = 2 * 1024 * 1024;
 const MAX_CHAT_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_MUSIC_BYTES = 6 * 1024 * 1024;
 const MAX_BIO_LENGTH = 160;
@@ -863,6 +865,7 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
         account.music ??= null;
         account.status ??= 'online';
         account.banner ??= null;
+        account.bgImage ??= null;
         account.decoration ??= 'none';
         account.profileEffect ??= 'none';
         if (account.profileEffect === 'discord-effect-nameplate') {
@@ -916,6 +919,7 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
         for (const [field, ok, fallback] of [
             ['avatar', value => value === null || validAvatar(value), null],
             ['banner', value => value === null || validProfileImage(value, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES), null],
+            ['bgImage', value => value === null || validProfileImage(value, MAX_BACKGROUND_BYTES, MAX_BACKGROUND_GIF_BYTES), null],
             ['music', value => value === null || validMusic(value), null],
             ['bio', value => typeof value === 'string' && value.length <= MAX_BIO_LENGTH, ''],
             ['status', value => PROFILE_STATUSES.has(value), 'online'],
@@ -958,6 +962,7 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
             music: null,
             status: 'online',
             banner: null,
+            bgImage: null,
             decoration: 'none',
             profileEffect: 'none',
             onboarding: { completed: false, steps: [], interests: [], notifications: 'mentions' },
@@ -1054,7 +1059,7 @@ function messageReply(messages, replyToId, viewerUserId = null) {
 // Profile pictures, banners and songs are sent as links instead of inline
 // data, so lists of members stay small. A 6 MB song inlined into every
 // member list is what ran the server out of memory.
-const MEDIA_FIELDS = new Set(['avatar', 'banner', 'music']);
+const MEDIA_FIELDS = new Set(['avatar', 'banner', 'bgImage', 'music']);
 
 function mediaVersion(value) {
     return `${value.length.toString(36)}${crypto.createHash('sha1').update(value.slice(-512)).digest('hex').slice(0, 10)}`;
@@ -1107,7 +1112,7 @@ function decodedMedia(state, id, value, typePattern) {
 }
 
 function serveAccountMedia(state, request, response, pathname) {
-    const match = pathname.match(/^\/media\/([^/]{1,80})\/(avatar|banner|music)$/);
+    const match = pathname.match(/^\/media\/([^/]{1,80})\/(avatar|banner|bgImage|music)$/);
     if (!match || !['GET', 'HEAD'].includes(request.method)) return false;
     let key;
     try {
@@ -1180,6 +1185,7 @@ function publicProfile(account, self = false) {
         memberGlow: account.memberGlow || null,
         musicViz: account.musicViz || null,
         profileBg: account.profileBg || null,
+        bgImage: mediaUrl(account, 'bgImage'),
         nickname: account.nickname || '',
         timezone: account.timezone || null,
         birthday: account.birthday || null,
@@ -1256,7 +1262,7 @@ function parseMood(value) {
 }
 
 function memberDirectoryProfile(account) {
-    const { music, banner, showcase, showcasePins, kudos, birthday, achievements, invitesCount, anthem, guestbookCount, ...profile } = publicProfile(account);
+    const { music, banner, bgImage, profileBg, showcase, showcasePins, kudos, birthday, achievements, invitesCount, anthem, guestbookCount, ...profile } = publicProfile(account);
     return profile;
 }
 
@@ -2246,6 +2252,7 @@ function createAccountRecord(username, email, passwordDetails = {}, authUserId =
         music: null,
         status: 'online',
         banner: null,
+        bgImage: null,
         decoration: 'none',
         profileEffect: 'none',
         onboarding: { completed: false, steps: [], interests: [], notifications: 'mentions' },
@@ -4342,7 +4349,7 @@ async function createChatServer({
                     const { salt, passwordHash, vortex, totp, pushSubscriptions, kit, ...rest } = account;
                     const safe = { ...rest, vortex: vortex ? { ...vortex, tokens: null } : vortex, totpEnabled: Boolean(totp?.enabled) };
                     if (!includeMedia) {
-                        for (const field of ['avatar', 'banner', 'music']) if (safe[field]) safe[field] = `[${field} omitted]`;
+                        for (const field of MEDIA_FIELDS) if (safe[field]) safe[field] = `[${field} omitted]`;
                     }
                     return safe;
                 });
@@ -4790,7 +4797,8 @@ async function createChatServer({
                             || (banner !== null && !validProfileImage(banner, MAX_BANNER_BYTES, MAX_BANNER_GIF_BYTES))
                             || !PROFILE_DECORATIONS.has(decoration)
                             || !PROFILE_EFFECTS.has(profileEffect)
-                            || (body.profileBg && !parseProfileBg(body.profileBg))) {
+                            || (body.profileBg && !parseProfileBg(body.profileBg))
+                            || (body.bgImage && !validProfileImage(body.bgImage, MAX_BACKGROUND_BYTES, MAX_BACKGROUND_GIF_BYTES))) {
                             sendJson(response, 400, { error: 'Profile details are invalid.' });
                             return;
                         }
@@ -4800,7 +4808,8 @@ async function createChatServer({
                         }
                         const avatarPos = body.avatarPos === undefined ? (target.avatarPos ?? null) : parseAvatarPos(body.avatarPos);
                         const profileBg = body.profileBg === undefined ? (target.profileBg ?? null) : parseProfileBg(body.profileBg);
-                        Object.assign(target, { bio, avatar, avatarPos, music, status, banner, decoration, profileEffect, profileBg });
+                        const bgImage = body.bgImage === undefined ? (target.bgImage ?? null) : body.bgImage || null;
+                        Object.assign(target, { bio, avatar, avatarPos, music, status, banner, decoration, profileEffect, profileBg, bgImage });
                     } else if (action === 'mute' || action === 'ghost' || action === 'timeout') {
                         const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
                         const minutes = Number(body.minutes);
@@ -5291,6 +5300,13 @@ async function createChatServer({
                         return;
                     }
                     extra.profileBg = background;
+                }
+                if (body.bgImage !== undefined) {
+                    if (body.bgImage !== null && !validProfileImage(body.bgImage, MAX_BACKGROUND_BYTES, MAX_BACKGROUND_GIF_BYTES)) {
+                        sendJson(response, 400, { error: 'Profile background must be a PNG, JPEG, WebP, or GIF image (up to 512 KB, or 2 MB for a GIF).' });
+                        return;
+                    }
+                    extra.bgImage = body.bgImage;
                 }
                 if (body.showcase !== undefined) {
                     if (body.showcase === null) {

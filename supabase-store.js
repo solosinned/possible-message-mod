@@ -12,7 +12,7 @@ const LOAD_PAGE_SIZE = 50;
 const LOAD_TIMEOUT_RETRIES = 3;
 const CHUNK_SIZE = 200 * 1024;
 const CHUNK_SUFFIX = '#chunk#';
-const ACCOUNT_MEDIA_FIELDS = ['avatar', 'banner', 'music'];
+const ACCOUNT_MEDIA_FIELDS = ['avatar', 'banner', 'bgImage', 'music'];
 const PARTITION_PREFIXES = [
     'meta:',
     'account:',
@@ -134,6 +134,7 @@ function accountRows(accounts, mediaCache = null, keep = null) {
             listening,
             avatar,
             banner,
+            bgImage,
             music,
             ...profile
         } = account;
@@ -142,7 +143,7 @@ function accountRows(accounts, mediaCache = null, keep = null) {
             messageCount, activeSeconds, xp, weeklyXp, weeklyXpWeek, lastXpAt, streak,
             achievements, triviaWins, voiceMessages, invitesCount, inviteCredited, daily, spentXp, listening
         }));
-        for (const [field, value] of Object.entries({ avatar, banner, music })) {
+        for (const [field, value] of Object.entries({ avatar, banner, bgImage, music })) {
             if (value !== null && value !== undefined) {
                 const id = accountMediaId(key, field);
                 if (mediaCache && keep && mediaCache.get(id) === value) keep.add(id);
@@ -306,6 +307,7 @@ function snapshotFromRows(rows) {
     snapshot.accounts = [...accounts].map(([key, account]) => ({
         avatar: null,
         banner: null,
+        bgImage: null,
         music: null,
         ...account,
         ...(accountMedia.get(key) || {}),

@@ -163,16 +163,28 @@ test('arena: bounties, wanted posters and challenges', async t => {
     assert.equal((await alice.post('/api/arena/challenge', { username: 'Alice' })).status, 400, 'no fighting yourself');
 
     // Everyone else gets to say yes or no.
+    const battlesBefore = state.arena.battles.size;
     const asked = await cara.post('/api/arena/challenge', { username: 'Alice' });
     assert.equal(asked.json.pending, true, JSON.stringify(asked.json));
     const challenge = last(got.alice, 'arenaChallenge');
     assert.equal(challenge.from.username, 'Cara');
     assert.equal((await bob.post(`/api/arena/challenges/${challenge.id}/accept`)).status, 404, 'only the person challenged answers');
+    // Neither answer works for the first 5 seconds, and trying doesn't use the challenge up.
+    assert.ok(challenge.opensIn > 4000 && challenge.opensIn <= 5000, `opens in ${challenge.opensIn}ms`);
+    for (const answer of ['accept', 'decline']) {
+        const early = await alice.post(`/api/arena/challenges/${challenge.id}/${answer}`);
+        assert.equal(early.status, 425, answer);
+        assert.match(early.json.error, /You can answer in [1-5]s/);
+    }
+    assert.equal(state.arena.battles.size, battlesBefore);
+    const answerNow = id => { state.arena.challenges.get(id).opens = Date.now(); };
+    answerNow(challenge.id);
     assert.equal((await alice.post(`/api/arena/challenges/${challenge.id}/decline`)).json.declined, true);
     assert.equal(last(got.cara, 'arenaDeclined').username, 'Alice');
     state.arena.cooldowns.clear();
     await cara.post('/api/arena/challenge', { username: 'Alice' });
     const again = last(got.alice, 'arenaChallenge');
+    answerNow(again.id);
     const accepted = await alice.post(`/api/arena/challenges/${again.id}/accept`);
     assert.equal(accepted.status, 200);
     assert.equal(accepted.json.battle.bounty, null);
@@ -352,6 +364,7 @@ test('arena: squads of up to four can take on a dev ball', async t => {
     assert.equal((await people.Alice.post(`/api/arena/squads/${id}/join`)).status, 409);
     for (const name of ['Bobby', 'Cara', 'Dina']) assert.equal((await people[name].post(`/api/arena/squads/${id}/join`)).json.squad.members.length > 1, true);
     assert.equal((await people.Eddy.post(`/api/arena/squads/${id}/join`)).status, 409, 'the squad is full');
+    state.arena.challenges.get(id).opens = Date.now();
     const fight = await people.Devon.post(`/api/arena/challenges/${id}/accept`);
     assert.equal(fight.status, 200);
     assert.equal(fight.json.battle.squad.length, 4);
@@ -579,6 +592,8 @@ test('arena: betting on a pending fight and ball levels', async t => {
     cara2.spentXp = before.spentXp;
 
     // Turning the fight down refunds everyone.
+    assert.equal((await bobby.post(`/api/arena/challenges/${id}/decline`)).status, 425, 'bettors get a moment first');
+    state.arena.challenges.get(id).opens = Date.now();
     assert.equal((await bobby.post(`/api/arena/challenges/${id}/decline`)).json.declined, true);
     assert.equal(state.accounts.get('cara').spentXp, 0);
     assert.equal((await cara.get(`/api/arena/bets/${id}`)).json.book.status, 'refunded');

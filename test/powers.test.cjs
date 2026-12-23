@@ -271,6 +271,7 @@ test('fights: your bets win, but your own fights stay fair', async t => {
     assert.equal((await ben.post('/api/arena/challenge', { username: 'Cat', channel: 'general' })).json.pending, true);
     const [id] = state.arena.challenges.keys();
     assert.equal((await me.post(`/api/arena/bets/${id}`, { side: 'from', amount: 50 })).status, 200);
+    state.arena.challenges.get(id).opens = Date.now();
     const accepted = await cat.post(`/api/arena/challenges/${id}/accept`);
     assert.ok(accepted.status < 300, JSON.stringify(accepted.json));
     assert.deepEqual(accepted.json.battle.players.map(player => player.ball), ['medic', 'solosinned']);

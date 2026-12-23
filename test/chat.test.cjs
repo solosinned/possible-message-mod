@@ -2422,6 +2422,55 @@ test('members can color their profile background, plain or as a gradient with a 
     assert.equal(await seen(), null);
 });
 
+test('members can use a picture as their profile background', async t => {
+    const state = createChatState();
+    const baseUrl = await startServer(t, { state });
+    const { cookie } = await join(baseUrl, 'Painter');
+    const other = (await join(baseUrl, 'Visitor')).cookie;
+    const save = async (body, url = '/api/profile/me', method = 'PUT', as = cookie) => {
+        const response = await fetch(baseUrl + url, { method, headers: { 'Content-Type': 'application/json', Cookie: as }, body: JSON.stringify(body) });
+        return { status: response.status, json: await response.json() };
+    };
+    const seen = async () => (await (await fetch(`${baseUrl}/api/profile/painter`, { headers: { Cookie: other } })).json()).profile;
+    const picture = (type, bytes) => {
+        const data = Buffer.alloc(bytes);
+        if (type === 'gif') data.write('GIF89a');
+        else Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(data);
+        return `data:image/${type};base64,${data.toString('base64')}`;
+    };
+    const colors = { colors: ['#101020', '#ffd0a0'], angle: 180 };
+    const small = picture('png', 900);
+    assert.equal((await seen()).bgImage, null);
+    assert.equal((await save({ profileBg: colors, bgImage: small })).status, 200);
+    const shown = await seen();
+    await assertMediaUrl(baseUrl, other, shown.bgImage, small, 'painter', 'bgImage');
+    assert.deepEqual(shown.profileBg, colors);
+
+    // The editor sends the link back when the picture didn't change.
+    assert.equal((await save({ bio: 'Hello', bgImage: shown.bgImage })).status, 200);
+    assert.equal(state.accounts.get('painter').bgImage, small);
+    // Member lists stay light: no picture or colors there.
+    const { users } = await (await fetch(`${baseUrl}/api/users`, { headers: { Cookie: other } })).json();
+    const listed = users.find(user => user.username === 'Painter');
+    assert.ok(listed);
+    assert.equal('bgImage' in listed || 'profileBg' in listed, false);
+
+    for (const bad of [picture('png', 512 * 1024 + 1), picture('gif', 2 * 1024 * 1024 + 1), 'data:image/svg+xml;base64,PHN2Zy8+', 'https://example.com/a.png', 7, {}]) {
+        assert.equal((await save({ bgImage: bad })).status, 400);
+    }
+    assert.equal(state.accounts.get('painter').bgImage, small, 'bad pictures change nothing');
+    assert.equal((await save({ bgImage: picture('gif', 2 * 1024 * 1024) })).status, 200, 'a 2 MB GIF is fine');
+
+    // Staff can take a bad picture off, and editing something else leaves it on.
+    state.accounts.get('visitor').role = 'developer';
+    const staff = body => save({ action: 'profile', bio: 'Tidied up', ...body }, '/api/admin/accounts/painter', 'POST', other);
+    assert.equal((await staff({})).status, 200);
+    assert.ok(state.accounts.get('painter').bgImage);
+    assert.equal((await staff({ bgImage: 'nope' })).status, 400);
+    assert.equal((await staff({ bgImage: null, profileBg: null })).status, 200);
+    assert.equal((await seen()).bgImage, null);
+});
+
 test('a big GIF banner or a broken picture never stops the site from starting', async () => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-gif-load-'));
     const userStorePath = path.join(directory, 'users.json');
@@ -2451,6 +2500,7 @@ test('a big GIF banner or a broken picture never stops the site from starting', 
             account.decoration = 'not-a-decoration';
             account.bio = 42;
             account.profileBg = { colors: ['nope'] };
+            account.bgImage = 'data:image/png;base64,bm90IGEgcG5n';
         }
     }
     await fs.writeFile(userStorePath, JSON.stringify(accounts));
@@ -2463,6 +2513,7 @@ test('a big GIF banner or a broken picture never stops the site from starting', 
     const broken = state.accounts.get('broken');
     assert.equal(broken.avatar, null);
     assert.equal(broken.profileBg, null);
+    assert.equal(broken.bgImage, null);
     assert.equal(broken.status, 'online');
     assert.equal(broken.decoration, 'none');
     assert.equal(broken.bio, '');
