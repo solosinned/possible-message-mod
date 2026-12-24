@@ -239,7 +239,7 @@ function profileFields(state, account, now = Date.now()) {
     ensureFunAccount(account);
     return {
         anthem: account.anthem ? { ...account.anthem, stream: deps(state)?.audiusStreamUrl(account.anthem.id) || null } : null,
-        guestbookCount: account.guestbook.length,
+        guestbookCount: account.guestbook.filter(entry => !entry.ghost).length,
         birthdayToday: Boolean(deps(state)?.birthdayMatches(account.birthday, now)),
         spotlight: spotlighted(state, account, now)
     };
@@ -818,7 +818,7 @@ async function tipRoute(ctx) {
     const target = state.accounts.get(targetId);
     const amount = Number(body.amount);
     const note = cleanLine(body.note || '', 100);
-    if (!target || target.banned || d.accountIsGhosted(target)) throw httpError(404, 'That member could not be found.');
+    if (!target || target.banned) throw httpError(404, 'That member could not be found.');
     if (targetId === userId(account)) throw httpError(400, 'You can’t tip yourself.');
     if (!Number.isInteger(amount) || amount < TIP_MIN || amount > TIP_MAX) throw httpError(400, `Tips can be ${TIP_MIN} to ${TIP_MAX} XP.`);
     if (note === null) throw httpError(400, 'Keep the note under 100 characters.');
@@ -836,7 +836,7 @@ async function tipRoute(ctx) {
     const targetGifts = target.xpGifts ? [...target.xpGifts] : [];
     if (!unlimited) account.spentXp = (Number(account.spentXp) || 0) + amount;
     account.tips = { day: today, sent: sentToday + amount };
-    const gift = d.queueXpGift(state, target, { amount, from: account.username, note: note || 'Sent you a tip!' });
+    const gift = d.queueXpGift(state, target, { amount, from: account.username, note: (!d.accountIsGhosted(account) && note) || 'Sent you a tip!' });
     try {
         await d.saveAccountsNow([userId(account), targetId]);
     } catch (error) {
@@ -1591,7 +1591,8 @@ async function guestbookRoute(ctx, match) {
     if (!owner || owner.banned) throw httpError(404, 'That member could not be found.');
     ensureFunAccount(owner);
     const viewer = userId(account);
-    const view = () => owner.guestbook.slice().reverse().map(entry => ({
+    // What someone wrote while ghosted only shows up for them.
+    const view = () => owner.guestbook.filter(entry => !entry.ghost || entry.fromId === viewer).reverse().map(({ ghost, ...entry }) => ({
         ...entry,
         canDelete: entry.fromId === viewer || ownerId === viewer || d.isStaff(account.role)
     }));
@@ -1614,9 +1615,9 @@ async function guestbookRoute(ctx, match) {
             throw httpError(429, 'You signed this guestbook a moment ago.');
         }
         state.guestbookRate.set(viewer, [...recent, now]);
-        const entry = { id: newId(), fromId: viewer, from: account.username, text, at: new Date(now).toISOString() };
+        const entry = { id: newId(), fromId: viewer, from: account.username, text, at: new Date(now).toISOString(), ...(d.accountIsGhosted(account) ? { ghost: true } : {}) };
         await d.updateAccountFields(owner, { guestbook: [...owner.guestbook, entry].slice(-GUESTBOOK_LIMIT) });
-        d.liveSend(state, [ownerId], 'guestbook', { from: account.username });
+        if (!entry.ghost) d.liveSend(state, [ownerId], 'guestbook', { from: account.username });
         d.sendJson(ctx.response, 201, { entries: view() });
         return true;
     }

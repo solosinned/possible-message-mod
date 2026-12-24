@@ -115,7 +115,7 @@ test('braindance records a moment that the channel can replay', async t => {
     assert.equal(library.json.clips[0].id, clipId);
 });
 
-test('ghosted posts are hidden from members but staff can watch them', async t => {
+test('ghosted posts are hidden from everyone but the author and the developer', async t => {
     const { baseUrl, state } = await startServer(t);
     const dev = await join(baseUrl, 'Solosinned');
     const ana = await join(baseUrl, 'Ana');
@@ -126,7 +126,7 @@ test('ghosted posts are hidden from members but staff can watch them', async t =
     const id = posted.json.message.id;
     assert.ok(!(await ben.get('/api/messages?channel=general')).json.messages.some(item => item.id === id), 'members can’t');
     const staffView = (await dev.get('/api/messages?channel=general')).json.messages.find(item => item.id === id);
-    assert.ok(staffView, 'staff can');
+    assert.ok(staffView, 'the developer can');
     assert.equal(staffView.ghost, true);
     assert.ok((await ana.get('/api/messages?channel=general')).json.messages.some(item => item.id === id), 'the author can');
 });

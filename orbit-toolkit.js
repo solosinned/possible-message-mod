@@ -66,7 +66,7 @@ function findMessage(state, d, uid, ref) {
     if (ref.dm) {
         const list = state.directMessages.get([uid, ref.dm].sort().join(':')) || [];
         const message = list.find(item => item.id === ref.id);
-        return message && !message.deleted ? message : null;
+        return message && !message.deleted && (!message.ghost || message.senderId === uid) ? message : null;
     }
     const message = d.getChannelMessage(state, ref.channel, ref.id);
     return message && !message.deleted && d.canSeeMessage(state, ref.channel, message, uid) ? message : null;

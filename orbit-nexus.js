@@ -155,7 +155,9 @@ async function openDueCapsules(state, d, now = Date.now()) {
                 console.error(`Could not open time capsule ${message.id}: ${error.message}`);
                 continue;
             }
-            d.liveSend(state, d.channelAudience(state, channelId), 'capsuleOpened', { channel: channelId, id: message.id, author: message.author });
+            // One buried by a ghosted member only opens for them.
+            const audience = message.ghost ? [message.recipientUserId] : d.channelAudience(state, channelId);
+            d.liveSend(state, audience, 'capsuleOpened', { channel: channelId, id: message.id, author: message.author });
             d.notifyChannelChanged(state, channelId);
         }
     }
@@ -178,6 +180,17 @@ function braindanceStore(state) {
     if (!Number.isSafeInteger(s.nextId)) s.nextId = Math.max(1, ...s.items.map(item => (item.id || 0) + 1));
     return s;
 }
+// A clip by a ghosted member, or of something said while ghosted, is only there for whoever
+// recorded it and the site's owner.
+function canSeeClip(clip, uid) {
+    return !clip.ghost || clip.by.toLowerCase() === uid || features.readsGhosts(uid);
+}
+// The saved features as other developers get them in a backup.
+function withoutGhosts(extras) {
+    const clips = extras.plus?.braindance;
+    if (!Array.isArray(clips?.items)) return extras;
+    return { ...extras, plus: { ...extras.plus, braindance: { ...clips, items: clips.items.filter(clip => !clip.ghost) } } };
+}
 function braindanceSummary(clip) {
     return { id: clip.id, by: clip.by, title: clip.title, channel: clip.channel, channelName: clip.channelName, createdAt: clip.createdAt, count: clip.messages.length, views: clip.views || 0 };
 }
@@ -187,7 +200,7 @@ async function braindanceRoute(ctx, match) {
     const s = braindanceStore(state);
     const uid = userId(account);
     if (!match[1] && request.method === 'GET') {
-        const items = s.items.filter(clip => d.canAccessChannel(state, clip.channel, uid)).slice(-30).reverse().map(braindanceSummary);
+        const items = s.items.filter(clip => canSeeClip(clip, uid) && d.canAccessChannel(state, clip.channel, uid)).slice(-30).reverse().map(braindanceSummary);
         d.sendJson(ctx.response, 200, { clips: items });
         return true;
     }
@@ -202,14 +215,16 @@ async function braindanceRoute(ctx, match) {
         const today = features.dayKey(now, 'UTC');
         if (account.braindanceDay !== today) { account.braindanceDay = today; account.braindanceCount = 0; }
         if ((account.braindanceCount || 0) >= BRAINDANCE_PER_DAY) throw httpError(429, `You can record ${BRAINDANCE_PER_DAY} braindances a day.`);
+        const secret = d.accountIsGhosted(account) || Boolean(history[index].ghost);
         const picked = history.slice(Math.max(0, index - BRAINDANCE_BEFORE), index + BRAINDANCE_AFTER + 1)
-            .filter(item => !item.deleted && (item.content || item.image) && ['user', 'system', 'capsule'].includes(item.kind)
+            .filter(item => !item.deleted && (secret || !item.ghost) && (item.content || item.image) && ['user', 'system', 'capsule'].includes(item.kind)
                 && !(item.kind === 'capsule' && !item.capsule?.opened) && !item.braindanceId);
         if (!picked.length) throw httpError(400, 'There’s nothing to record around that message.');
         const title = cleanText(body.title, 60) || `A moment in #${d.channelDisplayName(state, channelId)}`;
         const clip = {
             id: s.nextId++,
             by: account.username,
+            ...(secret ? { ghost: true } : {}),
             title,
             channel: channelId,
             channelName: d.channelDisplayName(state, channelId),
@@ -235,13 +250,16 @@ async function braindanceRoute(ctx, match) {
             throw error;
         }
         d.saveAccountsNow([uid]).catch(() => {});
-        await d.postChannelMessage(state, channelId, 'System', `🧠 **${account.username}** recorded a braindance: “${title}”`, 'system', { braindanceId: clip.id }).catch(() => {});
+        await d.postChannelMessage(state, channelId, 'System', `🧠 **${account.username}** recorded a braindance: “${title}”`, 'system', {
+            braindanceId: clip.id,
+            ...(secret ? { recipientUserId: uid, ghost: true } : {})
+        }).catch(() => {});
         d.notifyChannelChanged(state, channelId);
         d.sendJson(ctx.response, 201, { clip: braindanceSummary(clip) });
         return true;
     }
     const clip = s.items.find(item => item.id === Number(match[1]));
-    if (!clip || !d.canAccessChannel(state, clip.channel, uid)) throw httpError(404, 'That braindance has faded.');
+    if (!clip || !canSeeClip(clip, uid) || !d.canAccessChannel(state, clip.channel, uid)) throw httpError(404, 'That braindance has faded.');
     if (request.method === 'GET') {
         clip.views = (clip.views || 0) + 1;
         state.extrasDirty = true;
@@ -1202,6 +1220,7 @@ function profileFields(account, state) {
 module.exports = {
     handle,
     tick,
+    withoutGhosts,
     addTurf,
     recordMessage,
     profileFields,

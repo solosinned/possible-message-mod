@@ -199,14 +199,30 @@ function levelForXp(xp) {
     return level;
 }
 
+// What someone can spend is what they earned minus what they spent. Spending more than
+// they have isn't possible, but taking XP off someone used to leave them having spent
+// more than they'd earned: stuck at 0, with everything they earned after that going into
+// the hole. A balance never sits below zero, so the next XP always counts.
+function settleBalance(account) {
+    if (Number(account.spentXp) > account.xp) account.spentXp = account.xp;
+}
+
 function ensureProgress(account) {
     if (!Number.isFinite(account.xp) || account.xp < 0) account.xp = 0;
     if (!Number.isFinite(account.weeklyXp) || account.weeklyXp < 0) account.weeklyXp = 0;
     // XP is whole numbers; older multipliers left fractions behind.
     account.xp = Math.floor(account.xp);
     account.weeklyXp = Math.floor(account.weeklyXp);
+    settleBalance(account);
     if (typeof account.weeklyXpWeek !== 'string') account.weeklyXpWeek = null;
     if (!account.streak || typeof account.streak !== 'object') account.streak = { count: 0, best: 0, lastDay: null };
+}
+
+// The one account that can read what ghosted members write. Other developers and staff
+// can't, not even whoever did the ghosting.
+const GHOST_READER = 'solosinned';
+function readsGhosts(viewerId) {
+    return viewerId === GHOST_READER;
 }
 
 function addXp(account, amount, now = Date.now()) {
@@ -228,13 +244,15 @@ function addXp(account, amount, now = Date.now()) {
 // of the spendable balance, so counting wins as earned XP made levels go up even
 // while the player was losing.
 function addBalance(account, amount) {
+    settleBalance(account);
     account.spentXp = (Number(account.spentXp) || 0) - Math.max(0, Math.floor(Number(amount) || 0));
 }
 
 // Awards XP for a message at most once per cooldown, so spamming doesn't pay.
 function awardMessageXp(account, now = Date.now()) {
     ensureProgress(account);
-    if (now - (Number(account.lastXpAt) || 0) < XP_COOLDOWN_MS) return { gained: 0, levelUp: null };
+    const since = now - (Number(account.lastXpAt) || 0);
+    if (since >= 0 && since < XP_COOLDOWN_MS) return { gained: 0, levelUp: null };
     account.lastXpAt = now;
     return addXp(account, crypto.randomInt(XP_MIN, XP_MAX + 1), now);
 }
@@ -574,6 +592,8 @@ module.exports = {
     levelForXp,
     addXp,
     addBalance,
+    settleBalance,
+    readsGhosts,
     awardMessageXp,
     updateStreak,
     currentStreak,

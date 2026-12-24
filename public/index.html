@@ -1779,7 +1779,7 @@
         /* presence dot sits on the avatar's corner */
         .online-dot { position: absolute; left: 30px; top: 27px; width: 12px; height: 12px; margin: 0; border: 2.5px solid var(--side); border-radius: 50%; background: var(--success); }
         .member:hover .online-dot { border-color: color-mix(in srgb, var(--side), white 4.5%); }
-        .online-dot.offline-dot { background: var(--fg-3); }
+        .online-dot.offline-dot, .online-dot.offline { background: var(--fg-3); }
         .online-dot.away { background: var(--warning); }
         .online-dot.busy { background: var(--danger); }
         .servers, .channels, .chat, .members, .topbar, .composer, .profile { transition: background-color .2s ease, border-color .2s ease; }
@@ -6931,7 +6931,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     <option value="10080">7 days</option>
                 </select>
             </label>
-            <label for="moderation-reason">Reason
+            <label for="moderation-reason"><span id="moderation-reason-label">Reason</span>
                 <textarea id="moderation-reason" minlength="3" maxlength="240" required placeholder="Explain why this action is being taken"></textarea>
             </label>
             <div class="moderation-error" id="moderation-error" role="alert"></div>
@@ -8644,9 +8644,9 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 forced.title = 'A developer sent this using /sudo. Only you and staff can see this tag.';
                 meta.append(forced);
             }
-            if (message.ghost && !ownMessage && isStaffRole(appState.profile?.role)) {
+            if (message.ghost && !ownMessage) {
                 const ghostTag = el('span', 'ghost-tag', '👻 ghosted');
-                ghostTag.title = 'This member is ghosted. Only they and staff can see this message.';
+                ghostTag.title = 'Only you and the person who wrote this can see it. To them it looks sent.';
                 meta.append(ghostTag);
                 row.classList.add('is-ghosted');
             }
@@ -9198,7 +9198,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                         const avatar = el('span', 'avatar small');
                         setAvatar(avatar, member.username, member.avatar);
                         item.append(avatar, el('span', '', voiceMemberName(member)));
-                        if (member.sharing) item.append(el('span', 'live-tag', 'LIVE'));
+                        if (member.username.toLowerCase() === myId() ? appState.voice.screen : member.sharing) item.append(el('span', 'live-tag', 'LIVE'));
                         if (member.deafened) item.append(voiceFlagIcon('headphones-off', 'Deafened'));
                         else if (member.muted) item.append(voiceFlagIcon('mic-off', 'Muted'));
                         users.append(item);
@@ -9876,10 +9876,10 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         async function processVoiceSignal(signal) {
             let peer = makeVoicePeer(signal.from, false);
             if (!peer) return;
-            // A fresh offer for a link that already died means the other side is reconnecting —
-            // throw away the dead connection so we answer on a clean one.
+            // Each connection only ever gets one offer, so another one means the other side is
+            // rebuilding it. Throw the old one away and answer on a clean one.
             if (signal.type === 'offer') {
-                const dead = peer.connection.connectionState === 'failed' || peer.connection.connectionState === 'closed' || peer.connection.signalingState === 'closed';
+                const dead = peer.connection.remoteDescription || peer.connection.connectionState === 'failed' || peer.connection.connectionState === 'closed' || peer.connection.signalingState === 'closed';
                 if (dead) {
                     closeVoicePeer(signal.from.toLowerCase());
                     peer = makeVoicePeer(signal.from, false);
@@ -9926,7 +9926,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const participants = new Set(members.map(member => member.username.toLowerCase()));
             for (const member of members) {
                 const userId = member.username.toLowerCase();
-                if (!voice.peers.has(userId) && myId().localeCompare(userId) < 0) makeVoicePeer(member.username, true);
+                if (myId().localeCompare(userId) > 0) continue;
+                // The server raises `link` when a connection has to be built again.
+                const link = (member.link || 0) + (voice.link || 0);
+                if ((voice.peers.get(userId)?.link ?? link) !== link) closeVoicePeer(userId);
+                const peer = voice.peers.get(userId) || makeVoicePeer(member.username, true);
+                if (peer) peer.link = link;
             }
             for (const userId of [...voice.peers.keys()]) {
                 if (!participants.has(userId)) closeVoicePeer(userId);
@@ -9959,6 +9964,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             voice.polling = true;
             try {
                 const result = await request(`/api/voice?channel=${encodeURIComponent(voice.channel)}&after=${voice.cursor}`);
+                voice.link = result.link || 0;
                 syncVoiceMembers(result.members || result.participants.map(username => ({ username })));
                 for (const signal of result.signals) await handleVoiceSignal(signal);
             } catch (error) {
@@ -11997,7 +12003,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                         block.disabled = false;
                     }
                 });
-                actions.append(block);
+                // Staff can't be blocked.
+                if (!isStaffRole(profile.role)) actions.append(block);
                 actions.append(friendButton(profile.username));
                 const message = document.createElement('button');
                 message.type = 'button';
@@ -13570,7 +13577,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const names = { mute: 'Mute', ghost: 'Ghost', timeout: 'Time out', warn: 'Warn' };
             const hints = {
                 mute: 'They can read but not send messages until the mute ends.',
-                ghost: 'Their messages are hidden from everyone else until it ends.',
+                ghost: 'Nobody is told, including them. Everything looks normal on their side, but no one gets their messages or DMs, or hears them in calls.',
                 timeout: 'They are blocked from chatting until the timeout ends.',
                 warn: 'They see the warning as a pop-up, and it is saved to their record for staff.'
             };
@@ -13581,7 +13588,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             duration.value = '10';
             // Trial mods can mute for up to an hour.
             for (const option of duration.options) option.hidden = option.disabled = appState.profile?.role === 'trialmod' && Number(option.value) > 60;
-            document.getElementById('moderation-reason').value = '';
+            const reason = document.getElementById('moderation-reason');
+            reason.value = '';
+            reason.required = action !== 'ghost';
+            reason.minLength = action === 'ghost' ? 0 : 3;
+            reason.placeholder = action === 'ghost' ? 'Why you did it, for the log only' : 'Explain why this action is being taken';
+            document.getElementById('moderation-reason-label').textContent = action === 'ghost' ? 'Private note (optional)' : 'Reason';
             document.getElementById('moderation-error').textContent = '';
             document.getElementById('moderation-submit').textContent = action === 'warn' ? 'Add warning' : `${names[action]}`;
             document.getElementById('moderation-dialog').showModal();
@@ -13823,7 +13835,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                         : adminActionButton('👻 Ghost', () => openModeration(account, 'ghost'), 'warn'));
                 }
                 // Moderation comes first: it's what the panel is opened for most.
-                groups.prepend(adminActionGroup('Moderation', moderation, { tone: 'moderation', hint: 'They can take warnings, mutes, timeouts and ghosts to court.' }));
+                groups.prepend(adminActionGroup('Moderation', moderation, { tone: 'moderation', hint: 'They can take warnings, mutes and timeouts to court. Ghosting is never announced.' }));
                 if (canStaff('ban')) {
                     const danger = [account.banned
                         ? adminActionButton('Unban', () => adminAction(account.username, 'unban'), 'lift')
@@ -14108,7 +14120,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         // that has it. Rank pages list the ones that rank can use.
         const STAFF_TOOLS = [
             { name: 'Court', min: 'trialmod', judge: true, where: 'Pop-ups when someone appeals, and Staff section → Court & staff log.',
-              what: 'When staff warn, mute, time out or ghost someone, that person can take it to court. Everyone on staff and every Judge gets a pop-up to join a private courtroom channel. A Judge (or any staff member who didn\'t take the action) rules: Uphold keeps the punishment, Overturn removes it.',
+              what: 'When staff warn, mute or time out someone, that person can take it to court. Everyone on staff and every Judge gets a pop-up to join a private courtroom channel. A Judge (or any staff member who didn\'t take the action) rules: Uphold keeps the punishment, Overturn removes it.',
               how: ['Join, let the member explain, then let the staff member who acted explain.', 'If you took the action, argue your side. You can\'t rule on your own case.', 'Rule with the Uphold or Overturn buttons at the top of the courtroom. Add a short note saying why.'] },
             { name: 'Staff section', min: 'trialmod', judge: true, where: 'Left sidebar, under Voice channels: the Staff heading.',
               what: 'Your home base: #staff-general for the whole team, #staff-private for Admins and up, the Staff VC voice room, and buttons for Staff actions, the Staff guide and (Owner tools) Community.',
@@ -14138,8 +14150,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
               what: 'Hands out the custom roles the Owner made. You can only give them to people ranked below you. Roles are cosmetic and give no staff powers.',
               how: ['Give roles for events, contests or helpers, not as favours.'] },
             { name: 'Ghost', min: 'headmod', where: 'Staff actions → find the member → Ghost.',
-              what: 'Their messages are hidden from everyone else until it ends, but they don’t know. For trolls who feed off attention.',
-              how: ['Use sparingly and always write the reason. Tell the team in #staff-private or #staff-general.'] },
+              what: 'Nobody gets their messages or DMs, or hears them in calls, until it ends. Everything looks normal to them and nothing is announced. For trolls who feed off attention.',
+              how: ['Use sparingly, and add a private note so you remember why. Only you and the developer can see that you did it, and only the developer can read what they write.'] },
             { name: 'Ban and unban', min: 'admin', where: 'Staff actions → find the member → Ban.',
               what: 'Locks the account out of Orbit. They can send an appeal, which Owner tools can review.',
               how: ['Only for real danger: raids, threats, scams, ban evasion, or someone who keeps going after every other step.', 'Post the reason in #staff-private.'] },
@@ -14693,7 +14705,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const reason = document.getElementById('moderation-reason').value.trim();
             const minutes = Number(document.getElementById('moderation-duration').value);
             const errorElement = document.getElementById('moderation-error');
-            if (reason.length < 3 || reason.length > 240) {
+            if ((pending.action !== 'ghost' && reason.length < 3) || reason.length > 240) {
                 errorElement.textContent = 'Enter a reason between 3 and 240 characters.';
                 return;
             }
@@ -14708,6 +14720,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     appendMessage(result.message);
                 }
                 if (pending.action === 'warn') showToast(`Warning added for ${pending.username}.`);
+                if (pending.action === 'ghost') showToast(`${pending.username} is ghosted. Nobody was told.`);
                 pendingModeration = null;
                 document.getElementById('moderation-dialog').close();
             } catch (error) {
@@ -20027,6 +20040,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     line.append(img);
                 }
                 if (message.attachment) line.append(el('span', 'dev-dm-text', `📎 ${message.attachment}`));
+                if (message.hidden) line.append(el('span', 'ghost-tag', '👻 never arrived'));
                 if (when) line.append(el('span', 'dev-dm-when', when));
                 log.append(line);
             }
@@ -34752,7 +34766,11 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 applyVoiceAudioState();
             });
             on('voiceRoom', data => {
-                if (data.room === appState.voice.channel) syncVoiceMembers(data.members.filter(member => member.username.toLowerCase() !== myId()));
+                if (data.room === appState.voice.channel) {
+                    const me = data.members.find(member => member.username.toLowerCase() === myId());
+                    appState.voice.link = me?.link || 0;
+                    syncVoiceMembers(data.members.filter(member => member !== me));
+                }
             });
             on('voiceSignal', signal => {
                 if (signal.channelId === appState.voice.channel) void handleVoiceSignal(signal);
