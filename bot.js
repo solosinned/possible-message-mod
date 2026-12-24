@@ -5022,6 +5022,7 @@ async function createChatServer({
                         }
                         const removed = Math.min(amount, current);
                         target.xp = current - removed;
+                        features.settleBalance(target);
                         target.weeklyXp = Math.max(0, Math.floor(Number(target.weeklyXp) || 0) - removed);
                         body.removed = removed;
                     } else if (action === 'unghost') {

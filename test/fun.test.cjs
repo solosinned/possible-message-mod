@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { createChatState, createChatServer } = require('../bot.js');
+const plus = require('../orbit-plus.js');
 const fun = require('../orbit-fun.js');
 
 const PASSWORD = 'safe-password-123';
@@ -729,6 +730,52 @@ test('troll pranks: fake ban and fake promotion go to one online person; sounds 
     await sleep(850);
     assert.equal((await dev.post('/api/fun/sounds/builtin-airhorn/play', {})).status, 200);
     assert.equal(sent.filter(item => item.event === 'sfx').at(-1).ids, null, 'no name plays for everyone');
+});
+
+test('removing XP never leaves someone in debt, so what they earn next counts right away', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const dev = await join(baseUrl, 'Devon');
+    state.accounts.get('devon').role = 'developer';
+    const bob = await join(baseUrl, 'Bobby');
+    const account = state.accounts.get('bobby');
+    const balance = async () => (await bob.get('/api/shop')).json.balance;
+    const chat = async () => {
+        account.lastXpAt = 0;
+        state.sessions.forEach(session => { session.lastMessageAt = 0; });
+        const sent = await bob.post('/api/messages', { channel: 'general', content: `hello ${Math.random()}` });
+        assert.equal(sent.status, 201);
+        return sent.json.progress.gained;
+    };
+    // Lots earned, nearly all of it spent, like someone who gambles.
+    Object.assign(account, { xp: 300000, spentXp: 290000 });
+    assert.equal(await balance(), 10000);
+    assert.equal((await dev.post('/api/admin/accounts/Bobby', { action: 'removeXp', amount: 4000 })).status, 200);
+    assert.equal(await balance(), 6000, 'taken from what they can spend');
+    assert.equal((await dev.post('/api/admin/accounts/Bobby', { action: 'removeXp', amount: 250000 })).status, 200);
+    assert.equal(account.xp, 46000);
+    assert.equal(await balance(), 0);
+    const gained = await chat();
+    assert.ok(gained > 0);
+    assert.equal(await balance(), gained, 'counts right away');
+
+    // Anyone already stuck gets unstuck, without being handed anything.
+    Object.assign(account, { xp: 500, spentXp: 90000 });
+    assert.equal(await balance(), 0);
+    const next = await chat();
+    assert.equal(await balance(), next);
+    assert.equal(account.xp, 500 + next, 'their level is untouched');
+
+    // So does the server starting up, before they've earned anything.
+    assert.equal(plus.ensureAccount({ ...account, xp: 500, spentXp: 90000 }).spentXp, 500);
+
+    // A loan is still money on top.
+    Object.assign(account, { xp: 100, spentXp: -400 });
+    assert.equal(await balance(), 500);
+
+    // A "last earned" time in the future (say the server's clock was wrong) can't freeze it either.
+    account.lastXpAt = Date.now() + 86400000;
+    state.sessions.forEach(session => { session.lastMessageAt = 0; });
+    assert.ok((await bob.post('/api/messages', { channel: 'general', content: 'back again' })).json.progress.gained > 0);
 });
 
 test('invisible status: developers grant it, invisible people show as offline', async t => {
