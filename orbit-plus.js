@@ -1109,7 +1109,8 @@ function notifyChanges(state, changes = {}) {
     for (const removed of changes.removedMessages || []) if (removed?.channelId) channels.add(removed.channelId);
     for (const channelId of channels) liveSend(state, channelAudience(state, channelId), 'messages', { channel: channelId });
     for (const entry of changes.directMessages || []) {
-        const participants = String(entry.key || '').split(':');
+        // A ghosted member's message only reaches their own devices.
+        const participants = entry.message?.ghost ? [entry.message.senderId] : String(entry.key || '').split(':');
         liveSend(state, participants, 'dm', { from: entry.message?.author || null });
     }
     for (const channel of changes.privateChannels || []) liveSend(state, channel.members || [], 'channels', {});
@@ -1920,7 +1921,7 @@ async function groupsRoute(ctx) {
     const resolveMember = name => {
         const id = String(name || '').normalize('NFKC').trim().toLowerCase();
         const target = state.accounts.get(id);
-        if (!target || target.banned || deps.accountIsGhosted(target)) throw httpError(404, `${name || 'That member'} couldn’t be found.`);
+        if (!target || target.banned) throw httpError(404, `${name || 'That member'} couldn’t be found.`);
         if (target.blockedUsers?.includes(userId) || account.blockedUsers?.includes(id)) {
             throw httpError(403, `You can’t add ${target.username}.`);
         }
@@ -2358,6 +2359,14 @@ async function automodRoute(ctx) {
     return true;
 }
 
+// Ghosting stays between the person who did it and, for staff, the developer.
+function canSeeAudit(state, account, item) {
+    if (item.action !== 'member.ghost' && item.action !== 'member.unghost') return true;
+    const actor = String(item.actor).toLowerCase();
+    return actor === account.username.toLowerCase()
+        || (account.role === 'developer' && state.accounts.get(actor)?.role !== 'developer');
+}
+
 function auditRoute(ctx) {
     const { account, state, deps, response } = ctx;
     if (!MANAGER_ROLES.has(account.role)) throw httpError(403, 'Owner or developer access is required.');
@@ -2365,11 +2374,12 @@ function auditRoute(ctx) {
     const params = new URL(ctx.request.url, 'http://localhost').searchParams;
     const query = (params.get('q') || '').trim().toLowerCase().slice(0, 60);
     const action = (params.get('action') || '').trim();
-    const items = [...state.extras.audit.items].reverse()
+    const visible = state.extras.audit.items.filter(item => canSeeAudit(state, account, item));
+    const items = [...visible].reverse()
         .filter(item => !action || item.action.startsWith(action))
         .filter(item => !query || `${item.actor} ${item.target || ''} ${item.details} ${item.action}`.toLowerCase().includes(query))
         .slice(0, 200);
-    deps.sendJson(response, 200, { items, total: state.extras.audit.items.length });
+    deps.sendJson(response, 200, { items, total: visible.length });
     return true;
 }
 
@@ -2414,6 +2424,7 @@ module.exports = {
     automodCheck,
     containsBlockedWord,
     recordAudit,
+    canSeeAudit,
     isPrivateAddress,
     parsePreview,
     fetchLinkPreview,

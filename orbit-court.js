@@ -1,14 +1,15 @@
 'use strict';
 
 // ---- Court ---------------------------------------------------------------------------
-// When staff warn, mute, time out or ghost someone, that person is offered a court
+// When staff warn, mute or time out someone, that person is offered a court
 // hearing. If they take it, every online staff member and Judge gets a pop-up to join a
 // private courtroom channel where the case is argued. A Judge (or a staff member who
 // didn't take the action) rules: upheld keeps the punishment, overturned undoes it.
 
 const crypto = require('node:crypto');
 
-const COURT_ACTIONS = new Set(['warn', 'mute', 'timeout', 'ghost']);
+// Not for ghosting: the member isn't supposed to know about it.
+const COURT_ACTIONS = new Set(['warn', 'mute', 'timeout']);
 const OFFER_MS = 10 * 60000;
 const MAX_CASES = 200;
 const MAX_COURTROOMS = 40;
@@ -312,6 +313,7 @@ async function handleCourtRoute(ctx) {
         if (request.method === 'GET' && pathname === '/api/court/log') {
             if (!courtMember) throw httpError(403, 'Only staff and Judges can see staff actions.');
             const items = [...state.extras.audit.items].reverse()
+                .filter(item => deps.canSeeAudit(state, account, item))
                 .filter(item => /^member\.(warn|mute|unmute|timeout|untimeout|ghost|unghost|ban|unban|role)$/.test(item.action) || item.action.startsWith('court.'))
                 .slice(0, 150);
             deps.sendJson(response, 200, { items });

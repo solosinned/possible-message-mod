@@ -752,7 +752,7 @@ test('invisible status: developers grant it, invisible people show as offline', 
     assert.equal(devInvisible.json.profile.status, 'invisible', 'you see your own status');
     assert.ok(!(await online()).includes('Devon'), 'shows as offline');
     assert.ok((await bob.get('/api/users')).json.offlineUsers.some(user => user.username === 'Devon'));
-    assert.equal((await bob.get('/api/profile/Devon')).json.profile.status, 'online', 'nobody else sees "invisible"');
+    assert.equal((await bob.get('/api/profile/Devon')).json.profile.status, 'offline', 'nobody else sees "invisible"');
     assert.equal((await dev.get('/api/profile/me')).json.profile.status, 'invisible');
     // Grant Alice.
     const granted = await dev.post('/api/fun/invisible/access', { username: 'alice' });

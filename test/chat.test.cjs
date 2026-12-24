@@ -1694,7 +1694,8 @@ test('developer tools manage ranks, ghosting, moderation, and account stats', as
     });
     const ghostAction = await ghostActionResponse.json();
     assert.equal(ghostActionResponse.status, 200);
-    assert.match(ghostAction.message.content, /TargetUser was ghosted for 1 hour\. Reason: Repeated disruptive messages\./);
+    assert.equal(ghostAction.message, undefined, 'ghosting is never announced');
+    assert.equal(ghostAction.account.ghosted, true);
     assert.equal((await adminAction('TargetUser', { action: 'warn', reason: 'Please keep the chat respectful.' })).status, 200);
 
     const ghosted = await fetch(`${base}/api/messages`, {
@@ -1732,8 +1733,8 @@ test('developer tools manage ranks, ghosting, moderation, and account stats', as
     assert.equal((await adminAction('TargetUser', { action: 'untimeout' })).status, 200);
     const noticesResponse = await fetch(`${base}/api/messages?channel=general`, { headers: { Cookie: readerCookie } });
     const notices = (await noticesResponse.json()).messages.filter(message => message.author === 'System');
-    assert.equal(notices.length, 3);
-    assert.ok(notices.every(message => message.kind === 'system'));
+    assert.equal(notices.length, 2);
+    assert.ok(notices.every(message => message.kind === 'system' && !/ghost/i.test(message.content)));
 
     const afterActions = await fetch(`${base}/api/admin/accounts`, { headers: { Cookie: ownerCookie } });
     const targetStats = (await afterActions.json()).accounts.find(account => account.username === 'TargetUser');

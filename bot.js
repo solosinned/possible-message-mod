@@ -222,6 +222,40 @@ function announceVoiceRoom(state, roomId) {
     }
 }
 
+// A ghosted member can join calls and hears everyone, but nothing they send gets through.
+// They stay on the call list like anyone else, so being ghosted never hides a listener.
+// Bumping `link` makes the others rebuild their connection to them, which is what cuts
+// (or restores) the sound when a ghost starts or runs out in the middle of a call.
+function syncVoiceHush(state, userId) {
+    const account = state.accounts.get(userId);
+    const hushed = Boolean(account && accountIsGhosted(account));
+    for (const [roomId, room] of state.voiceRooms) {
+        const participant = room.get(userId);
+        if (!participant || Boolean(participant.hushed) === hushed) continue;
+        participant.hushed = hushed;
+        participant.link = (participant.link || 0) + 1;
+        announceVoiceRoom(state, roomId);
+    }
+}
+
+// Rewrites a call offer or answer to say its sender isn't sending ('send') or isn't
+// receiving ('recv') any sound or video. Both are needed for a ghosted member: telling
+// them nobody is receiving is what stops their browser from sending in the first place
+// (Chrome plays whatever arrives, even when it was told to expect nothing).
+const QUIET_SDP = {
+    send: { sendrecv: 'recvonly', sendonly: 'inactive', missing: 'recvonly' },
+    recv: { sendrecv: 'sendonly', recvonly: 'inactive', missing: 'sendonly' }
+};
+function quietSdp(sdp, side) {
+    const quiet = QUIET_SDP[side];
+    return sdp.split(/^(?=m=)/m).map(part => {
+        // No direction at all means both ways.
+        const full = /^m=(audio|video)/.test(part) && !/^a=(sendrecv|sendonly|recvonly|inactive)\r?$/m.test(part)
+            ? `${part.replace(/[\r\n]+$/, '')}\r\na=${quiet.missing}\r\n` : part;
+        return full.replace(/^a=(sendrecv|sendonly|recvonly)(?=\r?$)/gm, (line, direction) => `a=${quiet[direction] || direction}`);
+    }).join('');
+}
+
 function pruneVoiceRoom(room, now = Date.now()) {
     for (const [userId, participant] of room) {
         if (now - participant.lastSeenAt > 30000) room.delete(userId);
@@ -263,8 +297,9 @@ function voiceMembers(state, room, exceptUserId = null) {
                 avatar: account ? mediaUrl(account, 'avatar') : null,
                 muted: Boolean(participant.muted),
                 deafened: Boolean(participant.deafened),
-                sharing: Boolean(participant.sharing),
-                camera: Boolean(participant.camera),
+                sharing: Boolean(participant.sharing) && !participant.hushed,
+                camera: Boolean(participant.camera) && !participant.hushed,
+                link: participant.link || 0,
                 serverMuted: Boolean(state.voiceServerMutes?.has(userId)),
                 reviewing: Boolean(participant.reviewing),
                 joinedAt: participant.joinedAt
@@ -855,6 +890,8 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
             account.ghostedUntil = null;
             migrated = true;
         }
+        if (!Array.isArray(account.ghostedBy) || account.ghostedBy.some(id => typeof id !== 'string')) account.ghostedBy = [];
+
         if (account.ghostedUntil === undefined) {
             account.ghostedUntil = null;
             migrated = true;
@@ -946,6 +983,7 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
     }
     if (migrated && !state.supabaseStore) await saveAccounts(state, userStorePath);
     if (migrated && state.supabaseStore) state.supabaseStore.needsSave = true;
+    unblockStaff(state);
 
     if (ownerBootstrapPassword && !state.supabaseStore && !state.accounts.has(OWNER_USERNAME)) {
         if (ownerBootstrapPassword.length < 8 || ownerBootstrapPassword.length > 128) {
@@ -980,6 +1018,7 @@ async function loadAccounts(state, userStorePath, ownerBootstrapPassword) {
             banned: false,
             ghosted: false,
             ghostedUntil: null,
+            ghostedBy: [],
             warnings: [],
             vortex: { linked: false, userId: null, username: null, avatar: null, linkedAt: null, tokens: null }
         });
@@ -1041,13 +1080,15 @@ function validChatImage(value) {
         && bytes.toString('ascii', 8, 12) === 'WEBP';
 }
 
-function messageReply(messages, replyToId, viewerUserId = null) {
+function messageReply(messages, replyToId, viewerUserId = null, ghosted = false) {
     if (replyToId === undefined || replyToId === null || replyToId === '') return null;
     if (!Number.isSafeInteger(replyToId) || replyToId < 1) return undefined;
     const original = messages.find(message => message.id === replyToId);
     if (!original || original.deleted || (original.recipientUserId && original.recipientUserId !== viewerUserId)) {
         return undefined;
     }
+    // Quoting something you said while ghosted would show it to everyone once the ghost is over.
+    if (original.ghost && !ghosted) return null;
     return {
         id: original.id,
         author: original.author,
@@ -1279,7 +1320,38 @@ function accountIsGhosted(account, now = Date.now()) {
     return account.ghosted && (!account.ghostedUntil || account.ghostedUntil > now);
 }
 
-function adminAccount(account) {
+// Ghosting is secret. Only the person who did it can tell, plus the developer when it
+// was a staff member below them. `by` is who ghosted them (empty on older ones).
+function knowsGhost(state, viewerId, by = []) {
+    if (by.includes(viewerId)) return true;
+    return state.accounts.get(viewerId)?.role === 'developer'
+        && (!by.length || by.some(id => state.accounts.get(id)?.role !== 'developer'));
+}
+
+function seesGhosted(state, viewer, account, now = Date.now()) {
+    return Boolean(accountIsGhosted(account, now) && knowsGhost(state, viewer.username.toLowerCase(), account.ghostedBy));
+}
+
+// Whether anyone has a page open right now (the same rule as the member list).
+function activeUserIds(state, now = Date.now()) {
+    return new Set([...state.sessions.values()].filter(item => now - item.lastSeenAt < 45000).map(item => item.userId));
+}
+
+// The status other people see: offline when they're away from the site or invisible.
+function visibleStatus(account, active) {
+    return account.status === 'invisible' || !active.has(account.username.toLowerCase()) ? 'offline' : account.status || 'online';
+}
+
+// Nobody can block staff, so anyone on staff comes off everyone's block list.
+function unblockStaff(state) {
+    for (const account of state.accounts.values()) {
+        if (!account.blockedUsers?.length) continue;
+        const kept = account.blockedUsers.filter(id => !STAFF_ROLES.has(state.accounts.get(id)?.role));
+        if (kept.length !== account.blockedUsers.length) account.blockedUsers = kept;
+    }
+}
+
+function adminAccount(account, state, viewer) {
     const now = Date.now();
     return {
         ...publicProfile(account),
@@ -1291,7 +1363,7 @@ function adminAccount(account) {
         mutedUntil: account.mutedUntil,
         muted: account.muted || account.muteUntil > now,
         banned: account.banned,
-        ghosted: accountIsGhosted(account, now),
+        ghosted: seesGhosted(state, viewer, account, now),
         warnings: account.warnings,
         // Owners see every role they gave, including ones the member hid.
         customRoles: plus.allMemberCustomRoles(account, currentExtras)
@@ -1300,7 +1372,7 @@ function adminAccount(account) {
 
 // The list in Developer/Owner tools: only what the panel shows (the full profile
 // is fetched when someone opens Edit profile), so it stays small with many members.
-function adminListAccount(account) {
+function adminListAccount(account, state, viewer) {
     const now = Date.now();
     return {
         username: account.username,
@@ -1317,13 +1389,13 @@ function adminListAccount(account) {
         mutedUntil: account.mutedUntil,
         muted: account.muted || account.muteUntil > now,
         banned: account.banned,
-        ghosted: accountIsGhosted(account, now),
+        ghosted: seesGhosted(state, viewer, account, now),
         warnings: account.warnings,
         customRoles: plus.allMemberCustomRoles(account, currentExtras)
     };
 }
 
-function staffAccount(account, { warnings = false } = {}) {
+function staffAccount(account, state, viewer, { warnings = false } = {}) {
     const now = Date.now();
     return {
         username: account.username,
@@ -1332,7 +1404,7 @@ function staffAccount(account, { warnings = false } = {}) {
         muted: account.muted || account.muteUntil > now,
         muteUntil: account.muteUntil,
         mutedUntil: account.mutedUntil,
-        ghosted: accountIsGhosted(account, now),
+        ghosted: seesGhosted(state, viewer, account, now),
         banned: account.banned,
         warningCount: account.warnings.length,
         // Admins and up see the actual warning reasons, not just the count.
@@ -1811,14 +1883,13 @@ async function runScheduledWork(state, now = Date.now()) {
                     if (!getChannel(state, item.channelId) || !canAccessChannel(state, item.channelId, item.userId)
                         || item.channelId === ORBIT_VORTEX_CHANNEL_ID
                         || (getChannel(state, item.channelId).staffPost && !STAFF_ROLES.has(account.role))) continue;
-                    const message = await postChannelMessage(state, item.channelId, account.username, item.content, 'user', {
+                    await postChannelMessage(state, item.channelId, account.username, item.content, 'user', {
                         image: null, replyTo: null, scheduled: true
                     });
-                    if (accountIsGhosted(account, now)) message.recipientUserId = item.userId;
                     recordStat(state, { kind: 'message', userId: item.userId, channelId: item.channelId, now });
                 } else if (item.recipientId) {
                     const recipient = state.accounts.get(item.recipientId);
-                    if (!recipient || recipient.banned || accountIsGhosted(recipient, now)
+                    if (!recipient || recipient.banned
                         || account.blockedUsers.includes(item.recipientId)
                         || recipient.blockedUsers.includes(item.userId)) continue;
                     const key = directMessageKey(item.userId, item.recipientId);
@@ -1826,7 +1897,8 @@ async function runScheduledWork(state, now = Date.now()) {
                     const message = {
                         id: state.nextDirectMessageId++, author: account.username, content: item.content,
                         image: null, replyTo: null, kind: 'user', scheduled: true,
-                        createdAt: new Date(now).toISOString(), senderId: item.userId, recipientId: item.recipientId
+                        createdAt: new Date(now).toISOString(), senderId: item.userId, recipientId: item.recipientId,
+                        ...(accountIsGhosted(account, now) ? { ghost: true, ghostedBy: [...account.ghostedBy || []] } : {})
                     };
                     conversation.push(message);
                     const removed = conversation.length > MESSAGE_HISTORY_LIMIT ? conversation.shift() : null;
@@ -1907,7 +1979,7 @@ async function runScheduledWork(state, now = Date.now()) {
             birthdays.postedDay = today;
             extrasChanged = true;
             const celebrating = [...state.accounts.values()]
-                .filter(account => !account.banned && !accountIsGhosted(account, now) && birthdayMatches(account.birthday, now))
+                .filter(account => !account.banned && birthdayMatches(account.birthday, now))
                 .map(account => `@${account.username}`);
             if (celebrating.length) {
                 const names = celebrating.length === 1 ? celebrating[0]
@@ -2031,12 +2103,12 @@ function findAttachment(state, id, userId) {
         if (!canAccessChannel(state, location.channelId, userId)) return null;
         const message = (state.messages.get(location.channelId) || []).find(item => item.id === location.messageId);
         if (!message || message.deleted || message.attachment?.id !== id) return null;
-        if (message.recipientUserId && message.recipientUserId !== userId) return null;
+        if (!canSeeChannelMessage(state, message, userId)) return null;
         return message.attachment;
     }
     if (!location.dmKey.split(':').includes(userId)) return null;
     const message = (state.directMessages.get(location.dmKey) || []).find(item => item.id === location.messageId);
-    return message && !message.deleted && message.attachment?.id === id ? message.attachment : null;
+    return message && !message.deleted && message.attachment?.id === id && canSeeDirectMessage(message, userId) ? message.attachment : null;
 }
 
 function canManageChannel(state, channel, userId) {
@@ -2270,6 +2342,7 @@ function createAccountRecord(username, email, passwordDetails = {}, authUserId =
         banned: false,
         ghosted: false,
         ghostedUntil: null,
+        ghostedBy: [],
         warnings: [],
         nickname: '',
         timezone: null,
@@ -2395,6 +2468,11 @@ function sendJson(response, statusCode, payload, headers = {}) {
             const pinnedOn = String(this?.author || '').toLowerCase();
             return viewerIsStaff || (viewerName && pinnedOn === viewerName) ? value : undefined;
         }
+        // Being ghosted is never mentioned to anyone who isn't meant to know, the member included.
+        if (key === 'ghostedBy') return undefined;
+        if ((key === 'ghost' || key === 'recipientUserId') && this?.ghost === true && (this.ghostedBy || this.recipientUserId)) {
+            return knowsGhost(state, viewerName, this.ghostedBy) ? value : undefined;
+        }
         // A time capsule's text stays on the server until it opens.
         if (key === 'sealed' && this && this.unlockAt) return undefined;
         if (key === 'image' && typeof value === 'string' && value.startsWith('data:')) {
@@ -2437,7 +2515,7 @@ function findStoredMessage(state, holder) {
 }
 
 // A direct message as its participants see it: no ids, image as a link.
-function directMessageView({ senderId, recipientId, ...message }) {
+function directMessageView({ senderId, recipientId, ghost, ghostedBy, ...message }) {
     if (typeof message.image === 'string' && message.image.startsWith('data:') && senderId && recipientId) {
         message.image = `/media/msg/d/${encodeURIComponent(directMessageKey(senderId, recipientId))}/${message.id}?v=${imageVersion(message.image)}`;
     }
@@ -2463,12 +2541,12 @@ function serveMessageImage(state, request, response, pathname, userId, role) {
     let message = null;
     if (match[1] === 'c') {
         if (getChannel(state, key) && canAccessChannel(state, key, userId)) {
-            message = (state.messages.get(key) || []).find(item => item.id === id
-                && (!item.recipientUserId || item.recipientUserId === userId)) || null;
+            message = (state.messages.get(key) || []).find(item => item.id === id && canSeeChannelMessage(state, item, userId)) || null;
         }
     } else if (key.split(':').includes(userId) || role === 'developer') {
         // Participants see their own DM images; developers can also see them in the read-only Messages tool.
-        message = (state.directMessages.get(key) || []).find(item => item.id === id) || null;
+        message = (state.directMessages.get(key) || []).find(item => item.id === id
+            && (role === 'developer' || canSeeDirectMessage(item, userId))) || null;
     }
     const media = message && !message.deleted
         ? decodedMedia(state, `message:${match[1]}:${key}:${id}`, message.image, /^image\/(?:png|jpeg|webp|gif)$/) : null;
@@ -2547,6 +2625,11 @@ function createMessage(state, channelId, author, content, kind = 'user') {
         pinned: false,
         createdAt: new Date().toISOString()
     };
+    // Whatever a ghosted member posts (messages, polls, events) only shows up for them.
+    const writer = kind === 'system' ? null : state.accounts.get(String(author).toLowerCase());
+    if (writer && accountIsGhosted(writer)) {
+        Object.assign(message, { recipientUserId: writer.username.toLowerCase(), ghost: true, ghostedBy: [...writer.ghostedBy || []] });
+    }
     const channelMessages = state.messages.get(channelId);
     channelMessages.push(message);
     state.messageRevisions.set(channelId, message.revision + 1);
@@ -2560,7 +2643,7 @@ function recentTalkers(state, channelId, viewerId) {
     for (const message of [...getVisibleChannelHistory(state, channelId, viewerId)].reverse()) {
         const id = message.author.toLowerCase();
         const account = state.accounts.get(id);
-        if (message.kind === 'system' || !account || account.banned || accountIsGhosted(account)) continue;
+        if (message.kind === 'system' || !account || account.banned) continue;
         names.set(id, account.username);
         if (names.size === 12) break;
     }
@@ -2584,26 +2667,28 @@ function getMessages(state, channelId, after, before = 0, limit = 50) {
     return channelMessages.slice(-limit);
 }
 
-// Messages meant for one person (a ghosted member's own posts, bot replies) stay
-// hidden from everyone else, except that staff can watch a ghosted member's posts.
-function canSeeChannelMessage(state, message, viewerUserId, viewerIsStaff = null) {
+// Messages meant for one person (a ghosted member's own posts, bot replies) stay hidden
+// from everyone else, except that whoever ghosted someone can still watch their posts.
+function canSeeChannelMessage(state, message, viewerUserId) {
     if (!message.recipientUserId || message.recipientUserId === viewerUserId) return true;
-    if (!message.ghost) return false;
-    return viewerIsStaff ?? STAFF_ROLES.has(state.accounts.get(viewerUserId)?.role);
+    return Boolean(message.ghost) && knowsGhost(state, viewerUserId, message.ghostedBy);
+}
+
+// A ghosted member's direct messages only show up on their own side.
+function canSeeDirectMessage(message, viewerUserId) {
+    return !message.ghost || message.senderId === viewerUserId;
 }
 
 function getVisibleMessages(state, channelId, after, viewerUserId, before = 0, limit = 50) {
-    const staff = STAFF_ROLES.has(state.accounts.get(viewerUserId)?.role);
     return getMessages(state, channelId, after, before, limit).filter(message =>
-        canSeeChannelMessage(state, message, viewerUserId, staff)
+        canSeeChannelMessage(state, message, viewerUserId)
         && !isBlockedByViewer(state, viewerUserId, message)
     );
 }
 
 function getVisibleChannelHistory(state, channelId, viewerUserId) {
-    const staff = STAFF_ROLES.has(state.accounts.get(viewerUserId)?.role);
     return (state.messages.get(channelId) || []).filter(message =>
-        canSeeChannelMessage(state, message, viewerUserId, staff)
+        canSeeChannelMessage(state, message, viewerUserId)
         && !isBlockedByViewer(state, viewerUserId, message)
     );
 }
@@ -2731,6 +2816,7 @@ async function createChatServer({
         postChannelMessage,
         liveSend: (...args) => plus.liveSend(...args),
         recordAudit: (...args) => plus.recordAudit(...args),
+        canSeeAudit: plus.canSeeAudit,
         saveAccounts: (current, keys) => saveAccounts(current, userStorePath, keys),
         isStaff: role => STAFF_ROLES.has(role),
         isOnline: (current, userId) => Boolean(current.live?.clients?.get(userId)?.size),
@@ -2778,9 +2864,7 @@ async function createChatServer({
         audiusStreamUrl,
         birthdayMatches,
         mediaUrl,
-        onlineUserIds: current => new Set([...current.sessions.values()]
-            .filter(item => Date.now() - item.lastSeenAt < 45000)
-            .map(item => item.userId))
+        onlineUserIds: current => activeUserIds(current)
     });
     state.renameDeps = {
         sendJson,
@@ -3792,8 +3876,7 @@ async function createChatServer({
         if (request.method === 'GET' && pathname === '/api/leaderboard') {
             const now = Date.now();
             // Developers have unlimited XP, so they stay off the leaderboards.
-            const eligible = [...state.accounts.values()].filter(account => !account.banned
-                && !accountIsGhosted(account, now) && account.role !== 'developer');
+            const eligible = [...state.accounts.values()].filter(account => !account.banned && account.role !== 'developer');
             const entry = account => {
                 const progress = features.progressSummary(account, now);
                 return {
@@ -3896,7 +3979,7 @@ async function createChatServer({
                 const targetId = cleanUsername(body.username).toLowerCase();
                 const target = state.accounts.get(targetId);
                 const note = features.cleanDisplayText(typeof body.note === 'string' ? body.note : '', features.MAX_KUDOS_NOTE_LENGTH);
-                if (!target || target.banned || accountIsGhosted(target)) {
+                if (!target || target.banned) {
                     sendJson(response, 404, { error: 'That member could not be found.' });
                     return;
                 }
@@ -3924,7 +4007,8 @@ async function createChatServer({
                     const previousTarget = structuredClone(target.kudos || { count: 0, recent: [], given: {} });
                     const previousGiver = structuredClone(signedInAccount.kudos || { count: 0, recent: [], given: {} });
                     const previousInbox = target.kudosInbox;
-                    const entry = { from: signedInAccount.username, note, at: new Date(now).toISOString() };
+                    // A ghosted member can still give kudos, but nothing they write gets through.
+                    const entry = { from: signedInAccount.username, note: accountIsGhosted(signedInAccount) ? '' : note, at: new Date(now).toISOString() };
                     target.kudos = { count: 0, recent: [], given: {}, ...target.kudos };
                     target.kudos.count += 1;
                     target.kudos.recent = [...(target.kudos.recent || []), entry].slice(-features.KUDOS_LOG_LIMIT);
@@ -4648,6 +4732,7 @@ async function createChatServer({
                         text: String(message.content || ''),
                         image: message.image ? directMessageView({ ...message }).image : null,
                         attachment: message.attachment ? (message.attachment.name || 'file') : null,
+                        hidden: Boolean(message.ghost) && knowsGhost(state, session.userId, message.ghostedBy),
                         at: Date.parse(message.createdAt) || 0
                     }));
                 sendJson(response, 200, {
@@ -4694,7 +4779,9 @@ async function createChatServer({
                         (adminPlus || !account.banned)
                         && roleRank(account.role) > roleRank(signedInAccount.role)
                     ))
-                    .map(isStaffRoute ? (account => staffAccount(account, { warnings: adminPlus })) : adminListAccount)
+                    .map(account => isStaffRoute
+                        ? staffAccount(account, state, signedInAccount, { warnings: adminPlus })
+                        : adminListAccount(account, state, signedInAccount))
                     .sort(compareMembersByRole);
                 sendJson(response, 200, { accounts });
                 return;
@@ -4810,7 +4897,22 @@ async function createChatServer({
                         const profileBg = body.profileBg === undefined ? (target.profileBg ?? null) : parseProfileBg(body.profileBg);
                         const bgImage = body.bgImage === undefined ? (target.bgImage ?? null) : body.bgImage || null;
                         Object.assign(target, { bio, avatar, avatarPos, music, status, banner, decoration, profileEffect, profileBg, bgImage });
-                    } else if (action === 'mute' || action === 'ghost' || action === 'timeout') {
+                    } else if (action === 'ghost') {
+                        const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+                        const minutes = Number(body.minutes);
+                        if (!Number.isInteger(minutes) || minutes < 1 || minutes > 10080 || reason.length > 240) {
+                            sendJson(response, 400, { error: 'Choose a duration from 1 minute to 7 days, and keep the note under 240 characters.' });
+                            return;
+                        }
+                        // Someone else may have ghosted them already; both last, and neither is told about the other.
+                        const now = Date.now();
+                        const active = accountIsGhosted(target, now);
+                        const alone = !active || (target.ghostedBy || []).every(id => id === session.userId);
+                        const until = now + minutes * 60000;
+                        target.ghostedBy = [...new Set([...(active ? target.ghostedBy || [] : []), session.userId])];
+                        target.ghostedUntil = alone ? until : target.ghostedUntil && Math.max(target.ghostedUntil, until);
+                        target.ghosted = true;
+                    } else if (action === 'mute' || action === 'timeout') {
                         const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
                         const minutes = Number(body.minutes);
                         const channel = CHANNELS.find(item => item.id === body.channel);
@@ -4822,9 +4924,6 @@ async function createChatServer({
                         const until = Date.now() + minutes * 60000;
                         if (action === 'mute') {
                             target.muteUntil = until;
-                        } else if (action === 'ghost') {
-                            target.ghosted = true;
-                            target.ghostedUntil = until;
                         } else {
                             target.muted = false;
                             target.mutedUntil = until;
@@ -4926,8 +5025,14 @@ async function createChatServer({
                         target.weeklyXp = Math.max(0, Math.floor(Number(target.weeklyXp) || 0) - removed);
                         body.removed = removed;
                     } else if (action === 'unghost') {
-                        target.ghosted = false;
-                        target.ghostedUntil = null;
+                        // Lifts your own ghost (the developer lifts staff's too). One you can't see stays.
+                        const by = target.ghostedBy || [];
+                        const left = knowsGhost(state, session.userId, by)
+                            ? by.filter(id => id !== session.userId
+                                && (signedInAccount.role !== 'developer' || state.accounts.get(id)?.role === 'developer'))
+                            : null;
+                        if (left?.length) target.ghostedBy = left;
+                        else if (left) Object.assign(target, { ghosted: false, ghostedUntil: null, ghostedBy: [] });
                     } else {
                         sendJson(response, 400, { error: 'Unknown developer action.' });
                         return;
@@ -4946,6 +5051,8 @@ async function createChatServer({
                         sendJson(response, 500, { error: 'The change could not be saved. Please try again.' });
                         return;
                     }
+                    if (action === 'role') unblockStaff(state);
+                    if (action === 'ghost' || action === 'unghost') syncVoiceHush(state, target.username.toLowerCase());
                     plus.recordAudit(state, {
                         actor: signedInAccount.username,
                         action: `member.${action}`,
@@ -5013,14 +5120,14 @@ async function createChatServer({
                         sendJson(response, 200, { ok: true, ipBan: alts.banView(ipBan) });
                         return;
                     }
-                    if (action === 'mute' || action === 'ghost' || action === 'timeout') {
+                    if (action === 'mute' || action === 'timeout') {
                         const minutes = Number(body.minutes);
                         const duration = minutes % 1440 === 0
                             ? `${minutes / 1440} day${minutes === 1440 ? '' : 's'}`
                             : minutes % 60 === 0
                                 ? `${minutes / 60} hour${minutes === 60 ? '' : 's'}`
                                 : `${minutes} minute${minutes === 1 ? '' : 's'}`;
-                        const actionText = action === 'timeout' ? 'timed out' : action === 'ghost' ? 'ghosted' : 'muted';
+                        const actionText = action === 'timeout' ? 'timed out' : 'muted';
                         const channelMessages = state.messages.get(body.channel);
                         const previousMessages = [...channelMessages];
                         const previousNextMessageId = state.nextMessageId;
@@ -5049,15 +5156,15 @@ async function createChatServer({
                             throw error;
                         }
                         sendJson(response, 200, {
-                            account: isStaffRoute ? staffAccount(target) : adminAccount(target),
+                            account: isStaffRoute ? staffAccount(target, state, signedInAccount) : adminAccount(target, state, signedInAccount),
                             message
                         });
                         return;
                     }
                     sendJson(response, 200, {
                         account: isStaffRoute
-                            ? staffAccount(target, { warnings: ADMIN_PLUS_ROLES.has(signedInAccount.role) })
-                            : adminAccount(target),
+                            ? staffAccount(target, state, signedInAccount, { warnings: ADMIN_PLUS_ROLES.has(signedInAccount.role) })
+                            : adminAccount(target, state, signedInAccount),
                         excused: action === 'excusewarn' ? body.excused : undefined
                     });
                 } catch (error) {
@@ -5146,7 +5253,9 @@ async function createChatServer({
                 sendJson(response, 404, { error: 'Profile not found.' });
                 return;
             }
-            sendJson(response, 200, { profile: publicProfile(account) });
+            const profile = publicProfile(account);
+            if (username !== session.userId) profile.status = visibleStatus(account, activeUserIds(state));
+            sendJson(response, 200, { profile });
             return;
         }
 
@@ -5751,6 +5860,8 @@ async function createChatServer({
                     username: signedInAccount.username,
                     lastSeenAt: now,
                     joinedAt: previous?.joinedAt || now,
+                    hushed: accountIsGhosted(signedInAccount),
+                    link: previous?.link || 0,
                     reviewing,
                     muted: reviewing || Boolean(body.muted) || Boolean(state.voiceServerMutes?.has(session.userId)),
                     deafened: Boolean(body.deafened),
@@ -5800,6 +5911,7 @@ async function createChatServer({
             const now = Date.now();
             room.get(session.userId).lastSeenAt = now;
             room.callLastActive = now;
+            syncVoiceHush(state, session.userId);
             const sizeBefore = room.size;
             pruneVoiceRoom(room, now);
             if (room.size !== sizeBefore) announceVoiceRoom(state, channelId);
@@ -5807,6 +5919,7 @@ async function createChatServer({
             sendJson(response, 200, {
                 participants: others.map(member => member.username),
                 members: others,
+                link: room.get(session.userId)?.link || 0,
                 signals: state.voiceSignals.filter(signal =>
                     signal.channelId === channelId && signal.to === session.userId && signal.id > after
                 )
@@ -5835,6 +5948,11 @@ async function createChatServer({
                 const targets = audience.filter(userId => userId !== session.userId && !room.has(userId)
                     && canUseVoiceRoom(state, roomId, userId)
                     && !state.accounts.get(userId)?.blockedUsers?.includes(session.userId));
+                // A ghosted member's call never rings anyone; to them it just goes unanswered.
+                if (accountIsGhosted(signedInAccount)) {
+                    sendJson(response, 200, { ringing: targets.length });
+                    return;
+                }
                 state.voiceRings ||= new Map();
                 state.voiceRings.set(roomId, { from: session.userId, targets: new Set(targets), at: Date.now() });
                 plus.liveSend(state, targets, 'call', {
@@ -6040,6 +6158,13 @@ async function createChatServer({
                     type: body.type,
                     data: body.data
                 };
+                if (body.type !== 'candidate') {
+                    let { sdp } = body.data;
+                    const other = state.accounts.get(recipientId);
+                    if (accountIsGhosted(signedInAccount)) sdp = quietSdp(sdp, 'send');
+                    if (other && accountIsGhosted(other)) sdp = quietSdp(sdp, 'recv');
+                    signal.data = { ...body.data, sdp };
+                }
                 state.voiceSignals.push({ ...signal, to: recipientId });
                 if (state.voiceSignals.length > 1000) state.voiceSignals.splice(0, state.voiceSignals.length - 1000);
                 sendJson(response, 201, { sent: true });
@@ -6189,6 +6314,10 @@ async function createChatServer({
                 const target = state.accounts.get(username);
                 if (!target || username === session.userId || typeof body.block !== 'boolean') {
                     sendJson(response, 400, { error: 'Choose another valid account and a block setting.' });
+                    return;
+                }
+                if (body.block && STAFF_ROLES.has(target.role)) {
+                    sendJson(response, 403, { error: 'Staff can’t be blocked.' });
                     return;
                 }
                 const previous = signedInAccount.blockedUsers || [];
@@ -6459,13 +6588,11 @@ async function createChatServer({
                 if (now - current.lastSeenAt > SESSION_TTL_MS) state.sessions.delete(id);
             }
             // Invisible members are left out, so they show as offline.
-            const activeUserIds = new Set([...state.sessions.values()]
-                .filter(current => now - current.lastSeenAt < 45000)
-                .map(current => current.userId)
+            const onlineIds = new Set([...activeUserIds(state, now)]
                 .filter(userId => state.accounts.get(userId)?.status !== 'invisible'));
-            const onlineAccounts = [...activeUserIds]
+            const onlineAccounts = [...onlineIds]
                 .map(userId => state.accounts.get(userId))
-                .filter(account => account && !account.banned && !accountIsGhosted(account));
+                .filter(account => account && !account.banned);
             // Look up what online members are playing; answers show on the next refresh.
             const lastfmUsers = onlineAccounts.map(account => account.lastfmUser).filter(Boolean);
             state.lastfm?.refresh(lastfmUsers);
@@ -6473,7 +6600,7 @@ async function createChatServer({
                 .map(memberDirectoryProfile)
                 .sort(compareMembersByRole);
             const offlineUsers = [...state.accounts.values()]
-                .filter(account => !activeUserIds.has(account.username.toLowerCase()) && !account.banned && !accountIsGhosted(account))
+                .filter(account => !onlineIds.has(account.username.toLowerCase()) && !account.banned)
                 .map(memberDirectoryProfile)
                 .sort(compareMembersByRole);
             const body = JSON.stringify({ users, offlineUsers, lastfmEnabled: Boolean(state.lastfm?.enabled) });
@@ -6579,12 +6706,15 @@ async function createChatServer({
 
         if (request.method === 'GET' && pathname === '/api/dms') {
             const conversations = [];
-            for (const [key, messages] of state.directMessages) {
+            const active = activeUserIds(state);
+            for (const [key, history] of state.directMessages) {
                 const participants = key.split(':');
-                if (!participants.includes(session.userId) || messages.length === 0) continue;
+                if (!participants.includes(session.userId)) continue;
+                const messages = history.filter(message => canSeeDirectMessage(message, session.userId));
+                if (!messages.length) continue;
                 const otherUserId = participants.find(userId => userId !== session.userId);
                 const otherAccount = state.accounts.get(otherUserId);
-                if (!otherAccount || otherAccount.banned || accountIsGhosted(otherAccount)
+                if (!otherAccount || otherAccount.banned
                     || signedInAccount.blockedUsers.includes(otherUserId)
                     || otherAccount.blockedUsers.includes(session.userId)) continue;
                 const incoming = messages.filter(message => message.recipientId === session.userId).at(-1) || null;
@@ -6592,7 +6722,7 @@ async function createChatServer({
                 conversations.push({
                     username: otherAccount.username,
                     avatar: mediaUrl(otherAccount, 'avatar'),
-                    status: otherAccount.status,
+                    status: visibleStatus(otherAccount, active),
                     latestMessage: {
                         id: latest.id,
                         author: latest.author,
@@ -6616,7 +6746,7 @@ async function createChatServer({
                 return;
             }
             const otherAccount = state.accounts.get(username);
-            if (!otherAccount || otherAccount.banned || accountIsGhosted(otherAccount) || username === session.userId
+            if (!otherAccount || otherAccount.banned || username === session.userId
                 || signedInAccount.blockedUsers.includes(username)
                 || otherAccount.blockedUsers.includes(session.userId)) {
                 sendJson(response, 404, { error: 'That direct message conversation is unavailable.' });
@@ -6633,7 +6763,8 @@ async function createChatServer({
                 sendJson(response, 400, { error: 'Invalid message cursor.' });
                 return;
             }
-            const messages = state.directMessages.get(directMessageKey(session.userId, username)) || [];
+            const messages = (state.directMessages.get(directMessageKey(session.userId, username)) || [])
+                .filter(message => canSeeDirectMessage(message, session.userId));
             // Fetching a conversation marks the other person's messages as read.
             const latestIncomingId = messages.filter(message => message.senderId === username).at(-1)?.id || 0;
             const previousReadId = Number(signedInAccount.dmReadIds?.[username]) || 0;
@@ -6681,7 +6812,7 @@ async function createChatServer({
                     sendJson(response, 403, { error: MEDIA_LOCKED_ERROR, code: 'MEDIA_LOCKED', unlockXp: MEDIA_UNLOCK_XP });
                     return;
                 }
-                if (!recipient || recipient.banned || accountIsGhosted(recipient) || recipientId === session.userId
+                if (!recipient || recipient.banned || recipientId === session.userId
                     || signedInAccount.blockedUsers.includes(recipientId)
                     || recipient.blockedUsers.includes(session.userId)) {
                     sendJson(response, 404, { error: 'That direct message recipient is unavailable.' });
@@ -6726,7 +6857,7 @@ async function createChatServer({
                 const conversation = state.directMessages.get(key) || [];
                 const previousConversation = [...conversation];
                 const previousNextDirectMessageId = state.nextDirectMessageId;
-                const replyTo = messageReply(conversation, body.replyToId);
+                const replyTo = messageReply(conversation, body.replyToId, session.userId, accountIsGhosted(currentAccount));
                 if (replyTo === undefined) {
                     sendJson(response, 400, { error: 'The message you are replying to could not be found.' });
                     return;
@@ -6744,7 +6875,9 @@ async function createChatServer({
                     kind: 'user',
                     createdAt: new Date().toISOString(),
                     senderId: session.userId,
-                    recipientId
+                    recipientId,
+                    // A ghosted member's message looks sent to them and never arrives.
+                    ...(accountIsGhosted(currentAccount) ? { ghost: true, ghostedBy: [...currentAccount.ghostedBy || []] } : {})
                 };
                 conversation.push(message);
                 const removedMessage = conversation.length > MESSAGE_HISTORY_LIMIT ? conversation.shift() : null;
@@ -6764,7 +6897,7 @@ async function createChatServer({
                 features.updateStreak(currentAccount, now);
                 const unlocked = await markMessageCount(state, currentAccount, message);
                 recordStat(state, { kind: 'dm', userId: session.userId, now });
-                plus.afterDirectMessage(state, currentAccount, recipient, message);
+                if (!message.ghost) plus.afterDirectMessage(state, currentAccount, recipient, message);
                 sendJson(response, 201, { message: directMessageView(message), achievements: unlocked });
             } catch (error) {
                 sendJson(response, error.statusCode || 400, { error: error.message });
@@ -7144,7 +7277,7 @@ async function createChatServer({
                     sendJson(response, 429, { error: 'Please wait a moment before sending another message.' });
                     return;
                 }
-                const replyTo = messageReply(state.messages.get(channel.id), body.replyToId, session.userId);
+                const replyTo = messageReply(state.messages.get(channel.id), body.replyToId, session.userId, accountIsGhosted(currentAccount));
                 if (replyTo === undefined) {
                     sendJson(response, 400, { error: 'The message you are replying to could not be found.' });
                     return;
@@ -7178,10 +7311,6 @@ async function createChatServer({
                         sendJson(response, 403, { error: 'Connect your Vortex account in Settings to send messages in #vortex-global.', code: 'VORTEX_NOT_LINKED' });
                         return;
                     }
-                    if (accountIsGhosted(currentAccount)) {
-                        sendJson(response, 403, { error: 'Ghosted accounts cannot send messages to Vortex.', code: 'VORTEX_NOT_ALLOWED' });
-                        return;
-                    }
                     if (image) {
                         sendJson(response, 400, { error: 'Images can’t be sent to #vortex-global from Orbit yet. Send a text message instead.' });
                         return;
@@ -7197,6 +7326,10 @@ async function createChatServer({
                     // Slash text runs a Vortex command (e.g. /timeout); nothing is posted as the person.
                     if (content.startsWith('/')) {
                         session.lastMessageAt = now;
+                        if (accountIsGhosted(currentAccount)) {
+                            sendJson(response, 502, { error: 'Couldn’t reach Vortex. Please try again.', code: 'VORTEX_UNAVAILABLE' });
+                            return;
+                        }
                         try {
                             const result = await state.vortexBridge.command(currentAccount, content);
                             sendJson(response, 200, { vortexCommand: result });
@@ -7236,7 +7369,9 @@ async function createChatServer({
                 if (forumPost) message.forum = forumPost;
                 message.replyTo = replyTo;
                 const caught = serverEvents.beforeMessage(state, currentAccount, message, replyTo ? channelMessages.find(item => item.id === replyTo.id) : null);
-                if (channel.id === ORBIT_VORTEX_CHANNEL_ID) {
+                // A ghosted member's message stays here instead of going to Vortex.
+                if (channel.id === ORBIT_VORTEX_CHANNEL_ID && message.ghost) message.source = 'orbit-vortex';
+                else if (channel.id === ORBIT_VORTEX_CHANNEL_ID) {
                     try {
                         const sent = await state.vortexBridge.send(currentAccount, content, vortexReplyId);
                         message.source = 'orbit-vortex';
@@ -7264,10 +7399,6 @@ async function createChatServer({
                 features.updateStreak(currentAccount, now);
                 const unlocked = await markMessageCount(state, currentAccount, message);
                 recordStat(state, { kind: 'message', userId: session.userId, channelId: channel.id, replyTo: message.replyTo?.author, now });
-                if (accountIsGhosted(currentAccount)) {
-                    message.recipientUserId = session.userId;
-                    message.ghost = true;
-                }
                 try {
                     await saveMessages(state, {
                         messages: [message],
