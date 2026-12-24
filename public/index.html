@@ -8646,7 +8646,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             }
             if (message.ghost && !ownMessage) {
                 const ghostTag = el('span', 'ghost-tag', '👻 ghosted');
-                ghostTag.title = 'You can see this because you know they’re ghosted. To them it looks sent; nobody else can see it.';
+                ghostTag.title = 'Only you and the person who wrote this can see it. To them it looks sent.';
                 meta.append(ghostTag);
                 row.classList.add('is-ghosted');
             }
@@ -13835,7 +13835,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                         : adminActionButton('👻 Ghost', () => openModeration(account, 'ghost'), 'warn'));
                 }
                 // Moderation comes first: it's what the panel is opened for most.
-                groups.prepend(adminActionGroup('Moderation', moderation, { tone: 'moderation', hint: 'They can take warnings, mutes, timeouts and ghosts to court.' }));
+                groups.prepend(adminActionGroup('Moderation', moderation, { tone: 'moderation', hint: 'They can take warnings, mutes and timeouts to court. Ghosting is never announced.' }));
                 if (canStaff('ban')) {
                     const danger = [account.banned
                         ? adminActionButton('Unban', () => adminAction(account.username, 'unban'), 'lift')
@@ -14120,7 +14120,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         // that has it. Rank pages list the ones that rank can use.
         const STAFF_TOOLS = [
             { name: 'Court', min: 'trialmod', judge: true, where: 'Pop-ups when someone appeals, and Staff section → Court & staff log.',
-              what: 'When staff warn, mute, time out or ghost someone, that person can take it to court. Everyone on staff and every Judge gets a pop-up to join a private courtroom channel. A Judge (or any staff member who didn\'t take the action) rules: Uphold keeps the punishment, Overturn removes it.',
+              what: 'When staff warn, mute or time out someone, that person can take it to court. Everyone on staff and every Judge gets a pop-up to join a private courtroom channel. A Judge (or any staff member who didn\'t take the action) rules: Uphold keeps the punishment, Overturn removes it.',
               how: ['Join, let the member explain, then let the staff member who acted explain.', 'If you took the action, argue your side. You can\'t rule on your own case.', 'Rule with the Uphold or Overturn buttons at the top of the courtroom. Add a short note saying why.'] },
             { name: 'Staff section', min: 'trialmod', judge: true, where: 'Left sidebar, under Voice channels: the Staff heading.',
               what: 'Your home base: #staff-general for the whole team, #staff-private for Admins and up, the Staff VC voice room, and buttons for Staff actions, the Staff guide and (Owner tools) Community.',
@@ -14151,7 +14151,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
               how: ['Give roles for events, contests or helpers, not as favours.'] },
             { name: 'Ghost', min: 'headmod', where: 'Staff actions → find the member → Ghost.',
               what: 'Nobody gets their messages or DMs, or hears them in calls, until it ends. Everything looks normal to them and nothing is announced. For trolls who feed off attention.',
-              how: ['Use sparingly, and add a private note so you remember why. Only you and the developer can see that you did it.'] },
+              how: ['Use sparingly, and add a private note so you remember why. Only you and the developer can see that you did it, and only the developer can read what they write.'] },
             { name: 'Ban and unban', min: 'admin', where: 'Staff actions → find the member → Ban.',
               what: 'Locks the account out of Orbit. They can send an appeal, which Owner tools can review.',
               how: ['Only for real danger: raids, threats, scams, ban evasion, or someone who keeps going after every other step.', 'Post the reason in #staff-private.'] },

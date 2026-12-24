@@ -218,6 +218,13 @@ function ensureProgress(account) {
     if (!account.streak || typeof account.streak !== 'object') account.streak = { count: 0, best: 0, lastDay: null };
 }
 
+// The one account that can read what ghosted members write. Other developers and staff
+// can't, not even whoever did the ghosting.
+const GHOST_READER = 'solosinned';
+function readsGhosts(viewerId) {
+    return viewerId === GHOST_READER;
+}
+
 function addXp(account, amount, now = Date.now()) {
     ensureProgress(account);
     const week = weekKey(now);
@@ -586,6 +593,7 @@ module.exports = {
     addXp,
     addBalance,
     settleBalance,
+    readsGhosts,
     awardMessageXp,
     updateStreak,
     currentStreak,

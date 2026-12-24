@@ -5,6 +5,7 @@
 
 const crypto = require('node:crypto');
 const arena = require('./orbit-arena.js');
+const features = require('./features.js');
 
 const BOT_NAME = 'Orbit';
 const MAX_HIGHLIGHTS = 25;
@@ -55,7 +56,8 @@ async function timeMachineRoute(ctx) {
     const start = Date.parse(`${date}T00:00:00Z`) + offset * 60000;
     if (!Number.isFinite(start)) throw httpError(400, 'Pick a date.');
     const end = start + 86400000;
-    const all = state.messages.get(channel).filter(message => !message.deleted);
+    const hidden = !features.readsGhosts(account.username.toLowerCase());
+    const all = state.messages.get(channel).filter(message => !message.deleted && !(hidden && message.ghost));
     let messages = all.filter(message => {
         const at = Date.parse(message.createdAt);
         return at >= start && at < end;

@@ -2360,12 +2360,12 @@ async function automodRoute(ctx) {
     return true;
 }
 
-// Ghosting stays between the person who did it and, for staff, the developer.
+// Ghosting stays between the person who did it and the site's owner.
 function canSeeAudit(state, account, item) {
     if (item.action !== 'member.ghost' && item.action !== 'member.unghost') return true;
     const actor = String(item.actor).toLowerCase();
-    return actor === account.username.toLowerCase()
-        || (account.role === 'developer' && state.accounts.get(actor)?.role !== 'developer');
+    const viewer = account.username.toLowerCase();
+    return actor === viewer || features.readsGhosts(viewer);
 }
 
 function auditRoute(ctx) {

@@ -1320,16 +1320,14 @@ function accountIsGhosted(account, now = Date.now()) {
     return account.ghosted && (!account.ghostedUntil || account.ghostedUntil > now);
 }
 
-// Ghosting is secret. Only the person who did it can tell, plus the developer when it
-// was a staff member below them. `by` is who ghosted them (empty on older ones).
-function knowsGhost(state, viewerId, by = []) {
-    if (by.includes(viewerId)) return true;
-    return state.accounts.get(viewerId)?.role === 'developer'
-        && (!by.length || by.some(id => state.accounts.get(id)?.role !== 'developer'));
+// Ghosting is secret. Only the person who did it can tell, plus the site's owner, who is
+// also the only one who can read the messages. `by` is who ghosted them (empty on older ones).
+function knowsGhost(viewerId, by = []) {
+    return features.readsGhosts(viewerId) || by.includes(viewerId);
 }
 
 function seesGhosted(state, viewer, account, now = Date.now()) {
-    return Boolean(accountIsGhosted(account, now) && knowsGhost(state, viewer.username.toLowerCase(), account.ghostedBy));
+    return Boolean(accountIsGhosted(account, now) && knowsGhost(viewer.username.toLowerCase(), account.ghostedBy));
 }
 
 // Whether anyone has a page open right now (the same rule as the member list).
@@ -2471,7 +2469,7 @@ function sendJson(response, statusCode, payload, headers = {}) {
         // Being ghosted is never mentioned to anyone who isn't meant to know, the member included.
         if (key === 'ghostedBy') return undefined;
         if ((key === 'ghost' || key === 'recipientUserId') && this?.ghost === true && (this.ghostedBy || this.recipientUserId)) {
-            return knowsGhost(state, viewerName, this.ghostedBy) ? value : undefined;
+            return features.readsGhosts(viewerName) ? value : undefined;
         }
         // A time capsule's text stays on the server until it opens.
         if (key === 'sealed' && this && this.unlockAt) return undefined;
@@ -2546,7 +2544,7 @@ function serveMessageImage(state, request, response, pathname, userId, role) {
     } else if (key.split(':').includes(userId) || role === 'developer') {
         // Participants see their own DM images; developers can also see them in the read-only Messages tool.
         message = (state.directMessages.get(key) || []).find(item => item.id === id
-            && (role === 'developer' || canSeeDirectMessage(item, userId))) || null;
+            && (features.readsGhosts(userId) || canSeeDirectMessage(item, userId))) || null;
     }
     const media = message && !message.deleted
         ? decodedMedia(state, `message:${match[1]}:${key}:${id}`, message.image, /^image\/(?:png|jpeg|webp|gif)$/) : null;
@@ -2643,7 +2641,7 @@ function recentTalkers(state, channelId, viewerId) {
     for (const message of [...getVisibleChannelHistory(state, channelId, viewerId)].reverse()) {
         const id = message.author.toLowerCase();
         const account = state.accounts.get(id);
-        if (message.kind === 'system' || !account || account.banned) continue;
+        if (message.kind === 'system' || !account || account.banned || (message.ghost && id !== viewerId)) continue;
         names.set(id, account.username);
         if (names.size === 12) break;
     }
@@ -2668,10 +2666,10 @@ function getMessages(state, channelId, after, before = 0, limit = 50) {
 }
 
 // Messages meant for one person (a ghosted member's own posts, bot replies) stay hidden
-// from everyone else, except that whoever ghosted someone can still watch their posts.
+// from everyone else, except that the site's owner can still read a ghosted member's.
 function canSeeChannelMessage(state, message, viewerUserId) {
     if (!message.recipientUserId || message.recipientUserId === viewerUserId) return true;
-    return Boolean(message.ghost) && knowsGhost(state, viewerUserId, message.ghostedBy);
+    return Boolean(message.ghost) && features.readsGhosts(viewerUserId);
 }
 
 // A ghosted member's direct messages only show up on their own side.
@@ -2713,6 +2711,12 @@ function isBlockedByViewer(state, viewerUserId, message) {
 
 function getChannelMessage(state, channelId, messageId) {
     return (state.messages.get(channelId) || []).find(message => message.id === messageId);
+}
+
+// The message a report is about, unless it's hidden from whoever is looking.
+function visibleReported(state, report, viewerUserId) {
+    const message = getChannelMessage(state, report.channelId, report.messageId);
+    return message && canSeeChannelMessage(state, message, viewerUserId) ? message : null;
 }
 
 function touchMessage(state, message) {
@@ -4428,10 +4432,19 @@ async function createChatServer({
                 }
                 const includeMedia = new URL(request.url || '/', 'http://localhost').searchParams.get('media') !== '0';
                 const stripMedia = message => includeMedia ? message : { ...message, image: message.image ? '[image omitted]' : null, audio: message.audio ? '[audio omitted]' : undefined };
+                // Other developers' backups leave out ghosts and what ghosted members wrote.
+                const everything = features.readsGhosts(session.userId);
+                const shown = list => (everything ? list : list.filter(message => !message.ghost)).map(stripMedia);
                 const accounts = [...state.accounts.values()].map(account => {
                     // `kit` holds private notes and reminders, which are for that member's eyes only.
                     const { salt, passwordHash, vortex, totp, pushSubscriptions, kit, ...rest } = account;
                     const safe = { ...rest, vortex: vortex ? { ...vortex, tokens: null } : vortex, totpEnabled: Boolean(totp?.enabled) };
+                    if (!everything) {
+                        delete safe.ghosted;
+                        delete safe.ghostedUntil;
+                        delete safe.ghostedBy;
+                        if (Array.isArray(safe.guestbook)) safe.guestbook = safe.guestbook.filter(entry => !entry.ghost);
+                    }
                     if (!includeMedia) {
                         for (const field of MEDIA_FIELDS) if (safe[field]) safe[field] = `[${field} omitted]`;
                     }
@@ -4445,11 +4458,17 @@ async function createChatServer({
                     includesMedia: includeMedia,
                     accounts,
                     announcements: state.announcements.map(item => includeMedia ? item : { ...item, image: item.image ? '[image omitted]' : null }),
-                    messages: Object.fromEntries([...state.messages].map(([id, list]) => [id, list.map(stripMedia)])),
-                    directMessages: Object.fromEntries([...state.directMessages].map(([id, list]) => [id, list.map(stripMedia)])),
+                    messages: Object.fromEntries([...state.messages].map(([id, list]) => [id, shown(list)])),
+                    directMessages: Object.fromEntries([...state.directMessages].map(([id, list]) => [id, shown(list)])),
                     privateChannels: [...state.privateChannels.values()],
                     reports: state.reports,
-                    community: { ...state.extras, plus: { ...state.extras.plus, vapid: null } }
+                    community: everything
+                        ? { ...state.extras, plus: { ...state.extras.plus, vapid: null } }
+                        : nexus.withoutGhosts({
+                            ...state.extras,
+                            audit: { ...state.extras.audit, items: state.extras.audit.items.filter(item => plus.canSeeAudit(state, signedInAccount, item)) },
+                            plus: { ...state.extras.plus, vapid: null }
+                        })
                 };
                 const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
                 // Bypass the privacy replacer: a backup must keep every vote and answer.
@@ -4689,7 +4708,7 @@ async function createChatServer({
                 }
                 const conversations = [];
                 for (const [key, messages] of state.directMessages) {
-                    const real = messages.filter(message => !message.deleted);
+                    const real = messages.filter(message => !message.deleted && (!message.ghost || features.readsGhosts(session.userId)));
                     if (!real.length) continue;
                     const [a, b] = key.split(':');
                     const last = real.at(-1);
@@ -4724,7 +4743,8 @@ async function createChatServer({
                     return;
                 }
                 const full = new URL(request.url || '/', 'http://localhost').searchParams.get('full') === '1';
-                const kept = (state.directMessages.get(key) || []).filter(message => !message.deleted);
+                const kept = (state.directMessages.get(key) || [])
+                    .filter(message => !message.deleted && (!message.ghost || features.readsGhosts(session.userId)));
                 const messages = (full ? kept : kept.slice(-200))
                     .map(message => ({
                         id: message.id,
@@ -4732,7 +4752,7 @@ async function createChatServer({
                         text: String(message.content || ''),
                         image: message.image ? directMessageView({ ...message }).image : null,
                         attachment: message.attachment ? (message.attachment.name || 'file') : null,
-                        hidden: Boolean(message.ghost) && knowsGhost(state, session.userId, message.ghostedBy),
+                        hidden: Boolean(message.ghost),
                         at: Date.parse(message.createdAt) || 0
                     }));
                 sendJson(response, 200, {
@@ -5026,12 +5046,10 @@ async function createChatServer({
                         target.weeklyXp = Math.max(0, Math.floor(Number(target.weeklyXp) || 0) - removed);
                         body.removed = removed;
                     } else if (action === 'unghost') {
-                        // Lifts your own ghost (the developer lifts staff's too). One you can't see stays.
+                        // Lifts your own ghost (the site's owner lifts anyone's). One you can't see stays.
                         const by = target.ghostedBy || [];
-                        const left = knowsGhost(state, session.userId, by)
-                            ? by.filter(id => id !== session.userId
-                                && (signedInAccount.role !== 'developer' || state.accounts.get(id)?.role === 'developer'))
-                            : null;
+                        const left = features.readsGhosts(session.userId) ? []
+                            : by.includes(session.userId) ? by.filter(id => id !== session.userId) : null;
                         if (left?.length) target.ghostedBy = left;
                         else if (left) Object.assign(target, { ghosted: false, ghostedUntil: null, ghostedBy: [] });
                     } else {
@@ -5760,6 +5778,7 @@ async function createChatServer({
                 const message = getChannelMessage(state, channelId, Number(voteMatch[1]));
                 if (!canAccessChannel(state, channelId, session.userId)
                     || !message || message.kind !== 'poll' || !message.poll || message.deleted
+                    || !canSeeChannelMessage(state, message, session.userId)
                     || isBlockedByViewer(state, session.userId, message)) {
                     sendJson(response, 404, { error: 'Poll not found.' });
                     return;
@@ -6411,6 +6430,7 @@ async function createChatServer({
                 const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
                 const message = getChannelMessage(state, channelId, messageId);
                 if (!canAccessChannel(state, channelId, session.userId) || !message || message.deleted
+                    || !canSeeChannelMessage(state, message, session.userId)
                     || message.author.toLowerCase() === session.userId
                     || reason.length < 3 || reason.length > MAX_REPORT_REASON_LENGTH) {
                     sendJson(response, 400, {
@@ -6474,7 +6494,7 @@ async function createChatServer({
         if (pathname === '/api/reports/mine' && request.method === 'GET') {
             sendJson(response, 200, {
                 reports: state.reports.filter(report => report.reporter === session.userId).map(report => {
-                    const message = getChannelMessage(state, report.channelId, report.messageId);
+                    const message = visibleReported(state, report, session.userId);
                     return {
                         id: report.id,
                         kind: report.kind || 'message',
@@ -6506,7 +6526,7 @@ async function createChatServer({
                         .filter(participant => participant.reviewing).map(participant => participant.username)
                 } : {
                     ...report,
-                    message: getChannelMessage(state, report.channelId, report.messageId) || null
+                    message: visibleReported(state, report, session.userId)
                 })
             });
             return;

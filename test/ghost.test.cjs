@@ -36,7 +36,8 @@ async function join(baseUrl, username, state, role) {
         return { status: response.status, text, json: text ? JSON.parse(text) : null };
     };
     if (role) state.accounts.get(username.toLowerCase()).role = role;
-    return { get: call('GET'), post: call('POST'), put: call('PUT') };
+    const status = async url => (await fetch(`${baseUrl}${url}`, { headers: { Cookie: cookie } })).status;
+    return { get: call('GET'), post: call('POST'), put: call('PUT'), status };
 }
 
 const ghost = (who, name, extra = {}) => who.post(`/api/admin/accounts/${name}`, { action: 'ghost', minutes: 60, ...extra });
@@ -177,6 +178,91 @@ test('a ghosted member’s DMs look sent and never arrive, even after the ghost 
     await check();
     assert.equal((await send(gary, 'Ben', 'after')).status, 201);
     assert.ok((await ben.get('/api/dms/Gary')).text.includes('after'));
+});
+
+test('only the site’s owner can read what a ghosted member writes', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const me = await join(baseUrl, 'Solosinned');
+    const otherDev = await join(baseUrl, 'Devon', state, 'developer');
+    const headmod = await join(baseUrl, 'Hedda', state, 'headmod');
+    const gary = await join(baseUrl, 'Gary', state, 'trialmod');
+    const ben = await join(baseUrl, 'Ben');
+    const cool = () => state.sessions.forEach(session => { session.lastMessageAt = 0; session.lastDirectMessageAt = 0; });
+    // Hedda does the ghosting, and still can't read any of it.
+    assert.equal((await headmod.post('/api/staff/members/Gary', { action: 'ghost', minutes: 60 })).status, 200);
+    const first = await ben.post('/api/messages', { channel: 'general', content: 'normal chat' });
+    const PIC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const hidden = await gary.post('/api/messages', { channel: 'general', content: 'psst hidden words' });
+    const poll = await gary.post('/api/polls', { channel: 'general', question: 'psst hidden poll', options: ['Yes', 'No'] });
+    assert.equal(poll.status, 201, poll.text);
+    cool();
+    assert.equal((await gary.post('/api/dms', { recipient: 'Ben', content: 'psst hidden dm', image: PIC })).status, 201);
+    const id = hidden.json.message.id;
+    const others = [otherDev, headmod, ben];
+    const today = new Date().toISOString().slice(0, 10);
+    const pages = ['/api/messages?channel=general', '/api/search?q=psst', `/api/devtools/time-machine?channel=general&date=${today}`,
+        '/api/admin/dms', '/api/admin/dms/ben%3Agary', '/api/community/backup', '/api/reports', '/api/community/audit', '/api/admin/accounts'];
+    for (const who of others) {
+        for (const url of pages) assert.ok(!(await who.get(url)).text.includes('psst'), url);
+    }
+    // It really is all there for the owner.
+    const chat = (await me.get('/api/messages?channel=general')).json.messages.filter(message => /psst/.test(message.content) || message.poll);
+    assert.equal(chat.length, 2);
+    assert.ok(chat.every(message => message.ghost));
+    for (const url of pages.slice(1, 6)) {
+        assert.ok((await me.get(url)).text.includes('psst'), url);
+    }
+    const picture = (await me.get('/api/admin/dms/ben%3Agary')).json.messages.at(-1).image;
+    assert.ok(picture);
+    assert.equal(await me.status(picture), 200);
+    assert.equal(await gary.status(picture), 200);
+    assert.equal(await otherDev.status(picture), 404);
+    assert.equal(await ben.status(picture), 404);
+
+    // The other developer's backup doesn't mention the ghost either.
+    const backup = (await otherDev.get('/api/community/backup')).json;
+    assert.ok(!/"ghosted|member\.ghost/.test(JSON.stringify(backup)));
+    assert.ok(JSON.stringify(backup).includes('normal chat'));
+
+    // Guessing its number doesn't get anyone in.
+    for (const who of others) {
+        assert.equal((await who.post('/api/reports', { channel: 'general', messageId: id, reason: 'let me see it' })).status, 400);
+        assert.equal((await who.post(`/api/messages/${poll.json.message.id}/votes`, { channel: 'general', option: 0 })).status, 404);
+        assert.equal((await who.post('/api/nexus/braindance', { channel: 'general', messageId: id })).status, 404);
+    }
+    // If the owner reports it, staff see a report without the words.
+    assert.equal((await me.post('/api/reports', { channel: 'general', messageId: id, reason: 'keeping a note' })).status, 201);
+    assert.ok(!(await headmod.get('/api/reports')).text.includes('psst'));
+
+    // Clips: a normal one skips hidden messages, and one of a hidden message stays private.
+    const clip = async (who, messageId) => (await who.post('/api/nexus/braindance', { channel: 'general', messageId, title: 'Clip' })).json.clip.id;
+    const open = await clip(me, first.json.message.id);
+    assert.ok(!(await ben.get(`/api/nexus/braindance/${open}`)).text.includes('psst'));
+    for (const secret of [await clip(gary, id), await clip(me, id)]) {
+        for (const who of others) {
+            assert.equal((await who.get(`/api/nexus/braindance/${secret}`)).status, 404);
+            assert.ok(!(await who.get('/api/nexus/braindance')).json.clips.some(item => item.id === secret));
+            assert.ok(!(await who.get('/api/messages?channel=general')).json.messages.some(message => message.braindanceId === secret));
+        }
+        assert.ok((await me.get(`/api/nexus/braindance/${secret}`)).text.includes('psst'));
+    }
+    assert.ok(!(await otherDev.get('/api/community/backup')).text.includes('psst'));
+    // Gary can't tell: their own clip and messages look normal to them.
+    assert.ok(!/ghost/.test((await gary.get('/api/messages?channel=general')).text));
+    assert.equal((await gary.get('/api/nexus/braindance')).json.clips.length, 2);
+
+    // Hedda can still see that they did it, and lift it. The other developer can't tell.
+    const row = async (who, url) => (await who.get(url)).json.accounts.find(account => account.username === 'Gary').ghosted;
+    assert.equal(await row(otherDev, '/api/admin/accounts'), false);
+    assert.equal(await row(headmod, '/api/staff/members'), true);
+    assert.equal((await headmod.post('/api/staff/members/Gary', { action: 'unghost' })).json.account.ghosted, false);
+    assert.equal(state.accounts.get('gary').ghosted, false);
+    assert.ok(!(await headmod.get('/api/messages?channel=general')).text.includes('psst'), 'still hidden afterwards');
+
+    // The owner can lift one another developer placed.
+    assert.equal((await ghost(otherDev, 'Gary')).status, 200);
+    assert.equal(await row(me, '/api/admin/accounts'), true);
+    assert.equal((await me.post('/api/admin/accounts/Gary', { action: 'unghost' })).json.account.ghosted, false);
 });
 
 test('a ghosted member can join calls, stays on the list, hears people and is never heard', async t => {
