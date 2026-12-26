@@ -4,7 +4,7 @@
 //   Replay theater: save any fight, rewatch it in slow motion, share it in chat.
 //   Tournaments: 4, 8 or 16 fighters, an auto-run bracket everyone can watch live, and an
 //     eddies prize pool built from entry fees (plus an optional bonus).
-//   Fusion lab: fuse two ordinary balls into a hybrid that keeps one ability from each.
+//   Fusion lab: fuse two to five ordinary balls into a hybrid that keeps one ability from each.
 // Fights are deterministic, so a replay or a tournament match only keeps its recipe (the
 // sides and the seed) and plays out the exact same fight again when someone watches.
 
@@ -623,18 +623,14 @@ async function matchRoute(ctx, match) {
 
 // ---- Fusion lab -------------------------------------------------------------------------
 
-const FUSE_EDDIES = 1000;
+// Eddies for a hybrid of this many balls. Adding a ball to one you already have costs the difference.
+const FUSE_EDDIES = { 2: 1000, 3: 3500, 4: 8000, 5: 15000 };
 const FUSE_XP = 300;
-const SCRAP_REFUND = 250;
+// Scrapping gives back a quarter of what the hybrid cost. Babies from eggs give nothing back.
+const scrapRefund = item => (item.egg ? 0 : Math.round(FUSE_EDDIES[arena.hybridParts(item).length] / 4));
 const MAX_ACTIVE_HYBRIDS = 3;
-const MAX_HYBRIDS_EVER = 10;
+const MAX_HYBRIDS_EVER = 20;
 const HYBRID_NAME = /^[\p{L}\p{N} '’.!?&_-]{3,24}$/u;
-
-function blendColor(first, second) {
-    const parse = hex => [1, 3, 5].map(offset => parseInt(String(hex).slice(offset, offset + 2), 16) || 0);
-    const [a, b] = [parse(first), parse(second)];
-    return `#${a.map((value, index) => Math.round((value + b[index]) / 2).toString(16).padStart(2, '0')).join('')}`;
-}
 
 function hybridView(item, account) {
     const parent = id => ({ id, name: arena.BALLS[id]?.name || id, icon: arena.BALLS[id]?.icon || '⚪', color: arena.BALLS[id]?.color || '#888' });
@@ -645,8 +641,10 @@ function hybridView(item, account) {
         color: item.color,
         hp: item.hp,
         contact: item.contact,
-        parents: [parent(item.a), parent(item.b)],
-        abilities: [item.a, item.b],
+        parents: arena.hybridParts(item).map(parent),
+        abilities: arena.hybridParts(item),
+        egg: item.egg || null,
+        refund: scrapRefund(item),
         createdAt: item.createdAt,
         retired: Boolean(item.retired),
         equipped: account?.arenaBall === item.id
@@ -661,20 +659,75 @@ function hybridInUse(state, id) {
     return tournamentStore(state).items.some(t => (t.rounds || []).some(round => round.some(entry => uses(entry.recipe))));
 }
 
+// Mixes any number of colors evenly.
+function mixColors(colors) {
+    const parse = hex => [1, 3, 5].map(offset => parseInt(String(hex).slice(offset, offset + 2), 16) || 0);
+    const parsed = colors.map(parse);
+    return `#${[0, 1, 2].map(channel => Math.round(parsed.reduce((sum, color) => sum + color[channel], 0) / parsed.length).toString(16).padStart(2, '0')).join('')}`;
+}
+
+// Builds a hybrid's stats from the balls in it. Shared by the fusion lab and ball eggs.
+function buildHybrid({ owner, name, parts, icon, egg = null, color = null }) {
+    const balls = parts.map(id => arena.BALLS[id]);
+    const stats = arena.FUSED_STATS[parts.length];
+    return {
+        id: `hy-${crypto.randomBytes(3).toString('hex')}`,
+        owner: userId(owner),
+        ownerName: owner.username,
+        name,
+        a: parts[0],
+        b: parts[1] || parts[0],
+        parts: [...parts],
+        icon: parts.includes(icon) ? arena.BALLS[icon].icon : balls[0].icon,
+        color: color || mixColors(balls.map(ball => ball.color)),
+        contact: Math.round(balls.reduce((sum, ball) => sum + ball.contact, 0) / balls.length),
+        hp: stats.hp,
+        power: stats.power,
+        ...(egg ? { egg } : {}),
+        createdAt: Date.now()
+    };
+}
+
+function checkHybridName(name, me) {
+    if (!HYBRID_NAME.test(name)) throw httpError(400, 'Name it 3 to 24 letters, numbers or spaces.');
+    if (Object.values(arena.BALLS).some(ball => ball.name.toLowerCase() === name.toLowerCase() && !(ball.hybridOf === me && ball.retired))) {
+        throw httpError(409, 'A ball already has that name.');
+    }
+}
+
+// Takes the price, saves, and puts everything back if saving fails.
+async function payAndSave(ctx, { eddies, xp }, undo) {
+    const { state, account, deps: d } = ctx;
+    cyber.chargeEddies(account, eddies);
+    if (xp) account.spentXp = (Number(account.spentXp) || 0) + xp;
+    try {
+        await d.saveExtras(state);
+        await d.saveAccountsNow([userId(account)]);
+    } catch (error) {
+        undo();
+        cyber.grantEddies(account, eddies);
+        if (xp) account.spentXp -= xp;
+        throw error;
+    }
+    state.usersCache = null;
+}
+
 async function fusionRoute(ctx) {
     const { state, account, request, deps: d } = ctx;
     arena.ensureHybrids(state);
     const store = arena.hybridStore(state);
     const me = userId(account);
-    const mine = () => store.items.filter(item => item.owner === me);
+    const mine = () => store.items.filter(item => item.owner === me && !item.egg);
     const unlimitedXp = Boolean(d.hasUnlimitedXp?.(account));
     const freeEddies = account.role === 'developer';
     if (request.method === 'GET') {
         d.sendJson(ctx.response, 200, {
             balls: arena.NORMAL_BALLS().map(id => ({ id, name: arena.BALLS[id].name, icon: arena.BALLS[id].icon, color: arena.BALLS[id].color, contact: arena.BALLS[id].contact, blurb: arena.BALLS[id].blurb })),
             hybrids: mine().filter(item => !item.retired).map(item => hybridView(item, account)),
-            cost: { eddies: freeEddies ? 0 : FUSE_EDDIES, xp: unlimitedXp ? 0 : FUSE_XP },
-            refund: SCRAP_REFUND,
+            cost: { eddies: freeEddies ? 0 : FUSE_EDDIES[2], xp: unlimitedXp ? 0 : FUSE_XP },
+            costs: Object.fromEntries(Object.entries(FUSE_EDDIES).map(([size, price]) => [size, freeEddies ? 0 : price])),
+            stats: arena.FUSED_STATS,
+            max: arena.MAX_FUSED,
             hp: arena.HYBRID_HP,
             limits: { active: MAX_ACTIVE_HYBRIDS },
             eddies: cyber.eddies(account),
@@ -685,54 +738,80 @@ async function fusionRoute(ctx) {
     if (request.method !== 'POST') return false;
     const body = await d.readJson(request);
     const normal = new Set(arena.NORMAL_BALLS());
-    const a = String(body.a || '');
-    const b = String(body.b || '');
-    if (!normal.has(a) || !normal.has(b)) throw httpError(400, 'Pick two of the ordinary balls to fuse.');
-    if (a === b) throw httpError(400, 'Pick two different balls.');
+    // Two to five balls. Older pages still send just a and b.
+    const parts = (Array.isArray(body.balls) ? body.balls : [body.a, body.b]).slice(0, arena.MAX_FUSED + 1).map(id => String(id || ''));
+    if (parts.length < 2 || !parts.every(id => normal.has(id))) throw httpError(400, 'Pick two of the ordinary balls to fuse.');
+    if (parts.length > arena.MAX_FUSED) throw httpError(400, `You can fuse up to ${arena.MAX_FUSED} balls.`);
+    if (new Set(parts).size !== parts.length) throw httpError(400, 'Pick different balls. Each one can only go in once.');
     const name = cleanText(body.name, 24);
-    if (!HYBRID_NAME.test(name)) throw httpError(400, 'Name it 3 to 24 letters, numbers or spaces.');
-    if (Object.values(arena.BALLS).some(ball => ball.name.toLowerCase() === name.toLowerCase() && !(ball.hybridOf === me && ball.retired))) {
-        throw httpError(409, 'A ball already has that name.');
-    }
+    checkHybridName(name, me);
     const active = mine().filter(item => !item.retired);
     if (active.length >= MAX_ACTIVE_HYBRIDS) throw httpError(400, `You can keep ${MAX_ACTIVE_HYBRIDS} hybrids at once. Scrap one first.`);
     if (mine().length >= MAX_HYBRIDS_EVER) throw httpError(400, 'Your fusion lab is out of space (scrapped hybrids that still star in saved replays take a slot).');
-    if (active.some(item => (item.a === a && item.b === b) || (item.a === b && item.b === a))) throw httpError(409, 'You already have a hybrid of those two.');
-    const eddiesCost = freeEddies ? 0 : FUSE_EDDIES;
+    if (active.some(item => sameParts(arena.hybridParts(item), parts))) throw httpError(409, parts.length === 2 ? 'You already have a hybrid of those two.' : 'You already have a hybrid of those balls.');
+    const eddiesCost = freeEddies ? 0 : FUSE_EDDIES[parts.length];
     const xpCost = unlimitedXp ? 0 : FUSE_XP;
-    if (cyber.eddies(account) < eddiesCost) throw httpError(400, `Fusing costs €$${FUSE_EDDIES.toLocaleString()}.`);
+    if (cyber.eddies(account) < eddiesCost) throw httpError(400, `Fusing ${parts.length} balls costs €$${eddiesCost.toLocaleString()}.`);
     if (xpCost && d.spendableXp && d.spendableXp(account) < xpCost) throw httpError(400, `Fusing costs ${FUSE_XP} XP.`);
-    const item = {
-        id: `hy-${crypto.randomBytes(3).toString('hex')}`,
-        owner: me,
-        ownerName: account.username,
-        name,
-        a, b,
-        icon: body.icon === 'b' ? arena.BALLS[b].icon : arena.BALLS[a].icon,
-        color: blendColor(arena.BALLS[a].color, arena.BALLS[b].color),
-        contact: Math.round((arena.BALLS[a].contact + arena.BALLS[b].contact) / 2),
-        hp: arena.HYBRID_HP,
-        createdAt: Date.now()
-    };
+    const icon = body.icon === 'b' ? parts[1] : body.icon === 'a' ? parts[0] : String(body.icon || '');
+    const item = buildHybrid({ owner: account, name, parts, icon });
     if (arena.BALLS[item.id]) throw httpError(409, 'Try that again.');
-    cyber.chargeEddies(account, eddiesCost);
-    if (xpCost) account.spentXp = (Number(account.spentXp) || 0) + xpCost;
     store.items.push(item);
     arena.ensureHybrids(state);
+    const before = account.arenaBall;
     if (body.equip) account.arenaBall = item.id;
-    try {
-        await d.saveExtras(state);
-        await d.saveAccountsNow([me]);
-    } catch (error) {
+    await payAndSave(ctx, { eddies: eddiesCost, xp: xpCost }, () => {
         store.items.splice(store.items.indexOf(item), 1);
         delete arena.BALLS[item.id];
-        cyber.grantEddies(account, eddiesCost);
-        if (xpCost) account.spentXp -= xpCost;
-        throw error;
-    }
-    state.usersCache = null;
-    d.recordAudit?.(state, { actor: account.username, action: 'arena.fuse', target: account.username, details: `${item.name}: ${a} + ${b}` });
+        account.arenaBall = before;
+    });
+    d.recordAudit?.(state, { actor: account.username, action: 'arena.fuse', target: account.username, details: `${item.name}: ${parts.join(' + ')}` });
     d.sendJson(ctx.response, 201, { hybrid: hybridView(item, account), eddies: cyber.eddies(account), xp: d.spendableXp ? d.spendableXp(account) : null });
+    return true;
+}
+
+const sameParts = (first, second) => first.length === second.length && first.every(id => second.includes(id));
+
+// Fuses one more ball into a hybrid you already have, up to five.
+async function upgradeRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    arena.ensureHybrids(state);
+    const store = arena.hybridStore(state);
+    const me = userId(account);
+    const old = store.items.find(entry => entry.id === match[1] && !entry.retired && !entry.egg);
+    if (!old) throw httpError(404, 'That hybrid is gone.');
+    if (old.owner !== me) throw httpError(403, 'That isn’t your hybrid.');
+    const body = await d.readJson(request);
+    const extra = String(body.ball || '');
+    const had = arena.hybridParts(old);
+    if (!arena.NORMAL_BALLS().includes(extra)) throw httpError(400, 'Pick one of the ordinary balls to add.');
+    if (had.includes(extra)) throw httpError(400, `${old.name} already has ${arena.BALLS[extra].name} in it.`);
+    if (had.length >= arena.MAX_FUSED) throw httpError(400, `${old.name} is full. ${arena.MAX_FUSED} balls is the most you can fuse.`);
+    const parts = [...had, extra];
+    if (store.items.some(item => item !== old && item.owner === me && !item.retired && !item.egg && sameParts(arena.hybridParts(item), parts))) throw httpError(409, 'You already have a hybrid of those balls.');
+    const eddiesCost = account.role === 'developer' ? 0 : FUSE_EDDIES[parts.length] - FUSE_EDDIES[had.length];
+    if (cyber.eddies(account) < eddiesCost) throw httpError(400, `Adding ball number ${parts.length} costs €$${eddiesCost.toLocaleString()}.`);
+    // Saved replays play the fight again from scratch, so the old version has to stay exactly as it was.
+    const item = { ...buildHybrid({ owner: account, name: old.name, parts, icon: '' }), icon: old.icon, createdAt: old.createdAt };
+    if (arena.BALLS[item.id]) throw httpError(409, 'Try that again.');
+    const keep = hybridInUse(state, old.id);
+    const at = store.items.indexOf(old);
+    const wasEquipped = account.arenaBall === old.id;
+    if (keep) { old.retired = true; store.items.push(item); } else store.items.splice(at, 1, item);
+    if (keep) arena.ensureHybrids(state);
+    else delete arena.BALLS[old.id];
+    arena.ensureHybrids(state);
+    if (wasEquipped) account.arenaBall = item.id;
+    await payAndSave(ctx, { eddies: eddiesCost, xp: 0 }, () => {
+        if (keep) { delete old.retired; store.items.splice(store.items.indexOf(item), 1); } else store.items.splice(store.items.indexOf(item), 1, old);
+        delete arena.BALLS[item.id];
+        delete arena.BALLS[old.id];
+        arena.ensureHybrids(state);
+        if (wasEquipped) account.arenaBall = old.id;
+    });
+    d.recordAudit?.(state, { actor: account.username, action: 'arena.fuse', target: account.username, details: `${item.name}: added ${extra} (${parts.length} balls)` });
+    d.sendJson(ctx.response, 200, { hybrid: hybridView(item, account), replaced: old.id, eddies: cyber.eddies(account) });
     return true;
 }
 
@@ -750,7 +829,8 @@ async function hybridRoute(ctx, match) {
     if (keep) arena.ensureHybrids(state);
     else delete arena.BALLS[item.id];
     if (account.arenaBall === item.id) account.arenaBall = arena.DEFAULT_BALL;
-    cyber.grantEddies(account, SCRAP_REFUND);
+    const refund = scrapRefund(item);
+    if (refund) cyber.grantEddies(account, refund);
     await d.saveExtras(state);
     await d.saveAccountsNow([userId(account)]);
     state.usersCache = null;
@@ -793,7 +873,8 @@ async function handle(ctx) {
         [/^\/api\/colosseum\/tournaments\/([a-f0-9]{8})(?:\/(join|leave|start|cancel))?$/, tournamentRoute],
         [/^\/api\/colosseum\/tournaments\/([a-f0-9]{8})\/matches\/(\d{1,2})\/(\d{1,2})$/, matchRoute],
         [/^\/api\/colosseum\/fusion$/, fusionRoute],
-        [/^\/api\/colosseum\/fusion\/(hy-[a-f0-9]{6})$/, hybridRoute]
+        [/^\/api\/colosseum\/fusion\/(hy-[a-f0-9]{6})$/, hybridRoute],
+        [/^\/api\/colosseum\/fusion\/(hy-[a-f0-9]{6})\/add$/, upgradeRoute]
     ];
     for (const [pattern, route] of routes) {
         const match = pattern.exec(pathname);
@@ -814,7 +895,11 @@ async function handle(ctx) {
 module.exports = {
     handle,
     tick,
-    blendColor,
+    mixColors,
+    buildHybrid,
+    checkHybridName,
+    hybridView,
+    hybridInUse,
     replayStore,
     tournamentStore,
     advanceTournament,

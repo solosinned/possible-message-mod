@@ -139,7 +139,7 @@ test('the fusion lab makes a hybrid you can equip and fight with, and scrapping 
     const ben = await join(baseUrl, 'Ben');
     let res = await ana.get('/api/colosseum/fusion');
     assert.equal(res.status, 200);
-    assert.equal(res.json.balls.length, 18);
+    assert.equal(res.json.balls.length, 38);
     res = await ana.post('/api/colosseum/fusion', { a: 'blade', b: 'medic', name: 'Saint Edge' });
     assert.equal(res.status, 400, 'no eddies yet');
     const account = state.accounts.get('ana');
@@ -185,7 +185,7 @@ test('the fusion lab makes a hybrid you can equip and fight with, and scrapping 
     assert.equal(res.status, 403, 'a scrapped hybrid can’t be equipped');
     res = await ana.get(`/api/colosseum/replays/${replayId}`);
     assert.equal(res.status, 200, 'its replay still plays');
-    assert.equal(colosseum.blendColor('#000000', '#ffffff'), '#808080');
+    assert.equal(colosseum.mixColors(['#000000', '#ffffff']), '#808080');
 });
 
 test('tournaments take fees, fill up, run the bracket and pay the champion', async t => {

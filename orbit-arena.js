@@ -13,6 +13,7 @@ const chrome = require('./orbit-chrome.js');
 const crypto = require('node:crypto');
 const features = require('./features.js');
 const powers = require('./orbit-powers.js');
+const moreBalls = require('./orbit-balls.js');
 
 const ARENA_SIZE = 360;
 const OVERSHIELD = 45;
@@ -88,6 +89,8 @@ const BALLS = {
     turtle: { name: 'Turtle', icon: '🐢', color: '#3d9a50', contact: 8, blurb: 'Hides in its shell every few seconds, taking far less damage and bouncing some back.' },
     grappler: { name: 'Grappler', icon: '🪝', color: '#6e56cf', contact: 7, blurb: 'Fires a hook that yanks the enemy in, then hits extra hard on the catch.' },
     tar: { name: 'Tar', icon: '🛢️', color: '#2b2b30', contact: 7, blurb: 'Leaves sticky tar puddles behind. Enemies stuck in tar crawl and take a little damage.' },
+    // Twenty more, each with an ability of its own (orbit-balls.js).
+    ...moreBalls.BALLS,
     // Developer-only balls: lots of health and several abilities at once.
     overlord: { name: 'Overlord', icon: '👑', color: '#f5b301', contact: 10, hp: 180, devOnly: true, abilities: ['blade', 'guardian', 'medic', 'leech'], blurb: 'Developer only. 180 health, a spinning sword, a bubble shield, healing and lifesteal.' },
     doomsday: { name: 'Doomsday', icon: '☢️', color: '#9be22d', contact: 10, hp: 370, devOnly: true, abilities: ['bomber', 'archer', 'magnet', 'thorn'], blurb: 'Developer only. 370 health, bombs, arrows, a magnet pull and spikes.' },
@@ -167,12 +170,17 @@ function hazardView(state, now = Date.now()) {
     return { id: hazard.id, until: hazard.until, forced: hazard.forced, ...HAZARDS[hazard.id] };
 }
 
-// Hybrid balls: two ordinary balls fused in the Colosseum's fusion lab. Each keeps one
-// ability from each parent. They live in storage and are put back into BALLS on load, and a
-// scrapped hybrid stays registered (retired) so old replays of it still play.
+// Hybrid balls: two to five ordinary balls fused in the Colosseum's fusion lab. Each keeps one
+// ability from every ball in it. Babies hatched from ball eggs are stored the same way. They live
+// in storage and are put back into BALLS on load, and a scrapped hybrid stays registered (retired)
+// so old replays of it still play.
 const HYBRID_ID = /^hy-[a-f0-9]{6}$/;
 const HYBRID_HP = 64;
+const MAX_FUSED = 5;
+// More abilities hit harder, so each extra ball fused in costs a little health and punch.
+const FUSED_STATS = { 1: { hp: 92, power: 1 }, 2: { hp: HYBRID_HP, power: 1 }, 3: { hp: 59, power: 0.85 }, 4: { hp: 56, power: 0.77 }, 5: { hp: 52, power: 0.71 } };
 const NORMAL_BALLS = () => Object.keys(BALLS).filter(id => !BALLS[id].devOnly && !BALLS[id].hidden && !BALLS[id].abilities);
+const hybridParts = item => (Array.isArray(item.parts) && item.parts.length ? item.parts : [item.a, item.b]);
 function hybridStore(state) {
     const plus = state.extras.plus;
     if (!plainObject(plus.hybrids)) plus.hybrids = {};
@@ -180,21 +188,26 @@ function hybridStore(state) {
     return plus.hybrids;
 }
 function hybridBall(item) {
-    const a = BALLS[item.a];
-    const b = BALLS[item.b];
+    const parts = hybridParts(item);
+    const names = parts.map(id => BALLS[id].name);
+    const list = names.length < 2 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
     return {
-        name: item.name, icon: item.icon, color: item.color, contact: item.contact, hp: item.hp || HYBRID_HP,
-        hidden: true, hybridOf: item.owner, hybrid: [item.a, item.b], retired: Boolean(item.retired), abilities: [item.a, item.b],
-        blurb: `A hybrid fused from ${a.name} and ${b.name} by ${item.ownerName || item.owner}. ${a.blurb} ${b.blurb}`
+        name: item.name, icon: item.icon, color: item.color, contact: item.contact, hp: item.hp || HYBRID_HP, fusedPower: item.power || 1,
+        hidden: true, hybridOf: item.owner, hybrid: parts, retired: Boolean(item.retired), abilities: [...parts], egg: item.egg || undefined,
+        blurb: item.egg
+            ? `Hatched from an egg made by ${item.egg.parents.join(' and ')}. It has the ${list} ${names.length < 2 ? 'trait' : 'traits'}.`
+            : `A hybrid fused from ${list} by ${item.ownerName || item.owner}. ${parts.map(id => BALLS[id].blurb).join(' ')}`
     };
 }
 function ensureHybrids(state) {
     if (!state?.extras?.plus) return;
     const store = hybridStore(state);
     for (const item of store.items) {
-        if (!plainObject(item) || !HYBRID_ID.test(item.id) || !BALLS[item.a] || !BALLS[item.b] || BALLS[item.a].hybridOf || BALLS[item.b].hybridOf) continue;
+        if (!plainObject(item) || !HYBRID_ID.test(item.id)) continue;
         const current = BALLS[item.id];
-        if (!current || current.retired !== Boolean(item.retired) || current.name !== item.name) BALLS[item.id] = hybridBall(item);
+        if (current && current.retired === Boolean(item.retired) && current.name === item.name) continue;
+        if (!hybridParts(item).every(id => BALLS[id] && !BALLS[id].hybridOf)) continue;
+        BALLS[item.id] = hybridBall(item);
     }
 }
 
@@ -279,7 +292,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             const hp = member.hp || BALLS[type].hp || 80;
             const y = members.length === 1 ? SIZE / 2 + (random() - 0.5) * 100 : ((slot + 0.5) / members.length) * SIZE;
             balls.push({
-                index: balls.length, team, type, has, power: member.power || 1, timers: freshTimers(), tickKeys: TIMER_KEYS.filter(key => has.has(TIMER_OWNER[key] || key)),
+                index: balls.length, team, type, has, power: (member.power || 1) * (BALLS[type].fusedPower || 1), timers: freshTimers(), tickKeys: TIMER_KEYS.filter(key => has.has(TIMER_OWNER[key] || key)),
                 x: team === 0 ? 90 : SIZE - 90, y,
                 vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed,
                 speed, r: members.length > 2 ? 26 : 30, hp, maxHp: hp,
@@ -303,6 +316,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 wilSwords: null, wilSwordAngle: 0, wilSwordReady: {}, borderFx: null,
                 // Arena hazards: lava burns on a clock, and a bumper gives a quick burst of speed.
                 hazardReady: 0, bumpUntil: 0,
+                // Set when it bounces off a wall this step, and while a Frog is in the air.
+                walled: false, airUntil: 0, kit: null,
                 // The Nemesis practice bot: can't be hurt, just there to be survived.
                 invincible: Boolean(member.invincible),
                 // Raid enemies wait off the field and come in one at a time.
@@ -316,6 +331,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
     let hits = [];
     let time = 0;
     let winner = null;
+    let kit = null; // what the newer balls do (orbit-balls.js), if any are in this fight
     // A death-phase rebirth (Solo the Sinner, Wil): armed when that ball is in the fight and has a death song set.
     const deathKit = ball => ball.has.has('deathphase') || ball.has.has('unyielding');
     const songFor = ball => (deathSongs && deathSongs[ball.type]) || (ball.has.has('deathphase') ? deathSong : null);
@@ -462,6 +478,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         }
         // Raid weapons deal exactly the damage they roll.
         amount *= (['bullet', 'bayonet'].includes(kind) ? 1 : 1.3) * (source ? source.power : 1);
+        if (kit) { amount = kit.before(target, amount, source, kind); if (amount <= 0) return 0; }
         if (source?.has.has('timestop') && source.timeStopUntil > time) amount *= 1.5;
         // Solo the Sinner's Hex of Envy: a hexed fighter's hits land 40% softer.
         if (source?.hexedUntil > time) amount *= 0.6;
@@ -546,6 +563,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         // Crescendo (phase II): every hit Solo takes builds rage for its next blade storm.
         if (target.has.has('crescendo') && sinPhase(target) === 2 && amount > 0) target.rage = Math.min(24, target.rage + 1);
         addHit(target, amount);
+        if (kit) kit.after(target, amount, source, kind);
         // Eclipse cheats death once: dropping low rewinds it to 60% health.
         if (target.has.has('rewind') && !target.rewound && target.hp < target.maxHp * 0.3) {
             target.rewound = true;
@@ -625,7 +643,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
 
     const record = (mark = null) => {
         const frame = {
-            b: balls.map(ball => [
+            b: balls.map(ball => { const row = [
                 Math.round(ball.x), Math.round(ball.y), Math.round(ball.hp * 10) / 10, Math.round(ball.r * 10) / 10,
                 Math.round(ball.angle * 100),
                 (ball.shieldUntil > time ? 1 : 0) | (ball.frozenUntil > time ? 2 : 0) | (ball.flash ? 4 : 0)
@@ -641,8 +659,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     // Bits 23-25: the boss phase number. Then Wil's blood shield, fire haste, root and rage.
                     | (phaseNo(ball) << 23) | (ball.bloodShield > 0 ? 67108864 : 0) | (ball.hasteUntil > time ? 134217728 : 0)
                     | (ball.rootedUntil > time ? 268435456 : 0) | (ball.has.has('enraged') && wilPhaseOf(ball) >= 3 ? 536870912 : 0)
-            ]),
-            o: objects.map(object => object.kind === 6 || object.kind === 11 || object.kind === 19 || object.kind === 28 || object.kind === 33 || object.kind === 34 || object.kind === 54 || object.kind === 64 || object.kind === 65 || object.kind === 73 || object.kind === 74 || object.kind === 75
+            ]; const more = kit ? kit.flags(ball) : 0; if (more) row.push(more); return row; }),
+            o: objects.map(object => object.kind >= 100 ? kit.encode(object) : object.kind === 6 || object.kind === 11 || object.kind === 19 || object.kind === 28 || object.kind === 33 || object.kind === 34 || object.kind === 54 || object.kind === 64 || object.kind === 65 || object.kind === 73 || object.kind === 74 || object.kind === 75
                 ? [object.kind, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
                 : object.kind === 94
                 ? [94, Math.round(object.x), Math.round(object.y), Math.round(Math.max(0, object.life) * 100), object.band]
@@ -680,6 +698,15 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             objects.push({ kind: 10, x: next.x, y: next.y, life: 0.4 });
         }
     };
+    // Only fights with one of the newer balls in them pay for this.
+    if (balls.some(ball => moreBalls.IDS.some(id => ball.has.has(id)))) {
+        kit = moreBalls.createKit({
+            STEP, SIZE, balls, objects, random, damage, enemiesOf, nearestEnemy, alive, spark,
+            time: () => time, inset: () => inset,
+            normalAbilities: new Set(NORMAL_BALLS()),
+            relearn: ball => { ball.tickKeys = TIMER_KEYS.filter(key => ball.has.has(TIMER_OWNER[key] || key)); }
+        });
+    }
     bringInNext();
     record();
     for (let step = 1; time < maxSeconds; step++) {
@@ -691,6 +718,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             const timers = ball.timers;
             const tickKeys = ball.tickKeys;
             for (let k = 0; k < tickKeys.length; k++) { const key = tickKeys[k]; timers[key] = (timers[key] || 0) + STEP; }
+            if (kit) kit.step(ball, enemy);
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
@@ -1903,7 +1931,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             const slowed = balls.some(other => other.team !== ball.team && other.reflexUntil > time && alive(other));
             // Singularity's event horizon drags on anyone close to it.
             const dragged = balls.some(other => other.team !== ball.team && other.has.has('horizon') && alive(other) && Math.hypot(other.x - ball.x, other.y - ball.y) < 90 + ball.r);
-            if (ball.stunnedUntil > time || ball.rootedUntil > time) continue;
+            if (ball.stunnedUntil > time || ball.rootedUntil > time || ball.airUntil > time) continue;
             // Solo the Sinner, phase I: sinhaste keeps it a step quicker even before its later frenzies.
             const soloHaste = sinPhase(ball) === 3 ? 1.45 : sinPhase(ball) === 2 ? 1.2 : (sinPhase(ball) === 1 && ball.has.has('sinhaste') ? 1.12 : 1);
             const speed = ball.speed * (ball.frozenUntil > time ? 0.45 : 1) * (ball.dashUntil > time ? 2.3 : 1)
@@ -1926,10 +1954,10 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             ball.y += ball.vy * STEP;
             // Closing walls (a hazard) pull every edge in by the same amount.
             const low = ball.r + inset, high = SIZE - ball.r - inset;
-            if (ball.x < low) { ball.x = low; ball.vx = Math.abs(ball.vx); }
-            if (ball.x > high) { ball.x = high; ball.vx = -Math.abs(ball.vx); }
-            if (ball.y < low) { ball.y = low; ball.vy = Math.abs(ball.vy); }
-            if (ball.y > high) { ball.y = high; ball.vy = -Math.abs(ball.vy); }
+            if (ball.x < low) { ball.x = low; ball.vx = Math.abs(ball.vx); ball.walled = true; }
+            if (ball.x > high) { ball.x = high; ball.vx = -Math.abs(ball.vx); ball.walled = true; }
+            if (ball.y < low) { ball.y = low; ball.vy = Math.abs(ball.vy); ball.walled = true; }
+            if (ball.y > high) { ball.y = high; ball.vy = -Math.abs(ball.vy); ball.walled = true; }
         }
 
         // The balls bump into each other. Teammates bounce off; enemies also hurt each other.
@@ -1944,7 +1972,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 const a = balls[i];
                 const b = balls[j];
                 if (!alive(a) || !alive(b)) continue;
-                if (a.grabbing === b || b.grabbing === a) continue;
+                if (a.grabbing === b || b.grabbing === a || a.airUntil > time || b.airUntil > time) continue;
                 const dx = b.x - a.x;
                 const dy = b.y - a.y;
                 const distance = Math.hypot(dx, dy) || 0.01;
@@ -2197,7 +2225,9 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         // Arrows, bombs, minis, fire, novas and effects.
         for (const object of objects) {
             const owner = object.owner === undefined ? null : balls[object.owner];
-            if (object.kind === 1) {
+            if (object.kind >= 100) {
+                kit.move(object, owner);
+            } else if (object.kind === 1) {
                 object.x += object.vx * STEP;
                 object.y += object.vy * STEP;
                 const struck = enemiesOf(owner).find(enemy => Math.hypot(object.x - enemy.x, object.y - enemy.y) < enemy.r);
@@ -2934,6 +2964,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         hp: balls.map(ball => Math.round(ball.hp)),
         maxHp: balls.map(ball => ball.maxHp),
         deathType,
+        // What each Parrot copied, so the viewer can draw it.
+        copied: kit?.copied.length ? kit.copied : undefined,
         hazard: hazard ? {
             id: hazard,
             pools: pools.map(pool => [Math.round(pool.x), Math.round(pool.y), Math.round(pool.r)]),
@@ -4123,6 +4155,10 @@ module.exports = {
     hazardView,
     setHazardOverride,
     HYBRID_HP,
+    HYBRID_ID,
+    MAX_FUSED,
+    FUSED_STATS,
+    hybridParts,
     NORMAL_BALLS,
     hybridStore,
     hybridBall,

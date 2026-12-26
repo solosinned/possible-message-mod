@@ -3771,7 +3771,17 @@
 
         /* Fusion lab */
         .fusion-lab { display: grid; gap: 12px; margin-top: 8px; }
-        .fusion-chamber { display: grid; grid-template-columns: 1fr auto 1fr auto 1.2fr; align-items: center; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: radial-gradient(120% 140% at 50% 0%, rgb(139 124 246 / .16), transparent 60%), rgb(127 127 127 / .05); }
+        .fusion-chamber { display: grid; grid-template-columns: minmax(0, 2.4fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: radial-gradient(120% 140% at 50% 0%, rgb(139 124 246 / .16), transparent 60%), rgb(127 127 127 / .05); }
+        .fusion-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; min-width: 0; }
+        .fusion-slot strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+        .fusion-empty { text-align: center; font-size: 12px; }
+        .fusion-preview small { color: var(--muted); font-size: 12px; }
+        .fusion-prices { display: flex; flex-wrap: wrap; gap: 6px; }
+        .fusion-price { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; }
+        .fusion-price strong { color: var(--fg); }
+        .fusion-price.on { border-color: var(--accent); }
+        .fusion-pick:disabled { opacity: .45; cursor: default; }
+        .fusion-card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
         .fusion-slot, .fusion-preview { display: grid; justify-items: center; align-content: center; gap: 6px; min-width: 0; min-height: 108px; padding: 8px; border: 1px dashed var(--line-strong); border-radius: 12px; text-align: center; font-size: 13px; overflow-wrap: anywhere; }
         .fusion-slot.filled { border-style: solid; background: rgb(127 127 127 / .06); }
         .fusion-slot .ball-orb { width: 46px; height: 46px; font-size: 22px; }
@@ -3804,7 +3814,9 @@
         .fusion-card.new { animation: fusion-new 1.6s ease-out; }
         @keyframes fusion-new { from { box-shadow: 0 0 0 2px var(--accent), 0 0 24px var(--accent); } }
         @media (max-width: 560px) {
-            .fusion-chamber { grid-template-columns: 1fr auto 1fr; }
+            .fusion-chamber { grid-template-columns: minmax(0, 1fr); }
+            .fusion-card { flex-wrap: wrap; }
+            .fusion-card-actions { width: 100%; justify-content: flex-start; }
             .fusion-arrow { display: none; }
             .fusion-preview { grid-column: 1 / -1; min-height: 96px; }
             .bracket-round { flex-basis: 152px; }
@@ -22210,7 +22222,9 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             battleView.meta = battleFighters(battle).map((fighter, ball) => ({
                 type: fighter.ball,
                 team: battleTeam(battle, ball),
-                has: new Set(ballInfo(fighter.ball).abilities || [fighter.ball]),
+                // A Parrot also fights with whatever it copied.
+                has: new Set([...(ballInfo(fighter.ball).abilities || [fighter.ball]), ...(battle.fight.copied || []).filter(([index]) => index === ball).map(([, ability]) => ability)]),
+                copied: (battle.fight.copied || []).find(([index]) => index === ball)?.[1] || null,
                 // Players fight as their profile picture; bots and musketeers keep the emoji.
                 avatar: !fighter.bot && typeof fighter.avatar === 'string' && fighter.avatar.startsWith('/media/') ? fighter.avatar : null
             }));
@@ -22694,6 +22708,165 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             if (battleAvatars.size > 200) battleAvatars.delete(battleAvatars.keys().next().value);
             return entry;
         }
+        // What the twenty newer balls leave around the arena (see orbit-balls.js for the numbers).
+        const SPARK_COLORS = ['#ff5a7a', '#ffd35c', '#5ad1ff', '#8df27a', '#c58bff'];
+        const RING_COLORS = ['225,225,235', '255,255,255', '255,150,90', '190,225,255', '255,120,30', '255,90,122', '255,211,92', '90,209,255', '141,242,122', '197,139,255', '170,225,245'];
+        function drawBallObject(ctx, object, owner, sprite, now, lite) {
+            const [kind, x, y, a, b, c] = object;
+            const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+            const dot = (cx, cy, radius) => { ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fill(); };
+            if (kind === 100) {
+                const cos = Math.cos(a / 100), sin = Math.sin(a / 100);
+                if (b === 0) {
+                    ctx.strokeStyle = '#e6d3b3'; ctx.lineWidth = 2.4;
+                    line(x - cos * 9, y - sin * 9, x + cos * 5, y + sin * 5);
+                } else if (b === 1) {
+                    ctx.fillStyle = '#ffdf5a'; dot(x, y, 3.6);
+                    ctx.fillStyle = '#7a5a12'; dot(x + cos * 1.4, y + sin * 1.4, 1.6);
+                } else {
+                    ctx.strokeStyle = SPARK_COLORS[(b - 10) % 5]; ctx.lineWidth = 2.2;
+                    line(x - cos * 11, y - sin * 11, x, y);
+                    ctx.fillStyle = '#fff'; dot(x, y, 1.8);
+                }
+            } else if (kind === 101) {
+                if (!owner) return;
+                ctx.strokeStyle = '#8d8f99'; ctx.lineWidth = 3; ctx.setLineDash([5, 3]);
+                line(owner.x, owner.y, x, y);
+                ctx.setLineDash([]);
+                ctx.fillStyle = '#3a3c45'; dot(x, y, 13);
+                ctx.strokeStyle = '#9a9ca6'; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.fillStyle = 'rgba(255,255,255,.28)'; dot(x - 4, y - 5, 3.6);
+            } else if (kind === 102) {
+                ctx.strokeStyle = c ? 'rgba(255,60,70,.95)' : 'rgba(255,60,70,.5)';
+                ctx.lineWidth = c ? 2.4 : 1.2;
+                if (!c) ctx.setLineDash([7, 6]);
+                line(x, y, a, b);
+                ctx.setLineDash([]);
+            } else if (kind === 103) {
+                const cos = Math.cos(a / 100), sin = Math.sin(a / 100);
+                ctx.strokeStyle = 'rgba(255,190,90,.75)'; ctx.lineWidth = 3;
+                line(x - cos * (12 + Math.random() * 6), y - sin * 14, x - cos * 4, y - sin * 4);
+                ctx.strokeStyle = SPARK_COLORS[b % 5]; ctx.lineWidth = 6;
+                line(x - cos * 4, y - sin * 4, x + cos * 5, y + sin * 5);
+            } else if (kind === 104) {
+                drawBee(ctx, x, y, a / 100, now);
+            } else if (kind === 105) {
+                const alpha = Math.min(1, c / 100) * 0.6;
+                ctx.strokeStyle = `rgba(235,235,245,${alpha})`; ctx.lineWidth = 1.6;
+                line(x, y, a, b);
+                const length = Math.hypot(a - x, b - y) || 1, nx = -(b - y) / length, ny = (a - x) / length;
+                ctx.lineWidth = 0.9;
+                ctx.beginPath();
+                for (let at = 16; at < length - 8; at += 22) {
+                    const px = x + ((a - x) * at) / length, py = y + ((b - y) * at) / length;
+                    ctx.moveTo(px - nx * 5, py - ny * 5); ctx.lineTo(px + nx * 5, py + ny * 5);
+                }
+                ctx.stroke();
+            } else if (kind === 106) {
+                ctx.strokeStyle = 'rgba(255,120,50,.5)'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 4]);
+                ctx.beginPath(); ctx.arc(b, c, 22, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+                if (!lite) stampGlow(ctx, glowSprite('rgba(255,210,110,.9)', 'rgba(255,90,20,.6)'), x, y - a, 17, 0.9);
+                ctx.fillStyle = '#ff7a2a'; dot(x, y - a, 6.5);
+            } else if (kind === 107) {
+                const life = Math.min(1, a / 60);
+                ctx.fillStyle = `rgba(150,30,6,${0.6 * life})`;
+                ctx.beginPath(); ctx.ellipse(x, y, 21, 15, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = `rgba(255,140,40,${(0.65 + 0.2 * Math.sin(now / 110 + x)) * life})`;
+                ctx.beginPath(); ctx.ellipse(x, y, 14, 9, 0, 0, Math.PI * 2); ctx.fill();
+            } else if (kind === 108) {
+                const fade = Math.min(1, a / 50);
+                ctx.lineWidth = 2.6;
+                for (let level = 0; level < 5; level++) {
+                    const sway = Math.sin(now / 90 + level * 0.9) * (2 + level);
+                    ctx.strokeStyle = `rgba(215,228,240,${(0.35 + level * 0.12) * fade})`;
+                    ctx.beginPath(); ctx.ellipse(x + sway, y + 14 - level * 8, 4 + level * 4, 2 + level * 1.3, 0, now / 80, now / 80 + Math.PI * 1.7); ctx.stroke();
+                }
+            } else if (kind === 109) {
+                if (!owner || !sprite) return;
+                const drawn = owner.r * (66 / 50), shine = ((now / 900) + x / 97) % 1;
+                ctx.globalAlpha = Math.min(0.62, b / 100);
+                ctx.drawImage(sprite, x - drawn, y - drawn, drawn * 2, drawn * 2);
+                ctx.globalAlpha = 1;
+                ctx.strokeStyle = 'rgba(200,240,255,.75)'; ctx.lineWidth = 1.6;
+                ctx.beginPath(); ctx.arc(x, y, owner.r + 2, shine * Math.PI * 2, shine * Math.PI * 2 + 1.5); ctx.stroke();
+            } else if (kind === 110) {
+                const spin = now / 60;
+                ctx.fillStyle = '#c4ccd4';
+                ctx.beginPath();
+                for (let tooth = 0; tooth < 20; tooth++) {
+                    const angle = spin + (tooth / 20) * Math.PI * 2, reach = tooth % 2 ? 12.5 : 9;
+                    ctx.lineTo(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach);
+                }
+                ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#5b626b'; dot(x, y, 3.4);
+            } else if (kind === 111) {
+                const grown = Math.min(1, (800 - a) / 30) * Math.min(1, a / 60);
+                ctx.strokeStyle = '#4c9a3b'; ctx.lineWidth = 3;
+                line(x, y + 12, x, y - 6 * grown);
+                ctx.fillStyle = '#ffc928';
+                for (let petal = 0; petal < 8; petal++) {
+                    const angle = (petal / 8) * Math.PI * 2 + Math.sin(now / 500) * 0.15;
+                    ctx.beginPath(); ctx.ellipse(x + Math.cos(angle) * 7 * grown, y - 8 + Math.sin(angle) * 7 * grown, 4.4 * grown, 2.6 * grown, angle, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.fillStyle = '#6b4312'; dot(x, y - 8, 4.4 * grown);
+            } else if (kind === 112) {
+                const life = Math.max(0, Math.min(1, a / 40)), grow = 1 - life * life;
+                ctx.strokeStyle = `rgba(${RING_COLORS[c] || RING_COLORS[0]},${life * 0.9})`;
+                ctx.lineWidth = 1 + 5 * life;
+                ctx.beginPath(); ctx.arc(x, y, Math.max(4, b * (0.35 + 0.65 * grow)), 0, Math.PI * 2); ctx.stroke();
+            } else if (kind === 113) {
+                const life = Math.max(0, c / 28);
+                ctx.strokeStyle = `rgba(255,90,90,${0.4 * life})`; ctx.lineWidth = 9 * life;
+                line(x, y, a, b);
+                ctx.strokeStyle = `rgba(255,245,230,${life})`; ctx.lineWidth = 2.6;
+                line(x, y, a, b);
+            }
+        }
+        function drawBee(ctx, x, y, angle, now) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.fillStyle = 'rgba(230,244,255,.75)';
+            const flap = 3 + Math.abs(Math.sin(now / 24 + x)) * 2.4;
+            ctx.beginPath(); ctx.ellipse(-1, -4, 2.2, flap, 0.4, 0, Math.PI * 2); ctx.ellipse(-1, 4, 2.2, flap, -0.4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffcf2e';
+            ctx.beginPath(); ctx.ellipse(0, 0, 6, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#2b220a'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(-1.6, -3.4); ctx.lineTo(-1.6, 3.4); ctx.moveTo(1.8, -3.2); ctx.lineTo(1.8, 3.2); ctx.stroke();
+            ctx.restore();
+        }
+        // Drawn on top of a fighter: its charge, its bees, its beat, and what a Parrot copied.
+        function drawBallExtras(ctx, ball, r, copied, now, lite) {
+            const charge = (ball.more >> 4) & 7;
+            for (let pip = 0; pip < charge; pip++) {
+                const angle = -Math.PI / 2 + (pip - (charge - 1) / 2) * 0.42;
+                ctx.fillStyle = charge >= 5 ? '#ffe14d' : '#fff';
+                ctx.beginPath(); ctx.arc(ball.x + Math.cos(angle) * (r + 7), ball.y + Math.sin(angle) * (r + 7), 2.8, 0, Math.PI * 2); ctx.fill();
+            }
+            if (((ball.more >> 8) & 3) === 2) {
+                // The next bump is the crash.
+                ctx.strokeStyle = `rgba(255,150,90,${0.55 + 0.4 * Math.sin(now / 70)})`;
+                ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 5, 0, Math.PI * 2); ctx.stroke();
+            }
+            const bees = (ball.more >> 10) & 3;
+            for (let bee = 0; bee < bees; bee++) {
+                const angle = now / 300 + (bee / bees) * Math.PI * 2;
+                drawBee(ctx, ball.x + Math.cos(angle) * (r + 13), ball.y + Math.sin(angle) * (r + 13), angle + Math.PI / 2, now);
+            }
+            if (ball.more & 4) {
+                ctx.strokeStyle = 'rgba(255,235,210,.8)'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 5, 0, Math.PI * 2); ctx.stroke();
+            }
+            if (ball.more & 8 && !lite) stampGlow(ctx, glowSprite('rgba(255,230,140,.8)', 'rgba(255,110,20,.6)'), ball.x, ball.y, r * 2.1, 0.7);
+            if (copied) {
+                ctx.fillStyle = 'rgba(12,14,20,.85)';
+                ctx.beginPath(); ctx.arc(ball.x - r * 0.72, ball.y - r * 0.72, 9, 0, Math.PI * 2); ctx.fill();
+                ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+                ctx.fillText(ballInfo(copied).icon, ball.x - r * 0.72, ball.y - r * 0.72 + 0.5);
+                ctx.textBaseline = 'alphabetic';
+            }
+        }
         function battleSprite(type, team, scale, avatarUrl = null) {
             const picture = avatarUrl ? battleAvatar(avatarUrl) : null;
             const avatar = picture?.ready ? picture.image : null;
@@ -22948,7 +23121,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 return {
                     x: lerp(ball[0], next[0]), y: lerp(ball[1], next[1]), hp: ball[2], r: lerp(ball[3], next[3]),
                     angle: Math.abs(next[4] - ball[4]) > 300 ? next[4] / 100 : lerp(ball[4], next[4]) / 100,
-                    flags: ball[5], type: meta[i].type, team: meta[i].team, has: meta[i].has
+                    flags: ball[5], more: ball[6] || 0, type: meta[i].type, team: meta[i].team, has: meta[i].has
                 };
             });
             const nearestFoe = ball => {
@@ -22968,8 +23141,15 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             // 52-69 Solo the Sinner's lure, deal, hellchains, pillars, crescendo, gavel, verdict, purgatory and its death-phase kit.
             const now = performance.now();
             const callouts = []; // big ability names, drawn last so nothing covers them
-            for (const [kind, x, y, extra, extra2] of from.o) {
+            for (const object of from.o) {
+                const [kind, x, y, extra, extra2] = object;
                 if (kind >= 90 && kind <= 93) { drawHazardObject(ctx, kind, x, y, extra, liteDraw); continue; }
+                if (kind >= 100) {
+                    // Only things that belong to a fighter need it: its chain, or its mirror copy.
+                    const owner = kind === 101 || kind === 109 ? balls[extra] : null;
+                    drawBallObject(ctx, object, owner, owner && kind === 109 ? battleSprite(owner.type, owner.team, pixels / size, meta[extra].avatar) : null, now, liteDraw);
+                    continue;
+                }
                 if (kind === 15) {
                     const life = Math.max(0, extra / 100) / 2.5;
                     ctx.strokeStyle = `rgba(150,120,255,${0.25 * life})`;
@@ -24140,7 +24320,15 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     : afterEnd > 0 && ball.team !== battle.winner ? afterEnd : 0;
                 const shrink = since > 0 || position >= downFrame ? Math.max(0, 1 - since / 0.7) : 1;
                 if (shrink <= 0) return;
-                const r = ball.r * shrink;
+                let r = ball.r * shrink;
+                if (ball.more & 1) {
+                    // A Frog mid-leap: its shadow stays on the floor while it goes up.
+                    ctx.fillStyle = 'rgba(0,0,0,.35)';
+                    ctx.beginPath(); ctx.ellipse(ball.x, ball.y + r * 0.5, r * 0.8, r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+                    ball.y -= 26;
+                    r *= 1.22;
+                }
+                if (ball.more & 2) ball.x += Math.sin(now / 22) * 2;
                 // Comet trail.
                 const trail = battleView.trails[i];
                 if (ball.has.has('reflex')) {
@@ -24230,6 +24418,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 if (ball.flags & 4096) ctx.globalAlpha = 0.4;
                 ctx.drawImage(sprite, ball.x - drawn, ball.y - drawn, drawn * 2, drawn * 2);
                 ctx.globalAlpha = 1;
+                if (ball.more || meta[i].copied) drawBallExtras(ctx, ball, r, meta[i].copied, now, liteDraw);
                 if (ball.flags & 4) {
                     ctx.fillStyle = 'rgba(255,255,255,.45)';
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2); ctx.fill();
@@ -24807,12 +24996,11 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         }
         document.getElementById('tourney-open').addEventListener('click', () => openPlusDialog('tourney-dialog', loadTournaments));
 
-        // Fusion lab
-        const fusionState = { data: null, a: null, b: null, icon: 'a', name: '', loading: false, flash: null };
-        function blendHex(first, second) {
-            const parse = hex => [1, 3, 5].map(offset => parseInt(String(hex).slice(offset, offset + 2), 16) || 0);
-            const [a, b] = [parse(first), parse(second)];
-            return `#${a.map((value, index) => Math.round((value + b[index]) / 2).toString(16).padStart(2, '0')).join('')}`;
+        // Fusion lab: two to five balls into one, or one more ball into a hybrid you already have.
+        const fusionState = { data: null, picks: [], icon: '', name: '', upgrade: null, loading: false, flash: null };
+        function mixHex(colors) {
+            const parsed = colors.map(hex => [1, 3, 5].map(offset => parseInt(String(hex).slice(offset, offset + 2), 16) || 0));
+            return `#${[0, 1, 2].map(channel => Math.round(parsed.reduce((sum, color) => sum + color[channel], 0) / parsed.length).toString(16).padStart(2, '0')).join('')}`;
         }
         async function loadFusion() {
             if (fusionState.loading) return;
@@ -24826,6 +25014,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             }
             if (arenaState.tab === 'fusion' && document.getElementById('arena-dialog').open) renderArena();
         }
+        const eddiesText = amount => (amount ? `€\u2060$${amount.toLocaleString()}` : 'free for you');
         function renderFusionLab() {
             const wrap = el('div', 'fusion-lab');
             const data = fusionState.data;
@@ -24834,96 +25023,131 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 loadFusion();
                 return wrap;
             }
-            const cost = [data.cost.eddies ? `€\u2060$${data.cost.eddies.toLocaleString()}` : null, data.cost.xp ? `${data.cost.xp} XP` : null].filter(Boolean).join(' and ') || 'free for you';
-            wrap.append(el('p', 'arena-note', `Fuse two ordinary balls into a hybrid that keeps both abilities, with ${data.hp} health. Costs ${cost}. You can keep ${data.limits.active} at once; scrapping one gives back €\u2060$${data.refund}.`));
             const byId = Object.fromEntries(data.balls.map(ball => [ball.id, ball]));
-            const a = byId[fusionState.a];
-            const b = byId[fusionState.b];
-            // The chamber: slot A + slot B = the hybrid preview.
-            const chamber = el('div', `fusion-chamber${a && b ? ' ready' : ''}`);
-            const slot = (ball, label) => {
+            const upgrading = data.hybrids.find(hybrid => hybrid.id === fusionState.upgrade) || null;
+            const base = upgrading ? upgrading.abilities : [];
+            const picks = fusionState.picks.filter(id => byId[id] && !base.includes(id));
+            const parts = [...base, ...picks];
+            const limit = upgrading ? 1 : data.max;
+            const ready = upgrading ? picks.length === 1 : picks.length >= 2;
+            const price = upgrading ? data.costs[base.length + 1] - data.costs[base.length] : data.costs[Math.max(2, picks.length)];
+            wrap.append(el('p', 'arena-note', upgrading
+                ? `Pick one more ball for ${upgrading.name}. It keeps everything it has now.`
+                : `Fuse two to ${data.max} ordinary balls. The hybrid keeps an ability from every one of them. The more you fuse, the stronger it gets, but the less health it has.`));
+            const prices = el('div', 'fusion-prices');
+            for (const [size, cost] of Object.entries(data.costs)) {
+                const chip = el('span', `fusion-price${Number(size) === Math.max(2, parts.length) ? ' on' : ''}`);
+                chip.append(el('strong', '', `${size} balls`), document.createTextNode(` ${eddiesText(cost)}`));
+                prices.append(chip);
+            }
+            wrap.append(prices);
+            // The chamber: every ball going in, and the hybrid coming out.
+            const chamber = el('div', `fusion-chamber${ready ? ' ready' : ''}`);
+            const slots = el('div', 'fusion-slots');
+            const slotCount = Math.min(data.max, Math.max(upgrading ? base.length + 1 : 2, parts.length + (parts.length < data.max && !upgrading ? 1 : 0)));
+            for (let index = 0; index < slotCount; index++) {
+                const ball = byId[parts[index]];
                 const box = el('div', `fusion-slot${ball ? ' filled' : ''}`);
                 if (ball) {
                     const orb = el('span', 'ball-orb', ball.icon);
                     orb.style.setProperty('--ball', ball.color);
                     box.append(orb, el('strong', '', ball.name));
-                } else box.append(el('span', 'fusion-empty', label));
-                return box;
-            };
+                } else box.append(el('span', 'fusion-empty', index < 2 ? 'Pick a ball' : 'Add one more?'));
+                slots.append(box);
+            }
             const preview = el('div', 'fusion-preview');
-            if (a && b) {
-                const orb = el('span', `ball-orb fusion-orb${fusionState.flash ? ' fused' : ''}`, fusionState.icon === 'b' ? b.icon : a.icon);
-                orb.style.setProperty('--ball', blendHex(a.color, b.color));
-                preview.append(orb, el('strong', '', fusionState.name || 'Your hybrid'));
-            } else preview.append(el('span', 'fusion-empty', 'Pick two balls'));
-            chamber.append(slot(a, 'Ball one'), el('span', 'fusion-plus', '+'), slot(b, 'Ball two'), el('span', 'fusion-arrow', '→'), preview);
+            if (ready) {
+                const icon = upgrading ? upgrading.icon : (byId[parts.includes(fusionState.icon) ? fusionState.icon : parts[0]]).icon;
+                const orb = el('span', `ball-orb fusion-orb${fusionState.flash ? ' fused' : ''}`, icon);
+                orb.style.setProperty('--ball', mixHex(parts.map(id => byId[id].color)));
+                preview.append(orb, el('strong', '', upgrading?.name || fusionState.name || 'Your hybrid'), el('small', '', `${data.stats[parts.length].hp} health · ${parts.length} abilities`));
+            } else preview.append(el('span', 'fusion-empty', upgrading ? 'Pick the ball to add' : 'Pick at least two balls'));
+            chamber.append(slots, el('span', 'fusion-arrow', '→'), preview);
             wrap.append(chamber);
             const grid = el('div', 'fusion-grid');
             for (const ball of data.balls) {
                 const pick = el('button', 'fusion-pick');
                 pick.type = 'button';
-                const chosen = ball.id === fusionState.a ? 'a' : ball.id === fusionState.b ? 'b' : '';
-                pick.setAttribute('aria-pressed', String(Boolean(chosen)));
-                if (chosen) pick.dataset.slot = chosen === 'a' ? '1' : '2';
+                const at = parts.indexOf(ball.id);
+                pick.setAttribute('aria-pressed', String(at >= 0));
+                if (at >= 0) pick.dataset.slot = String(at + 1);
+                pick.disabled = base.includes(ball.id);
                 const orb = el('span', 'ball-orb', ball.icon);
                 orb.style.setProperty('--ball', ball.color);
                 pick.append(orb, el('span', '', ball.name));
                 pick.title = ball.blurb;
                 pick.addEventListener('click', () => {
-                    if (fusionState.a === ball.id) fusionState.a = null;
-                    else if (fusionState.b === ball.id) fusionState.b = null;
-                    else if (!fusionState.a) fusionState.a = ball.id;
-                    else if (!fusionState.b) fusionState.b = ball.id;
-                    else fusionState.b = ball.id;
+                    if (picks.includes(ball.id)) fusionState.picks = picks.filter(id => id !== ball.id);
+                    else if (picks.length < limit) fusionState.picks = [...picks, ball.id];
+                    else if (limit === 1) fusionState.picks = [ball.id];
+                    else return showToast(`${data.max} balls is the most you can fuse. Tap one to take it out.`);
                     fusionState.flash = null;
                     renderArena();
                 });
                 grid.append(pick);
             }
             wrap.append(grid);
-            if (a && b) {
+            if (parts.length) {
                 const kit = el('div', 'fusion-kit');
-                kit.append(el('p', '', `${a.icon} ${a.name}: ${a.blurb}`), el('p', '', `${b.icon} ${b.name}: ${b.blurb}`));
+                for (const id of parts) kit.append(el('p', '', `${byId[id].icon} ${byId[id].name}: ${byId[id].blurb}`));
                 wrap.append(kit);
             }
             const form = el('form', 'fusion-form');
             const name = Object.assign(document.createElement('input'), { type: 'text', maxLength: 24, placeholder: 'Name your hybrid', value: fusionState.name });
-            name.setAttribute('aria-label', 'Hybrid name');
-            name.addEventListener('input', () => {
-                fusionState.name = name.value;
-                const label = wrap.querySelector('.fusion-preview strong');
-                if (label && a && b) label.textContent = name.value || 'Your hybrid';
-            });
-            const icons = el('div', 'fusion-icons');
-            for (const [key, ball] of [['a', a], ['b', b]]) {
-                if (!ball) continue;
-                const choice = el('button', '', ball.icon);
-                choice.type = 'button';
-                choice.setAttribute('aria-pressed', String(fusionState.icon === key));
-                choice.setAttribute('aria-label', `Use the ${ball.name} icon`);
-                choice.addEventListener('click', () => { fusionState.icon = key; renderArena(); });
-                icons.append(choice);
+            if (!upgrading) {
+                name.setAttribute('aria-label', 'Hybrid name');
+                name.addEventListener('input', () => {
+                    fusionState.name = name.value;
+                    const label = wrap.querySelector('.fusion-preview strong');
+                    if (label) label.textContent = name.value || 'Your hybrid';
+                });
+                const icons = el('div', 'fusion-icons');
+                const chosen = parts.includes(fusionState.icon) ? fusionState.icon : parts[0];
+                for (const id of parts) {
+                    const choice = el('button', '', byId[id].icon);
+                    choice.type = 'button';
+                    choice.setAttribute('aria-pressed', String(chosen === id));
+                    choice.setAttribute('aria-label', `Use the ${byId[id].name} icon`);
+                    choice.addEventListener('click', () => { fusionState.icon = id; renderArena(); });
+                    icons.append(choice);
+                }
+                form.append(name, icons);
             }
-            const go = el('button', 'btn primary', '⚡ Fuse');
+            const xpNote = !upgrading && data.cost.xp ? ` + ${data.cost.xp} XP` : '';
+            const go = el('button', 'btn primary', `⚡ ${upgrading ? 'Add it' : `Fuse ${picks.length > 2 ? `${picks.length} balls` : ''}`.trim()}${price ? ` (${eddiesText(price)}${xpNote})` : ''}`);
             go.type = 'submit';
-            go.disabled = !(a && b);
-            form.append(name, icons, go);
+            go.disabled = !ready;
+            form.append(go);
+            if (upgrading) form.append(plusButton('Never mind', () => { fusionState.upgrade = null; fusionState.picks = []; renderArena(); }, 'btn'));
+            const finish = result => {
+                fusionState.flash = result.hybrid.id;
+                fusionState.data.eddies = result.eddies;
+                renderArena();
+                // The new hybrid joins your ball list.
+                arenaState.data = null;
+                loadArena();
+                setTimeout(() => { fusionState.picks = []; fusionState.upgrade = null; fusionState.flash = null; if (arenaState.tab === 'fusion') renderArena(); }, document.documentElement.classList.contains('perf-lite') ? 300 : 1400);
+            };
             form.addEventListener('submit', async event => {
                 event.preventDefault();
-                if (!a || !b) return;
+                if (!ready) return;
                 go.disabled = true;
                 try {
-                    const result = await request('/api/colosseum/fusion', { method: 'POST', body: JSON.stringify({ a: a.id, b: b.id, name: name.value, icon: fusionState.icon }) });
-                    fusionState.flash = result.hybrid.id;
-                    fusionState.data.hybrids.push(result.hybrid);
-                    fusionState.data.eddies = result.eddies;
-                    showToast(`⚡ ${result.hybrid.name} is born. Equip it below.`);
-                    fusionState.name = '';
-                    renderArena();
-                    // The new hybrid joins your ball list.
-                    arenaState.data = null;
-                    loadArena();
-                    setTimeout(() => { fusionState.a = null; fusionState.b = null; fusionState.flash = null; if (arenaState.tab === 'fusion') renderArena(); }, document.documentElement.classList.contains('perf-lite') ? 300 : 1400);
+                    if (upgrading) {
+                        const result = await request(`/api/colosseum/fusion/${upgrading.id}/add`, { method: 'POST', body: JSON.stringify({ ball: picks[0] }) });
+                        const at = data.hybrids.indexOf(upgrading);
+                        data.hybrids.splice(at, 1, result.hybrid);
+                        fusionState.upgrade = null;
+                        fusionState.picks = [];
+                        showToast(`⚡ ${result.hybrid.name} now has ${result.hybrid.parents.length} balls in it.`);
+                        finish(result);
+                    } else {
+                        const result = await request('/api/colosseum/fusion', { method: 'POST', body: JSON.stringify({ balls: picks, name: name.value, icon: parts.includes(fusionState.icon) ? fusionState.icon : parts[0] }) });
+                        data.hybrids.push(result.hybrid);
+                        showToast(`⚡ ${result.hybrid.name} is born. Equip it below.`);
+                        fusionState.name = '';
+                        finish(result);
+                    }
                 } catch (error) {
                     showToast(error.message);
                     go.disabled = false;
@@ -24939,24 +25163,36 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 orb.style.setProperty('--ball', hybrid.color);
                 const info = el('div', 'fusion-card-info');
                 info.append(el('strong', '', hybrid.name), el('small', '', `${hybrid.parents.map(parent => `${parent.icon} ${parent.name}`).join(' + ')} · ${hybrid.hp} health`));
-                card.append(orb, info);
-                if (equipped === hybrid.id) card.append(el('span', 'ball-picked', 'Your ball'));
-                else card.append(plusButton('Equip', async () => {
+                const actions = el('div', 'fusion-card-actions');
+                if (equipped === hybrid.id) actions.append(el('span', 'ball-picked', 'Your ball'));
+                else actions.append(plusButton('Equip', async () => {
                     await request('/api/arena/ball', { method: 'POST', body: JSON.stringify({ ball: hybrid.id }) });
                     if (arenaState.data) arenaState.data.ball = hybrid.id;
                     showToast(`${hybrid.icon} ${hybrid.name} is your ball now.`);
                     renderArena();
                 }, 'btn primary', 'zap'));
+                if (hybrid.parents.length < data.max) {
+                    const add = plusButton('Add a ball', () => {
+                        fusionState.upgrade = hybrid.id;
+                        fusionState.picks = [];
+                        renderArena();
+                        document.getElementById('arena-body').scrollTop = 0;
+                    }, 'btn', 'plus');
+                    add.title = `Fuse one more ball in for ${eddiesText(data.costs[hybrid.parents.length + 1] - data.costs[hybrid.parents.length])}`;
+                    actions.append(add);
+                }
                 const scrap = plusButton('', async () => {
-                    if (!confirm(`Scrap ${hybrid.name}? You get €\u2060$${data.refund} back.`)) return;
+                    if (!confirm(`Scrap ${hybrid.name}? You get ${eddiesText(hybrid.refund)} back.`)) return;
                     await request(`/api/colosseum/fusion/${hybrid.id}`, { method: 'DELETE' });
                     fusionState.data.hybrids = fusionState.data.hybrids.filter(item => item.id !== hybrid.id);
+                    if (fusionState.upgrade === hybrid.id) fusionState.upgrade = null;
                     arenaState.data = null;
                     loadArena();
                 }, 'btn', 'trash');
                 scrap.setAttribute('aria-label', `Scrap ${hybrid.name}`);
                 scrap.title = 'Scrap';
-                card.append(scrap);
+                actions.append(scrap);
+                card.append(orb, info, actions);
                 wrap.append(card);
             }
             return wrap;
