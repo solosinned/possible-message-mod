@@ -3834,10 +3834,37 @@ async function battleRoute(ctx, match) {
     if (request.method !== 'GET') return false;
     const battle = arenaMemory(state).battles.get(match[1]);
     if (!battle) throw httpError(404, 'That fight is too old to watch.');
+    // Who has this fight open, so the crowd can throw things at each other's screens.
+    if (ctx.account) (battle.crowd ||= new Map()).set(userId(ctx.account), { last: 0, thrown: 0 });
     const build = () => JSON.stringify({ battle: { ...battleSummary(battle), fight: battle.fight, balls: roster(null, true, new Set((battle.fighters || battle.players).map(player => player.ball))) } });
     // Everyone watching gets the same replay, so it's built and compressed once.
     if (d.sendSharedJson) d.sendSharedJson(ctx.response, battle, build);
     else d.sendJson(ctx.response, 200, JSON.parse(build()));
+    return true;
+}
+
+// The crowd: a tomato or a rose for everyone watching the same fight. It never touches the fight.
+const THROWABLE = new Set(['tomato', 'rose']);
+const THROW_GAP_MS = 350;
+const THROWS_PER_FIGHT = 40;
+async function throwRoute(ctx, match) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'POST') return false;
+    const battle = arenaMemory(state).battles.get(match[1]);
+    const seat = battle?.crowd?.get(userId(account));
+    if (!seat) throw httpError(404, 'Open the fight first.');
+    const body = await d.readJson(request);
+    if (!THROWABLE.has(body.what)) throw httpError(400, 'You can throw a tomato or a rose.');
+    const now = Date.now();
+    if (seat.thrown >= THROWS_PER_FIGHT) throw httpError(429, 'You’re out of things to throw.');
+    if (now - seat.last < THROW_GAP_MS) throw httpError(429, 'Easy! One at a time.');
+    seat.last = now;
+    seat.thrown += 1;
+    const place = value => Math.round(Math.min(0.95, Math.max(0.05, Number(value) || 0.5)) * 100) / 100;
+    // A ghosted member's throws only show up on their own screen.
+    const others = d.accountIsGhosted?.(account) ? [] : [...battle.crowd.keys()].filter(id => id !== userId(account));
+    if (others.length) d.liveSend(state, others, 'arenaThrow', { id: battle.id, what: body.what, x: place(body.x), y: place(body.y) });
+    d.sendJson(ctx.response, 200, { ok: true, left: THROWS_PER_FIGHT - seat.thrown });
     return true;
 }
 
@@ -4120,6 +4147,7 @@ async function handle(ctx) {
         [/^\/api\/arena\/challenge$/, challengeRoute],
         [/^\/api\/arena\/challenges\/([a-f0-9]{12})\/(accept|decline)$/, answerRoute],
         [/^\/api\/arena\/battles\/([a-f0-9]{12})$/, battleRoute],
+        [/^\/api\/arena\/battles\/([a-f0-9]{12})\/throw$/, throwRoute],
         [/^\/api\/arena\/squads\/([a-f0-9]{12})\/join$/, joinSquadRoute],
         [/^\/api\/arena\/bets\/([a-f0-9]{12})$/, betRoute],
         [/^\/api\/arena\/boss(\/attack)?$/, bossRoute],

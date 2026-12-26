@@ -3367,7 +3367,7 @@
         .chat-game-button:hover:not(:disabled) { transform: translateY(-1px); background: var(--accent-line); }
         .chat-game-button:disabled { opacity: .6; cursor: default; transform: none; }
 
-        .battle-viewer { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow: hidden; border: 1px solid rgba(255,255,255,.12); border-radius: 20px; background: #0d0f16; color: #f3f4f8; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+        .battle-viewer { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow: hidden auto; border: 1px solid rgba(255,255,255,.12); border-radius: 20px; background: #0d0f16; color: #f3f4f8; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
         .battle-viewer::backdrop { background: rgba(4,5,10,.88); }
         .battle-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 14px 16px 10px; }
         .battle-vs { font-size: 15px; font-weight: 900; letter-spacing: .12em; color: #ffcf5c; text-shadow: 0 0 12px rgba(255,190,60,.5); }
@@ -3386,9 +3386,29 @@
         .battle-side.right .battle-hp span { transform-origin: right center; }
         .battle-hp span.low { background: linear-gradient(90deg, #e5484d, #ff8b70); }
         /* The arena shrinks on short screens so the controls and buttons always fit. */
-        .battle-stage { position: relative; width: calc(100% - 32px); max-width: max(220px, calc(100dvh - 250px)); margin: 0 auto; overflow: hidden; border-radius: 14px; aspect-ratio: 1; }
+        .battle-stage { position: relative; width: calc(100% - 32px); max-width: max(220px, calc(100dvh - 310px)); margin: 0 auto; overflow: hidden; border-radius: 14px; aspect-ratio: 1; }
         .battle-hazard { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(8,10,18,.72); color: #f3f4f8; font-size: 12px; font-weight: 700; pointer-events: none; }
         .battle-hazard[hidden] { display: none; }
+        .battle-crowd-layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+        .battle-crowd-layer span { position: absolute; font-size: 30px; line-height: 1; translate: -50% -50%; animation: crowd-throw 1.7s cubic-bezier(.2,.7,.3,1) forwards; }
+        .battle-crowd-layer .tomato::after { content: ''; position: absolute; inset: -9px; z-index: -1; border-radius: 46% 54% 60% 40% / 52% 44% 56% 48%; background: radial-gradient(circle, rgba(214,40,40,.85) 30%, rgba(214,40,40,.45) 58%, transparent 72%); opacity: 0; animation: crowd-splat 1.4s ease-out .3s forwards; }
+        @keyframes crowd-throw { 0% { transform: translateY(180px) scale(1.9) rotate(-160deg); opacity: 0; } 18% { opacity: 1; } 24% { transform: none; } 30% { transform: scale(1.25,.8); } 38%, 70% { transform: none; opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
+        @keyframes crowd-splat { 0% { opacity: 0; transform: scale(.3); } 12% { opacity: 1; transform: scale(1.35); } 100% { opacity: .5; transform: scale(1.2); } }
+        .perf-lite .battle-crowd-layer span, .perf-lite .battle-crowd-layer .tomato::after { animation: none; }
+        .battle-booth { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 46px; margin: 10px 16px 0; padding: 5px 8px; border-radius: 12px; background: rgba(255,255,255,.06); }
+        .battle-booth button { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border: 0; border-radius: 10px; background: transparent; color: #f3f4f8; font: inherit; font-size: 18px; cursor: pointer; }
+        .battle-booth button:hover { background: rgba(255,255,255,.12); }
+        .battle-booth button:disabled { opacity: .4; cursor: default; }
+        .battle-caster { position: relative; }
+        .battle-caster[data-mode="voice"] { background: rgba(255,207,92,.22) !important; box-shadow: inset 0 0 0 1px rgba(255,207,92,.6); }
+        .battle-caster[data-mode="off"] { opacity: .45; }
+        .battle-throws { display: flex; gap: 2px; }
+        .battle-throws button:active { transform: scale(.86); }
+        .battle-call { min-width: 0; margin: 0; color: rgba(243,244,248,.9); font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+        .battle-call.hype { color: #ffcf5c; font-weight: 800; }
+        .battle-call.shock { color: #ff8d7a; font-weight: 800; }
+        html:not(.perf-lite) .battle-call.new { animation: caster-in .22s ease-out; }
+        @keyframes caster-in { from { opacity: 0; transform: translateY(7px); } }
         .battle-controls { display: flex; align-items: center; gap: 10px; padding: 10px 16px 0; }
         .battle-controls input[type="range"] { flex: 1; min-width: 60px; accent-color: #ffcf5c; cursor: pointer; }
         .battle-pause { width: 34px; height: 30px; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; background: rgba(255,255,255,.08); color: #f3f4f8; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
@@ -3397,7 +3417,7 @@
         .battle-speeds button { padding: 5px 8px; border: 0; background: transparent; color: rgba(243,244,248,.75); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
         .battle-speeds button + button { border-left: 1px solid rgba(255,255,255,.12); }
         .battle-speeds button[aria-pressed="true"] { background: #ffcf5c; color: #1a1200; }
-        @media (max-width: 480px) { .battle-time { display: none; } .battle-controls { gap: 6px; } .battle-speeds button { padding: 5px 6px; } }
+        @media (max-width: 480px) { .battle-buttons button { padding: 8px 11px; font-size: 13px; white-space: nowrap; } .battle-time { display: none; } .battle-controls { gap: 6px; } .battle-speeds button { padding: 5px 6px; } }
         .battle-sound-prompt { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; padding: 8px 14px; border: 1px solid #c21a2e; border-radius: 999px; background: rgba(24, 0, 6, .88); color: #fff; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 0 18px rgba(194, 26, 46, .55); animation: battle-sound-pulse 1.2s ease-in-out infinite; }
         .battle-sound-prompt[hidden] { display: none; }
         @keyframes battle-sound-pulse { 50% { box-shadow: 0 0 30px rgba(194, 26, 46, .9); } }
@@ -6312,6 +6332,15 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             <div class="battle-banner" id="battle-banner" role="status" hidden></div>
             <button type="button" class="battle-sound-prompt" id="battle-sound-prompt" hidden>🔊 Tap to hear the death song</button>
             <div class="battle-hazard" id="battle-hazard" hidden></div>
+            <div class="battle-crowd-layer" id="battle-crowd-layer" aria-hidden="true"></div>
+        </div>
+        <div class="battle-booth">
+            <button type="button" class="battle-caster" id="battle-caster" title="Commentator">🎙️</button>
+            <p class="battle-call" id="battle-call" role="log" aria-live="polite"></p>
+            <div class="battle-throws" role="group" aria-label="Throw something">
+                <button type="button" data-throw="tomato" aria-label="Throw a tomato" title="Throw a tomato">🍅</button>
+                <button type="button" data-throw="rose" aria-label="Throw a rose" title="Throw a rose">🌹</button>
+            </div>
         </div>
         <div class="battle-controls" id="battle-controls">
             <button type="button" class="battle-pause" id="battle-pause" aria-label="Pause">❚❚</button>
@@ -22133,6 +22162,228 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         // The balls in a fight, in the order the fight records them (a squad first, then who they fought).
         const battleFighters = battle => battle.fighters || (battle.squad?.length ? [...battle.squad, battle.players[1]] : battle.players);
         const battleTeam = (battle, index) => battle.fight?.team?.[index] ?? index;
+        // ---- The commentator ----
+        // Reads the finished recording and writes its calls up front, picking lines from the fight
+        // itself, so everyone watching hears the same thing. It costs nothing while the fight plays.
+        const CASTER_LINES = {
+            open: ['{a} brings the {ballA}. {b} answers with the {ballB}. Here we go!', 'It’s {ballA} against {ballB} tonight. {a}, {b}, make it a good one!', '{a} in one corner, {b} in the other. Let’s fight!'],
+            openSquad: ['A whole squad against {b}. This could get ugly!', 'Everyone against {b}’s {ballB}. Good luck to them all!'],
+            hazard: ['And the arena itself wants in on this one. Watch out for {hazard}!', 'Don’t forget the {hazard}. It doesn’t pick sides!'],
+            first: ['First blood! {t} takes {n}.', 'And {h} lands the first one!', 'There it is, the first hit, right on {t}!'],
+            big: ['OH! {n} damage on {t}!', 'HUGE hit from {h}!', '{t} felt that one. {n} gone, just like that!', 'What a shot from {h}! {n} damage!', 'Right in the face! {t} loses {n}!', 'Somebody check on {t}!'],
+            monster: ['{n} DAMAGE! In ONE hit!', 'Are you KIDDING me? {n} off {t} in one go!', 'That should be ILLEGAL! {n} damage!'],
+            jab: ['{h} gets a piece of {t}.', 'Good contact from {h}.', '{t} takes {n} from the {hb}.', 'The {hb} connects!', 'A little reminder from {h}. {n} damage.', '{t} walks right into that one.', 'Nicely done by the {hb}.', '{h} is finding the range now.', '{t} won’t like that.', 'The {tb} gets clipped for {n}.'],
+            half: ['{t} is down to half!', 'Half gone for {t}. Plenty of fight left, though.', '{t} drops below fifty percent.'],
+            combo: ['{h} won’t let up!', '{t} can’t get out of there!', 'Hit after hit after hit from {h}!', '{h} is all over {t}!'],
+            lead: ['{h} takes the lead!', 'And just like that, {h} is in front!', 'We have a new leader. It’s {h}!'],
+            comeback: ['{h} was finished! Now {h} is WINNING!', 'What a comeback from {h}!', 'Do not count {h} out. Look at this!'],
+            low: ['{t} is hanging on with {n} health!', '{t} is in real trouble now.', 'One or two more and {t} is done.', '{t} has {n} left. Careful!'],
+            tense: ['Both of them are nearly out. Next hit could end it!', 'This is anyone’s fight. I can’t look!', 'Nobody blink!'],
+            quiet: ['They’re circling. Who goes first?', 'A lot of staring going on here.', 'Did somebody pause it?', 'I’ve seen snails with more fight in them. Come on!', 'Calm before the storm, folks.'],
+            even: ['Dead even so far.', 'You couldn’t fit a paper between these two.', 'Blow for blow. Lovely stuff.'],
+            ahead: ['{h} is running away with this.', '{t} needs a miracle.', '{h} is making this look easy.'],
+            stun: ['{t} is seeing stars!', '{t} has no idea what day it is!'],
+            freeze: ['{t} is frozen solid!', 'Ice cold! {t} can’t move!'],
+            burn: ['{t} is on FIRE, and not in a good way!', 'Somebody get {t} some water!'],
+            poison: ['{t} looks a bit green. That’s poison!', 'The poison is working on {t}.'],
+            leap: ['{h} goes up... and somebody is about to get squashed!'],
+            loaded: ['{h} is fully loaded. Do NOT get hit by this!'],
+            reborn: ['{t} was GONE! And it’s BACK from the ashes!', 'You can’t kill what won’t stay dead! {t} is back!'],
+            phase: ['Something’s happening to {t}... that’s phase {n}!', '{t} is changing. Phase {n}, everybody!'],
+            down: ['{t} is out!', 'And {t} goes down!', 'That’s it for {t}!'],
+            win: ['{t} is DOWN! {h} wins it!', 'It’s over! {h} takes the fight!', 'Good night, {t}! {h} wins!'],
+            hair: ['{h} wins it with {n} health left! UNBELIEVABLE!', 'By a hair! {h} survives on {n} health!'],
+            flawless: ['{h} barely has a scratch. What a beating!', 'Was {t} even in this fight? {h} wins easily!'],
+            time: ['That’s time! {h} had more left in the tank.', 'The clock saves nobody. {h} takes it on health!']
+        };
+        const CASTER_HAZARDS = { lava: 'lava', storm: 'lightning', zerog: 'zero gravity', shrink: 'closing walls', bumpers: 'bumpers' };
+        const CROWD_LINES = { tomato: ['The crowd is NOT happy. Tomatoes everywhere!', 'Boo! Who let them bring tomatoes?'], rose: ['Roses from the crowd! They love it!', 'Listen to that crowd. Flowers and everything!'] };
+        function castFight(battle) {
+            const { frames, fps } = battle.fight;
+            const fighters = battleFighters(battle);
+            const teams = fighters.map((_, i) => battleTeam(battle, i));
+            // Seeded by the fight, not the viewer.
+            let seed = frames.length * 7919 + Math.round((frames.at(-1)?.b || []).reduce((sum, ball) => sum + ball[0] * 31 + ball[1] * 17 + ball[2] * 13, 0));
+            const random = () => { seed = (Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x6d2b79f5) | 0; return ((seed ^ (seed >>> 13)) >>> 0) / 4294967296; };
+            const bags = {};
+            const pick = kind => {
+                if (!bags[kind]?.length) bags[kind] = CASTER_LINES[kind].map(line => [random(), line]).sort((a, b) => a[0] - b[0]).map(([, line]) => line);
+                return bags[kind].pop();
+            };
+            const calls = [];
+            const say = (frame, kind, weight, mood, words = {}) => {
+                const last = calls.at(-1);
+                const gap = last ? (frame - last.frame) / fps : 99;
+                // Big moments can cut in. Small talk waits for a gap.
+                if (last && gap < (weight > last.weight ? 0.7 : weight >= 3 ? 1.5 : weight === 2 ? 2.2 : 3.2)) return false;
+                calls.push({ frame, weight, mood, text: pick(kind).replace(/\{(\w+)\}/g, (_, key) => words[key] ?? '') });
+                return true;
+            };
+            const many = fighters.length > 2;
+            const name = i => fighters[i]?.username || ballInfo(fighters[i]?.ball).name;
+            const sideName = team => (many && teams.filter(t => t === team).length > 1 ? (battle.squad?.length && team === 0 ? 'the squad' : name(teams.indexOf(team))) : name(teams.indexOf(team)));
+            const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+            const line = (frame, kind, weight, mood, words) => say(frame, kind, weight, mood, { ...words, ...(words?.h ? { h: words.h } : {}) }) && (calls.at(-1).text = capital(calls.at(-1).text));
+            const max = fighters.map((_, i) => Math.max(1, ...frames.slice(0, 30).map(frame => frame.b[i]?.[2] || 0)));
+            const teamHp = frame => [0, 1].map(team => frame.b.reduce((sum, ball, i) => sum + (teams[i] === team ? Math.max(0, ball[2]) : 0), 0) / max.reduce((sum, hp, i) => sum + (teams[i] === team ? hp : 0), 0));
+            const [a, b] = battle.players;
+            line(1, battle.squad?.length ? 'openSquad' : 'open', 4, 'hype', { a: a.username, b: b.username, ballA: ballInfo(a.ball).name, ballB: ballInfo(b.ball).name });
+            if (CASTER_HAZARDS[battle.hazard]) line(Math.round(fps * 3.4), 'hazard', 2, '', { hazard: CASTER_HAZARDS[battle.hazard] });
+            let lead = -1, worst = [0, 0], first = false, lastHit = 0, tense = false, swing = 0;
+            const said = new Set();
+            const once = key => !said.has(key) && Boolean(said.add(key));
+            const recent = [];
+            for (let f = 1; f < frames.length - 1; f++) {
+                const frame = frames[f], before = frames[f - 1];
+                const hp = teamHp(frame);
+                for (const [, , amount, who] of frame.h || []) {
+                    if (who === undefined || !fighters[who]) continue;
+                    lastHit = f;
+                    const words = { t: name(who), h: sideName(1 - teams[who]), n: amount, tb: ballInfo(fighters[who].ball).name, hb: ballInfo(battle.players[1 - teams[who]].ball).name };
+                    if (!first && amount >= 2) { first = line(f, 'first', 3, 'hype', words) || f > fps * 5; continue; }
+                    if (amount >= Math.max(30, max[who] * 0.32)) line(f, 'monster', 5, 'shock', words);
+                    else if (amount >= Math.max(11, max[who] * 0.12)) line(f, 'big', 3, 'hype', words);
+                    else if (amount >= 3 && !many) line(f, 'jab', 1, '', words);
+                    recent.push([f, teams[who], who]);
+                }
+                while (recent.length && f - recent[0][0] > fps * 1.6) recent.shift();
+                for (const team of [0, 1]) {
+                    const taken = recent.filter(entry => entry[1] === team);
+                    if (taken.length >= 6 && f - swing > fps * 9 && line(f, 'combo', 2, 'hype', { h: sideName(1 - team), t: name(taken.at(-1)[2]) })) swing = f;
+                }
+                frame.b.forEach((ball, i) => {
+                    const old = before.b[i];
+                    if (!old) return;
+                    const words = { t: name(i), h: sideName(1 - teams[i]), n: Math.max(1, Math.ceil(ball[2])) };
+                    const started = bit => (ball[5] & bit) && !(old[5] & bit);
+                    if (ball[2] <= 0 && old[2] > 0 && many) line(f, 'down', 4, 'shock', words);
+                    if (ball[2] <= 0 || ball[5] & 512) return;
+                    const phase = (ball[5] >> 23) & 7;
+                    if (phase > 1 && phase > ((old[5] >> 23) & 7) && once(`phase${i}-${phase}`)) line(f, 'phase', 5, 'shock', { ...words, n: phase });
+                    if ((ball[6] & 8) && !(old[6] & 8)) line(f, 'reborn', 5, 'shock', words);
+                    if (started(256) && once(`stun${i}`)) line(f, 'stun', 2, 'hype', words);
+                    if (started(2) && once(`ice${i}`)) line(f, 'freeze', 2, '', words);
+                    if (started(8) && once(`burn${i}`)) line(f, 'burn', 2, '', words);
+                    if (started(1024) && once(`poison${i}`)) line(f, 'poison', 2, '', words);
+                    if ((ball[6] & 1) && !(old[6] & 1) && once(`leap${i}`)) line(f, 'leap', 2, '', { h: name(i) });
+                    if (((ball[6] >> 4) & 7) >= 5 && once(`load${i}`)) line(f, 'loaded', 3, 'hype', { h: name(i) });
+                    if (ball[2] < max[i] * 0.5 && ball[2] > max[i] * 0.3 && !many && !said.has(`half${i}`) && line(f, 'half', 2, '', words)) said.add(`half${i}`);
+                    if (ball[2] < max[i] * 0.22 && !many && once(`low${i}`)) line(f, 'low', 3, 'shock', words);
+                });
+                if (!tense && hp[0] < 0.25 && hp[1] < 0.25) tense = line(f, 'tense', 4, 'shock', {});
+                worst = worst.map((gap, team) => Math.max(gap, hp[1 - team] - hp[team]));
+                const ahead = hp[0] > hp[1] + 0.04 ? 0 : hp[1] > hp[0] + 0.04 ? 1 : lead;
+                if (ahead !== lead) {
+                    if (lead >= 0) {
+                        const words = { h: sideName(ahead), t: sideName(1 - ahead) };
+                        if (worst[ahead] > 0.33 && once(`comeback${ahead}`)) line(f, 'comeback', 5, 'shock', words);
+                        else line(f, 'lead', 3, 'hype', words);
+                    }
+                    lead = ahead;
+                }
+                const quiet = calls.length ? f - calls.at(-1).frame : f;
+                if (quiet > fps * 4) {
+                    if (f - lastHit > fps * 4) line(f, 'quiet', 1, '', {});
+                    else if (Math.abs(hp[0] - hp[1]) < 0.06 && once('even')) line(f, 'even', 1, '', {});
+                    else if (Math.abs(hp[0] - hp[1]) > 0.42 && once('ahead')) line(f, 'ahead', 1, '', { h: sideName(lead), t: sideName(1 - lead) });
+                }
+            }
+            const last = frames.length - 1;
+            const end = teamHp(frames[last]);
+            const left = Math.ceil(frames[last].b.reduce((sum, ball, i) => sum + (teams[i] === battle.winner ? Math.max(0, ball[2]) : 0), 0));
+            const kind = battle.fight.timeout ? 'time' : end[battle.winner] < 0.12 ? 'hair' : end[battle.winner] > 0.85 ? 'flawless' : 'win';
+            // The last word always gets in.
+            while (calls.length > 1 && last - calls.at(-1).frame < fps * 0.8) calls.pop();
+            line(last, kind, 9, 'hype', { h: sideName(battle.winner), t: sideName(1 - battle.winner), n: left });
+            return calls;
+        }
+        const casterModes = ['text', 'voice', 'off'];
+        const casterState = { mode: 'text', calls: [], at: -1, crowd: [], crowdSaid: 0 };
+        try { if (casterModes.includes(localStorage.getItem('orbit-caster'))) casterState.mode = localStorage.getItem('orbit-caster'); } catch {}
+        const casterCanTalk = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+        if (!casterCanTalk && casterState.mode === 'voice') casterState.mode = 'text';
+        function hushCaster() { if (casterCanTalk) speechSynthesis.cancel(); }
+        function showCall(call) {
+            const box = document.getElementById('battle-call');
+            box.textContent = call?.text || '';
+            box.className = `battle-call${call?.mood ? ` ${call.mood}` : ''}`;
+            if (!call) return;
+            void box.offsetWidth;
+            box.classList.add('new');
+            // The voice only keeps up at normal speed.
+            if (casterState.mode !== 'voice' || battleView.rate !== 1 || document.hidden) return;
+            if (speechSynthesis.speaking && call.weight < 3) return;
+            hushCaster();
+            const speech = new SpeechSynthesisUtterance(call.text.replace(/_/g, ' '));
+            speech.rate = call.mood ? 1.3 : 1.15;
+            speech.pitch = call.mood === 'shock' ? 1.35 : call.mood ? 1.2 : 1;
+            speechSynthesis.speak(speech);
+        }
+        function updateCaster(position) {
+            if (casterState.mode === 'off') return;
+            const { calls } = casterState;
+            let at = casterState.at;
+            if (at >= 0 && calls[at].frame > position) at = -1;
+            while (at + 1 < calls.length && calls[at + 1].frame <= position) at++;
+            if (at === casterState.at) return;
+            casterState.at = at;
+            showCall(calls[at]);
+        }
+        function renderCasterMode() {
+            const button = document.getElementById('battle-caster');
+            button.dataset.mode = casterState.mode;
+            const label = { text: 'Commentator: text', voice: 'Commentator: text and voice', off: 'Commentator: off' }[casterState.mode];
+            button.setAttribute('aria-label', label);
+            button.title = `${label}. Tap to change.`;
+            button.textContent = casterState.mode === 'voice' ? '🔊' : '🎙️';
+        }
+        function startCaster(battle) {
+            hushCaster();
+            Object.assign(casterState, { calls: [], at: -1, crowd: [] });
+            document.getElementById('battle-crowd-layer').replaceChildren();
+            renderCasterMode();
+            showCall(null);
+            // A line that can't be worked out is never worth breaking a fight over.
+            try { casterState.calls = castFight(battle); } catch (error) { console.warn('Commentator error:', error); }
+        }
+        document.getElementById('battle-caster').addEventListener('click', () => {
+            const modes = casterCanTalk ? casterModes : casterModes.filter(mode => mode !== 'voice');
+            casterState.mode = modes[(modes.indexOf(casterState.mode) + 1) % modes.length];
+            try { localStorage.setItem('orbit-caster', casterState.mode); } catch {}
+            hushCaster();
+            casterState.at = -1;
+            renderCasterMode();
+            const words = { text: 'The commentator is back, in writing.', voice: 'Good evening, everybody!', off: 'Commentator off' }[casterState.mode];
+            showCall({ text: words, mood: '', weight: 3 });
+        });
+        function landThrow(what, x, y) {
+            const layer = document.getElementById('battle-crowd-layer');
+            if (!document.getElementById('battle-viewer').open || document.hidden || layer.childElementCount >= 14) return;
+            const item = el('span', what, what === 'rose' ? '🌹' : '🍅');
+            item.style.left = `${x * 100}%`;
+            item.style.top = `${y * 100}%`;
+            layer.append(item);
+            setTimeout(() => item.remove(), document.documentElement.classList.contains('perf-lite') ? 700 : 1700);
+            const now = performance.now();
+            casterState.crowd = casterState.crowd.filter(([at]) => now - at < 2500);
+            casterState.crowd.push([now, what]);
+            if (casterState.crowd.filter(entry => entry[1] === what).length >= 5 && now - casterState.crowdSaid > 12000 && casterState.mode !== 'off') {
+                casterState.crowdSaid = now;
+                const lines = CROWD_LINES[what];
+                showCall({ text: lines[Math.floor(Math.random() * lines.length)], mood: 'hype', weight: 2 });
+            }
+        }
+        document.querySelectorAll('#battle-viewer [data-throw]').forEach(button => button.addEventListener('click', () => {
+            const battle = battleView.battle;
+            if (!battle || performance.now() - (casterState.threwAt || 0) < 360) return;
+            casterState.threwAt = performance.now();
+            const what = button.dataset.throw, x = 0.12 + Math.random() * 0.76, y = 0.12 + Math.random() * 0.7;
+            landThrow(what, x, y);
+            // A fresh fight is shared with whoever else has it open. In a replay it's just for you.
+            if (/^[a-f0-9]{12}$/.test(battle.id || '') && !battle.replay && !battle.practice) {
+                request(`/api/arena/battles/${battle.id}/throw`, { method: 'POST', body: JSON.stringify({ what, x, y }) }).catch(() => {});
+            }
+        }));
         async function openBattle(id, preloaded = null) {
             const dialog = document.getElementById('battle-viewer');
             // The fight can arrive twice (the reply and the live event).
@@ -22229,6 +22480,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 avatar: !fighter.bot && typeof fighter.avatar === 'string' && fighter.avatar.startsWith('/media/') ? fighter.avatar : null
             }));
             for (const meta of battleView.meta) if (meta.avatar) battleAvatar(meta.avatar);
+            startCaster(battle);
             // Draw every ball's body now, during the countdown, so the first frames don't stutter.
             const canvas = document.getElementById('battle-canvas');
             if (!battleCache.width) battleCache.width = canvas.clientWidth || battle.fight.size;
@@ -22444,6 +22696,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 if (!battleView.drawError) { battleView.drawError = true; console.warn('Fight draw error:', error); }
             }
             updateBattleScrub(position, done);
+            updateCaster(position);
             if (done && !battleView.ended) {
                 battleView.ended = true;
                 stopDeathSong(2.5);
@@ -22497,6 +22750,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             clearInterval(battleView.countdownTimer);
             battleView.songToken = (battleView.songToken || 0) + 1;
             stopDeathSong();
+            hushCaster();
             battleView.id = null;
         });
 
@@ -34881,6 +35135,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 showSquadAlert(squad);
             });
             on('arenaBattle', battle => openBattle(battle.id).catch(() => {}));
+            on('arenaThrow', item => { if (battleView.battle?.id === item.id) landThrow(item.what === 'rose' ? 'rose' : 'tomato', item.x, item.y); });
             on('heistLobby', data => {
                 heistState.lobby = data.lobby;
                 syncHeistButtons();
