@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { promisify } = require('node:util');
 const { createSupabaseClients, SupabaseStore } = require('./supabase-store.js');
+const { LocalCopy } = require('./local-copy.js');
 const features = require('./features.js');
 const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
@@ -543,6 +544,11 @@ const CHANNELS = [
     { id: ORBIT_VORTEX_CHANNEL_ID, name: 'vortex-global', topic: 'Live chat shared with Vortex. Connect Vortex to join in.' },
     { id: crime.JAIL_CHANNEL_ID, name: 'jail', topic: 'Prisoners can only talk here. Pay a friend’s bail, or try a jailbreak from the Prison window.' }
 ];
+
+// A disk that keeps its files between updates, when there is one.
+function cacheVolume(environment = process.env) {
+    return environment.ORBIT_CACHE_DIR || environment.RAILWAY_VOLUME_MOUNT_PATH || null;
+}
 
 function getUserStorePath(environment = process.env) {
     const dataDirectory = environment.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, 'data');
@@ -1471,6 +1477,55 @@ function scheduleActivitySave(state) {
         persistActivity(state).catch(() => {});
     }, state.activitySaveDelayMs ?? ACTIVITY_SAVE_DELAY_MS);
     state.activitySaveTimer.unref?.();
+}
+
+// What's unread in each channel this member can see.
+function unreadChannels(state, account) {
+    const userId = account.username.toLowerCase();
+    return [...CHANNELS, ...state.privateChannels.values()]
+        .filter(channel => canAccessChannel(state, channel.id, userId))
+        .map(channel => {
+            const afterId = Number(account.channelReadIds?.[channel.id] || 0);
+            // Messages are in id order, so only walk back from the end to what you've read
+            // (at most UNREAD_SCAN_LIMIT), instead of scanning the whole history every time.
+            const history = state.messages.get(channel.id) || [];
+            const unread = [];
+            for (let index = history.length - 1, scanned = 0; index >= 0 && scanned < UNREAD_SCAN_LIMIT; index -= 1, scanned += 1) {
+                const message = history[index];
+                if (message.id <= afterId) break;
+                if (message.author.toLowerCase() !== userId && !message.deleted
+                    && (!message.recipientUserId || message.recipientUserId === userId)
+                    && !isBlockedByViewer(state, userId, message)) unread.push(message);
+            }
+            unread.reverse();
+            const mentioned = unread.filter(message =>
+                plus.mentionsAccount(state.extras, message.content, account)
+                || String(message.replyTo?.author || '').toLowerCase() === userId);
+            return {
+                id: channel.id,
+                count: unread.length,
+                mentions: mentioned.length,
+                firstMessageId: unread[0]?.id || 0,
+                firstMentionId: mentioned[0]?.id || 0,
+                readId: afterId,
+                muted: account.mutedChannels?.[channel.id] === true,
+                notify: features.NOTIFY_LEVELS.has(account.channelNotify?.[channel.id])
+                    ? account.channelNotify[channel.id] : 'default'
+            };
+        });
+}
+
+// Who this member can see typing in a channel. Staff see real names during a body swap.
+function typingNames(state, account, channelId) {
+    const channelTyping = state.typing.get(channelId);
+    if (!channelTyping?.size) return [];
+    const now = Date.now(), viewer = account.username.toLowerCase();
+    for (const [userId, expiresAt] of channelTyping) if (expiresAt <= now) channelTyping.delete(userId);
+    return [...channelTyping.keys()]
+        .filter(userId => userId !== viewer && !account.blockedUsers.includes(userId))
+        .map(userId => STAFF_ROLES.has(account.role) ? state.accounts.get(userId)?.username
+            : swap.typingName(state, userId, isPublicChatChannel(state, getChannel(state, channelId))))
+        .filter(Boolean);
 }
 
 async function markMessageCount(state, account, message = null) {
@@ -2795,11 +2850,16 @@ async function createChatServer({
     state.uploads = UploadStore.create({
         supabaseUrl: state.supabaseClients ? process.env.SUPABASE_URL : null,
         supabaseKey: state.supabaseClients ? process.env.SUPABASE_SECRET_KEY : null,
-        directory: userStorePath ? `${userStorePath}.uploads` : path.join(require('node:os').tmpdir(), 'orbit-uploads')
+        directory: userStorePath ? `${userStorePath}.uploads` : path.join(require('node:os').tmpdir(), 'orbit-uploads'),
+        // On the volume it also survives updates; without one it still saves every repeat view until the next.
+        cacheDirectory: path.join(cacheVolume() || require('node:os').tmpdir(), 'orbit-file-cache')
     });
     let importingJson = false;
     if (state.supabaseClients) {
-        state.supabaseStore = new SupabaseStore(state.supabaseClients.admin);
+        state.supabaseStore = new SupabaseStore(state.supabaseClients.admin, { localCopy: LocalCopy.create() });
+        if (!cacheVolume() && process.env.RAILWAY_ENVIRONMENT) {
+            console.warn('This service has no Railway volume, so every restart downloads the whole database from Supabase. Add one at /data to fix that.');
+        }
         await state.supabaseStore.load();
         importingJson = !state.supabaseStore.hasState && process.env.SUPABASE_IMPORT_JSON === 'true';
         if (importingJson) {
@@ -6230,38 +6290,7 @@ async function createChatServer({
         }
 
         if (request.method === 'GET' && pathname === '/api/unread') {
-            const channels = [...CHANNELS, ...state.privateChannels.values()]
-                .filter(channel => canAccessChannel(state, channel.id, session.userId))
-                .map(channel => {
-                    const afterId = Number(signedInAccount.channelReadIds?.[channel.id] || 0);
-                    // Messages are in id order, so only walk back from the end to what you've read
-                    // (at most UNREAD_SCAN_LIMIT), instead of scanning the whole history every time.
-                    const history = state.messages.get(channel.id) || [];
-                    const unread = [];
-                    for (let index = history.length - 1, scanned = 0; index >= 0 && scanned < UNREAD_SCAN_LIMIT; index -= 1, scanned += 1) {
-                        const message = history[index];
-                        if (message.id <= afterId) break;
-                        if (message.author.toLowerCase() !== session.userId && !message.deleted
-                            && (!message.recipientUserId || message.recipientUserId === session.userId)
-                            && !isBlockedByViewer(state, session.userId, message)) unread.push(message);
-                    }
-                    unread.reverse();
-                    const mentioned = unread.filter(message =>
-                        plus.mentionsAccount(state.extras, message.content, signedInAccount)
-                        || String(message.replyTo?.author || '').toLowerCase() === session.userId);
-                    return {
-                        id: channel.id,
-                        count: unread.length,
-                        mentions: mentioned.length,
-                        firstMessageId: unread[0]?.id || 0,
-                        firstMentionId: mentioned[0]?.id || 0,
-                        readId: afterId,
-                        muted: signedInAccount.mutedChannels?.[channel.id] === true,
-                        notify: features.NOTIFY_LEVELS.has(signedInAccount.channelNotify?.[channel.id])
-                            ? signedInAccount.channelNotify[channel.id] : 'default'
-                    };
-                });
-            sendJson(response, 200, { channels });
+            sendJson(response, 200, { channels: unreadChannels(state, signedInAccount) });
             return;
         }
 
@@ -6280,15 +6309,17 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'Channel read position is invalid.' });
                     return;
                 }
-                const nextReadIds = {
-                    ...(signedInAccount.channelReadIds || {}),
-                    [channelId]: Math.max(
-                        Number(signedInAccount.channelReadIds?.[channelId]) || 0,
-                        requestedId
-                    )
-                };
-                await updateAccountFields(state, signedInAccount, { channelReadIds: nextReadIds }, userStorePath);
-                sendJson(response, 200, { readId: nextReadIds[channelId] });
+                const previousId = Number(signedInAccount.channelReadIds?.[channelId]) || 0;
+                const readId = Math.max(previousId, requestedId);
+                // Everyone in a channel reads every message, so these are saved together a few seconds later.
+                // One save each held up everything else that saves (games, shops, profiles) after every message.
+                if (readId !== previousId) {
+                    signedInAccount.channelReadIds = { ...(signedInAccount.channelReadIds || {}), [channelId]: readId };
+                    state.activityDirty = true;
+                    state.activityDirtyAccounts.add(session.userId);
+                    scheduleActivitySave(state);
+                }
+                sendJson(response, 200, { readId, channels: unreadChannels(state, signedInAccount) });
             } catch (error) {
                 console.error(`Could not save channel read position: ${error.message}`);
                 sendJson(response, error.statusCode || 500, {
@@ -6671,17 +6702,7 @@ async function createChatServer({
                 sendJson(response, 404, { error: 'Channel not found.' });
                 return;
             }
-            const now = Date.now();
-            for (const [userId, expiresAt] of channelTyping) {
-                if (expiresAt <= now || userId === session.userId) channelTyping.delete(userId);
-            }
-            sendJson(response, 200, {
-                users: [...channelTyping.keys()]
-                    .filter(userId => !signedInAccount.blockedUsers.includes(userId))
-                    .map(userId => STAFF_ROLES.has(signedInAccount.role) ? state.accounts.get(userId)?.username
-                        : swap.typingName(state, userId, isPublicChatChannel(state, getChannel(state, channelId))))
-                    .filter(Boolean)
-            });
+            sendJson(response, 200, { users: typingNames(state, signedInAccount, channelId) });
             return;
         }
 
@@ -6704,8 +6725,11 @@ async function createChatServer({
                     channelTyping.set(session.userId, Date.now() + TYPING_TTL_MS);
                 } else channelTyping.delete(session.userId);
                 if (wasTyping !== channelTyping.has(session.userId)) {
-                    plus.liveSend(state, (plus.channelAudience(state, body.channel) || [...state.live.clients.keys()])
-                        .filter(id => id !== session.userId), 'typing', { channel: body.channel });
+                    // The names go along with it, so nobody has to ask for them.
+                    for (const id of new Set(plus.channelAudience(state, body.channel) || [...state.live.clients.keys()])) {
+                        const viewer = id !== session.userId && state.live.clients.has(id) && state.accounts.get(id);
+                        if (viewer) plus.liveSend(state, [id], 'typing', { channel: body.channel, users: typingNames(state, viewer, body.channel) });
+                    }
                 }
                 sendJson(response, 200, { typing: body.typing });
             } catch (error) {
@@ -7232,7 +7256,8 @@ async function createChatServer({
                 hasMore: beforeValue > 0
                     ? allMessages.some(message => message.id < (messages[0]?.id || beforeValue))
                     : afterValue === 0 && !beforeValue && allMessages.length > messages.length,
-                revision: (state.messageRevisions.get(channel.id) || 1) - 1
+                revision: (state.messageRevisions.get(channel.id) || 1) - 1,
+                typing: typingNames(state, signedInAccount, channel.id)
             });
             return;
         }
@@ -7561,9 +7586,22 @@ async function createChatServer({
     });
 }
 
+// Railway starts a crashed server again at once, and every start reads the database. A server that
+// can't start would download it over and over, so it waits first: longest when the database did
+// load, because then only a new version (which replaces this one anyway) can fix it.
+async function pauseBeforeRestart(state, error) {
+    if (state.supabaseStore) {
+        const seconds = state.supabaseStore.snapshot && !state.supabaseStore.localCopy ? 600 : 30;
+        console.error(`${error.message}\nOrbit could not start. Trying again in ${seconds} seconds.`);
+        await new Promise(resolve => setTimeout(resolve, seconds * 1000));
+        process.exit(1);
+    }
+    throw error;
+}
+
 async function main() {
     const state = createChatState();
-    const server = await createChatServer({ state });
+    const server = await createChatServer({ state }).catch(error => pauseBeforeRestart(state, error));
     const address = server.address();
     const listeningHost = address && typeof address === 'object' ? address.address : resolveHost();
     const listeningPort = address && typeof address === 'object' ? address.port : resolvePort();

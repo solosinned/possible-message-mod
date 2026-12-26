@@ -10,6 +10,9 @@ const MAX_UPSERT_BATCH_BYTES = 512 * 1024;
 const DELETE_BATCH_SIZE = 100;
 const LOAD_PAGE_SIZE = 50;
 const LOAD_TIMEOUT_RETRIES = 3;
+const INDEX_PAGE_SIZE = 1000;
+const CHANGED_BATCH_SIZE = 40;
+const UNDEFINED_COLUMN = '42703';
 const CHUNK_SIZE = 200 * 1024;
 const CHUNK_SUFFIX = '#chunk#';
 const ACCOUNT_MEDIA_FIELDS = ['avatar', 'banner', 'bgImage', 'music'];
@@ -132,6 +135,7 @@ function accountRows(accounts, mediaCache = null, keep = null) {
             daily,
             spentXp,
             listening,
+            channelReadIds,
             avatar,
             banner,
             bgImage,
@@ -141,7 +145,7 @@ function accountRows(accounts, mediaCache = null, keep = null) {
         serializedRow(rows, rowId('account', key), profile);
         serializedRow(rows, rowId('accountActivity', key), activityFields({
             messageCount, activeSeconds, xp, weeklyXp, weeklyXpWeek, lastXpAt, streak,
-            achievements, triviaWins, voiceMessages, invitesCount, inviteCredited, daily, spentXp, listening
+            achievements, triviaWins, voiceMessages, invitesCount, inviteCredited, daily, spentXp, listening, channelReadIds
         }));
         for (const [field, value] of Object.entries({ avatar, banner, bgImage, music })) {
             if (value !== null && value !== undefined) {
@@ -158,7 +162,7 @@ function accountRows(accounts, mediaCache = null, keep = null) {
 function activityFields(account) {
     const fields = { messageCount: account.messageCount, activeSeconds: account.activeSeconds };
     for (const key of ['xp', 'weeklyXp', 'weeklyXpWeek', 'lastXpAt', 'streak',
-        'achievements', 'triviaWins', 'voiceMessages', 'invitesCount', 'inviteCredited', 'daily', 'spentXp', 'listening']) {
+        'achievements', 'triviaWins', 'voiceMessages', 'invitesCount', 'inviteCredited', 'daily', 'spentXp', 'listening', 'channelReadIds']) {
         if (account[key] !== undefined) fields[key] = account[key];
     }
     return fields;
@@ -328,8 +332,9 @@ function snapshotFromRows(rows) {
 }
 
 class SupabaseStore {
-    constructor(adminClient) {
+    constructor(adminClient, { localCopy = null } = {}) {
         this.adminClient = adminClient;
+        this.localCopy = localCopy;
         this.saveQueue = Promise.resolve();
         this.snapshot = null;
         this.rowCache = new Map();
@@ -342,15 +347,15 @@ class SupabaseStore {
     // unbounded select hits Supabase's statement timeout once media rows add
     // up, and PostgREST also caps each response (1000 rows by default), so
     // pages stay small and shrink whenever one times out.
-    async fetchAllRows() {
+    async fetchAllRows(columns = 'id,data', startingPageSize = LOAD_PAGE_SIZE) {
         const rows = [];
-        let pageSize = LOAD_PAGE_SIZE;
+        let pageSize = startingPageSize;
         let lastId = null;
         let timeouts = 0;
         for (;;) {
             let query = this.adminClient
                 .from('orbit_state')
-                .select('id,data')
+                .select(columns)
                 .order('id', { ascending: true })
                 .limit(pageSize);
             if (lastId !== null) query = query.gt('id', lastId);
@@ -361,7 +366,7 @@ class SupabaseStore {
                     else timeouts += 1;
                     continue;
                 }
-                throw new Error(`Could not load Supabase app data: ${error.message}`);
+                throw Object.assign(new Error(`Could not load Supabase app data: ${error.message}`), { code: error.code });
             }
             const page = data || [];
             rows.push(...page);
@@ -374,8 +379,75 @@ class SupabaseStore {
         return rows;
     }
 
+    // The rows to start from: what's on this disk plus whatever changed since, or everything.
+    async loadRows() {
+        if (!this.localCopy) return this.fetchAllRows();
+        const copy = await this.localCopy.read();
+        if (copy) {
+            const rows = await this.fetchChangedRows(copy).catch(error => {
+                console.error(`Downloading the whole database instead: ${error.message}`);
+                return null;
+            });
+            if (rows) return rows;
+        }
+        let rows;
+        try {
+            rows = await this.fetchAllRows('id,updated_at,data');
+        } catch (error) {
+            // A table made before rows were stamped with a time can't be compared later.
+            if (error.code !== UNDEFINED_COLUMN) throw error;
+            return this.fetchAllRows();
+        }
+        await this.localCopy.write(rows);
+        return rows;
+    }
+
+    // Rows are stamped by a trigger in the database when they change. If someone set the table up
+    // without it, the times never move and a copy would look fresh forever, so check it moves.
+    async stampsMove(index) {
+        const touch = async () => {
+            const { data, error } = await this.adminClient
+                .from('orbit_state')
+                .upsert([{ id: STORE_VERSION_ROW_ID, data: { version: 1 } }], { onConflict: 'id' })
+                .select('updated_at');
+            if (error) throw new Error(error.message);
+            return data?.[0]?.updated_at;
+        };
+        const before = index.find(row => row.id === STORE_VERSION_ROW_ID)?.updated_at || await touch();
+        const after = await touch();
+        return Boolean(before && after && before !== after);
+    }
+
+    async fetchChangedRows(copy) {
+        const index = await this.fetchAllRows('id,updated_at', INDEX_PAGE_SIZE);
+        if (!await this.stampsMove(index)) throw new Error('the database does not record when rows change');
+        const wanted = index.filter(row => !row.updated_at || copy.get(row.id)?.updated_at !== row.updated_at).map(row => row.id);
+        const fresh = new Map();
+        let size = CHANGED_BATCH_SIZE;
+        let timeouts = 0;
+        for (let start = 0; start < wanted.length;) {
+            const ids = wanted.slice(start, start + size);
+            const { data, error } = await this.adminClient.from('orbit_state').select('id,updated_at,data').in('id', ids);
+            if (error) {
+                if (!isStatementTimeout(error) || (size === 1 && (timeouts += 1) > LOAD_TIMEOUT_RETRIES)) throw new Error(error.message);
+                size = Math.max(1, Math.floor(size / 2));
+                continue;
+            }
+            for (const row of data || []) fresh.set(row.id, row);
+            start += ids.length;
+            timeouts = 0;
+        }
+        const changed = new Set(wanted);
+        // In the database's own order. A row deleted while this ran is in neither place, and is left out.
+        const rows = index.map(row => changed.has(row.id) ? fresh.get(row.id) : copy.get(row.id)).filter(Boolean);
+        // The check above always touches one row; that alone isn't worth writing the copy out again.
+        if (wanted.some(id => id !== STORE_VERSION_ROW_ID) || rows.length !== copy.size) await this.localCopy.write(rows);
+        console.log(`Loaded ${rows.length} database rows: ${fresh.size} downloaded, the rest were already on this disk.`);
+        return rows;
+    }
+
     async load() {
-        const rows = await this.fetchAllRows();
+        const rows = await this.loadRows();
         this.hasState = rows.length > 0;
         this.legacyState = rows.some(row => row.id === LEGACY_ROW_ID);
         this.rowCache = new Map();

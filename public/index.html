@@ -970,7 +970,7 @@
         .channel-link:hover { color: var(--fg); background: var(--hover); }
         .channel-link.active { color: var(--fg); background: var(--selected); font-weight: 500; }
         .channel-link.active > span:first-child { color: var(--fg-2); }
-        .channel-link:has(.channel-unread) { color: var(--fg); font-weight: 500; }
+        .channel-link.has-unread { color: var(--fg); font-weight: 500; }
         .channel-unread { margin-left: auto; min-width: 18px; padding: 1px 6px; border-radius: 999px; color: var(--fg); background: var(--line-strong); font-size: var(--t-xs); font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
         .channel-unread.mention { color: #fff; background: #d6455d; }
         .channel-management { display: grid; gap: 1px; margin: 6px 0 0; }
@@ -2725,7 +2725,7 @@
         /* Clubs */
         [data-club]::before { content: attr(data-club); display: inline-block; margin-right: .4em; padding: 0 .38em; border-radius: 4px; color: var(--club, var(--accent-text)); background: color-mix(in srgb, var(--club, var(--accent)) 20%, transparent); -webkit-text-fill-color: var(--club, var(--accent-text)); font-family: system-ui, sans-serif; font-size: .7em; font-style: normal; font-weight: 700; letter-spacing: .05em; line-height: 1.6; text-shadow: none; text-transform: none; vertical-align: .14em; animation: none; filter: none; -webkit-text-stroke: 0; }
         .feature-dialog-body { overflow-y: auto; padding: 12px 20px 20px; }
-        :is(.club-card, .club-board, .holiday-card, .pin-editor) button:not(.advent-door):not([class*="club-colors"] button) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-sm); font-weight: 500; white-space: nowrap; }
+        :is(.club-card, .club-board, .holiday-card, .pin-editor) button:not(.advent-door):not(.club-colors button) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--fg); background: var(--panel); font-size: var(--t-sm); font-weight: 500; white-space: nowrap; }
         :is(.club-card, .club-board, .holiday-card, .pin-editor) button:hover:not(:disabled) { border-color: var(--fg-3); background: var(--selected); }
         :is(.club-card, .club-board, .holiday-card, .pin-editor) button.primary { border-color: transparent; color: var(--accent-fg); background: var(--accent); font-weight: 600; }
         :is(.club-card, .club-board, .holiday-card, .pin-editor) button.primary:hover:not(:disabled) { background: var(--accent-hover); }
@@ -2913,8 +2913,10 @@
         @media (prefers-reduced-motion: reduce) {
             [class*="cos-effect-"], .avatar[class*="cos-ring-"], .avatar[class*="cos-ring-"]::after { animation: none !important; }
         }
-        /* Animated names and rings repaint every frame; while the chat scrolls they hold still. */
-        .is-scrolling [class*="cos-effect-"], .is-scrolling .avatar[class*="cos-ring-"], .is-scrolling .avatar[class*="cos-ring-"]::after { animation-play-state: paused !important; }
+        /* Animated names and rings repaint every frame; while the chat scrolls they hold still.
+           Exact class names on purpose: with [class*="..."] here, every new message made the browser
+           recheck every single thing in the chat, twice. */
+        .is-scrolling .cos-moving, .is-scrolling .cos-ring-on, .is-scrolling .cos-ring-on::after { animation-play-state: paused !important; }
         /* Performance mode: decorative motion off, so slower computers stay smooth. */
         html.perf-lite [class*="cos-effect-"], html.perf-lite .avatar[class*="cos-ring-"], html.perf-lite .avatar[class*="cos-ring-"]::after,
         html.perf-lite .profile-banner, html.perf-lite .workspace-name { animation: none !important; }
@@ -5471,7 +5473,7 @@ html[data-ui-theme="nightcity"] form.composer { background: rgba(21,10,30,.85) !
         .pet-picks .pet-art svg { width: 70px; }
         .pet-perch { position: absolute; right: 50px; bottom: calc(100% - 2px); z-index: 2; padding: 0; border: 0; background: none; cursor: pointer; }
         .pet-perch[hidden] { display: none; }
-        .channels:has(.pet-perch:not([hidden])) .channel-groups { padding-bottom: 44px; }
+        .channels.has-pet .channel-groups { padding-bottom: 44px; }
         .pet-perch .pet-art svg { width: 42px; }
         /* Always on screen, so it moves as one layer the graphics card can handle by itself. */
         .pet-perch .pet-art { transform-origin: 50% 100%; animation: pet-breathe 2.6s ease-in-out infinite; will-change: transform; }
@@ -8187,7 +8189,11 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             try { return localStorage.getItem('orbit-dev-channels') === 'shown'; } catch { return false; }
         }
 
+        // What the channel list shows that can change on its own, so it's only redrawn when it did.
+        let drawnChannels = '';
+        const channelListKey = () => JSON.stringify([appState.channel, appState.activeDm, ...appState.channelUnread.values()]);
         function renderChannelList() {
+            drawnChannels = channelListKey();
             const list = document.getElementById('channel-list');
             const staffList = document.getElementById('staff-channel-list');
             list.replaceChildren();
@@ -8239,6 +8245,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     badge.textContent = unread.mentions ? `@ ${unread.mentions}` : String(unread.count);
                     badge.setAttribute('aria-label', `${unread.count} unread messages${unread.mentions ? `, ${unread.mentions} mentions` : ''}`);
                     link.append(badge);
+                    link.classList.add('has-unread');
                 }
                 // Staff channels live in the Staff section.
                 (channel.staffOnly ? staffList : list).append(link);
@@ -8262,18 +8269,20 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         async function refreshUnread() {
             if (!appState.user) return;
             try {
-                const result = await request('/api/unread');
-                appState.channelUnread = new Map(result.channels.map(channel => [channel.id, channel]));
-                renderChannelList();
-                if (!appState.activeDm) {
-                    const current = appState.channelUnread.get(appState.channel);
-                    document.getElementById('unread-jump').hidden = !current?.firstMessageId;
-                    setMuteButton(current?.muted);
-                }
+                applyUnread((await request('/api/unread')).channels);
             } catch (error) {
                 if (/Please sign in/.test(error.message)) setUser(null);
                 else showToast(error.message);
             }
+        }
+        function applyUnread(channels) {
+            appState.channelUnread = new Map(channels.map(channel => [channel.id, channel]));
+            if (channelListKey() !== drawnChannels) renderChannelList();
+            else updateDocumentTitle();
+            if (appState.activeDm) return;
+            const current = appState.channelUnread.get(appState.channel);
+            document.getElementById('unread-jump').hidden = !current?.firstMessageId;
+            setMuteButton(current?.muted);
         }
 
         async function openInviteShare(code = '', { manage = false } = {}) {
@@ -8370,15 +8379,42 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         async function markChannelRead(channelId = appState.channel, throughId = null) {
             if (!appState.user || !channelId) return;
             try {
-                await request(`/api/channels/${encodeURIComponent(channelId)}/read`, {
+                const result = await request(`/api/channels/${encodeURIComponent(channelId)}/read`, {
                     method: 'POST',
                     body: JSON.stringify(throughId === null ? {} : { id: throughId })
                 });
-                refreshUnread();
+                applyUnread(result.channels);
             } catch (error) {
                 showToast(error.message);
             }
         }
+
+        // New messages on screen are marked as read in the background, and nothing waits for it. The first
+        // one goes out right away; if more follow within a second or so, one call covers them all.
+        let pendingRead = null, lastReadAt = 0;
+        function scheduleChannelRead(channelId, throughId) {
+            if (pendingRead && pendingRead.channelId !== channelId) flushChannelRead();
+            const quiet = !pendingRead && performance.now() - lastReadAt > 1200;
+            pendingRead ||= { channelId, timer: quiet ? 0 : setTimeout(() => flushChannelRead(), 500 + Math.random() * 700) };
+            pendingRead.id = throughId;
+            if (quiet) flushChannelRead();
+        }
+        function flushChannelRead(leaving = false) {
+            if (!pendingRead) return;
+            const { channelId, id, timer } = pendingRead;
+            clearTimeout(timer);
+            pendingRead = null;
+            lastReadAt = performance.now();
+            if (!appState.user) return;
+            // If the newest one was taken back meanwhile, "everything up to now" is still right for the open channel.
+            const url = `/api/channels/${encodeURIComponent(channelId)}/read`;
+            const body = JSON.stringify(!appState.activeDm && appState.channel === channelId ? {} : { id });
+            // Closing the page cuts normal requests off; a beacon still gets there.
+            if (leaving === true && navigator.sendBeacon?.(url, new Blob([body], { type: 'application/json' }))) return;
+            request(url, { method: 'POST', body }).then(result => applyUnread(result.channels)).catch(() => {});
+        }
+        addEventListener('pagehide', () => flushChannelRead(true));
+        document.addEventListener('visibilitychange', () => { if (document.hidden) flushChannelRead(true); });
 
         function syncOnboardingControls() {
             const interests = new Set(appState.onboarding.interests);
@@ -10548,17 +10584,20 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             if (appState.typingPolling || appState.activeDm || appState.channel !== channelId) return;
             appState.typingPolling = true;
             try {
-                const result = await request(`/api/typing?channel=${encodeURIComponent(channelId)}`);
-                const names = result.users || [];
-                document.getElementById('typing-indicator').textContent = names.length === 0 ? ''
-                    : names.length === 1 ? `${names[0]} is typing…`
-                        : `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} others` : ''} are typing…`;
+                showTyping((await request(`/api/typing?channel=${encodeURIComponent(channelId)}`)).users);
             } catch (error) {
                 if (/Please sign in/.test(error.message)) setUser(null);
                 else showToast(error.message);
             } finally {
                 appState.typingPolling = false;
             }
+        }
+        function showTyping(names = []) {
+            const line = document.getElementById('typing-indicator');
+            const text = names.length === 0 ? ''
+                : names.length === 1 ? `${names[0]} is typing…`
+                    : `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} others` : ''} are typing…`;
+            if (line.textContent !== text) line.textContent = text;
         }
 
         let typingTimer;
@@ -10831,8 +10870,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     const wasAtBottom = messageScroll.scrollHeight - messageScroll.scrollTop - messageScroll.clientHeight < 100;
                     result.messages.forEach(message => appendMessage(message, { notify: true, wasAtBottom }));
                     appState.lastMessageRevision = Math.max(appState.lastMessageRevision, result.revision || 0);
-                    await refreshTyping(channelId);
-                    if (result.messages.length) await markChannelRead(channelId);
+                    showTyping(result.typing);
+                    if (result.messages.length) scheduleChannelRead(channelId, appState.lastMessageId);
                 }
             } catch (error) {
                 if (/Please sign in/.test(error.message)) setUser(null);
@@ -11099,6 +11138,10 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         }
 
         function setRankIcon(element, role, className, showLabel = false) {
+            // Every member and message has one, and the lists refresh all the time. Most ranks haven't changed.
+            const drawn = `${role} ${className} ${showLabel}`;
+            if (element._rank === drawn && element.firstChild) return;
+            element._rank = drawn;
             element.className = `${className} rank-${role}`;
             element.title = memberRoleLabels[role];
             element.setAttribute('role', 'img');
@@ -20839,6 +20882,9 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
 
         function setMessageCustomRoles(holder, profile, limit = 3) {
             const roles = customRolesOf(profile);
+            const drawn = roles.length ? JSON.stringify([limit, roles]) : '';
+            if (holder._roles === drawn && Boolean(holder.children.length) === Boolean(roles.length)) return;
+            holder._roles = drawn;
             holder.replaceChildren(...roles.slice(0, limit).map(customRankBadge));
             if (roles.length > limit) holder.title = roles.map(role => role.name).join(', ');
             else holder.removeAttribute('title');
@@ -21069,6 +21115,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
 
         function applyClubTag(element, club) {
             if (club?.tag) {
+                if (element.dataset.club === club.tag && element._clubColor === club.color) return;
+                element._clubColor = club.color;
                 element.dataset.club = club.tag;
                 element.style.setProperty('--club', club.color || '');
                 element.title ||= `${club.name} [${club.tag}]`;
@@ -21078,21 +21126,35 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             }
         }
 
-        function applyCosmetics(element, username) {
-            for (const name of [...element.classList]) if (name.startsWith('cos-')) element.classList.remove(name);
-            element.classList.toggle('relic-holder', Boolean(appState.relicHolder) && String(username || '').toLowerCase() === appState.relicHolder);
-            applyClubTag(element, appState.memberProfiles.get(String(username || '').toLowerCase())?.club);
-            const equipped = appState.memberProfiles.get(String(username || '').toLowerCase())?.equipped;
-            if (!equipped) return;
+        // These run for every name and picture on screen whenever anyone's status changes, so they
+        // only touch the ones that really changed.
+        function swapClasses(element, prefix, wanted) {
+            const now = [...element.classList].filter(name => name.startsWith(prefix));
+            if (now.length === wanted.length && wanted.every(name => now.includes(name))) return;
+            element.classList.remove(...now);
+            element.classList.add(...wanted);
+        }
+        function nameClasses(equipped) {
+            const list = [];
             for (const slot of ['nameColor', 'nameEffect', 'nameFont', 'nameBadge']) {
-                if (typeof equipped[slot] === 'string' && /^[a-z0-9-]+$/.test(equipped[slot])) element.classList.add(`cos-${equipped[slot]}`);
+                if (typeof equipped?.[slot] === 'string' && /^[a-z0-9-]+$/.test(equipped[slot])) list.push(`cos-${equipped[slot]}`);
             }
+            if (list.some(name => name.startsWith('cos-effect-'))) list.push('cos-moving');
+            return [...new Set(list)];
+        }
+        function setRing(avatar, ring) {
+            swapClasses(avatar, 'cos-ring-', typeof ring === 'string' && /^ring-[a-z0-9-]+$/.test(ring) ? [`cos-${ring}`, 'cos-ring-on'] : []);
+        }
+
+        function applyCosmetics(element, username) {
+            element.classList.toggle('relic-holder', Boolean(appState.relicHolder) && String(username || '').toLowerCase() === appState.relicHolder);
+            const profile = appState.memberProfiles.get(String(username || '').toLowerCase());
+            applyClubTag(element, profile?.club);
+            swapClasses(element, 'cos-', nameClasses(profile?.equipped));
         }
 
         function setMemberRing(avatar, user) {
-            for (const name of [...avatar.classList]) if (name.startsWith('cos-ring-')) avatar.classList.remove(name);
-            const ring = user?.equipped?.ring;
-            if (typeof ring === 'string' && /^ring-[a-z0-9-]+$/.test(ring)) avatar.classList.add(`cos-${ring}`);
+            setRing(avatar, user?.equipped?.ring);
         }
 
         // Member-list names wear the same shop cosmetics as names in chat.
@@ -21115,20 +21177,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         }
 
         function applyMemberCosmetics(element, user) {
-            const keep = [...element.classList].filter(name => !name.startsWith('cos-'));
-            element.className = keep.join(' ');
             applyClubTag(element, user?.club);
-            const equipped = user?.equipped;
-            if (!equipped) return;
-            for (const slot of ['nameColor', 'nameEffect', 'nameFont', 'nameBadge']) {
-                if (typeof equipped[slot] === 'string' && /^[a-z0-9-]+$/.test(equipped[slot])) element.classList.add(`cos-${equipped[slot]}`);
-            }
+            swapClasses(element, 'cos-', nameClasses(user?.equipped));
         }
 
         function applyRing(avatar, username) {
-            for (const name of [...avatar.classList]) if (name.startsWith('cos-ring-')) avatar.classList.remove(name);
-            const ring = appState.memberProfiles.get(String(username || '').toLowerCase())?.equipped?.ring;
-            if (ring) avatar.classList.add(`cos-${ring}`);
+            setRing(avatar, appState.memberProfiles.get(String(username || '').toLowerCase())?.equipped?.ring);
         }
 
         function decoratePlus(message, row, content, text) {
@@ -36378,9 +36432,10 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 document.getElementById('live-status').hidden = true;
             });
             on('messages', data => {
-                if (!appState.activeDm && data.channel === appState.channel) pollMessages();
+                // Marking the open channel as read brings the counts back with it.
+                if (!appState.activeDm && data.channel === appState.channel) { pollMessages(); return; }
                 clearTimeout(liveUnreadTimer);
-                liveUnreadTimer = setTimeout(refreshUnread, 400);
+                liveUnreadTimer = setTimeout(refreshUnread, 400 + Math.random() * 600);
             });
             registerNexusLive(on);
             on('dm', data => {
@@ -36388,7 +36443,9 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 if (appState.activeDm && (!data.from || appState.activeDm.toLowerCase() === String(data.from).toLowerCase())) pollMessages();
             });
             on('typing', data => {
-                if (!appState.activeDm && data.channel === appState.channel) refreshTyping(data.channel);
+                if (appState.activeDm || data.channel !== appState.channel) return;
+                if (Array.isArray(data.users)) showTyping(data.users);
+                else refreshTyping(data.channel);
             });
             on('channels', () => refreshChannels().catch(() => {}));
             on('serverEvents', view => applyServerEvents(view));
@@ -39084,6 +39141,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const perch = kitById('pet-perch');
             const { pet } = play;
             perch.hidden = !pet || pet.show === false;
+            perch.closest('.channels')?.classList.toggle('has-pet', !perch.hidden);
             if (perch.hidden) { perch.replaceChildren(); return; }
             const look = [pet.kind, pet.tint, pet.hat, pet.mood, pet.size].join();
             if (perch.dataset.look !== look || !perch.firstChild) {

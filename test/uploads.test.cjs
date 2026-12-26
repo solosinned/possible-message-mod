@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
 const { Readable } = require('node:stream');
 const { UploadStore, sniffType, cleanFileName, parseRange } = require('../uploads.js');
 
@@ -68,4 +71,69 @@ test('with Supabase, files go to a private Storage bucket and stream back with r
     assert.equal(part.status, 206);
     assert.equal(part.headers.get('content-range'), `bytes 4-11/${mp4.length}`);
     assert.equal(Buffer.from(await part.arrayBuffer()).toString('ascii'), 'ftypisom');
+});
+
+test('Supabase files are downloaded once, then served from this disk', async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-file-cache-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    t.mock.method(console, 'error', () => {});
+    const files = new Map();
+    let downloads = 0;
+    let cutOff = false;
+    const fakeFetch = async (url, options = {}) => {
+        const id = url.split('/').pop();
+        if (options.method === 'POST') { files.set(id, options.body && Buffer.from(options.body)); return new Response('{}', { status: 200 }); }
+        if (options.method === 'DELETE') { files.delete(id); return new Response('{}', { status: 200 }); }
+        downloads += 1;
+        await new Promise(resolve => setTimeout(resolve, 20));
+        const bytes = files.get(id);
+        if (!bytes) return new Response('{}', { status: 400 });
+        return new Response(cutOff ? bytes.subarray(0, 10) : bytes, { status: 200, headers: { 'content-length': String(bytes.length) } });
+    };
+    const create = cacheMaxBytes => UploadStore.create({
+        supabaseUrl: 'https://project.supabase.co', supabaseKey: 'service-key', fetchImpl: fakeFetch, cacheDirectory: directory, cacheMaxBytes
+    });
+    const ids = ['a', 'b', 'c'].map(letter => letter.repeat(24));
+    const bytes = Buffer.from(Array.from({ length: 1000 }, (_, index) => index % 251));
+    for (const id of ids) files.set(id, bytes);
+    const meta = id => ({ id, name: 'clip.mp4', type: 'video/mp4', kind: 'video', size: bytes.length });
+    let store = create(2500);
+    const server = http.createServer(async (request, response) => {
+        if (!await store.serve(request, response, meta(request.url.slice(1)))) response.writeHead(404).end();
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => server.close());
+    const view = async (id, headers = {}) => {
+        const response = await fetch(`http://127.0.0.1:${server.address().port}/${id}`, { headers });
+        return { status: response.status, range: response.headers.get('content-range'), body: Buffer.from(await response.arrayBuffer()) };
+    };
+
+    cutOff = true;
+    await view(ids[0]).catch(() => {});
+    assert.deepEqual(fs.readdirSync(directory), [], 'half a file is never kept');
+    cutOff = false;
+    downloads = 0;
+
+    const crowd = await Promise.all(Array.from({ length: 12 }, () => view(ids[0])));
+    assert.ok(crowd.every(({ status, body }) => status === 200 && body.equals(bytes)));
+    assert.equal(downloads, 1, 'twelve people opening it at once is one download');
+    const part = await view(ids[0], { Range: 'bytes=100-199' });
+    assert.deepEqual([part.status, part.range], [206, 'bytes 100-199/1000']);
+    assert.ok(part.body.equals(bytes.subarray(100, 200)));
+    assert.equal(downloads, 1, 'skipping around in a video downloads nothing');
+
+    await view(ids[1]);
+    await view(ids[0]);
+    await view(ids[2]);
+    assert.deepEqual(fs.readdirSync(directory).sort(), [ids[0], ids[2]], 'over the limit, the one nobody opened lately goes');
+    store = create(2500);
+    downloads = 0;
+    assert.ok((await view(ids[0])).body.equals(bytes));
+    assert.equal(downloads, 0, 'kept across a restart');
+
+    await store.backend.remove(ids[0]);
+    assert.equal((await view(ids[0])).status, 404, 'a deleted file is gone from here too');
+    store = create(500);
+    assert.ok((await view(ids[1])).body.equals(bytes), 'a file bigger than the space is passed straight through');
+    assert.deepEqual(fs.readdirSync(directory), []);
 });
