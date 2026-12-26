@@ -3367,7 +3367,7 @@
         .chat-game-button:hover:not(:disabled) { transform: translateY(-1px); background: var(--accent-line); }
         .chat-game-button:disabled { opacity: .6; cursor: default; transform: none; }
 
-        .battle-viewer { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow: hidden; border: 1px solid rgba(255,255,255,.12); border-radius: 20px; background: #0d0f16; color: #f3f4f8; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+        .battle-viewer { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow: hidden auto; border: 1px solid rgba(255,255,255,.12); border-radius: 20px; background: #0d0f16; color: #f3f4f8; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
         .battle-viewer::backdrop { background: rgba(4,5,10,.88); }
         .battle-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 14px 16px 10px; }
         .battle-vs { font-size: 15px; font-weight: 900; letter-spacing: .12em; color: #ffcf5c; text-shadow: 0 0 12px rgba(255,190,60,.5); }
@@ -3386,9 +3386,20 @@
         .battle-side.right .battle-hp span { transform-origin: right center; }
         .battle-hp span.low { background: linear-gradient(90deg, #e5484d, #ff8b70); }
         /* The arena shrinks on short screens so the controls and buttons always fit. */
-        .battle-stage { position: relative; width: calc(100% - 32px); max-width: max(220px, calc(100dvh - 250px)); margin: 0 auto; overflow: hidden; border-radius: 14px; aspect-ratio: 1; }
+        .battle-stage { position: relative; width: calc(100% - 32px); max-width: max(220px, calc(100dvh - 276px)); margin: 0 auto; overflow: hidden; border-radius: 14px; aspect-ratio: 1; }
         .battle-hazard { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(8,10,18,.72); color: #f3f4f8; font-size: 12px; font-weight: 700; pointer-events: none; }
         .battle-hazard[hidden] { display: none; }
+        .battle-crowd-layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+        .battle-crowd-layer span { position: absolute; font-size: 30px; line-height: 1; translate: -50% -50%; animation: crowd-throw 1.7s cubic-bezier(.2,.7,.3,1) forwards; }
+        .battle-crowd-layer .tomato::after { content: ''; position: absolute; inset: -9px; z-index: -1; border-radius: 46% 54% 60% 40% / 52% 44% 56% 48%; background: radial-gradient(circle, rgba(214,40,40,.85) 30%, rgba(214,40,40,.45) 58%, transparent 72%); opacity: 0; animation: crowd-splat 1.4s ease-out .3s forwards; }
+        @keyframes crowd-throw { 0% { transform: translateY(180px) scale(1.9) rotate(-160deg); opacity: 0; } 18% { opacity: 1; } 24% { transform: none; } 30% { transform: scale(1.25,.8); } 38%, 70% { transform: none; opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
+        @keyframes crowd-splat { 0% { opacity: 0; transform: scale(.3); } 12% { opacity: 1; transform: scale(1.35); } 100% { opacity: .5; transform: scale(1.2); } }
+        .perf-lite .battle-crowd-layer span, .perf-lite .battle-crowd-layer .tomato::after { animation: none; }
+        .battle-line { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+        .battle-throws { display: flex; flex: none; gap: 2px; }
+        .battle-throws button { display: grid; place-items: center; width: 38px; height: 34px; padding: 0; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 19px; cursor: pointer; }
+        .battle-throws button:hover { background: rgba(255,255,255,.12); }
+        .battle-throws button:active { transform: scale(.86); }
         .battle-controls { display: flex; align-items: center; gap: 10px; padding: 10px 16px 0; }
         .battle-controls input[type="range"] { flex: 1; min-width: 60px; accent-color: #ffcf5c; cursor: pointer; }
         .battle-pause { width: 34px; height: 30px; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; background: rgba(255,255,255,.08); color: #f3f4f8; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
@@ -3397,7 +3408,7 @@
         .battle-speeds button { padding: 5px 8px; border: 0; background: transparent; color: rgba(243,244,248,.75); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
         .battle-speeds button + button { border-left: 1px solid rgba(255,255,255,.12); }
         .battle-speeds button[aria-pressed="true"] { background: #ffcf5c; color: #1a1200; }
-        @media (max-width: 480px) { .battle-time { display: none; } .battle-controls { gap: 6px; } .battle-speeds button { padding: 5px 6px; } }
+        @media (max-width: 480px) { .battle-stage { max-width: max(200px, calc(100dvh - 310px)); } .battle-bottom .battle-buttons button { padding: 8px 11px; font-size: 13px; } .battle-time { display: none; } .battle-controls { gap: 6px; } .battle-speeds button { padding: 5px 6px; } }
         .battle-sound-prompt { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; padding: 8px 14px; border: 1px solid #c21a2e; border-radius: 999px; background: rgba(24, 0, 6, .88); color: #fff; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 0 18px rgba(194, 26, 46, .55); animation: battle-sound-pulse 1.2s ease-in-out infinite; }
         .battle-sound-prompt[hidden] { display: none; }
         @keyframes battle-sound-pulse { 50% { box-shadow: 0 0 30px rgba(194, 26, 46, .9); } }
@@ -3422,8 +3433,8 @@
         @keyframes battle-banner { from { transform: translateY(30px); opacity: 0; } }
         .battle-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px 16px; }
         .battle-title { color: rgba(243,244,248,.65); font-size: 13px; }
-        .battle-buttons { display: flex; gap: 8px; }
-        .battle-buttons button { padding: 8px 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(255,255,255,.08); color: #f3f4f8; font: inherit; font-weight: 600; cursor: pointer; }
+        .battle-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+        .battle-buttons button { white-space: nowrap; padding: 8px 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(255,255,255,.08); color: #f3f4f8; font: inherit; font-weight: 600; cursor: pointer; }
         .battle-buttons button:hover { background: rgba(255,255,255,.16); }
 
         /* Ban animations: a gavel slam for a ban, and a full device takedown for a device ban. */
@@ -3771,7 +3782,17 @@
 
         /* Fusion lab */
         .fusion-lab { display: grid; gap: 12px; margin-top: 8px; }
-        .fusion-chamber { display: grid; grid-template-columns: 1fr auto 1fr auto 1.2fr; align-items: center; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: radial-gradient(120% 140% at 50% 0%, rgb(139 124 246 / .16), transparent 60%), rgb(127 127 127 / .05); }
+        .fusion-chamber { display: grid; grid-template-columns: minmax(0, 2.4fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: radial-gradient(120% 140% at 50% 0%, rgb(139 124 246 / .16), transparent 60%), rgb(127 127 127 / .05); }
+        .fusion-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; min-width: 0; }
+        .fusion-slot strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+        .fusion-empty { text-align: center; font-size: 12px; }
+        .fusion-preview small { color: var(--muted); font-size: 12px; }
+        .fusion-prices { display: flex; flex-wrap: wrap; gap: 6px; }
+        .fusion-price { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; }
+        .fusion-price strong { color: var(--fg); }
+        .fusion-price.on { border-color: var(--accent); }
+        .fusion-pick:disabled { opacity: .45; cursor: default; }
+        .fusion-card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
         .fusion-slot, .fusion-preview { display: grid; justify-items: center; align-content: center; gap: 6px; min-width: 0; min-height: 108px; padding: 8px; border: 1px dashed var(--line-strong); border-radius: 12px; text-align: center; font-size: 13px; overflow-wrap: anywhere; }
         .fusion-slot.filled { border-style: solid; background: rgb(127 127 127 / .06); }
         .fusion-slot .ball-orb { width: 46px; height: 46px; font-size: 22px; }
@@ -3797,6 +3818,83 @@
         .fusion-icons { display: flex; gap: 4px; }
         .fusion-icons button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 18px; }
         .fusion-form > .btn { min-height: 38px; }
+        .egg-lab, .relic-lab { display: grid; gap: 12px; }
+        .egg-card { display: flex; align-items: center; gap: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+        .egg { flex: none; display: flex; align-items: center; justify-content: center; gap: 2px; width: 74px; height: 96px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: radial-gradient(circle at 34% 24%, rgba(255,255,255,.75), transparent 32%), linear-gradient(135deg, var(--a) 15%, color-mix(in srgb, var(--a), #fff 55%) 48%, color-mix(in srgb, var(--b), #fff 55%) 52%, var(--b) 85%); box-shadow: inset -8px -12px 20px rgba(0,0,0,.28), 0 8px 18px rgba(0,0,0,.25); font-size: 21px; }
+        .egg.hot { animation: egg-wobble 2.2s ease-in-out infinite; }
+        html.perf-lite .egg.hot { animation: none; }
+        @keyframes egg-wobble { 0%, 62%, 100% { transform: none; } 68% { transform: rotate(-9deg); } 76% { transform: rotate(8deg); } 84% { transform: rotate(-5deg); } 92% { transform: rotate(3deg); } }
+        .egg-info { flex: 1; display: grid; gap: 6px; min-width: 0; justify-items: start; }
+        .egg-info p { margin: 0; color: var(--muted); font-size: 14px; }
+        .egg-info small { color: var(--muted); font-size: 12px; }
+        .egg-bar { width: 100%; height: 9px; overflow: hidden; border-radius: 999px; background: var(--sunken); }
+        .egg-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f7b955, #ff6a4d); }
+        .egg-form { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+        .egg-form input, .egg-form select, .swap-guess select { flex: 1 1 140px; min-width: 0; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--sunken); color: var(--fg); font: inherit; }
+        .egg-form input { flex-basis: 200px; }
+        .baby-card.shiny { border-color: #ffd54a; }
+        /* Seven tabs don't fit on a phone, so the row scrolls by itself. */
+        #arena-dialog .segmented { max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+        #arena-dialog .segmented::-webkit-scrollbar { display: none; }
+        #arena-dialog [data-arena-tab] { flex: none; white-space: nowrap; }
+        .relic-hero { display: flex; align-items: center; gap: 18px; padding: 20px; border: 1px solid color-mix(in srgb, #e0a83c, transparent 45%); border-radius: 18px; background: radial-gradient(circle at 12% 40%, rgba(224,168,60,.24), transparent 55%), var(--panel); }
+        .relic-face { position: relative; flex: none; display: grid; place-items: center; width: 78px; height: 78px; }
+        .relic-face .avatar { width: 70px; height: 70px; font-size: 26px; }
+        .relic-urn { font-size: 52px; line-height: 1; }
+        .relic-face .avatar + .relic-urn { position: absolute; right: -8px; bottom: -6px; font-size: 34px; }
+        .relic-text { display: grid; gap: 2px; min-width: 0; }
+        .relic-text small { color: var(--muted); }
+        .relic-text strong { overflow-wrap: anywhere; color: #e9b64f; font-size: 24px; line-height: 1.2; }
+        .relic-text p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+        .relic-go { justify-self: start; }
+        .relic-status { margin: 0; color: var(--fg-2); font-size: 14px; }
+        .relic-history { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+        .relic-history li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 10px; background: var(--sunken); font-size: 14px; }
+        .relic-history span { color: var(--muted); }
+        .relic-alert { width: min(380px, calc(100vw - 32px)); padding: 26px 22px 20px; border: 1px solid #e0a83c; border-radius: 20px; background: var(--panel, #15161b); color: var(--fg); text-align: center; }
+        .relic-alert::backdrop { background: rgba(6,5,2,.72); }
+        .relic-alert h2 { margin: 10px 0 4px; font-size: 21px; }
+        .relic-alert p { margin: 0 0 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+        .relic-alert-buttons { display: flex; justify-content: center; gap: 8px; }
+        .relic-holder { text-shadow: 0 0 9px rgba(255,190,70,.95), 0 0 2px rgba(255,215,130,.8); }
+        .swap-tag { padding: 1px 7px; border: 1px solid color-mix(in srgb, #a98bff, transparent 50%); border-radius: 999px; background: color-mix(in srgb, #a98bff, transparent 86%); color: var(--fg-2); font: inherit; font-size: 11px; font-weight: 600; white-space: nowrap; }
+        button.swap-tag { cursor: pointer; }
+        button.swap-tag:hover { background: color-mix(in srgb, #a98bff, transparent 70%); }
+        #swap-body { display: grid; gap: 12px; align-content: start; justify-items: start; }
+        #swap-body > * { margin: 0; }
+        .swap-big { font-size: 24px; font-weight: 700; }
+        .swap-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+        .swap-people { display: flex; flex-wrap: wrap; gap: 8px; }
+        .swap-person { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 4px; border-radius: 999px; background: var(--sunken); font-size: 14px; }
+        .swap-person .avatar, .swap-guess .avatar { width: 28px; height: 28px; flex: none; font-size: 12px; }
+        .swap-guesses { display: grid; gap: 8px; width: 100%; }
+        .swap-guess { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
+        .swap-guess.asked { border-color: #a98bff; }
+        .swap-guess strong { flex: 1 1 100px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .swap-guess .right { color: var(--good, #4cc38a); }
+        .swap-guess .wrong { color: var(--muted); }
+        .swap-pairs { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+        /* Only downloaded when there's graffiti to show. */
+        @font-face { font-family: 'Orbit Marker'; src: url('/fonts/permanent-marker.woff2') format('woff2'); font-display: swap; }
+        .profile-graffiti { display: grid; gap: 8px; margin-top: 16px; }
+        .profile-graffiti p { margin: 0; }
+        .graffiti-allow { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--fg-3); font-size: var(--t-xs); cursor: pointer; }
+        .profile-graffiti .tag-pink, .graffiti-wall .tag-pink { --spray: #ff4fa3; } .profile-graffiti .tag-cyan, .graffiti-wall .tag-cyan { --spray: #38d9f5; } .profile-graffiti .tag-lime, .graffiti-wall .tag-lime { --spray: #a5ee3a; }
+        .profile-graffiti .tag-orange, .graffiti-wall .tag-orange { --spray: #ff9a35; } .profile-graffiti .tag-purple, .graffiti-wall .tag-purple { --spray: #b57bff; } .profile-graffiti .tag-white, .graffiti-wall .tag-white { --spray: #f4f4f6; }
+        .graffiti-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .graffiti-row b { overflow: hidden; font-weight: 400; color: var(--spray); font-family: 'Orbit Marker', 'Marker Felt', 'Segoe Print', 'Comic Sans MS', cursive; text-overflow: ellipsis; white-space: nowrap; }
+        .graffiti-row small { flex: 1; color: var(--fg-3); font-size: var(--t-xs); }
+        .graffiti-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .graffiti-form input { flex: 1 1 100%; min-width: 0; min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); color: var(--fg); font: inherit; font-size: var(--t-sm); }
+        .graffiti-colors { display: flex; flex: 1; gap: 6px; }
+        .graffiti-colors button { width: 24px; height: 24px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: var(--spray); cursor: pointer; }
+        .graffiti-colors button[aria-pressed="true"] { border-color: var(--fg); box-shadow: 0 0 0 2px var(--panel) inset; }
+        .profile-banner:has(> .graffiti-wall) { position: relative; }
+        .graffiti-wall { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+        .graffiti-wall span { position: absolute; max-width: 92%; overflow: hidden; padding: 4px 10px; color: var(--spray); font-family: 'Orbit Marker', 'Marker Felt', 'Segoe Print', 'Comic Sans MS', cursive; font-size: 25px; font-weight: 400; line-height: 1.1; white-space: nowrap; text-shadow: 0 0 7px var(--spray), 0 0 1px #000, 2px 3px 0 rgba(0,0,0,.55); }
+        .graffiti-wall .spot-0 { top: 6px; left: 4%; transform: rotate(-4deg); }
+        .graffiti-wall .spot-1 { top: 38%; right: 4%; transform: rotate(3deg); font-size: 22px; }
+        .graffiti-wall .spot-2 { bottom: 2px; right: 22%; transform: rotate(-2deg); font-size: 19px; }
         .fusion-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
         .fusion-card .ball-orb { flex: none; width: 40px; height: 40px; font-size: 20px; }
         .fusion-card-info { flex: 1; display: grid; gap: 2px; min-width: 0; }
@@ -3804,7 +3902,9 @@
         .fusion-card.new { animation: fusion-new 1.6s ease-out; }
         @keyframes fusion-new { from { box-shadow: 0 0 0 2px var(--accent), 0 0 24px var(--accent); } }
         @media (max-width: 560px) {
-            .fusion-chamber { grid-template-columns: 1fr auto 1fr; }
+            .fusion-chamber { grid-template-columns: minmax(0, 1fr); }
+            .fusion-card { flex-wrap: wrap; }
+            .fusion-card-actions { width: 100%; justify-content: flex-start; }
             .fusion-arrow { display: none; }
             .fusion-preview { grid-column: 1 / -1; min-height: 96px; }
             .bracket-round { flex-basis: 152px; }
@@ -5691,6 +5791,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     <button id="events-open" type="button" data-icon="zap">Events</button>
                     <button id="clubs-open" type="button" data-icon="users">Clubs</button>
                     <button id="arena-open" type="button" data-icon="shield">Arena &amp; bounties</button>
+                    <button id="swap-open" type="button" data-icon="users">Body swap</button>
                     <button id="heist-open" type="button" data-icon="lock">The Vault</button>
                     <button id="mystery-open" type="button" data-icon="users">Hollow Night</button>
                     <button id="crime-open" type="button" data-icon="key">Bank, jail &amp; market</button>
@@ -6284,6 +6385,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 <button type="button" role="tab" data-arena-tab="wanted" aria-selected="false">Wanted</button>
                 <button type="button" role="tab" data-arena-tab="fights" aria-selected="false">Fights</button>
                 <button type="button" role="tab" data-arena-tab="fusion" aria-selected="false">Fusion lab</button>
+                <button type="button" role="tab" data-arena-tab="eggs" aria-selected="false">Eggs</button>
+                <button type="button" role="tab" data-arena-tab="relic" aria-selected="false">The Relic</button>
             </div>
             <div class="feature-dialog-body" id="arena-body"></div>
         </div>
@@ -6300,6 +6403,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             <div class="battle-banner" id="battle-banner" role="status" hidden></div>
             <button type="button" class="battle-sound-prompt" id="battle-sound-prompt" hidden>🔊 Tap to hear the death song</button>
             <div class="battle-hazard" id="battle-hazard" hidden></div>
+            <div class="battle-crowd-layer" id="battle-crowd-layer" aria-hidden="true"></div>
         </div>
         <div class="battle-controls" id="battle-controls">
             <button type="button" class="battle-pause" id="battle-pause" aria-label="Pause">❚❚</button>
@@ -6313,7 +6417,13 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             </div>
         </div>
         <div class="battle-bottom">
-            <span class="battle-title" id="battle-title"></span>
+            <div class="battle-line">
+                <span class="battle-title" id="battle-title"></span>
+                <div class="battle-throws" role="group" aria-label="Throw something">
+                    <button type="button" data-throw="tomato" aria-label="Throw a tomato" title="Throw a tomato">🍅</button>
+                    <button type="button" data-throw="rose" aria-label="Throw a rose" title="Throw a rose">🌹</button>
+                </div>
+            </div>
             <div class="battle-buttons">
                 <button type="button" id="battle-save" hidden>🎬 Save replay</button>
                 <button type="button" id="battle-share" hidden>Share</button>
@@ -6633,6 +6743,24 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         </div>
     </dialog>
 
+    <dialog class="feature-dialog swap-dialog" id="swap-dialog" aria-labelledby="swap-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="swap-dialog-title">Body swap hour</h2><p>Be somebody else for an hour. Everyone tries to work out who’s who.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="swap-dialog" type="button">Close</button>
+            </header>
+            <div class="feature-dialog-body" id="swap-body"></div>
+        </div>
+    </dialog>
+    <dialog class="relic-alert" id="relic-alert" aria-labelledby="relic-alert-title">
+        <span class="relic-urn" aria-hidden="true">🏺</span>
+        <h2 id="relic-alert-title"></h2>
+        <p id="relic-alert-time"></p>
+        <div class="relic-alert-buttons">
+            <button type="button" class="btn primary" id="relic-alert-fight">Fight now</button>
+            <button type="button" class="btn" id="relic-alert-wait">Let them wait</button>
+        </div>
+    </dialog>
     <dialog class="feature-dialog heist-dialog" id="heist-dialog" aria-labelledby="heist-dialog-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
@@ -8519,7 +8647,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 tools.append(button);
                 return button;
             };
-            const ownMessage = appState.user?.name.toLowerCase() === message.author.toLowerCase();
+            const ownMessage = isMyMessage(message);
             const canDelete = ['user', 'poll', 'event', 'trivia', 'capsule'].includes(message.kind) && (ownMessage
                 || isStaffRole(appState.profile?.role)
                     && roleRank(appState.profile.role)
@@ -8610,7 +8738,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             }
             addKitTools(addTool, message);
             if (message.channelId && message.kind !== 'system'
-                && message.author.toLowerCase() !== appState.user?.name.toLowerCase()) {
+                && !ownMessage) {
                 addTool('Report', () => openReport(message), message.deleted, `Report ${message.author}'s message`);
             }
             const meta = document.createElement('div');
@@ -8650,6 +8778,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 meta.append(ghostTag);
                 row.classList.add('is-ghosted');
             }
+            if (message.swap) meta.append(swapTag(message));
             if (message.editedAt) {
                 const edited = document.createElement('span');
                 edited.className = 'message-edited';
@@ -8733,6 +8862,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             if (message.giveawayId && message.channelId && !message.deleted) content.append(renderGiveawayJoin(message.giveawayId));
             if (message.battleId && message.channelId && !message.deleted) content.append(renderBattleWatch(message.battleId));
             if (message.squadId && message.channelId && !message.deleted) content.append(renderSquadJoin(message.squadId));
+            if (message.swapRound && message.channelId && !message.deleted) content.append(renderSwapJoin(message));
             if (message.betId && message.channelId && !message.deleted) content.append(renderBetBox(message.betId));
             if (message.raidId && message.channelId && !message.deleted) content.append(renderRaidJoin(message.raidId));
             if (message.heistId && message.channelId && !message.deleted) content.append(renderHeistJoin(message.heistId));
@@ -8762,7 +8892,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             // Highlighted when it @mentions you or replies to one of your messages.
             const mentionedMe = appState.user
                 && message.kind !== 'system'
-                && message.author.toLowerCase() !== appState.user.name.toLowerCase()
+                && !ownMessage
                 && (mentionsMe(message.content) || repliesToMe(message) || alertWordHit(message.content));
             if (mentionedMe) {
                 row.classList.add('mentioned');
@@ -11158,6 +11288,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     .map(user => ({ ...user, username: user.username || user.name }));
                 const offlineUsers = result.offlineUsers || [];
                 appState.lastfmEnabled = Boolean(result.lastfmEnabled);
+                appState.relicHolder = result.relic ? result.relic.toLowerCase() : null;
                 appState.members = { online: users, offline: offlineUsers };
                 appState.memberProfiles = new Map([...users, ...offlineUsers]
                     .map(user => [String(user.username || user.name).toLowerCase(), user]));
@@ -15456,6 +15587,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     && message.kind !== 'system' && previous.kind !== 'system'
                     && !message.replyTo && !message.poll && !message.event
                     && previous.author.toLowerCase() === message.author.toLowerCase()
+                    && JSON.stringify(previous.swap) === JSON.stringify(message.swap)
                     && time - previousTime < GROUP_WINDOW_MS);
                 row.classList.toggle('grouped', grouped);
                 previous = message;
@@ -15678,11 +15810,10 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         // ↑ in an empty composer edits your most recent message in this channel.
         function editLastOwnMessage() {
             if (appState.activeDm || !appState.user) return false;
-            const me = appState.user.name.toLowerCase();
             const rows = [...messageList.children].reverse();
             const row = rows.find(item => item._message && item._message.kind === 'user'
                 && !item._message.deleted && !item._message.game && !item._message.audio
-                && item._message.author.toLowerCase() === me);
+                && isMyMessage(item._message));
             if (!row) return false;
             openEditMessage(row._message);
             return true;
@@ -16406,6 +16537,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 fragment.append(kudos);
             }
             if (profile.anthem) fragment.append(renderAnthem(profile));
+            fragment.append(renderGraffiti(profile, ownProfile));
             fragment.append(renderGuestbook(profile, ownProfile));
             appendPlusProfile(fragment, profile);
             return fragment;
@@ -20827,6 +20959,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
 
         function applyCosmetics(element, username) {
             for (const name of [...element.classList]) if (name.startsWith('cos-')) element.classList.remove(name);
+            element.classList.toggle('relic-holder', Boolean(appState.relicHolder) && String(username || '').toLowerCase() === appState.relicHolder);
             applyClubTag(element, appState.memberProfiles.get(String(username || '').toLowerCase())?.club);
             const equipped = appState.memberProfiles.get(String(username || '').toLowerCase())?.equipped;
             if (!equipped) return;
@@ -21322,6 +21455,10 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 if (data.access) panel.append(...devBallAccess(data));
             } else if (arenaState.tab === 'fusion') {
                 panel.append(renderFusionLab());
+            } else if (arenaState.tab === 'eggs') {
+                panel.append(renderEggs());
+            } else if (arenaState.tab === 'relic') {
+                panel.append(renderRelic());
             } else if (arenaState.tab === 'boss') {
                 panel.append(...renderBossPanel(data.boss));
             } else if (arenaState.tab === 'wanted') {
@@ -21423,12 +21560,17 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
 
         document.querySelectorAll('[data-arena-tab]').forEach(tab => tab.addEventListener('click', () => {
             arenaState.tab = tab.dataset.arenaTab;
+            tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            // These two can change while you're away, so they're fetched fresh.
+            if (arenaState.tab === 'eggs') wildState.eggs = null;
+            if (arenaState.tab === 'relic') wildState.relic = null;
             renderArena();
             loadArena();
         }));
         function openArena(tab) {
             if (tab) arenaState.tab = tab;
             openPlusDialog('arena-dialog', loadArena);
+            document.querySelector(`[data-arena-tab="${arenaState.tab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
         document.getElementById('arena-open').addEventListener('click', () => openArena());
 
@@ -22121,6 +22263,28 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         // The balls in a fight, in the order the fight records them (a squad first, then who they fought).
         const battleFighters = battle => battle.fighters || (battle.squad?.length ? [...battle.squad, battle.players[1]] : battle.players);
         const battleTeam = (battle, index) => battle.fight?.team?.[index] ?? index;
+        // ---- Tomatoes and roses from whoever is watching ----
+        let threwAt = 0;
+        function landThrow(what, x, y) {
+            const layer = document.getElementById('battle-crowd-layer');
+            if (!document.getElementById('battle-viewer').open || document.hidden || layer.childElementCount >= 14) return;
+            const item = el('span', what, what === 'rose' ? '🌹' : '🍅');
+            item.style.left = `${x * 100}%`;
+            item.style.top = `${y * 100}%`;
+            layer.append(item);
+            setTimeout(() => item.remove(), document.documentElement.classList.contains('perf-lite') ? 700 : 1700);
+        }
+        document.querySelectorAll('#battle-viewer [data-throw]').forEach(button => button.addEventListener('click', () => {
+            const battle = battleView.battle;
+            if (!battle || performance.now() - threwAt < 360) return;
+            threwAt = performance.now();
+            const what = button.dataset.throw, x = 0.12 + Math.random() * 0.76, y = 0.12 + Math.random() * 0.7;
+            landThrow(what, x, y);
+            // A fresh fight is shared with whoever else has it open. In a replay it's just for you.
+            if (/^[a-f0-9]{12}$/.test(battle.id || '') && !battle.replay && !battle.practice) {
+                request(`/api/arena/battles/${battle.id}/throw`, { method: 'POST', body: JSON.stringify({ what, x, y }) }).catch(() => {});
+            }
+        }));
         async function openBattle(id, preloaded = null) {
             const dialog = document.getElementById('battle-viewer');
             // The fight can arrive twice (the reply and the live event).
@@ -22210,11 +22374,14 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             battleView.meta = battleFighters(battle).map((fighter, ball) => ({
                 type: fighter.ball,
                 team: battleTeam(battle, ball),
-                has: new Set(ballInfo(fighter.ball).abilities || [fighter.ball]),
+                // A Parrot also fights with whatever it copied.
+                has: new Set([...(ballInfo(fighter.ball).abilities || [fighter.ball]), ...(battle.fight.copied || []).filter(([index]) => index === ball).map(([, ability]) => ability)]),
+                copied: (battle.fight.copied || []).find(([index]) => index === ball)?.[1] || null,
                 // Players fight as their profile picture; bots and musketeers keep the emoji.
                 avatar: !fighter.bot && typeof fighter.avatar === 'string' && fighter.avatar.startsWith('/media/') ? fighter.avatar : null
             }));
             for (const meta of battleView.meta) if (meta.avatar) battleAvatar(meta.avatar);
+            document.getElementById('battle-crowd-layer').replaceChildren();
             // Draw every ball's body now, during the countdown, so the first frames don't stutter.
             const canvas = document.getElementById('battle-canvas');
             if (!battleCache.width) battleCache.width = canvas.clientWidth || battle.fight.size;
@@ -22463,7 +22630,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const winnerName = squad && battle.winner === 0 ? party : battle.raid ? `${winner.username}’s army` : winner.username;
             const loserName = squad && battle.winner === 1 ? (battle.raid ? 'The whole raid party' : 'The whole squad') : loser.username;
             const banner = document.getElementById('battle-banner');
-            const detail = battle.bounty
+            const detail = battle.relic ? (battle.winner === 0 ? `${winnerName} takes the Relic!` : `${winnerName} keeps the Relic.`) : battle.bounty
                 ? battle.winner === 0
                     ? `${winnerName} claimed the ${battle.bounty.amount.toLocaleString()} XP bounty!`
                     : `${winnerName} escaped. The bounty is still up.`
@@ -22693,6 +22860,165 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             battleAvatars.set(url, entry);
             if (battleAvatars.size > 200) battleAvatars.delete(battleAvatars.keys().next().value);
             return entry;
+        }
+        // What the twenty newer balls leave around the arena (see orbit-balls.js for the numbers).
+        const SPARK_COLORS = ['#ff5a7a', '#ffd35c', '#5ad1ff', '#8df27a', '#c58bff'];
+        const RING_COLORS = ['225,225,235', '255,255,255', '255,150,90', '190,225,255', '255,120,30', '255,90,122', '255,211,92', '90,209,255', '141,242,122', '197,139,255', '170,225,245'];
+        function drawBallObject(ctx, object, owner, sprite, now, lite) {
+            const [kind, x, y, a, b, c] = object;
+            const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+            const dot = (cx, cy, radius) => { ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fill(); };
+            if (kind === 100) {
+                const cos = Math.cos(a / 100), sin = Math.sin(a / 100);
+                if (b === 0) {
+                    ctx.strokeStyle = '#e6d3b3'; ctx.lineWidth = 2.4;
+                    line(x - cos * 9, y - sin * 9, x + cos * 5, y + sin * 5);
+                } else if (b === 1) {
+                    ctx.fillStyle = '#ffdf5a'; dot(x, y, 3.6);
+                    ctx.fillStyle = '#7a5a12'; dot(x + cos * 1.4, y + sin * 1.4, 1.6);
+                } else {
+                    ctx.strokeStyle = SPARK_COLORS[(b - 10) % 5]; ctx.lineWidth = 2.2;
+                    line(x - cos * 11, y - sin * 11, x, y);
+                    ctx.fillStyle = '#fff'; dot(x, y, 1.8);
+                }
+            } else if (kind === 101) {
+                if (!owner) return;
+                ctx.strokeStyle = '#8d8f99'; ctx.lineWidth = 3; ctx.setLineDash([5, 3]);
+                line(owner.x, owner.y, x, y);
+                ctx.setLineDash([]);
+                ctx.fillStyle = '#3a3c45'; dot(x, y, 13);
+                ctx.strokeStyle = '#9a9ca6'; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.fillStyle = 'rgba(255,255,255,.28)'; dot(x - 4, y - 5, 3.6);
+            } else if (kind === 102) {
+                ctx.strokeStyle = c ? 'rgba(255,60,70,.95)' : 'rgba(255,60,70,.5)';
+                ctx.lineWidth = c ? 2.4 : 1.2;
+                if (!c) ctx.setLineDash([7, 6]);
+                line(x, y, a, b);
+                ctx.setLineDash([]);
+            } else if (kind === 103) {
+                const cos = Math.cos(a / 100), sin = Math.sin(a / 100);
+                ctx.strokeStyle = 'rgba(255,190,90,.75)'; ctx.lineWidth = 3;
+                line(x - cos * (12 + Math.random() * 6), y - sin * 14, x - cos * 4, y - sin * 4);
+                ctx.strokeStyle = SPARK_COLORS[b % 5]; ctx.lineWidth = 6;
+                line(x - cos * 4, y - sin * 4, x + cos * 5, y + sin * 5);
+            } else if (kind === 104) {
+                drawBee(ctx, x, y, a / 100, now);
+            } else if (kind === 105) {
+                const alpha = Math.min(1, c / 100) * 0.6;
+                ctx.strokeStyle = `rgba(235,235,245,${alpha})`; ctx.lineWidth = 1.6;
+                line(x, y, a, b);
+                const length = Math.hypot(a - x, b - y) || 1, nx = -(b - y) / length, ny = (a - x) / length;
+                ctx.lineWidth = 0.9;
+                ctx.beginPath();
+                for (let at = 16; at < length - 8; at += 22) {
+                    const px = x + ((a - x) * at) / length, py = y + ((b - y) * at) / length;
+                    ctx.moveTo(px - nx * 5, py - ny * 5); ctx.lineTo(px + nx * 5, py + ny * 5);
+                }
+                ctx.stroke();
+            } else if (kind === 106) {
+                ctx.strokeStyle = 'rgba(255,120,50,.5)'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 4]);
+                ctx.beginPath(); ctx.arc(b, c, 22, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+                if (!lite) stampGlow(ctx, glowSprite('rgba(255,210,110,.9)', 'rgba(255,90,20,.6)'), x, y - a, 17, 0.9);
+                ctx.fillStyle = '#ff7a2a'; dot(x, y - a, 6.5);
+            } else if (kind === 107) {
+                const life = Math.min(1, a / 60);
+                ctx.fillStyle = `rgba(150,30,6,${0.6 * life})`;
+                ctx.beginPath(); ctx.ellipse(x, y, 21, 15, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = `rgba(255,140,40,${(0.65 + 0.2 * Math.sin(now / 110 + x)) * life})`;
+                ctx.beginPath(); ctx.ellipse(x, y, 14, 9, 0, 0, Math.PI * 2); ctx.fill();
+            } else if (kind === 108) {
+                const fade = Math.min(1, a / 50);
+                ctx.lineWidth = 2.6;
+                for (let level = 0; level < 5; level++) {
+                    const sway = Math.sin(now / 90 + level * 0.9) * (2 + level);
+                    ctx.strokeStyle = `rgba(215,228,240,${(0.35 + level * 0.12) * fade})`;
+                    ctx.beginPath(); ctx.ellipse(x + sway, y + 14 - level * 8, 4 + level * 4, 2 + level * 1.3, 0, now / 80, now / 80 + Math.PI * 1.7); ctx.stroke();
+                }
+            } else if (kind === 109) {
+                if (!owner || !sprite) return;
+                const drawn = owner.r * (66 / 50), shine = ((now / 900) + x / 97) % 1;
+                ctx.globalAlpha = Math.min(0.62, b / 100);
+                ctx.drawImage(sprite, x - drawn, y - drawn, drawn * 2, drawn * 2);
+                ctx.globalAlpha = 1;
+                ctx.strokeStyle = 'rgba(200,240,255,.75)'; ctx.lineWidth = 1.6;
+                ctx.beginPath(); ctx.arc(x, y, owner.r + 2, shine * Math.PI * 2, shine * Math.PI * 2 + 1.5); ctx.stroke();
+            } else if (kind === 110) {
+                const spin = now / 60;
+                ctx.fillStyle = '#c4ccd4';
+                ctx.beginPath();
+                for (let tooth = 0; tooth < 20; tooth++) {
+                    const angle = spin + (tooth / 20) * Math.PI * 2, reach = tooth % 2 ? 12.5 : 9;
+                    ctx.lineTo(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach);
+                }
+                ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#5b626b'; dot(x, y, 3.4);
+            } else if (kind === 111) {
+                const grown = Math.min(1, (800 - a) / 30) * Math.min(1, a / 60);
+                ctx.strokeStyle = '#4c9a3b'; ctx.lineWidth = 3;
+                line(x, y + 12, x, y - 6 * grown);
+                ctx.fillStyle = '#ffc928';
+                for (let petal = 0; petal < 8; petal++) {
+                    const angle = (petal / 8) * Math.PI * 2 + Math.sin(now / 500) * 0.15;
+                    ctx.beginPath(); ctx.ellipse(x + Math.cos(angle) * 7 * grown, y - 8 + Math.sin(angle) * 7 * grown, 4.4 * grown, 2.6 * grown, angle, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.fillStyle = '#6b4312'; dot(x, y - 8, 4.4 * grown);
+            } else if (kind === 112) {
+                const life = Math.max(0, Math.min(1, a / 40)), grow = 1 - life * life;
+                ctx.strokeStyle = `rgba(${RING_COLORS[c] || RING_COLORS[0]},${life * 0.9})`;
+                ctx.lineWidth = 1 + 5 * life;
+                ctx.beginPath(); ctx.arc(x, y, Math.max(4, b * (0.35 + 0.65 * grow)), 0, Math.PI * 2); ctx.stroke();
+            } else if (kind === 113) {
+                const life = Math.max(0, c / 28);
+                ctx.strokeStyle = `rgba(255,90,90,${0.4 * life})`; ctx.lineWidth = 9 * life;
+                line(x, y, a, b);
+                ctx.strokeStyle = `rgba(255,245,230,${life})`; ctx.lineWidth = 2.6;
+                line(x, y, a, b);
+            }
+        }
+        function drawBee(ctx, x, y, angle, now) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.fillStyle = 'rgba(230,244,255,.75)';
+            const flap = 3 + Math.abs(Math.sin(now / 24 + x)) * 2.4;
+            ctx.beginPath(); ctx.ellipse(-1, -4, 2.2, flap, 0.4, 0, Math.PI * 2); ctx.ellipse(-1, 4, 2.2, flap, -0.4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffcf2e';
+            ctx.beginPath(); ctx.ellipse(0, 0, 6, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#2b220a'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(-1.6, -3.4); ctx.lineTo(-1.6, 3.4); ctx.moveTo(1.8, -3.2); ctx.lineTo(1.8, 3.2); ctx.stroke();
+            ctx.restore();
+        }
+        // Drawn on top of a fighter: its charge, its bees, its beat, and what a Parrot copied.
+        function drawBallExtras(ctx, ball, r, copied, now, lite) {
+            const charge = (ball.more >> 4) & 7;
+            for (let pip = 0; pip < charge; pip++) {
+                const angle = -Math.PI / 2 + (pip - (charge - 1) / 2) * 0.42;
+                ctx.fillStyle = charge >= 5 ? '#ffe14d' : '#fff';
+                ctx.beginPath(); ctx.arc(ball.x + Math.cos(angle) * (r + 7), ball.y + Math.sin(angle) * (r + 7), 2.8, 0, Math.PI * 2); ctx.fill();
+            }
+            if (((ball.more >> 8) & 3) === 2) {
+                // The next bump is the crash.
+                ctx.strokeStyle = `rgba(255,150,90,${0.55 + 0.4 * Math.sin(now / 70)})`;
+                ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 5, 0, Math.PI * 2); ctx.stroke();
+            }
+            const bees = (ball.more >> 10) & 3;
+            for (let bee = 0; bee < bees; bee++) {
+                const angle = now / 300 + (bee / bees) * Math.PI * 2;
+                drawBee(ctx, ball.x + Math.cos(angle) * (r + 13), ball.y + Math.sin(angle) * (r + 13), angle + Math.PI / 2, now);
+            }
+            if (ball.more & 4) {
+                ctx.strokeStyle = 'rgba(255,235,210,.8)'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(ball.x, ball.y, r + 5, 0, Math.PI * 2); ctx.stroke();
+            }
+            if (ball.more & 8 && !lite) stampGlow(ctx, glowSprite('rgba(255,230,140,.8)', 'rgba(255,110,20,.6)'), ball.x, ball.y, r * 2.1, 0.7);
+            if (copied) {
+                ctx.fillStyle = 'rgba(12,14,20,.85)';
+                ctx.beginPath(); ctx.arc(ball.x - r * 0.72, ball.y - r * 0.72, 9, 0, Math.PI * 2); ctx.fill();
+                ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+                ctx.fillText(ballInfo(copied).icon, ball.x - r * 0.72, ball.y - r * 0.72 + 0.5);
+                ctx.textBaseline = 'alphabetic';
+            }
         }
         function battleSprite(type, team, scale, avatarUrl = null) {
             const picture = avatarUrl ? battleAvatar(avatarUrl) : null;
@@ -22948,7 +23274,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 return {
                     x: lerp(ball[0], next[0]), y: lerp(ball[1], next[1]), hp: ball[2], r: lerp(ball[3], next[3]),
                     angle: Math.abs(next[4] - ball[4]) > 300 ? next[4] / 100 : lerp(ball[4], next[4]) / 100,
-                    flags: ball[5], type: meta[i].type, team: meta[i].team, has: meta[i].has
+                    flags: ball[5], more: ball[6] || 0, type: meta[i].type, team: meta[i].team, has: meta[i].has
                 };
             });
             const nearestFoe = ball => {
@@ -22968,8 +23294,15 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             // 52-69 Solo the Sinner's lure, deal, hellchains, pillars, crescendo, gavel, verdict, purgatory and its death-phase kit.
             const now = performance.now();
             const callouts = []; // big ability names, drawn last so nothing covers them
-            for (const [kind, x, y, extra, extra2] of from.o) {
+            for (const object of from.o) {
+                const [kind, x, y, extra, extra2] = object;
                 if (kind >= 90 && kind <= 93) { drawHazardObject(ctx, kind, x, y, extra, liteDraw); continue; }
+                if (kind >= 100) {
+                    // Only things that belong to a fighter need it: its chain, or its mirror copy.
+                    const owner = kind === 101 || kind === 109 ? balls[extra] : null;
+                    drawBallObject(ctx, object, owner, owner && kind === 109 ? battleSprite(owner.type, owner.team, pixels / size, meta[extra].avatar) : null, now, liteDraw);
+                    continue;
+                }
                 if (kind === 15) {
                     const life = Math.max(0, extra / 100) / 2.5;
                     ctx.strokeStyle = `rgba(150,120,255,${0.25 * life})`;
@@ -24140,7 +24473,15 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     : afterEnd > 0 && ball.team !== battle.winner ? afterEnd : 0;
                 const shrink = since > 0 || position >= downFrame ? Math.max(0, 1 - since / 0.7) : 1;
                 if (shrink <= 0) return;
-                const r = ball.r * shrink;
+                let r = ball.r * shrink;
+                if (ball.more & 1) {
+                    // A Frog mid-leap: its shadow stays on the floor while it goes up.
+                    ctx.fillStyle = 'rgba(0,0,0,.35)';
+                    ctx.beginPath(); ctx.ellipse(ball.x, ball.y + r * 0.5, r * 0.8, r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+                    ball.y -= 26;
+                    r *= 1.22;
+                }
+                if (ball.more & 2) ball.x += Math.sin(now / 22) * 2;
                 // Comet trail.
                 const trail = battleView.trails[i];
                 if (ball.has.has('reflex')) {
@@ -24230,6 +24571,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 if (ball.flags & 4096) ctx.globalAlpha = 0.4;
                 ctx.drawImage(sprite, ball.x - drawn, ball.y - drawn, drawn * 2, drawn * 2);
                 ctx.globalAlpha = 1;
+                if (ball.more || meta[i].copied) drawBallExtras(ctx, ball, r, meta[i].copied, now, liteDraw);
                 if (ball.flags & 4) {
                     ctx.fillStyle = 'rgba(255,255,255,.45)';
                     ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2); ctx.fill();
@@ -24807,12 +25149,463 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         }
         document.getElementById('tourney-open').addEventListener('click', () => openPlusDialog('tourney-dialog', loadTournaments));
 
-        // Fusion lab
-        const fusionState = { data: null, a: null, b: null, icon: 'a', name: '', loading: false, flash: null };
-        function blendHex(first, second) {
-            const parse = hex => [1, 3, 5].map(offset => parseInt(String(hex).slice(offset, offset + 2), 16) || 0);
-            const [a, b] = [parse(first), parse(second)];
-            return `#${a.map((value, index) => Math.round((value + b[index]) / 2).toString(16).padStart(2, '0')).join('')}`;
+        // ---- Eggs, the Relic, body swap and graffiti ------------------------------------
+        const wildState = { eggs: null, relic: null, swap: null, loading: {}, pickWith: '', pickBall: '', hatched: null, tickTimer: 0 };
+        const isMyMessage = message => appState.user?.name.toLowerCase() === message.author.toLowerCase() && !message.swap?.on;
+        const wildName = name => displayName(name);
+        function timeLeft(until) {
+            const minutes = Math.max(0, Math.ceil((until - Date.now()) / 60000));
+            if (minutes < 60) return `${minutes} min`;
+            const hours = Math.floor(minutes / 60);
+            return hours >= 48 ? `${Math.round(hours / 24)} days` : minutes % 60 ? `${hours}h ${minutes % 60}m` : hours === 1 ? 'an hour' : `${hours} hours`;
+        }
+        async function loadWild(key, after) {
+            if (wildState.loading[key]) return;
+            wildState.loading[key] = true;
+            let changed = false;
+            try {
+                const next = await request(`/api/wild/${key}`);
+                // Drawing it again would undo whatever you were just picking, so only when something changed.
+                changed = JSON.stringify(next) !== JSON.stringify(wildState[key]);
+                wildState[key] = next;
+            } catch (error) { showToast(error.message); }
+            finally { wildState.loading[key] = false; }
+            if (changed) after?.();
+        }
+        const arenaShows = tab => arenaState.tab === tab && document.getElementById('arena-dialog').open;
+        function wildOrb(ball, className = '') {
+            const orb = el('span', `ball-orb ${className}`.trim(), ball?.icon || '❔');
+            orb.style.setProperty('--ball', ball?.color || '#666a78');
+            return orb;
+        }
+        const orbitMembers = () => [...appState.memberProfiles.values()].map(user => user.username || user.name).filter(name => name && name !== 'Orbit' && name.toLowerCase() !== appState.user?.name.toLowerCase());
+
+        // Eggs
+        function renderEggs() {
+            const wrap = el('div', 'egg-lab');
+            const data = wildState.eggs;
+            if (!data) {
+                wrap.append(el('p', 'court-empty', 'Checking the nest…'));
+                loadWild('eggs', () => { if (arenaShows('eggs')) renderArena(); });
+                return wrap;
+            }
+            wrap.append(el('p', 'arena-note', `Make an egg with someone: you each put in a ball${data.cost ? ` and €\u2060$${data.cost}` : ''}. It hatches in ${data.hours} hours, sooner if you two chat, and you both get the baby. It takes after its parents, usually.`));
+            const redraw = view => { wildState.eggs = view; renderArena(); };
+            const picker = (label, action, extra) => {
+                const form = el('form', 'egg-form');
+                const select = document.createElement('select');
+                select.setAttribute('aria-label', 'Your ball for the egg');
+                for (const ball of data.balls) select.append(new Option(`${ball.icon} ${ball.name}`, ball.id));
+                select.value = data.balls.some(ball => ball.id === wildState.pickBall) ? wildState.pickBall : data.ball || data.balls[0].id;
+                select.addEventListener('change', () => { wildState.pickBall = select.value; });
+                const go = el('button', 'btn primary', label);
+                go.type = 'submit';
+                form.append(...extra, select, go);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    go.disabled = true;
+                    try { redraw(await action(select.value)); } catch (error) { showToast(error.message); go.disabled = false; }
+                });
+                return form;
+            };
+            const active = data.eggs.find(egg => egg.byMe || egg.status === 'warming');
+            for (const egg of data.eggs) {
+                const card = el('section', 'egg-card');
+                const shell = el('div', `egg${egg.warmth > 75 ? ' hot' : ''}`);
+                shell.style.setProperty('--a', egg.mine?.color || egg.theirs?.color || '#8b8d98');
+                shell.style.setProperty('--b', egg.theirs?.color || egg.mine?.color || '#8b8d98');
+                shell.append(el('span', '', egg.mine?.icon || '❔'), el('span', '', egg.theirs?.icon || '❔'));
+                const info = el('div', 'egg-info');
+                if (egg.status === 'warming') {
+                    info.append(el('strong', '', `You and ${wildName(egg.with)}`), el('p', '', `${egg.mine.icon} ${egg.mine.name} + ${egg.theirs.icon} ${egg.theirs.name}`));
+                    const bar = el('div', 'egg-bar');
+                    const fill = el('span');
+                    fill.style.width = `${Math.max(3, egg.warmth)}%`;
+                    bar.append(fill);
+                    info.append(bar, el('small', '', `${Math.floor(egg.warmth)}% warm. Hatches in ${timeLeft(egg.hatchesAt)}, sooner if you both chat.`));
+                } else if (egg.byMe) {
+                    info.append(el('strong', '', `Waiting for ${wildName(egg.with)}`), el('p', '', `You put in the ${egg.mine.icon} ${egg.mine.name}. They have ${timeLeft(egg.expiresAt)} to answer.`));
+                    info.append(plusButton('Take it back', async () => redraw(await request(`/api/wild/eggs/${egg.id}/decline`, { method: 'POST', body: '{}' })), 'btn'));
+                } else {
+                    info.append(el('strong', '', `${wildName(egg.with)} wants to make an egg with you`), el('p', '', `They’re putting in the ${egg.theirs.icon} ${egg.theirs.name}. What’s yours?`));
+                    info.append(picker(data.cost ? `Put mine in (€\u2060$${data.cost})` : 'Put mine in', ball => request(`/api/wild/eggs/${egg.id}/accept`, { method: 'POST', body: JSON.stringify({ ball }) }), []),
+                        plusButton('No thanks', async () => redraw(await request(`/api/wild/eggs/${egg.id}/decline`, { method: 'POST', body: '{}' })), 'btn'));
+                }
+                card.append(shell, info);
+                wrap.append(card);
+            }
+            if (!active && data.babies.length < data.max) {
+                const who = Object.assign(document.createElement('input'), { type: 'text', placeholder: 'Who with? @name', autocomplete: 'off', value: wildState.pickWith });
+                who.setAttribute('aria-label', 'Who to make an egg with');
+                who.setAttribute('list', 'egg-members');
+                who.addEventListener('input', () => { wildState.pickWith = who.value; });
+                const names = el('datalist');
+                names.id = 'egg-members';
+                for (const name of orbitMembers().slice(0, 300)) names.append(new Option(name));
+                wrap.append(el('h3', 'arena-section-title', 'Start an egg'), picker(data.cost ? `Ask them (€\u2060$${data.cost})` : 'Ask them', async ball => {
+                    const view = await request('/api/wild/eggs', { method: 'POST', body: JSON.stringify({ username: who.value, ball }) });
+                    wildState.pickWith = '';
+                    showToast('🥚 Asked! You get your eddies back if they say no.');
+                    return view;
+                }, [who, names]));
+            }
+            wrap.append(el('h3', 'arena-section-title', `Your babies (${data.babies.length}/${data.max})`));
+            if (!data.babies.length) wrap.append(el('p', 'court-empty', 'Nothing has hatched yet.'));
+            for (const baby of data.babies) {
+                const card = el('div', `fusion-card baby-card${baby.egg?.shiny ? ' shiny' : ''}${wildState.hatched === baby.id ? ' new' : ''}`);
+                const info = el('div', 'fusion-card-info');
+                info.append(el('strong', '', `${baby.egg?.shiny ? '✨ ' : ''}${baby.name}`), el('small', '', `${baby.parents.map(parent => `${parent.icon} ${parent.name}`).join(' + ')} · ${baby.hp} health`),
+                    el('small', '', `From ${baby.egg?.parents?.map(wildName).join(' and ')}${baby.egg?.mutated ? ' · surprise trait' : ''}`));
+                const actions = el('div', 'fusion-card-actions');
+                if (arenaState.data?.ball === baby.id) actions.append(el('span', 'ball-picked', 'Your ball'));
+                else actions.append(plusButton('Equip', async () => {
+                    await request('/api/arena/ball', { method: 'POST', body: JSON.stringify({ ball: baby.id }) });
+                    if (arenaState.data) arenaState.data.ball = baby.id;
+                    showToast(`${baby.icon} ${baby.name} is your ball now.`);
+                    renderArena();
+                }, 'btn primary', 'zap'));
+                const rename = plusButton('', async () => {
+                    const name = prompt('What should it be called?', baby.name);
+                    if (!name || name === baby.name) return;
+                    redraw(await request(`/api/wild/babies/${baby.id}`, { method: 'PATCH', body: JSON.stringify({ name }) }));
+                    arenaState.data = null;
+                    loadArena();
+                }, 'btn', 'pencil');
+                rename.setAttribute('aria-label', `Rename ${baby.name}`);
+                rename.title = 'Rename';
+                const release = plusButton('', async () => {
+                    if (!confirm(`Set ${baby.name} free? You can’t get it back.`)) return;
+                    await request(`/api/colosseum/fusion/${baby.id}`, { method: 'DELETE' });
+                    wildState.eggs = null;
+                    arenaState.data = null;
+                    loadArena();
+                }, 'btn', 'trash');
+                release.setAttribute('aria-label', `Release ${baby.name}`);
+                release.title = 'Set free';
+                actions.append(rename, release);
+                card.append(wildOrb(baby), info, actions);
+                wrap.append(card);
+            }
+            return wrap;
+        }
+        function eggNews(news) {
+            wildState.eggs = null;
+            if (news.kind === 'offer') showToast(`🥚 ${news.from} wants to make a ball egg with you. It’s in the Arena, under Eggs.`);
+            else if (news.kind === 'accepted') showToast(`🥚 ${news.from} put their ball in! Chat to keep the egg warm.`);
+            else if (news.kind === 'declined') showToast(`🥚 ${news.from} said no to the egg. You got your eddies back.`);
+            else if (news.kind === 'expired') showToast(`🥚 ${news.from} never answered about the egg. You got your eddies back.`);
+            else if (news.kind === 'hatched') {
+                wildState.hatched = news.baby.id;
+                arenaState.data = null;
+                showToast(`🐣 Your egg with ${news.with} hatched! Meet ${news.baby.egg?.shiny ? 'a shiny ' : ''}${news.baby.name}.`);
+                runDevEffect({ effect: 'confetti' });
+            }
+            if (arenaShows('eggs')) { renderArena(); if (!arenaState.data) loadArena(); }
+        }
+
+        // The Relic
+        function renderRelic() {
+            const wrap = el('div', 'relic-lab');
+            const data = wildState.relic;
+            if (!data) {
+                wrap.append(el('p', 'court-empty', 'Looking for it…'));
+                loadWild('relic', () => { if (arenaShows('relic')) renderArena(); });
+                return wrap;
+            }
+            const hero = el('section', `relic-hero${data.mine ? ' mine' : ''}`);
+            const face = el('div', 'relic-face');
+            if (data.holder) {
+                const avatar = el('div', 'avatar');
+                setAvatar(avatar, data.holder, appState.memberProfiles.get(data.holder.toLowerCase())?.avatar);
+                face.append(avatar);
+            }
+            face.append(el('span', 'relic-urn', '🏺'));
+            const text = el('div', 'relic-text');
+            text.append(el('small', '', 'The Relic is held by'), el('strong', '', data.mine ? 'You' : data.holder ? wildName(data.holder) : data.keeper),
+                el('p', '', data.holder ? `${data.ball.icon} ${data.ball.name} · held for ${timeLeft(Date.now() * 2 - data.since)} · ${data.defenses} ${data.defenses === 1 ? 'defense' : 'defenses'}`
+                    : `${data.ball.icon} ${data.ball.name} today. Beat it and the Relic is yours.`));
+            hero.append(face, text);
+            wrap.append(hero, el('p', 'arena-note', `There’s only one. Whoever has it gets a glowing name and €\u2060$${data.pay} an hour until someone beats them for it. Every fight is fair: no developer balls, implants or levels. If you’re the holder you can’t hide, the fight starts after a minute with or without you.`));
+            const line = el('p', 'relic-status');
+            const button = plusButton('', async () => {
+                const view = await request(`/api/wild/relic/${data.mine ? 'answer' : 'challenge'}`, { method: 'POST', body: '{}' });
+                wildState.relic = view;
+                renderArena();
+                if (view.battle) openBattle(view.battle).catch(() => {});
+            }, 'btn primary relic-go');
+            const now = Date.now();
+            let until = 0, status = '';
+            button.textContent = data.mine ? 'Fight them now' : `Fight for it${data.fee ? ` (€\u2060$${data.fee})` : ''}`;
+            button.disabled = true;
+            if (data.fighting > now) { status = 'They’re fighting over it right now!'; until = data.fighting; }
+            else if (data.challenge) {
+                until = data.challenge.until;
+                status = data.challenge.mine ? 'You’ve called them out. The fight starts in' : `${wildName(data.challenge.by)} is coming for ${data.mine ? 'you' : 'it'}. The fight starts in`;
+                button.disabled = !data.mine;
+                if (!data.mine) button.hidden = true;
+            } else if (data.mine) { button.hidden = true; status = data.restUntil ? `Nobody can touch you for ${timeLeft(data.restUntil)}.` : 'Anyone can come for you now. Keep a good ball equipped.'; }
+            else if (data.restUntil) { status = `They just fought for it. Open again in ${timeLeft(data.restUntil)}.`; until = data.restUntil; }
+            else if (data.againAt) { status = `You can try again in ${timeLeft(data.againAt)}.`; until = data.againAt; }
+            else if (!data.fairBall) status = 'You have a developer ball on. Pick an ordinary ball or a hybrid to go for it.';
+            else { button.disabled = false; status = data.holder && data.fee ? `If you lose, ${wildName(data.holder)} keeps your entry fee.` : ''; }
+            line.textContent = status;
+            if (!button.hidden) wrap.append(button);
+            wrap.append(line);
+            clearInterval(wildState.tickTimer);
+            if (until > now) {
+                const base = status;
+                const show = () => {
+                    if (!line.isConnected && line._shown) return clearInterval(wildState.tickTimer);
+                    line._shown = true;
+                    const left = Math.ceil((until - Date.now()) / 1000);
+                    if (left <= 0) {
+                        clearInterval(wildState.tickTimer);
+                        setTimeout(() => { if (arenaShows('relic')) { wildState.relic = null; renderArena(); } }, 1500);
+                    } else if (data.challenge) line.textContent = `${base} ${left}s.`;
+                };
+                wildState.tickTimer = setInterval(show, 1000);
+                if (data.challenge) line.textContent = `${base} ${Math.ceil((until - now) / 1000)}s.`;
+            }
+            if (data.history.length) {
+                const list = el('ol', 'relic-history');
+                for (const entry of data.history) {
+                    const row = el('li');
+                    const held = Math.max(1, Math.round((entry.to - entry.from) / 60000));
+                    row.append(el('strong', '', entry.who === data.keeper ? data.keeper : wildName(entry.who)), el('span', '', `${held < 60 ? `${held} min` : held < 2880 ? `${Math.round(held / 60)}h` : `${Math.round(held / 1440)} days`} · ${entry.defenses} ${entry.defenses === 1 ? 'defense' : 'defenses'}`));
+                    list.append(row);
+                }
+                wrap.append(el('h3', 'arena-section-title', 'Who had it before'), list);
+            }
+            return wrap;
+        }
+        function relicNews(news) {
+            const holder = news.holder ? news.holder.toLowerCase() : null;
+            if (holder !== appState.relicHolder) {
+                appState.relicHolder = holder;
+                refreshMessageNames();
+                renderMemberLists();
+            }
+            wildState.relic = null;
+            if (arenaShows('relic')) renderArena();
+        }
+        function relicAlert({ by, until }) {
+            const dialog = document.getElementById('relic-alert');
+            const time = document.getElementById('relic-alert-time');
+            document.getElementById('relic-alert-title').textContent = `${wildName(by)} is coming for the Relic`;
+            // Counted from now, in case this device's clock is off.
+            const ends = performance.now() + Math.min(60000, Math.max(5000, until - Date.now()));
+            const show = () => {
+                const left = Math.ceil((ends - performance.now()) / 1000);
+                if (left <= 0 || !dialog.open) { clearInterval(timer); if (dialog.open) dialog.close(); return; }
+                time.textContent = `The fight starts in ${left}s, ready or not.`;
+            };
+            const timer = setInterval(show, 500);
+            if (!dialog.open) dialog.showModal();
+            show();
+            playSquadAlert();
+        }
+        document.getElementById('relic-alert-wait').addEventListener('click', () => document.getElementById('relic-alert').close());
+        document.getElementById('relic-alert-fight').addEventListener('click', async () => {
+            document.getElementById('relic-alert').close();
+            try {
+                const view = await request('/api/wild/relic/answer', { method: 'POST', body: '{}' });
+                if (view.battle) await openBattle(view.battle);
+            } catch (error) { showToast(error.message); }
+        });
+
+        // Body swap
+        function swapTag(message) {
+            const { swap } = message;
+            if (swap.on) {
+                const tag = el('button', 'swap-tag', '🔀 body swap');
+                tag.type = 'button';
+                tag.title = `This isn’t really ${message.author}. Guess who it is!`;
+                tag.addEventListener('click', event => { event.stopPropagation(); openSwap(message.author); });
+                return tag;
+            }
+            const text = swap.mine ? `🔀 shown as ${displayName(swap.as)}` : swap.staff ? `🔀 as ${displayName(swap.as)}` : `🔀 was posing as ${displayName(swap.as)}`;
+            const tag = el('span', 'swap-tag', text);
+            tag.title = swap.mine ? 'Everyone but staff sees this under their name and picture.' : swap.staff ? 'Only staff can see who really wrote this.' : 'Sent during a body swap hour.';
+            return tag;
+        }
+        function renderSwapJoin(message) {
+            const open = Date.now() - Date.parse(message.createdAt) < 5 * 60000;
+            const button = plusButton(open ? '🔀 Join the swap' : '🔀 Body swap', async () => {
+                if (Date.now() - Date.parse(message.createdAt) < 5 * 60000) {
+                    wildState.swap = await request('/api/wild/swap/join', { method: 'POST', body: '{}' }).catch(error => { showToast(error.message); return null; });
+                }
+                openSwap();
+            }, 'chat-game-button');
+            return button;
+        }
+        function openSwap(as = null) {
+            wildState.guessing = as;
+            openPlusDialog('swap-dialog', () => { renderSwap(); loadWild('swap', renderSwap); });
+        }
+        function renderSwap() {
+            const body = document.getElementById('swap-body');
+            const data = wildState.swap;
+            if (!document.getElementById('swap-dialog').open) return;
+            if (!data) return body.replaceChildren(el('p', 'court-empty', 'Loading…'));
+            const parts = [];
+            const act = (action, payload = {}) => async () => {
+                wildState.swap = await request(`/api/wild/swap${action ? `/${action}` : ''}`, { method: 'POST', body: JSON.stringify(payload) });
+                renderSwap();
+                return wildState.swap;
+            };
+            const me = appState.user.name;
+            const people = () => {
+                const row = el('div', 'swap-people');
+                for (const name of data.players) {
+                    const chip = el('span', 'swap-person');
+                    const avatar = el('div', 'avatar');
+                    setAvatar(avatar, name, appState.memberProfiles.get(name.toLowerCase())?.avatar);
+                    chip.append(avatar, el('span', '', displayName(name)));
+                    row.append(chip);
+                }
+                return row;
+            };
+            if (data.phase === 'off') {
+                parts.push(el('p', 'arena-note', 'Everyone who joins gets somebody else’s name and picture in the public channels for an hour. Swapped messages carry a 🔀 tag. DMs and private channels stay normal, and staff can always see who’s who.'));
+                const start = plusButton(data.nextAt ? `Next one in ${timeLeft(data.nextAt)}` : 'Start one', act(''), 'btn primary');
+                start.disabled = Boolean(data.nextAt) && !['developer', 'owner', 'coowner'].includes(appState.profile?.role);
+                if (!start.disabled) start.textContent = 'Start one';
+                parts.push(start);
+                if (data.last?.pairs?.length) {
+                    const list = el('ul', 'swap-pairs');
+                    for (const pair of data.last.pairs) list.append(el('li', '', `${displayName(pair.who)} was ${displayName(pair.as)}`));
+                    parts.push(el('h3', 'arena-section-title', 'Last time'), list);
+                    if (data.last.best) parts.push(el('p', 'arena-note', `🕵️ Best detective: ${displayName(data.last.best.who)}, ${data.last.best.right} right.`));
+                }
+            } else if (data.phase === 'open') {
+                parts.push(el('p', 'swap-big', `Starts in ${timeLeft(data.startsAt)}`), el('p', 'arena-note', `${data.players.length} in so far. It needs at least ${data.min}. Staff will be able to see who you really are.`), people());
+                const row = el('div', 'swap-buttons');
+                row.append(plusButton(data.joined ? 'Leave' : 'Join the swap', act(data.joined ? 'leave' : 'join'), data.joined ? 'btn' : 'btn primary'));
+                if ((data.by === me || ['developer', 'owner', 'coowner'].includes(appState.profile?.role)) && data.players.length >= data.min) row.append(plusButton('Start now', act('start'), 'btn'));
+                parts.push(row);
+            } else {
+                parts.push(el('p', 'swap-big', data.as ? `You are ${displayName(data.as)}` : 'The swap is on'), el('p', 'arena-note', data.as
+                    ? `Everyone sees your messages under ${displayName(data.as)}’s name. Play the part! Everything goes back in ${timeLeft(data.endsAt)}.`
+                    : `Everything goes back in ${timeLeft(data.endsAt)}. You missed the sign-up, but you can still guess.`));
+                if (!data.canGuess) parts.push(people(), el('p', 'arena-note', 'Staff can already see who’s who, so there’s no guessing for you.'));
+                else {
+                    parts.push(el('h3', 'arena-section-title', 'Who’s really behind…'), el('p', 'arena-note', `One guess for each name. €\u2060$${data.reward} when you’re right.`));
+                    const list = el('div', 'swap-guesses');
+                    for (const name of data.players) {
+                        if (data.as === name) continue;
+                        const row = el('div', `swap-guess${wildState.guessing?.toLowerCase() === name.toLowerCase() ? ' asked' : ''}`);
+                        const avatar = el('div', 'avatar');
+                        setAvatar(avatar, name, appState.memberProfiles.get(name.toLowerCase())?.avatar);
+                        const guess = data.guesses[name.toLowerCase()];
+                        row.append(avatar, el('strong', '', displayName(name)));
+                        if (guess) row.append(el('span', guess.right ? 'right' : 'wrong', guess.right ? `✓ ${displayName(guess.who)}` : `✗ Not ${displayName(guess.who)}`));
+                        else {
+                            const select = document.createElement('select');
+                            select.setAttribute('aria-label', `Who is ${name} really?`);
+                            select.append(new Option('Who is it?', ''));
+                            for (const other of data.players) if (other !== name && other !== me) select.append(new Option(displayName(other), other));
+                            const go = plusButton('Guess', async () => {
+                                if (!select.value) return showToast('Pick someone first.');
+                                const result = await act('guess', { as: name, who: select.value })();
+                                showToast(result.right ? `🕵️ Right! You got €\u2060$${result.reward}.` : '🕵️ Nope, that’s not them.');
+                            }, 'btn primary');
+                            row.append(select, go);
+                        }
+                        list.append(row);
+                    }
+                    parts.push(list);
+                }
+            }
+            body.replaceChildren(...parts);
+            body.querySelector('.swap-guess.asked')?.scrollIntoView({ block: 'nearest' });
+        }
+        function swapNews(news) {
+            wildState.swap = null;
+            if (document.getElementById('swap-dialog').open) loadWild('swap', renderSwap);
+            if (news.phase !== 'live' || wildState.toldSwap === news.id) return;
+            wildState.toldSwap = news.id;
+            loadWild('swap', () => { if (wildState.swap?.as) showToast(`🔀 You are ${displayName(wildState.swap.as)} for the next hour. Play the part!`); });
+        }
+        document.getElementById('swap-open').addEventListener('click', () => openSwap());
+
+        // Graffiti: the tags go across the banner, the controls sit above the guestbook.
+        function renderGraffiti(profile, ownProfile) {
+            const section = el('section', 'profile-graffiti');
+            const path = `/api/wild/graffiti/${encodeURIComponent(profile.username)}`;
+            let color = 'pink';
+            const fill = view => {
+                const card = section.closest('.profile-card');
+                card?.querySelector('.graffiti-wall')?.remove();
+                if (view.tags.length && card) {
+                    const wall = el('div', 'graffiti-wall');
+                    wall.setAttribute('aria-hidden', 'true');
+                    for (const tag of view.tags) wall.append(el('span', `tag-${tag.color} spot-${tag.spot}`, tag.text));
+                    card.querySelector('.profile-banner')?.append(wall);
+                }
+                const parts = [];
+                const head = el('div', 'profile-kudos-head');
+                head.append(el('span', 'profile-section-label', 'Graffiti'));
+                if (ownProfile) {
+                    const allow = el('label', 'graffiti-allow');
+                    const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !view.off });
+                    box.addEventListener('change', () => request(path, { method: 'PUT', body: JSON.stringify({ off: !box.checked }) }).then(fill).catch(error => { showToast(error.message); box.checked = !box.checked; }));
+                    allow.append(box, document.createTextNode(' Let people spray my profile'));
+                    head.append(allow);
+                }
+                parts.push(head);
+                for (const tag of view.tags) {
+                    const row = el('div', 'graffiti-row');
+                    row.append(el('b', `tag-${tag.color}`, tag.text), el('small', '', `${displayName(tag.by)} · fades in ${timeLeft(tag.fades)}`));
+                    if (tag.canClean) {
+                        const own = tag.by.toLowerCase() === appState.user.name.toLowerCase();
+                        const price = own ? 0 : view.clean;
+                        row.append(plusButton(price ? `Clean (€\u2060$${price})` : 'Clean', async () => fill(await request(`${path}/${tag.id}`, { method: 'DELETE' })), 'btn'));
+                    }
+                    parts.push(row);
+                }
+                if (ownProfile) {
+                    if (!view.tags.length) parts.push(el('p', 'profile-muted', view.off ? 'Your wall is off limits.' : 'Your wall is clean. For now.'));
+                } else if (view.off) parts.push(el('p', 'profile-muted', 'No graffiti allowed here.'));
+                else if (view.againAt) parts.push(el('p', 'profile-muted', `You can spray them again in ${timeLeft(view.againAt)}.`));
+                else if (view.full) parts.push(el('p', 'profile-muted', 'This wall is full. Wait for one to fade.'));
+                else {
+                    const form = el('form', 'graffiti-form');
+                    const input = Object.assign(document.createElement('input'), { type: 'text', maxLength: view.max, placeholder: `Spray something on ${displayName(profile.username)}’s profile`, autocomplete: 'off' });
+                    input.setAttribute('aria-label', 'What to spray');
+                    const colors = el('div', 'graffiti-colors');
+                    for (const name of view.colors) {
+                        const swatch = el('button', `tag-${name}`);
+                        swatch.type = 'button';
+                        swatch.setAttribute('aria-label', name);
+                        swatch.setAttribute('aria-pressed', String(name === color));
+                        swatch.addEventListener('click', () => { color = name; for (const other of colors.children) other.setAttribute('aria-pressed', String(other === swatch)); });
+                        colors.append(swatch);
+                    }
+                    const go = el('button', 'btn primary', view.cost ? `Spray (€\u2060$${view.cost})` : 'Spray');
+                    go.type = 'submit';
+                    form.append(input, colors, go);
+                    form.addEventListener('submit', async event => {
+                        event.preventDefault();
+                        if (!input.value.trim()) return input.focus();
+                        go.disabled = true;
+                        try {
+                            fill(await request(path, { method: 'POST', body: JSON.stringify({ text: input.value, color }) }));
+                            section.closest('.profile-card')?.querySelector('.profile-banner')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                        } catch (error) { showToast(error.message); go.disabled = false; }
+                    });
+                    parts.push(form);
+                }
+                section.replaceChildren(...parts);
+            };
+            request(path).then(fill).catch(() => section.remove());
+            return section;
+        }
+
+        // Fusion lab: two to five balls into one, or one more ball into a hybrid you already have.
+        const fusionState = { data: null, picks: [], icon: '', name: '', upgrade: null, loading: false, flash: null };
+        function mixHex(colors) {
+            const parsed = colors.map(hex => [1, 3, 5].map(offset => parseInt(String(hex).slice(offset, offset + 2), 16) || 0));
+            return `#${[0, 1, 2].map(channel => Math.round(parsed.reduce((sum, color) => sum + color[channel], 0) / parsed.length).toString(16).padStart(2, '0')).join('')}`;
         }
         async function loadFusion() {
             if (fusionState.loading) return;
@@ -24826,6 +25619,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             }
             if (arenaState.tab === 'fusion' && document.getElementById('arena-dialog').open) renderArena();
         }
+        const eddiesText = amount => (amount ? `€\u2060$${amount.toLocaleString()}` : 'free for you');
         function renderFusionLab() {
             const wrap = el('div', 'fusion-lab');
             const data = fusionState.data;
@@ -24834,96 +25628,130 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 loadFusion();
                 return wrap;
             }
-            const cost = [data.cost.eddies ? `€\u2060$${data.cost.eddies.toLocaleString()}` : null, data.cost.xp ? `${data.cost.xp} XP` : null].filter(Boolean).join(' and ') || 'free for you';
-            wrap.append(el('p', 'arena-note', `Fuse two ordinary balls into a hybrid that keeps both abilities, with ${data.hp} health. Costs ${cost}. You can keep ${data.limits.active} at once; scrapping one gives back €\u2060$${data.refund}.`));
             const byId = Object.fromEntries(data.balls.map(ball => [ball.id, ball]));
-            const a = byId[fusionState.a];
-            const b = byId[fusionState.b];
-            // The chamber: slot A + slot B = the hybrid preview.
-            const chamber = el('div', `fusion-chamber${a && b ? ' ready' : ''}`);
-            const slot = (ball, label) => {
+            const upgrading = data.hybrids.find(hybrid => hybrid.id === fusionState.upgrade) || null;
+            const base = upgrading ? upgrading.abilities : [];
+            const picks = fusionState.picks.filter(id => byId[id] && !base.includes(id));
+            const parts = [...base, ...picks];
+            const limit = upgrading ? 1 : data.max;
+            const ready = upgrading ? picks.length === 1 : picks.length >= 2;
+            const price = upgrading ? data.costs[base.length + 1] - data.costs[base.length] : data.costs[Math.max(2, picks.length)];
+            wrap.append(el('p', 'arena-note', upgrading
+                ? `Pick one more ball for ${upgrading.name}. It keeps everything it has now.`
+                : `Fuse two to ${data.max} ordinary balls. The hybrid keeps an ability from every one of them. The more you fuse, the stronger it gets, but the less health it has.`));
+            const prices = el('div', 'fusion-prices');
+            for (const [size, cost] of Object.entries(data.costs)) {
+                const chip = el('span', `fusion-price${Number(size) === Math.max(2, parts.length) ? ' on' : ''}`);
+                chip.append(el('strong', '', `${size} balls`), document.createTextNode(` ${eddiesText(cost)}`));
+                prices.append(chip);
+            }
+            wrap.append(prices);
+            // The chamber: every ball going in, and the hybrid coming out.
+            const chamber = el('div', `fusion-chamber${ready ? ' ready' : ''}`);
+            const slots = el('div', 'fusion-slots');
+            const slotCount = Math.min(data.max, Math.max(upgrading ? base.length + 1 : 2, parts.length + (parts.length < data.max && !upgrading ? 1 : 0)));
+            for (let index = 0; index < slotCount; index++) {
+                const ball = byId[parts[index]];
                 const box = el('div', `fusion-slot${ball ? ' filled' : ''}`);
                 if (ball) {
                     const orb = el('span', 'ball-orb', ball.icon);
                     orb.style.setProperty('--ball', ball.color);
                     box.append(orb, el('strong', '', ball.name));
-                } else box.append(el('span', 'fusion-empty', label));
-                return box;
-            };
+                } else box.append(el('span', 'fusion-empty', index < 2 ? 'Pick a ball' : 'Add one more?'));
+                slots.append(box);
+            }
             const preview = el('div', 'fusion-preview');
-            if (a && b) {
-                const orb = el('span', `ball-orb fusion-orb${fusionState.flash ? ' fused' : ''}`, fusionState.icon === 'b' ? b.icon : a.icon);
-                orb.style.setProperty('--ball', blendHex(a.color, b.color));
-                preview.append(orb, el('strong', '', fusionState.name || 'Your hybrid'));
-            } else preview.append(el('span', 'fusion-empty', 'Pick two balls'));
-            chamber.append(slot(a, 'Ball one'), el('span', 'fusion-plus', '+'), slot(b, 'Ball two'), el('span', 'fusion-arrow', '→'), preview);
+            if (ready) {
+                const icon = upgrading ? upgrading.icon : (byId[parts.includes(fusionState.icon) ? fusionState.icon : parts[0]]).icon;
+                const orb = el('span', `ball-orb fusion-orb${fusionState.flash ? ' fused' : ''}`, icon);
+                orb.style.setProperty('--ball', mixHex(parts.map(id => byId[id].color)));
+                preview.append(orb, el('strong', '', upgrading?.name || fusionState.name || 'Your hybrid'), el('small', '', `${data.stats[parts.length].hp} health · ${parts.length} abilities`));
+            } else preview.append(el('span', 'fusion-empty', upgrading ? 'Pick the ball to add' : 'Pick at least two balls'));
+            chamber.append(slots, el('span', 'fusion-arrow', '→'), preview);
             wrap.append(chamber);
             const grid = el('div', 'fusion-grid');
             for (const ball of data.balls) {
                 const pick = el('button', 'fusion-pick');
                 pick.type = 'button';
-                const chosen = ball.id === fusionState.a ? 'a' : ball.id === fusionState.b ? 'b' : '';
-                pick.setAttribute('aria-pressed', String(Boolean(chosen)));
-                if (chosen) pick.dataset.slot = chosen === 'a' ? '1' : '2';
+                const at = parts.indexOf(ball.id);
+                pick.setAttribute('aria-pressed', String(at >= 0));
+                if (at >= 0) pick.dataset.slot = String(at + 1);
+                pick.disabled = base.includes(ball.id);
                 const orb = el('span', 'ball-orb', ball.icon);
                 orb.style.setProperty('--ball', ball.color);
                 pick.append(orb, el('span', '', ball.name));
                 pick.title = ball.blurb;
                 pick.addEventListener('click', () => {
-                    if (fusionState.a === ball.id) fusionState.a = null;
-                    else if (fusionState.b === ball.id) fusionState.b = null;
-                    else if (!fusionState.a) fusionState.a = ball.id;
-                    else if (!fusionState.b) fusionState.b = ball.id;
-                    else fusionState.b = ball.id;
+                    if (picks.includes(ball.id)) fusionState.picks = picks.filter(id => id !== ball.id);
+                    else if (picks.length < limit) fusionState.picks = [...picks, ball.id];
+                    else if (limit === 1) fusionState.picks = [ball.id];
+                    else return showToast(`${data.max} balls is the most you can fuse. Tap one to take it out.`);
                     fusionState.flash = null;
                     renderArena();
                 });
                 grid.append(pick);
             }
             wrap.append(grid);
-            if (a && b) {
+            if (parts.length) {
                 const kit = el('div', 'fusion-kit');
-                kit.append(el('p', '', `${a.icon} ${a.name}: ${a.blurb}`), el('p', '', `${b.icon} ${b.name}: ${b.blurb}`));
+                for (const id of parts) kit.append(el('p', '', `${byId[id].icon} ${byId[id].name}: ${byId[id].blurb}`));
                 wrap.append(kit);
             }
             const form = el('form', 'fusion-form');
             const name = Object.assign(document.createElement('input'), { type: 'text', maxLength: 24, placeholder: 'Name your hybrid', value: fusionState.name });
-            name.setAttribute('aria-label', 'Hybrid name');
-            name.addEventListener('input', () => {
-                fusionState.name = name.value;
-                const label = wrap.querySelector('.fusion-preview strong');
-                if (label && a && b) label.textContent = name.value || 'Your hybrid';
-            });
-            const icons = el('div', 'fusion-icons');
-            for (const [key, ball] of [['a', a], ['b', b]]) {
-                if (!ball) continue;
-                const choice = el('button', '', ball.icon);
-                choice.type = 'button';
-                choice.setAttribute('aria-pressed', String(fusionState.icon === key));
-                choice.setAttribute('aria-label', `Use the ${ball.name} icon`);
-                choice.addEventListener('click', () => { fusionState.icon = key; renderArena(); });
-                icons.append(choice);
+            if (!upgrading) {
+                name.setAttribute('aria-label', 'Hybrid name');
+                name.addEventListener('input', () => {
+                    fusionState.name = name.value;
+                    const label = wrap.querySelector('.fusion-preview strong');
+                    if (label) label.textContent = name.value || 'Your hybrid';
+                });
+                const icons = el('div', 'fusion-icons');
+                const chosen = parts.includes(fusionState.icon) ? fusionState.icon : parts[0];
+                for (const id of parts) {
+                    const choice = el('button', '', byId[id].icon);
+                    choice.type = 'button';
+                    choice.setAttribute('aria-pressed', String(chosen === id));
+                    choice.setAttribute('aria-label', `Use the ${byId[id].name} icon`);
+                    choice.addEventListener('click', () => { fusionState.icon = id; renderArena(); });
+                    icons.append(choice);
+                }
+                form.append(name, icons);
             }
-            const go = el('button', 'btn primary', '⚡ Fuse');
+            const xpNote = !upgrading && data.cost.xp ? ` + ${data.cost.xp} XP` : '';
+            const go = el('button', 'btn primary', `⚡ ${upgrading ? 'Add it' : `Fuse ${picks.length > 2 ? `${picks.length} balls` : ''}`.trim()}${price ? ` (${eddiesText(price)}${xpNote})` : ''}`);
             go.type = 'submit';
-            go.disabled = !(a && b);
-            form.append(name, icons, go);
+            go.disabled = !ready;
+            form.append(go);
+            if (upgrading) form.append(plusButton('Never mind', () => { fusionState.upgrade = null; fusionState.picks = []; renderArena(); }, 'btn'));
+            const finish = result => {
+                fusionState.flash = result.hybrid.id;
+                fusionState.data.eddies = result.eddies;
+                renderArena();
+                // The new hybrid joins your ball list.
+                arenaState.data = null;
+                loadArena();
+                setTimeout(() => { fusionState.picks = []; fusionState.name = ''; fusionState.upgrade = null; fusionState.flash = null; if (arenaState.tab === 'fusion') renderArena(); }, document.documentElement.classList.contains('perf-lite') ? 300 : 1400);
+            };
             form.addEventListener('submit', async event => {
                 event.preventDefault();
-                if (!a || !b) return;
+                if (!ready) return;
                 go.disabled = true;
                 try {
-                    const result = await request('/api/colosseum/fusion', { method: 'POST', body: JSON.stringify({ a: a.id, b: b.id, name: name.value, icon: fusionState.icon }) });
-                    fusionState.flash = result.hybrid.id;
-                    fusionState.data.hybrids.push(result.hybrid);
-                    fusionState.data.eddies = result.eddies;
-                    showToast(`⚡ ${result.hybrid.name} is born. Equip it below.`);
-                    fusionState.name = '';
-                    renderArena();
-                    // The new hybrid joins your ball list.
-                    arenaState.data = null;
-                    loadArena();
-                    setTimeout(() => { fusionState.a = null; fusionState.b = null; fusionState.flash = null; if (arenaState.tab === 'fusion') renderArena(); }, document.documentElement.classList.contains('perf-lite') ? 300 : 1400);
+                    if (upgrading) {
+                        const result = await request(`/api/colosseum/fusion/${upgrading.id}/add`, { method: 'POST', body: JSON.stringify({ ball: picks[0] }) });
+                        const at = data.hybrids.indexOf(upgrading);
+                        data.hybrids.splice(at, 1, result.hybrid);
+                        fusionState.upgrade = null;
+                        fusionState.picks = [];
+                        showToast(`⚡ ${result.hybrid.name} now has ${result.hybrid.parents.length} balls in it.`);
+                        finish(result);
+                    } else {
+                        const result = await request('/api/colosseum/fusion', { method: 'POST', body: JSON.stringify({ balls: picks, name: name.value, icon: parts.includes(fusionState.icon) ? fusionState.icon : parts[0] }) });
+                        data.hybrids.push(result.hybrid);
+                        showToast(`⚡ ${result.hybrid.name} is born. Equip it below.`);
+                        finish(result);
+                    }
                 } catch (error) {
                     showToast(error.message);
                     go.disabled = false;
@@ -24939,24 +25767,36 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 orb.style.setProperty('--ball', hybrid.color);
                 const info = el('div', 'fusion-card-info');
                 info.append(el('strong', '', hybrid.name), el('small', '', `${hybrid.parents.map(parent => `${parent.icon} ${parent.name}`).join(' + ')} · ${hybrid.hp} health`));
-                card.append(orb, info);
-                if (equipped === hybrid.id) card.append(el('span', 'ball-picked', 'Your ball'));
-                else card.append(plusButton('Equip', async () => {
+                const actions = el('div', 'fusion-card-actions');
+                if (equipped === hybrid.id) actions.append(el('span', 'ball-picked', 'Your ball'));
+                else actions.append(plusButton('Equip', async () => {
                     await request('/api/arena/ball', { method: 'POST', body: JSON.stringify({ ball: hybrid.id }) });
                     if (arenaState.data) arenaState.data.ball = hybrid.id;
                     showToast(`${hybrid.icon} ${hybrid.name} is your ball now.`);
                     renderArena();
                 }, 'btn primary', 'zap'));
+                if (hybrid.parents.length < data.max) {
+                    const add = plusButton('Add a ball', () => {
+                        fusionState.upgrade = hybrid.id;
+                        fusionState.picks = [];
+                        renderArena();
+                        document.getElementById('arena-body').scrollTop = 0;
+                    }, 'btn', 'plus');
+                    add.title = `Fuse one more ball in for ${eddiesText(data.costs[hybrid.parents.length + 1] - data.costs[hybrid.parents.length])}`;
+                    actions.append(add);
+                }
                 const scrap = plusButton('', async () => {
-                    if (!confirm(`Scrap ${hybrid.name}? You get €\u2060$${data.refund} back.`)) return;
+                    if (!confirm(`Scrap ${hybrid.name}? You get ${eddiesText(hybrid.refund)} back.`)) return;
                     await request(`/api/colosseum/fusion/${hybrid.id}`, { method: 'DELETE' });
                     fusionState.data.hybrids = fusionState.data.hybrids.filter(item => item.id !== hybrid.id);
+                    if (fusionState.upgrade === hybrid.id) fusionState.upgrade = null;
                     arenaState.data = null;
                     loadArena();
                 }, 'btn', 'trash');
                 scrap.setAttribute('aria-label', `Scrap ${hybrid.name}`);
                 scrap.title = 'Scrap';
-                card.append(scrap);
+                actions.append(scrap);
+                card.append(orb, info, actions);
                 wrap.append(card);
             }
             return wrap;
@@ -34645,6 +35485,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 showSquadAlert(squad);
             });
             on('arenaBattle', battle => openBattle(battle.id).catch(() => {}));
+            on('arenaThrow', item => { if (battleView.battle?.id === item.id) landThrow(item.what === 'rose' ? 'rose' : 'tomato', item.x, item.y); });
             on('heistLobby', data => {
                 heistState.lobby = data.lobby;
                 syncHeistButtons();
@@ -34815,6 +35656,11 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 funState.calTimer = setTimeout(loadCalendar, 250 + Math.random() * 500);
             });
             on('guestbook', data => showToast(`${data.from} signed your guestbook.`));
+            on('graffiti', data => showToast(`🎨 ${data.by} sprayed “${data.text}” on your profile.`));
+            on('egg', eggNews);
+            on('relic', relicNews);
+            on('relicChallenge', relicAlert);
+            on('bodySwap', swapNews);
             on('party', data => { if (typeof onPartyEvent === 'function') onPartyEvent(data); });
             on('watch', data => {
                 if (!appState.activeDm && data.channel === appState.channel) refreshWatch();

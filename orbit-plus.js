@@ -10,6 +10,7 @@ const http = require('node:http');
 const https = require('node:https');
 const net = require('node:net');
 const features = require('./features');
+const swap = require('./orbit-swap.js');
 
 // ---- Constants --------------------------------------------------------------
 
@@ -1279,8 +1280,9 @@ function afterChannelMessage(state, account, message, channel) {
             const hit = mentioned.has(targetId) || target.interestRoles.some(id => roleIds.has(id));
             if (!hit || target.blockedUsers?.includes(account.username.toLowerCase())) continue;
             if (target.channelNotify?.[channel.id] === 'none' || target.onboarding?.notifications === 'quiet') continue;
+            const face = swap.faceOf(state, message, account);
             pushToAccount(state, target, {
-                title: `${account.nickname || account.username} in #${channel.name}`,
+                title: `${face.nickname || face.username} in #${channel.name}`,
                 body: previewText(message),
                 url: `/?channel=${encodeURIComponent(channel.id)}&message=${message.id}`,
                 tag: `channel-${channel.id}`
@@ -1377,11 +1379,11 @@ async function handlePublic(ctx) {
         response.end(MANIFEST);
         return true;
     }
-    if (request.method === 'GET' && (pathname === '/sw.js' || pathname === '/beat-worker.js' || /^\/icons\/orbit-(192|512|maskable-512)\.png$/.test(pathname))) {
+    if (request.method === 'GET' && (pathname === '/sw.js' || pathname === '/beat-worker.js' || pathname === '/fonts/permanent-marker.woff2' || /^\/icons\/orbit-(192|512|maskable-512)\.png$/.test(pathname))) {
         const file = deps.staticFile(pathname);
         if (!file) return false;
         response.writeHead(200, {
-            'Content-Type': pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'image/png',
+            'Content-Type': pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : pathname.endsWith('.woff2') ? 'font/woff2' : 'image/png',
             'Cache-Control': pathname.endsWith('.js') ? 'no-cache' : 'public, max-age=604800',
             'X-Content-Type-Options': 'nosniff',
             ...(pathname === '/sw.js' ? { 'Service-Worker-Allowed': '/' } : {})
@@ -2117,7 +2119,7 @@ function mediaRoute(ctx) {
     const page = items.slice(0, 24).map(message => ({
         id: message.id,
         channelId,
-        author: message.author,
+        author: swap.shownNameFor(state, message, session.userId, deps.isStaff?.(state.accounts.get(session.userId)?.role)),
         createdAt: message.createdAt,
         image: message.image || null,
         sticker: message.sticker || null

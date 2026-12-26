@@ -10,6 +10,7 @@
 
 const crypto = require('node:crypto');
 const features = require('./features.js');
+const swap = require('./orbit-swap.js');
 
 const BLACKOUT_MIN = 1;
 const BLACKOUT_MAX = 15;
@@ -83,7 +84,7 @@ function beforeMessage(state, account, message, original) {
     const sourceId = original ? String(original.author || '').toLowerCase() : '';
     if (!item.infected[id] && sourceId && sourceId !== id && item.infected[sourceId]) {
         item.infected[id] = now;
-        return { infected: account.username, by: original.author };
+        return { infected: swap.shownName(state, message), by: swap.shownName(state, original) };
     }
     return null;
 }
