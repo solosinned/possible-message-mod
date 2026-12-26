@@ -211,6 +211,25 @@ async function endRound(state, d, now) {
     d.notifyChannelChanged?.(state, 'general');
 }
 
+// The developer or owner can end one early: a live swap goes back to normal exactly as if the hour
+// was up, and one that's still filling is called off.
+const canEnd = account => ['developer', 'owner'].includes(account?.role);
+async function endEarly(ctx) {
+    const { state, account, deps: d } = ctx;
+    if (!canEnd(account)) throw httpError(403, 'Only the developer or owner can end a body swap early.');
+    const item = round(state);
+    if (item.busy || !['open', 'live'].includes(item.phase)) throw httpError(409, 'There’s no body swap to end.');
+    const live = item.phase === 'live';
+    Object.defineProperty(item, 'busy', { value: true, configurable: true, enumerable: false });
+    d.recordAudit?.(state, { actor: account.username, action: 'swap.end', details: live ? 'ended early' : 'called off before it started' });
+    if (live) return endRound(state, d, Date.now());
+    state.extras.plus.bodySwap = { phase: null, last: item.last || null };
+    try { await d.saveExtras(state); } catch (error) { delete item.busy; state.extras.plus.bodySwap = item; throw error; }
+    broadcast(state, d);
+    await d.postChannelMessage(state, 'general', 'System', '🔀 The body swap was called off, so everyone stays themselves.', 'system').catch(() => {});
+    d.notifyChannelChanged?.(state, 'general');
+}
+
 async function guess(ctx, body) {
     const { state, account, deps: d } = ctx;
     if (!isLive(state)) throw httpError(409, 'The body swap is over.');
@@ -248,6 +267,7 @@ async function route(ctx, match) {
     let extra = {};
     if (!match[1]) await openRound(ctx);
     else if (match[1] === 'guess') extra = await guess(ctx, await d.readJson(request));
+    else if (match[1] === 'end') await endEarly(ctx);
     else if (match[1] === 'start') {
         // Whoever opened it (or an owner) can start early once there are enough people.
         const item = round(state);

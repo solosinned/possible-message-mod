@@ -3335,11 +3335,13 @@
         .bet-box .bet-status { flex-basis: 100%; font-size: 12px; color: var(--fg-3); }
         .bet-box input { width: 80px; padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg-2, transparent); color: inherit; font: inherit; }
         .ball-card .ball-picked { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
-        .arena-challenge-form { display: flex; gap: 8px; margin: 16px 0 6px; }
+        .arena-challenge-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 6px; }
         .death-song-tool { width: 100%; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line, #2a2a33); border-radius: 10px; background: color-mix(in srgb, #8b0a1a 10%, transparent); }
         .death-song-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
         .death-song-pick .button { display: inline-flex; align-items: center; cursor: pointer; }
-        .arena-challenge-form input { flex: 1; min-width: 0; }
+        .arena-challenge-form :is(input, select) { flex: 1 1 180px; min-width: 0; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background-color: var(--sunken); color: var(--fg); font: inherit; }
+        .arena-challenge-form :is(input, select):focus { border-color: var(--accent); }
+        .arena-challenge-form button { min-height: 38px; }
         .arena-note { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
         .wanted-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 12px 0; }
         .wanted-card { position: relative; display: grid; gap: 4px; justify-items: center; padding: 14px 12px 12px; border-radius: 6px; background: linear-gradient(160deg, #f3e2bd, #e2c48f); color: #3b2610; text-align: center; box-shadow: 0 6px 16px rgba(0,0,0,.28); transform: rotate(var(--tilt, -1deg)); }
@@ -3807,6 +3809,7 @@
         .fusion-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
         .fusion-pick { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); font-size: 13px; text-align: left; }
         .fusion-pick > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .fusion-pick.dev { border-color: color-mix(in srgb, #f5b301 45%, var(--line)); }
         .fusion-pick:hover { background: var(--hover); }
         .fusion-pick .ball-orb { flex: none; width: 28px; height: 28px; font-size: 14px; box-shadow: inset 0 -3px 6px rgb(0 0 0 / .28); }
         .fusion-pick[aria-pressed="true"], .fusion-icons button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -3834,8 +3837,8 @@
         .egg-form input { flex-basis: 200px; }
         .baby-card.shiny { border-color: #ffd54a; }
         /* Seven tabs don't fit on a phone, so the row scrolls by itself. */
-        #arena-dialog .segmented { max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-        #arena-dialog .segmented::-webkit-scrollbar { display: none; }
+        /* The tabs wrap onto a second line, so every one of them is always on screen. */
+        #arena-dialog .segmented { flex: none; flex-wrap: wrap; }
         #arena-dialog [data-arena-tab] { flex: none; white-space: nowrap; }
         .relic-hero { display: flex; align-items: center; gap: 18px; padding: 20px; border: 1px solid color-mix(in srgb, #e0a83c, transparent 45%); border-radius: 18px; background: radial-gradient(circle at 12% 40%, rgba(224,168,60,.24), transparent 55%), var(--panel); }
         .relic-face { position: relative; flex: none; display: grid; place-items: center; width: 78px; height: 78px; }
@@ -21218,7 +21221,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
 
         // Developers: give a dev ball to a member, or take it back.
         function devBallAccess(data) {
-            const devBalls = data.balls.filter(ball => ball.devOnly);
+            const devBalls = data.balls.filter(ball => ball.devOnly && !ball.hybridOf);
             const form = el('form', 'arena-challenge-form');
             const who = document.createElement('input');
             who.type = 'text';
@@ -21230,7 +21233,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const pick = document.createElement('select');
             pick.setAttribute('aria-label', 'Dev ball');
             pick.append(...devBalls.map(ball => new Option(`${ball.icon} ${ball.name}`, ball.id)));
-            const give = el('button', 'primary', 'Give');
+            const give = el('button', 'btn primary', 'Give');
             give.type = 'submit';
             form.append(who, pick, give);
             const change = async (username, ball, grant) => {
@@ -21259,7 +21262,43 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 list.append(row);
             }
             return [el('h3', 'arena-section-title', 'Dev ball access'), form,
-                el('p', 'arena-note', 'Give a member one of the dev balls. They can pick it in their Arena until you take it back.'), list];
+                el('p', 'arena-note', 'Give a member one of the dev balls. They can pick it in their Arena until you take it back.'), list,
+                ...devFusionAccess(data)];
+        }
+
+        // Developers: pick who can put dev balls in the fusion lab.
+        function devFusionAccess(data) {
+            const form = el('form', 'arena-challenge-form');
+            const who = Object.assign(document.createElement('input'), { type: 'text', placeholder: 'Username', maxLength: 40, autocomplete: 'off' });
+            who.setAttribute('aria-label', 'Member who can fuse dev balls');
+            const allow = el('button', 'btn primary', 'Allow');
+            allow.type = 'submit';
+            form.append(who, allow);
+            const change = async (username, fuse) => {
+                const result = await request('/api/arena/access', { method: 'POST', body: JSON.stringify({ username, fuse }) });
+                data.fusers = result.fusers;
+                renderArena();
+                showToast(fuse ? `${result.username} can fuse dev balls now.` : `${result.username} can’t fuse dev balls anymore.`);
+            };
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                change(who.value, true).catch(error => showToast(error.message));
+            });
+            const list = el('div', 'ball-access-list');
+            if (!data.fusers?.length) list.append(el('p', 'arena-note', 'Only you can fuse dev balls right now.'));
+            else {
+                const row = el('div', 'ball-access-row');
+                for (const person of data.fusers) {
+                    const chip = el('button', 'ball-access-chip', `${person.username} · ${person.balls ? `${person.balls} dev ball${person.balls === 1 ? '' : 's'}` : 'no dev balls yet'} ✕`);
+                    chip.type = 'button';
+                    chip.title = `Stop ${person.username} fusing dev balls`;
+                    chip.addEventListener('click', () => change(person.username, false).catch(error => showToast(error.message)));
+                    row.append(chip);
+                }
+                list.append(row);
+            }
+            return [el('h3', 'arena-section-title', 'Dev ball fusion'), form,
+                el('p', 'arena-note', 'Pick who can fuse dev balls in the Fusion lab. They can only fuse the dev balls you’ve given them. If you take this back, hybrids they made with dev balls lock.'), list];
         }
 
         // Boss of the week: one shared health bar the whole server chips away at.
@@ -21412,7 +21451,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 input.maxLength = 40;
                 input.autocomplete = 'off';
                 input.setAttribute('aria-label', 'Username to challenge');
-                const go = el('button', 'primary', 'Challenge');
+                const go = el('button', 'btn primary', 'Challenge');
                 go.type = 'submit';
                 form.append(input, go);
                 form.addEventListener('submit', async event => {
@@ -21432,26 +21471,26 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 botPick.append(new Option('Orbit picks a random ball', ''), ...data.balls.map(ball => new Option(`Orbit uses ${ball.icon} ${ball.name}`, ball.id)));
                 const practiceGo = plusButton('Practice vs Orbit', async () => {
                     await challengeMember('Orbit', null, botPick.value).catch(error => showToast(error.message));
-                }, 'primary', 'play');
+                }, 'btn primary', 'play');
                 const nemesisGo = plusButton('☠️ Fight the Nemesis', async () => {
                     await challengeMember('Orbit', null, null, false, { nemesis: true }).catch(error => showToast(error.message));
-                }, '', 'skull');
+                }, 'btn', 'skull');
                 nemesisGo.title = 'An unkillable bot that hits like a truck. You can’t win — just see how long you last.';
                 practice.append(botPick, practiceGo, nemesisGo);
                 // Developers can force a cyberpsycho rampage against Orbit to try the mode out.
                 if (['developer', 'owner', 'coowner'].includes(appState.profile?.role)) {
                     const psychoGo = plusButton('🔴 Cyberpsycho test', async () => {
                         await challengeMember('Orbit', null, botPick.value, false, { cyberpsycho: true }).catch(error => showToast(error.message));
-                    }, '', 'zap');
+                    }, 'btn', 'zap');
                     practice.append(psychoGo);
                 }
                 // Developers set the death song that plays during Solo the Sinner's final battle.
-                if (appState.profile?.role === 'developer') practice.append(renderDeathSongTool(), renderDeathSongTool('wil'));
+                const deathSongs = appState.profile?.role === 'developer' ? [renderDeathSongTool(), renderDeathSongTool('wil')] : [];
                 panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), form,
                     el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'),
                     el('p', 'arena-note', 'Up against someone with a dev ball? Type /challenge @name squad and up to 3 others can join you from chat. It’s 4 vs 1 in a bigger arena. Everyone in the squad gets 150 health and extra damage, but the dev ball hits 1.5x harder.'),
                     el('h3', 'arena-section-title', 'Practice'), practice,
-                    el('p', 'arena-note', 'Fight the Orbit bot to try out balls. Nothing is at stake and only you see it. In chat: /challenge @Orbit, or /challenge @Orbit thorn to pick its ball.'));
+                    el('p', 'arena-note', 'Fight the Orbit bot to try out balls. Nothing is at stake and only you see it. In chat: /challenge @Orbit, or /challenge @Orbit thorn to pick its ball.'), ...deathSongs);
                 if (data.access) panel.append(...devBallAccess(data));
             } else if (arenaState.tab === 'fusion') {
                 panel.append(renderFusionLab());
@@ -21570,7 +21609,6 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         function openArena(tab) {
             if (tab) arenaState.tab = tab;
             openPlusDialog('arena-dialog', loadArena);
-            document.querySelector(`[data-arena-tab="${arenaState.tab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
         document.getElementById('arena-open').addEventListener('click', () => openArena());
 
@@ -23116,6 +23154,9 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             gridlock: { 1: 'Overdrive', 2: 'Meltdown' },
             wil: { 1: 'It shall begin', 2: 'Test your might', 3: 'All shall be rendered to pieces.', 4: 'I won’t seek defeat, even in the end.' }
         };
+        // The ball whose phases (or death scene) a ball shows: itself, or for a hybrid the first such ball in it.
+        const bossPart = type => (BOSS_PHASE_NAMES[type] ? type : (ballInfo(type).hybrid || []).slice().sort((a, b) => PHASED.indexOf(a) - PHASED.indexOf(b)).find(id => BOSS_PHASE_NAMES[id]) || type);
+        const PHASED = Object.keys(BOSS_PHASE_NAMES);
         // Wil's death cinematic: a greatsword falls from above and drives straight through its picture,
         // the arena cracks, and it burns back to life.
         function drawWilDeath(ctx, p, sprite, drawn, death, { now, zoom, camX, camY, size }) {
@@ -23842,7 +23883,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 if (kind === 62) {
                     // Shadow double: a dark, see-through copy of Solo streaking across the arena.
                     const angle = extra / 100;
-                    const soloAt = meta.findIndex(m => m.type === 'solosinned');
+                    const soloAt = meta.findIndex(m => m.type === 'solosinned' || m.has.has('doppel'));
                     const r = soloAt >= 0 ? balls[soloAt].r : 30;
                     ctx.strokeStyle = 'rgba(40,0,10,.35)'; ctx.lineWidth = r * 1.4; ctx.lineCap = 'round';
                     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(angle) * 70, y - Math.sin(angle) * 70); ctx.stroke();
@@ -24425,7 +24466,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     const p = cinematic;
                     const sprite = battleSprite(ball.type, ball.team, camScale, meta[i].avatar);
                     const drawn = Math.max(30, ball.r) * (66 / 50);
-                    if (ball.type === 'wil') { drawWilDeath(ctx, p, sprite, drawn, death, { now, zoom, camX, camY, size }); return; }
+                    if (bossPart(ball.type) === 'wil') { drawWilDeath(ctx, p, sprite, drawn, death, { now, zoom, camX, camY, size }); return; }
                     // A dark crater glow where it fell.
                     stampGlow(ctx, glowSprite('rgba(180,10,30,.9)', 'rgba(60,0,10,.6)'), death.x, death.y, 60 + 40 * Math.sin(now / 200), 0.5 + 0.4 * p);
                     // Shards flying inward and fading into the full picture.
@@ -24669,8 +24710,9 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     const opening = phase === 1 && position < fps * 2.5;
                     const finale = phase === 4 && death && position > death.end && position < death.end + fps * 3;
                     const legacy = !phase && shifting ? (ball.flags & 1048576 ? 3 : 2) : 0;
-                    const names = BOSS_PHASE_NAMES[ball.type] || (legacy ? BOSS_PHASE_NAMES.solosinned : null);
                     const shown = phase || legacy;
+                    const boss = shown ? bossPart(ball.type) : ball.type;
+                    const names = BOSS_PHASE_NAMES[boss] || (legacy ? BOSS_PHASE_NAMES.solosinned : null);
                     if (names && names[shown] && (shifting || opening || finale)) {
                         if (shifting) {
                             ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
@@ -24685,7 +24727,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                         // Keep the whole name inside the arena when the boss is up against a wall.
                         const half = ctx.measureText(label).width / 2 + 6;
                         const tx = Math.min(size - half, Math.max(half, ball.x));
-                        const tinted = ball.type === 'wil' || ball.type === 'solosinned';
+                        const tinted = boss === 'wil' || boss === 'solosinned';
                         if (big && !liteDraw) { ctx.shadowColor = tinted ? 'rgba(255,40,60,.95)' : 'rgba(255,190,90,.9)'; ctx.shadowBlur = 18; }
                         ctx.lineWidth = big ? 5 : 4; ctx.strokeStyle = 'rgba(20,0,4,.85)';
                         ctx.strokeText(label, tx, ty);
@@ -25454,6 +25496,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 return wildState.swap;
             };
             const me = appState.user.name;
+            const canEndSwap = ['developer', 'owner'].includes(appState.profile?.role);
             const people = () => {
                 const row = el('div', 'swap-people');
                 for (const name of data.players) {
@@ -25482,11 +25525,20 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 const row = el('div', 'swap-buttons');
                 row.append(plusButton(data.joined ? 'Leave' : 'Join the swap', act(data.joined ? 'leave' : 'join'), data.joined ? 'btn' : 'btn primary'));
                 if ((data.by === me || ['developer', 'owner', 'coowner'].includes(appState.profile?.role)) && data.players.length >= data.min) row.append(plusButton('Start now', act('start'), 'btn'));
+                if (canEndSwap) row.append(plusButton('Call it off', act('end'), 'btn'));
                 parts.push(row);
             } else {
                 parts.push(el('p', 'swap-big', data.as ? `You are ${displayName(data.as)}` : 'The swap is on'), el('p', 'arena-note', data.as
                     ? `Everyone sees your messages under ${displayName(data.as)}’s name. Play the part! Everything goes back in ${timeLeft(data.endsAt)}.`
                     : `Everything goes back in ${timeLeft(data.endsAt)}. You missed the sign-up, but you can still guess.`));
+                if (canEndSwap) {
+                    const row = el('div', 'swap-buttons');
+                    row.append(plusButton('End it now', async () => {
+                        if (!window.confirm('End the body swap now? Everyone gets their own name back and sees who was who.')) return;
+                        await act('end')();
+                    }, 'btn'));
+                    parts.push(row);
+                }
                 if (!data.canGuess) parts.push(people(), el('p', 'arena-note', 'Staff can already see who’s who, so there’s no guessing for you.'));
                 else {
                     parts.push(el('h3', 'arena-section-title', 'Who’s really behind…'), el('p', 'arena-note', `One guess for each name. €\u2060$${data.reward} when you’re right.`));
@@ -25628,8 +25680,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 loadFusion();
                 return wrap;
             }
-            const byId = Object.fromEntries(data.balls.map(ball => [ball.id, ball]));
-            const upgrading = data.hybrids.find(hybrid => hybrid.id === fusionState.upgrade) || null;
+            const upgrading = data.hybrids.find(hybrid => hybrid.id === fusionState.upgrade && !hybrid.locked) || null;
+            const byId = Object.fromEntries([...(upgrading?.parents || []), ...data.balls].map(ball => [ball.id, ball]));
             const base = upgrading ? upgrading.abilities : [];
             const picks = fusionState.picks.filter(id => byId[id] && !base.includes(id));
             const parts = [...base, ...picks];
@@ -25638,7 +25690,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const price = upgrading ? data.costs[base.length + 1] - data.costs[base.length] : data.costs[Math.max(2, picks.length)];
             wrap.append(el('p', 'arena-note', upgrading
                 ? `Pick one more ball for ${upgrading.name}. It keeps everything it has now.`
-                : `Fuse two to ${data.max} ordinary balls. The hybrid keeps an ability from every one of them. The more you fuse, the stronger it gets, but the less health it has.`));
+                : `Fuse two to ${data.max} ${data.canFuseDev ? '' : 'ordinary '}balls. The hybrid keeps an ability from every one of them. The more you fuse, the stronger it gets, but the less health it has.`));
             const prices = el('div', 'fusion-prices');
             for (const [size, cost] of Object.entries(data.costs)) {
                 const chip = el('span', `fusion-price${Number(size) === Math.max(2, parts.length) ? ' on' : ''}`);
@@ -25665,13 +25717,17 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 const icon = upgrading ? upgrading.icon : (byId[parts.includes(fusionState.icon) ? fusionState.icon : parts[0]]).icon;
                 const orb = el('span', `ball-orb fusion-orb${fusionState.flash ? ' fused' : ''}`, icon);
                 orb.style.setProperty('--ball', mixHex(parts.map(id => byId[id].color)));
-                preview.append(orb, el('strong', '', upgrading?.name || fusionState.name || 'Your hybrid'), el('small', '', `${data.stats[parts.length].hp} health · ${parts.length} abilities`));
+                // Dev balls bring their own health, so a hybrid with any in it starts from their average.
+                const dev = parts.filter(id => byId[id].dev);
+                const hp = dev.length ? Math.round(dev.reduce((sum, id) => sum + byId[id].hp, 0) / dev.length * data.stats[parts.length].hp / 80) : data.stats[parts.length].hp;
+                preview.append(orb, el('strong', '', upgrading?.name || fusionState.name || 'Your hybrid'), el('small', '', `${hp.toLocaleString()} health · ${dev.length ? `${parts.length} balls in one` : `${parts.length} abilities`}`));
             } else preview.append(el('span', 'fusion-empty', upgrading ? 'Pick the ball to add' : 'Pick at least two balls'));
             chamber.append(slots, el('span', 'fusion-arrow', '→'), preview);
             wrap.append(chamber);
             const grid = el('div', 'fusion-grid');
+            const devGrid = el('div', 'fusion-grid');
             for (const ball of data.balls) {
-                const pick = el('button', 'fusion-pick');
+                const pick = el('button', `fusion-pick${ball.dev ? ' dev' : ''}`);
                 pick.type = 'button';
                 const at = parts.indexOf(ball.id);
                 pick.setAttribute('aria-pressed', String(at >= 0));
@@ -25689,12 +25745,16 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     fusionState.flash = null;
                     renderArena();
                 });
-                grid.append(pick);
+                (ball.dev ? devGrid : grid).append(pick);
+            }
+            if (data.canFuseDev) {
+                wrap.append(el('h3', 'arena-section-title', 'Dev balls'), devGrid.childElementCount ? devGrid : el('p', 'arena-note', 'You can fuse dev balls, but you haven’t been given any yet.'), el('h3', 'arena-section-title', 'Ordinary balls'));
             }
             wrap.append(grid);
             if (parts.length) {
                 const kit = el('div', 'fusion-kit');
-                for (const id of parts) kit.append(el('p', '', `${byId[id].icon} ${byId[id].name}: ${byId[id].blurb}`));
+                // Dev balls have very long descriptions, so those just get their first line.
+                for (const id of parts) kit.append(el('p', '', `${byId[id].icon} ${byId[id].name}${byId[id].blurb ? `: ${byId[id].dev ? `${byId[id].blurb.split('. ')[0].replace(/\.$/, '')}.` : byId[id].blurb}` : ''}`));
                 wrap.append(kit);
             }
             const form = el('form', 'fusion-form');
@@ -25766,16 +25826,17 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 const orb = el('span', 'ball-orb', hybrid.icon);
                 orb.style.setProperty('--ball', hybrid.color);
                 const info = el('div', 'fusion-card-info');
-                info.append(el('strong', '', hybrid.name), el('small', '', `${hybrid.parents.map(parent => `${parent.icon} ${parent.name}`).join(' + ')} · ${hybrid.hp} health`));
+                info.append(el('strong', '', hybrid.name), el('small', '', `${hybrid.parents.map(parent => `${parent.icon} ${parent.name}`).join(' + ')} · ${hybrid.hp.toLocaleString()} health`));
                 const actions = el('div', 'fusion-card-actions');
-                if (equipped === hybrid.id) actions.append(el('span', 'ball-picked', 'Your ball'));
+                if (hybrid.locked) actions.append(Object.assign(el('span', 'ball-picked', '🔒 Locked'), { title: 'It has dev balls in it that you can’t fuse right now.' }));
+                else if (equipped === hybrid.id) actions.append(el('span', 'ball-picked', 'Your ball'));
                 else actions.append(plusButton('Equip', async () => {
                     await request('/api/arena/ball', { method: 'POST', body: JSON.stringify({ ball: hybrid.id }) });
                     if (arenaState.data) arenaState.data.ball = hybrid.id;
                     showToast(`${hybrid.icon} ${hybrid.name} is your ball now.`);
                     renderArena();
                 }, 'btn primary', 'zap'));
-                if (hybrid.parents.length < data.max) {
+                if (hybrid.parents.length < data.max && !hybrid.locked) {
                     const add = plusButton('Add a ball', () => {
                         fusionState.upgrade = hybrid.id;
                         fusionState.picks = [];
@@ -35427,8 +35488,10 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             on('arenaChallenge', challenge => queueChallenge(challenge));
             on('arenaDeclined', data => showToast(`${data.username} turned down your challenge.`));
             on('arenaGranted', data => {
-                showToast(`${data.by} gave you the ${data.name} dev ball. Pick it in the Arena.`);
+                showToast(data.fuse === undefined ? `${data.by} gave you the ${data.name} dev ball. Pick it in the Arena.`
+                    : data.fuse ? '⚡ You can fuse dev balls now. They’re in the Fusion lab.' : 'You can’t fuse dev balls anymore.');
                 arenaState.balls = null;
+                fusionState.data = null;
                 if (arenaState.data) loadArena();
             });
             on('chromeRequest', data => {

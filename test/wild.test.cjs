@@ -86,6 +86,86 @@ test('you can fuse up to five balls and add one more to a hybrid you have', asyn
     assert.equal(res.status, 400, 'five is the most');
 });
 
+test('dev balls can be fused, but only by people the developer picked', async t => {
+    const { baseUrl, state, directory, close } = await startServer(t);
+    const [dev, ana, ben] = [await join(baseUrl, 'Dev'), await join(baseUrl, 'Ana'), await join(baseUrl, 'Ben')];
+    state.accounts.get('dev').role = 'developer';
+    for (const id of ['ana', 'ben']) Object.assign(state.accounts.get(id), { eddies: 20000, xp: 5000 });
+    const access = (who, body) => who.post('/api/arena/access', body);
+    // Having a dev ball isn't enough, and nobody can give themselves permission.
+    assert.equal((await access(dev, { username: 'Ana', ball: 'zyl' })).status, 200);
+    assert.equal((await ana.post('/api/colosseum/fusion', { balls: ['zyl', 'blade'], name: 'Not Yet' })).status, 403);
+    assert.equal((await access(ana, { username: 'Ana', fuse: true })).status, 403);
+    assert.ok(!(await ana.get('/api/colosseum/fusion')).json.balls.some(ball => ball.dev));
+    let res = await access(dev, { username: 'ana', fuse: true });
+    assert.deepEqual(res.json.fusers, [{ username: 'Ana', balls: 1 }]);
+    assert.equal((await ana.get('/api/arena')).json.fusers, undefined, 'only the developer sees who was picked');
+    // Only the dev balls she was given are on offer.
+    res = await ana.get('/api/colosseum/fusion');
+    assert.deepEqual(res.json.balls.filter(ball => ball.dev).map(ball => ball.id), ['zyl']);
+    assert.equal((await ana.post('/api/colosseum/fusion', { balls: ['zyl', 'erebus'], name: 'Reaching' })).status, 403);
+    res = await ana.post('/api/colosseum/fusion', { balls: ['zyl', 'blade'], name: 'Zyl Edge', equip: true });
+    assert.equal(res.status, 201, JSON.stringify(res.json));
+    const { id, hp } = res.json.hybrid;
+    assert.equal(hp, Math.round(arena.BALLS.zyl.hp * 0.8));
+    assert.ok(arena.BALLS[id].abilities.includes('blade') && arena.BALLS.zyl.abilities.every(ability => arena.BALLS[id].abilities.includes(ability)), 'it has everything both can do');
+    // It counts as a dev ball: no Relic, no standard tournaments, no levels.
+    assert.equal((await ana.post('/api/wild/relic/challenge')).status, 403);
+    assert.equal((await ana.post('/api/colosseum/tournaments', { name: 'Fair Cup', size: 4, fee: 0, rules: 'standard' })).status, 400);
+    assert.equal((await ana.get('/api/arena')).json.levels[id], undefined);
+    assert.equal((await access(dev, { username: 'Ben', ball: id })).status, 400, 'someone’s hybrid can’t be handed out');
+    // Ben was picked but has no dev balls, so there is nothing for him to add.
+    await access(dev, { username: 'Ben', fuse: true });
+    assert.equal((await ben.post('/api/colosseum/fusion', { balls: ['zyl', 'blade'], name: 'Copycat' })).status, 403);
+    // Everything is still there after a restart.
+    await close();
+    const again = await startServer(t, directory);
+    const login = async who => client(again.baseUrl, (await fetch(`${again.baseUrl}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: who, password: PASSWORD }) })).headers.get('set-cookie').split(';')[0]);
+    assert.equal(again.state.accounts.get('ana').fuseDev, true);
+    const [dev2, ana2] = [await login('Dev'), await login('Ana')];
+    assert.equal((await ana2.get('/api/arena')).json.ball, id);
+    // Taking permission back locks the hybrid. Giving it back unlocks it.
+    await access(dev2, { username: 'Ana', fuse: false });
+    assert.equal((await ana2.get('/api/arena')).json.ball, arena.DEFAULT_BALL);
+    assert.equal((await ana2.get('/api/colosseum/fusion')).json.hybrids[0].locked, true);
+    assert.equal((await ana2.post('/api/arena/ball', { ball: id })).status, 403);
+    assert.equal((await ana2.post(`/api/colosseum/fusion/${id}/add`, { ball: 'frog' })).status, 403);
+    await access(dev2, { username: 'Ana', fuse: true });
+    assert.equal((await ana2.get('/api/arena')).json.ball, id);
+    // So does losing the dev ball that's in it.
+    await access(dev2, { username: 'Ana', ball: 'zyl', grant: false });
+    assert.equal((await ana2.get('/api/arena')).json.ball, arena.DEFAULT_BALL);
+});
+
+test('fused dev balls fight without breaking, and rise again when Solo or Wil is in them', () => {
+    const colosseum = require('../orbit-colosseum.js');
+    const make = (name, parts) => {
+        const item = colosseum.buildHybrid({ owner: { username: 'Dev' }, name, parts, icon: '' });
+        arena.ensureHybrids({ extras: { plus: { hybrids: { items: [item] } } } });
+        return item.id;
+    };
+    // Omega's laser and Prism's sweep share a clock, which used to crash the fight.
+    const beams = make('Two Beams', ['omega', 'prism']);
+    for (let seed = 1; seed <= 12; seed++) assert.ok([0, 1].includes(arena.simulateFight([[{ type: beams }], [{ type: 'colossus' }]], seed).winner));
+    const dev = Object.keys(arena.BALLS).filter(id => arena.BALLS[id].devOnly && !arena.BALLS[id].hidden && !arena.BALLS[id].hybridOf);
+    dev.forEach((id, i) => {
+        const type = make(`Mix ${i}`, [id, dev[(i + 7) % dev.length], dev[(i + 13) % dev.length]]);
+        const fight = arena.simulateFight([[{ type }], [{ type: dev[(i + 3) % dev.length] }]], i + 1);
+        assert.ok(!/null/.test(JSON.stringify(fight.frames)), `${arena.BALLS[type].hybrid} has only real numbers`);
+    });
+    const songs = arena.deathSongsFor({ extras: { settings: { deathSong: { data: 'x', seconds: 40 } } } }, ['blade']);
+    assert.equal(songs, undefined);
+    for (const [part, settings] of [['solosinned', { deathSong: { data: 'x', seconds: 40 } }], ['wil', { deathSongs: { wil: { data: 'x', seconds: 40 } } }]]) {
+        const type = make(`Risen ${part}`, [part, 'zyl']);
+        const deathSongs = arena.deathSongsFor({ extras: { settings } }, [type]);
+        assert.deepEqual(deathSongs, { [type]: { seconds: 40, ball: part } });
+        let rose = 0;
+        for (let seed = 1; seed <= 12 && !rose; seed++) if (arena.simulateFight([[{ type, hp: 200 }], [{ type: part, power: 8 }]], seed, { deathSongs }).deathType === type) rose++;
+        assert.equal(rose, 1, `a hybrid with ${part} rises again`);
+        assert.ok(arena.squadRules(type).power > arena.squadRules(part).power, 'and a squad gets more help against it than against the ball alone');
+    }
+});
+
 test('two members make an egg, keep it warm, and both get the baby', async t => {
     const { baseUrl, state, directory, close } = await startServer(t);
     const [ana, ben, cat] = [await join(baseUrl, 'Ana'), await join(baseUrl, 'Ben'), await join(baseUrl, 'Cat')];
@@ -301,6 +381,39 @@ test('body swap: borrowed names in public channels, real ones for staff, and a r
     assert.equal(res.status, 201, JSON.stringify(res.json));
     assert.equal(res.json.message.swap, undefined);
     assert.equal((await ben.post('/api/wild/swap')).status, 429, 'there’s a rest between rounds');
+});
+
+test('the developer or owner can end a body swap early, and nobody else', async t => {
+    const { baseUrl, state } = await startServer(t);
+    const [ana, ben, cat, dev, own] = [await join(baseUrl, 'Ana'), await join(baseUrl, 'Ben'), await join(baseUrl, 'Cat'), await join(baseUrl, 'Dev'), await join(baseUrl, 'Own')];
+    state.accounts.get('dev').role = 'developer';
+    state.accounts.get('own').role = 'owner';
+    assert.equal((await dev.post('/api/wild/swap/end')).status, 409, 'nothing is on');
+    // Different people write each time, because everyone has a short wait between messages.
+    for (const [boss, writer, name, other] of [[dev, ana, 'Ana', ben], [own, cat, 'Cat', own]]) {
+        assert.equal((await own.post('/api/wild/swap')).json.phase, 'open');
+        for (const who of [ana, ben, cat]) assert.equal((await who.post('/api/wild/swap/join')).status, 200);
+        assert.equal((await own.post('/api/wild/swap/start')).json.phase, 'live');
+        const sent = await writer.post('/api/messages', { channel: 'general', content: 'who am i' });
+        assert.ok(sent.json.message.swap.as);
+        assert.equal((await ana.post('/api/wild/swap/end')).status, 403);
+        const ended = await Promise.all([boss.post('/api/wild/swap/end'), boss.post('/api/wild/swap/end')]);
+        assert.deepEqual(ended.map(res => res.status).sort(), [200, 409], 'two taps end it once');
+        assert.equal(swap.isLive(state), false);
+        const seen = (await texts(other)).filter(message => message.content === 'who am i').at(-1);
+        assert.equal(seen.author, name, 'real names are back right away');
+        const after = await other.post('/api/messages', { channel: 'general', content: 'me again' });
+        assert.equal(after.status, 201, JSON.stringify(after.json));
+        assert.equal(after.json.message.swap, undefined);
+    }
+    assert.equal((await texts(cat)).filter(message => /Everyone has their own body back/.test(message.content)).length, 2);
+    // One that's still filling is called off, and the last reveal is kept.
+    await dev.post('/api/wild/swap');
+    assert.equal((await ana.post('/api/wild/swap/end')).status, 403);
+    const off = await dev.post('/api/wild/swap/end');
+    assert.equal(off.json.phase, 'off');
+    assert.equal(off.json.last.pairs.length, 4);
+    assert.equal((await ana.post('/api/wild/swap/join')).status, 409);
 });
 
 test('dealing never gives anyone themselves', () => {

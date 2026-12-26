@@ -41,7 +41,19 @@ const SQUAD_RULES = {
     solosinned: { size: 6, hp: 200, devHp: 700, power: 3.2, devPower: 0.5, arena: 560, maxSeconds: 150 },
     wil: { size: 6, hp: 180, devHp: 750, power: 2.7, devPower: 0.55, arena: 560, maxSeconds: 150 }
 };
+// Fused dev balls hit from every side at once, so the squad gets more help for every ball in one: its health and
+// power, then the dev ball's. Solo and Zyl are far ahead of the rest, so a hybrid with both has a list of its own.
+// Tuned on random mixes so a fight can go either way.
+const FUSED_SQUADS = {
+    usual: { 2: [206, 3.4, 700, 0.5], 3: [218, 3.75, 675, 0.47], 4: [230, 4.05, 650, 0.45], 5: [240, 4.4, 640, 0.44] },
+    soloAndZyl: { 2: [290, 6.4, 570, 0.36], 3: [300, 7, 550, 0.35], 4: [345, 9.2, 500, 0.32], 5: [350, 9.6, 490, 0.31] }
+};
 function squadRules(ball) {
+    if (BALLS[ball]?.hybridOf && BALLS[ball].devOnly) {
+        const parts = BALLS[ball].hybrid;
+        const [hp, power, devHp, devPower] = FUSED_SQUADS[parts.includes('solosinned') && parts.includes('zyl') ? 'soloAndZyl' : 'usual'][parts.length];
+        return { size: 6, hp, power, devHp, devPower, arena: 560, maxSeconds: 150 };
+    }
     return SQUAD_RULES[ball] || SQUAD_RULES.default;
 }
 // Raids: a party of musketeers fights through 4-10 enemy musketeers, one at a time, then General Grant.
@@ -190,12 +202,15 @@ function hybridStore(state) {
 function hybridBall(item) {
     const parts = hybridParts(item);
     const names = parts.map(id => BALLS[id].name);
+    // A hybrid with a dev ball in it counts as a dev ball everywhere, and has that ball's whole kit.
+    const dev = parts.some(id => BALLS[id].devOnly);
     const list = names.length < 2 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
     return {
         name: item.name, icon: item.icon, color: item.color, contact: item.contact, hp: item.hp || HYBRID_HP, fusedPower: item.power || 1,
-        hidden: true, hybridOf: item.owner, hybrid: parts, retired: Boolean(item.retired), abilities: [...parts], egg: item.egg || undefined,
+        hidden: true, hybridOf: item.owner, hybrid: parts, retired: Boolean(item.retired), devOnly: dev || undefined, abilities: [...new Set(parts.flatMap(id => [...abilitiesOf(id)]))], egg: item.egg || undefined,
         blurb: item.egg
             ? `Hatched from an egg made by ${item.egg.parents.join(' and ')}. It has the ${list} ${names.length < 2 ? 'trait' : 'traits'}.`
+            : dev ? `A dev hybrid fused from ${list} by ${item.ownerName || item.owner}. It fights with everything they can do.`
             : `A hybrid fused from ${list} by ${item.ownerName || item.owner}. ${parts.map(id => BALLS[id].blurb).join(' ')}`
     };
 }
@@ -211,10 +226,19 @@ function ensureHybrids(state) {
     }
 }
 
+// Only developers, and the people a developer has picked, can put dev balls in the fusion lab.
+const canFuseDev = account => account?.role === 'developer' || account?.fuseDev === true;
+// Every ball this member can fuse: the ordinary ones, plus the dev balls they have if they were picked for it.
+const fusableBalls = account => [...NORMAL_BALLS(), ...(canFuseDev(account) ? Object.keys(BALLS).filter(id => BALLS[id].devOnly && !BALLS[id].hidden && canUseBall(account, id)) : [])];
+
 // Dev balls are for developers, plus anyone a developer has given that ball to.
 function canUseBall(account, id) {
     // A crafted hybrid belongs to whoever fused it, until they scrap it.
-    if (BALLS[id]?.hybridOf) return Boolean(account) && !BALLS[id].retired && BALLS[id].hybridOf === account.username?.toLowerCase();
+    if (BALLS[id]?.hybridOf) {
+        if (!account || BALLS[id].retired || BALLS[id].hybridOf !== account.username?.toLowerCase()) return false;
+        // One made with dev balls also needs its owner to still be allowed to fuse them, and to still have them.
+        return !BALLS[id].devOnly || (canFuseDev(account) && BALLS[id].hybrid.every(part => canUseBall(account, part)));
+    }
     if (!BALLS[id] || BALLS[id].hidden) return false;
     if (!BALLS[id].devOnly || account?.role === 'developer' || account?.role === 'codev') return true;
     return Array.isArray(account?.devBalls) && account.devBalls.includes(id);
@@ -237,7 +261,7 @@ function roster(account = null, all = false, include = null) {
         .filter(([id, ball]) => ball.hybridOf
             ? (all === 'hybrids' || include?.has(id) || (!ball.retired && account && canUseBall(account, id)))
             : all || (!ball.hidden && (!ball.devOnly || canUseBall(account, id))))
-        .map(([id, ball]) => ({ id, ...ball, abilities: [...abilitiesOf(id)], hp: ball.hp || 80, granted: Boolean(ball.devOnly && account && !['developer', 'codev'].includes(account.role)) }));
+        .map(([id, ball]) => ({ id, ...ball, abilities: [...abilitiesOf(id)], hp: ball.hp || 80, granted: Boolean(ball.devOnly && !ball.hybridOf && account && !['developer', 'codev'].includes(account.role)) }));
 }
 
 // A small seeded random number generator, so a fight can be replayed from its seed.
@@ -886,7 +910,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 ball.laserBeam = { kind: 19, owner: ball.index, x: ball.x, y: ball.y, x2: ball.x, y2: ball.y, life: 1 };
                 objects.push(ball.laserBeam);
             }
-            if (has.has('laser') && ball.laserUntil > time) {
+            // Prism's sweeping beam uses the same clock, so a hybrid of both can be mid-sweep without this beam.
+            if (has.has('laser') && ball.laserUntil > time && ball.laserBeam) {
                 const want = Math.atan2(enemy.y - ball.y, enemy.x - ball.x);
                 const turn = Math.atan2(Math.sin(want - ball.laserAngle), Math.cos(want - ball.laserAngle));
                 ball.laserAngle += Math.max(-1.6 * STEP, Math.min(1.6 * STEP, turn));
@@ -2890,7 +2915,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     Object.assign(sinner.timers, { deathbell: 5.7, bloodmoon: 2.5, gravehands: 0.7, rift: 2.5, doppel: 2.5, siphon: 1, blacksun: 1 });
                     sinner.undyingUsed = false;
                     sinner.moonBurst = 0;
-                } else {
+                }
+                if (sinner.has.has('unyielding')) {
                     // Wil's death phase: every ability from every phase at once, and eight swords.
                     sinner.wilPhase = 4;
                     Object.assign(sinner.timers, { risingblades: 3, redstar: 4, bloodgrapple: 4, gridlasers: 5, futilegrab: 4, fireburst: 5, brimstonedash: 3, hellcircle: 5, wilevade: 12 });
@@ -3254,10 +3280,11 @@ const DEATH_SONG_BALLS = ['solosinned', 'wil'];
 function deathSongsFor(state, types) {
     const settings = state.extras?.settings || {};
     const songs = {};
-    for (const type of DEATH_SONG_BALLS) {
-        if (!types.includes(type)) continue;
-        const song = type === 'solosinned' ? settings.deathSong : settings.deathSongs?.[type];
-        if (song?.data) songs[type] = { seconds: song.seconds };
+    const songOf = type => (type === 'solosinned' ? settings.deathSong : settings.deathSongs?.[type]);
+    for (const type of new Set(types)) {
+        // A hybrid with one of them in it rises again too, to that ball's song.
+        const part = DEATH_SONG_BALLS.find(id => (BALLS[type]?.hybrid || [type]).includes(id) && songOf(id)?.data);
+        if (part) songs[type] = { seconds: songOf(part).seconds, ...(part === type ? {} : { ball: part }) };
     }
     return Object.keys(songs).length ? songs : undefined;
 }
@@ -3342,7 +3369,7 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
         at: now,
         endsAt: now + duration + 2500,
         bounty: bounty ? { id: bounty.id, amount: bounty.amount, target: target.username } : null,
-        deathSong: fight.deathType ? deathSongUrl(fight.deathType) : null,
+        deathSong: fight.deathType ? deathSongUrl(deathSongs?.[fight.deathType]?.ball || fight.deathType) : null,
         channel: channelId
     };
     memory.battles.set(battle.id, battle);
@@ -4021,7 +4048,23 @@ async function accessRoute(ctx) {
     const body = await d.readJson(request);
     const target = state.accounts.get(String(body.username || '').trim().replace(/^@/, '').toLowerCase());
     if (!target) throw httpError(404, 'No member has that username.');
-    if (!BALLS[body.ball]?.devOnly) throw httpError(400, 'Pick one of the dev balls.');
+    if (typeof body.fuse === 'boolean') {
+        if (target.role === 'developer') throw httpError(400, `${target.username} can already fuse dev balls.`);
+        const had = target.fuseDev;
+        if (body.fuse) target.fuseDev = true; else delete target.fuseDev;
+        try {
+            await d.saveAccountsNow([userId(target)]);
+        } catch (error) {
+            if (had) target.fuseDev = had; else delete target.fuseDev;
+            throw error;
+        }
+        state.usersCache = null;
+        d.recordAudit?.(state, { actor: account.username, action: body.fuse ? 'arena.fusedev.grant' : 'arena.fusedev.revoke', target: target.username });
+        if (body.fuse !== Boolean(had)) d.liveSend(state, [userId(target)], 'arenaGranted', { fuse: body.fuse, by: account.username });
+        d.sendJson(ctx.response, 200, { username: target.username, fuse: body.fuse, access: accessList(state), fusers: fuserList(state) });
+        return true;
+    }
+    if (!BALLS[body.ball]?.devOnly || BALLS[body.ball].hybridOf) throw httpError(400, 'Pick one of the dev balls.');
     if (['developer', 'codev'].includes(target.role)) throw httpError(400, `${target.username} already has every dev ball.`);
     const before = Array.isArray(target.devBalls) ? [...target.devBalls] : [];
     const after = body.grant === false ? before.filter(id => id !== body.ball) : [...new Set([...before, body.ball])];
@@ -4044,6 +4087,15 @@ function accessList(state) {
         .filter(account => Array.isArray(account.devBalls) && account.devBalls.length && !['developer', 'codev'].includes(account.role))
         .map(account => ({ username: account.username, balls: account.devBalls.filter(id => BALLS[id]?.devOnly) }))
         .filter(entry => entry.balls.length)
+        .sort((a, b) => a.username.localeCompare(b.username));
+}
+
+// Who has been picked to fuse dev balls, and how many dev balls each of them has to fuse.
+function fuserList(state) {
+    const total = Object.values(BALLS).filter(ball => ball.devOnly && !ball.hidden).length;
+    return [...state.accounts.values()]
+        .filter(account => account.fuseDev === true && account.role !== 'developer')
+        .map(account => ({ username: account.username, balls: account.role === 'codev' ? total : (account.devBalls || []).filter(id => BALLS[id]?.devOnly).length }))
         .sort((a, b) => a.username.localeCompare(b.username));
 }
 
@@ -4073,7 +4125,8 @@ async function overviewRoute(ctx) {
         leaders,
         canPlaceBounties: account.role === 'developer',
         hazard: hazardView(state),
-        access: account.role === 'developer' ? accessList(state) : undefined
+        access: account.role === 'developer' ? accessList(state) : undefined,
+        fusers: account.role === 'developer' ? fuserList(state) : undefined
     });
     return true;
 }
@@ -4178,6 +4231,7 @@ module.exports = {
     battleSummary,
     roster,
     squadRules,
+    deathSongsFor,
     HAZARDS,
     HAZARD_IDS,
     currentHazard,
@@ -4193,6 +4247,8 @@ module.exports = {
     hybridBall,
     ensureHybrids,
     canUseBall,
+    canFuseDev,
+    fusableBalls,
     ballOf,
     fighter,
     sideFor,
