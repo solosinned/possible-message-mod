@@ -2657,7 +2657,7 @@ function recentTalkers(state, channelId, viewerId) {
         const id = message.author.toLowerCase();
         const account = state.accounts.get(id);
         if (message.kind === 'system' || !account || account.banned || (message.ghost && id !== viewerId)) continue;
-        names.set(id, account.username);
+        names.set(id, swap.shownNameFor(state, message, viewerId));
         if (names.size === 12) break;
     }
     return [...names.values()];

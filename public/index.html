@@ -3827,6 +3827,81 @@
         .fusion-icons { display: flex; gap: 4px; }
         .fusion-icons button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 18px; }
         .fusion-form > .btn { min-height: 38px; }
+        .egg-lab, .relic-lab { display: grid; gap: 12px; }
+        .egg-card { display: flex; align-items: center; gap: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+        .egg { flex: none; display: flex; align-items: center; justify-content: center; gap: 2px; width: 74px; height: 96px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: radial-gradient(circle at 34% 24%, rgba(255,255,255,.75), transparent 32%), linear-gradient(135deg, var(--a) 15%, color-mix(in srgb, var(--a), #fff 55%) 48%, color-mix(in srgb, var(--b), #fff 55%) 52%, var(--b) 85%); box-shadow: inset -8px -12px 20px rgba(0,0,0,.28), 0 8px 18px rgba(0,0,0,.25); font-size: 21px; }
+        .egg.hot { animation: egg-wobble 2.2s ease-in-out infinite; }
+        html.perf-lite .egg.hot { animation: none; }
+        @keyframes egg-wobble { 0%, 62%, 100% { transform: none; } 68% { transform: rotate(-9deg); } 76% { transform: rotate(8deg); } 84% { transform: rotate(-5deg); } 92% { transform: rotate(3deg); } }
+        .egg-info { flex: 1; display: grid; gap: 6px; min-width: 0; justify-items: start; }
+        .egg-info p { margin: 0; color: var(--muted); font-size: 14px; }
+        .egg-info small { color: var(--muted); font-size: 12px; }
+        .egg-bar { width: 100%; height: 9px; overflow: hidden; border-radius: 999px; background: var(--sunken); }
+        .egg-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f7b955, #ff6a4d); }
+        .egg-form { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+        .egg-form input, .egg-form select, .swap-guess select { flex: 1 1 140px; min-width: 0; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--sunken); color: var(--fg); font: inherit; }
+        .egg-form input { flex-basis: 200px; }
+        .baby-card.shiny { border-color: #ffd54a; }
+        /* Seven tabs don't fit on a phone, so the row scrolls by itself. */
+        #arena-dialog .segmented { max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+        #arena-dialog .segmented::-webkit-scrollbar { display: none; }
+        #arena-dialog [data-arena-tab] { flex: none; white-space: nowrap; }
+        .relic-hero { display: flex; align-items: center; gap: 18px; padding: 20px; border: 1px solid color-mix(in srgb, #e0a83c, transparent 45%); border-radius: 18px; background: radial-gradient(circle at 12% 40%, rgba(224,168,60,.24), transparent 55%), var(--panel); }
+        .relic-face { position: relative; flex: none; display: grid; place-items: center; width: 78px; height: 78px; }
+        .relic-face .avatar { width: 70px; height: 70px; font-size: 26px; }
+        .relic-urn { font-size: 52px; line-height: 1; }
+        .relic-face .avatar + .relic-urn { position: absolute; right: -8px; bottom: -6px; font-size: 34px; }
+        .relic-text { display: grid; gap: 2px; min-width: 0; }
+        .relic-text small { color: var(--muted); }
+        .relic-text strong { overflow-wrap: anywhere; color: #e9b64f; font-size: 24px; line-height: 1.2; }
+        .relic-text p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+        .relic-go { justify-self: start; }
+        .relic-status { margin: 0; color: var(--fg-2); font-size: 14px; }
+        .relic-history { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+        .relic-history li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 10px; background: var(--sunken); font-size: 14px; }
+        .relic-history span { color: var(--muted); }
+        .relic-alert { width: min(380px, calc(100vw - 32px)); padding: 26px 22px 20px; border: 1px solid #e0a83c; border-radius: 20px; background: var(--panel, #15161b); color: var(--fg); text-align: center; }
+        .relic-alert::backdrop { background: rgba(6,5,2,.72); }
+        .relic-alert h2 { margin: 10px 0 4px; font-size: 21px; }
+        .relic-alert p { margin: 0 0 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+        .relic-alert-buttons { display: flex; justify-content: center; gap: 8px; }
+        .relic-holder { text-shadow: 0 0 9px rgba(255,190,70,.95), 0 0 2px rgba(255,215,130,.8); }
+        .swap-tag { padding: 1px 7px; border: 1px solid color-mix(in srgb, #a98bff, transparent 50%); border-radius: 999px; background: color-mix(in srgb, #a98bff, transparent 86%); color: var(--fg-2); font: inherit; font-size: 11px; font-weight: 600; white-space: nowrap; }
+        button.swap-tag { cursor: pointer; }
+        button.swap-tag:hover { background: color-mix(in srgb, #a98bff, transparent 70%); }
+        #swap-body { display: grid; gap: 12px; align-content: start; justify-items: start; }
+        #swap-body > * { margin: 0; }
+        .swap-big { font-size: 24px; font-weight: 700; }
+        .swap-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+        .swap-people { display: flex; flex-wrap: wrap; gap: 8px; }
+        .swap-person { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 4px; border-radius: 999px; background: var(--sunken); font-size: 14px; }
+        .swap-person .avatar, .swap-guess .avatar { width: 28px; height: 28px; flex: none; font-size: 12px; }
+        .swap-guesses { display: grid; gap: 8px; width: 100%; }
+        .swap-guess { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
+        .swap-guess.asked { border-color: #a98bff; }
+        .swap-guess strong { flex: 1 1 100px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .swap-guess .right { color: var(--good, #4cc38a); }
+        .swap-guess .wrong { color: var(--muted); }
+        .swap-pairs { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+        .profile-graffiti { display: grid; gap: 8px; margin-top: 16px; }
+        .profile-graffiti p { margin: 0; }
+        .graffiti-allow { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--fg-3); font-size: var(--t-xs); cursor: pointer; }
+        .profile-graffiti .tag-pink, .graffiti-wall .tag-pink { --spray: #ff4fa3; } .profile-graffiti .tag-cyan, .graffiti-wall .tag-cyan { --spray: #38d9f5; } .profile-graffiti .tag-lime, .graffiti-wall .tag-lime { --spray: #a5ee3a; }
+        .profile-graffiti .tag-orange, .graffiti-wall .tag-orange { --spray: #ff9a35; } .profile-graffiti .tag-purple, .graffiti-wall .tag-purple { --spray: #b57bff; } .profile-graffiti .tag-white, .graffiti-wall .tag-white { --spray: #f4f4f6; }
+        .graffiti-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .graffiti-row b { overflow: hidden; color: var(--spray); font-family: 'Marker Felt', 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive; text-overflow: ellipsis; white-space: nowrap; }
+        .graffiti-row small { flex: 1; color: var(--fg-3); font-size: var(--t-xs); }
+        .graffiti-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .graffiti-form input { flex: 1 1 100%; min-width: 0; min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); color: var(--fg); font: inherit; font-size: var(--t-sm); }
+        .graffiti-colors { display: flex; flex: 1; gap: 6px; }
+        .graffiti-colors button { width: 24px; height: 24px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: var(--spray); cursor: pointer; }
+        .graffiti-colors button[aria-pressed="true"] { border-color: var(--fg); box-shadow: 0 0 0 2px var(--panel) inset; }
+        .profile-banner:has(> .graffiti-wall) { position: relative; }
+        .graffiti-wall { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+        .graffiti-wall span { position: absolute; max-width: 92%; overflow: hidden; padding: 4px 10px; color: var(--spray); font-family: 'Marker Felt', 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive; font-size: 25px; font-weight: 700; line-height: 1.1; white-space: nowrap; text-shadow: 0 0 7px var(--spray), 0 0 1px #000, 2px 3px 0 rgba(0,0,0,.55); }
+        .graffiti-wall .spot-0 { top: 6px; left: 4%; transform: rotate(-4deg); }
+        .graffiti-wall .spot-1 { top: 38%; right: 4%; transform: rotate(3deg); font-size: 22px; }
+        .graffiti-wall .spot-2 { bottom: 2px; right: 22%; transform: rotate(-2deg); font-size: 19px; }
         .fusion-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
         .fusion-card .ball-orb { flex: none; width: 40px; height: 40px; font-size: 20px; }
         .fusion-card-info { flex: 1; display: grid; gap: 2px; min-width: 0; }
@@ -5723,6 +5798,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     <button id="events-open" type="button" data-icon="zap">Events</button>
                     <button id="clubs-open" type="button" data-icon="users">Clubs</button>
                     <button id="arena-open" type="button" data-icon="shield">Arena &amp; bounties</button>
+                    <button id="swap-open" type="button" data-icon="users">Body swap</button>
                     <button id="heist-open" type="button" data-icon="lock">The Vault</button>
                     <button id="mystery-open" type="button" data-icon="users">Hollow Night</button>
                     <button id="crime-open" type="button" data-icon="key">Bank, jail &amp; market</button>
@@ -6316,6 +6392,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 <button type="button" role="tab" data-arena-tab="wanted" aria-selected="false">Wanted</button>
                 <button type="button" role="tab" data-arena-tab="fights" aria-selected="false">Fights</button>
                 <button type="button" role="tab" data-arena-tab="fusion" aria-selected="false">Fusion lab</button>
+                <button type="button" role="tab" data-arena-tab="eggs" aria-selected="false">Eggs</button>
+                <button type="button" role="tab" data-arena-tab="relic" aria-selected="false">The Relic</button>
             </div>
             <div class="feature-dialog-body" id="arena-body"></div>
         </div>
@@ -6674,6 +6752,24 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         </div>
     </dialog>
 
+    <dialog class="feature-dialog swap-dialog" id="swap-dialog" aria-labelledby="swap-dialog-title">
+        <div class="feature-dialog-content">
+            <header class="feature-dialog-header">
+                <div><h2 id="swap-dialog-title">Body swap hour</h2><p>Be somebody else for an hour. Everyone tries to work out who’s who.</p></div>
+                <button class="feature-dialog-close" data-close-dialog="swap-dialog" type="button">Close</button>
+            </header>
+            <div class="feature-dialog-body" id="swap-body"></div>
+        </div>
+    </dialog>
+    <dialog class="relic-alert" id="relic-alert" aria-labelledby="relic-alert-title">
+        <span class="relic-urn" aria-hidden="true">🏺</span>
+        <h2 id="relic-alert-title"></h2>
+        <p id="relic-alert-time"></p>
+        <div class="relic-alert-buttons">
+            <button type="button" class="btn primary" id="relic-alert-fight">Fight now</button>
+            <button type="button" class="btn" id="relic-alert-wait">Let them wait</button>
+        </div>
+    </dialog>
     <dialog class="feature-dialog heist-dialog" id="heist-dialog" aria-labelledby="heist-dialog-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
@@ -8560,7 +8656,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 tools.append(button);
                 return button;
             };
-            const ownMessage = appState.user?.name.toLowerCase() === message.author.toLowerCase();
+            const ownMessage = isMyMessage(message);
             const canDelete = ['user', 'poll', 'event', 'trivia', 'capsule'].includes(message.kind) && (ownMessage
                 || isStaffRole(appState.profile?.role)
                     && roleRank(appState.profile.role)
@@ -8651,7 +8747,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             }
             addKitTools(addTool, message);
             if (message.channelId && message.kind !== 'system'
-                && message.author.toLowerCase() !== appState.user?.name.toLowerCase()) {
+                && !ownMessage) {
                 addTool('Report', () => openReport(message), message.deleted, `Report ${message.author}'s message`);
             }
             const meta = document.createElement('div');
@@ -8691,6 +8787,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 meta.append(ghostTag);
                 row.classList.add('is-ghosted');
             }
+            if (message.swap) meta.append(swapTag(message));
             if (message.editedAt) {
                 const edited = document.createElement('span');
                 edited.className = 'message-edited';
@@ -8774,6 +8871,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             if (message.giveawayId && message.channelId && !message.deleted) content.append(renderGiveawayJoin(message.giveawayId));
             if (message.battleId && message.channelId && !message.deleted) content.append(renderBattleWatch(message.battleId));
             if (message.squadId && message.channelId && !message.deleted) content.append(renderSquadJoin(message.squadId));
+            if (message.swapRound && message.channelId && !message.deleted) content.append(renderSwapJoin(message));
             if (message.betId && message.channelId && !message.deleted) content.append(renderBetBox(message.betId));
             if (message.raidId && message.channelId && !message.deleted) content.append(renderRaidJoin(message.raidId));
             if (message.heistId && message.channelId && !message.deleted) content.append(renderHeistJoin(message.heistId));
@@ -8803,7 +8901,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             // Highlighted when it @mentions you or replies to one of your messages.
             const mentionedMe = appState.user
                 && message.kind !== 'system'
-                && message.author.toLowerCase() !== appState.user.name.toLowerCase()
+                && !ownMessage
                 && (mentionsMe(message.content) || repliesToMe(message) || alertWordHit(message.content));
             if (mentionedMe) {
                 row.classList.add('mentioned');
@@ -11199,6 +11297,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     .map(user => ({ ...user, username: user.username || user.name }));
                 const offlineUsers = result.offlineUsers || [];
                 appState.lastfmEnabled = Boolean(result.lastfmEnabled);
+                appState.relicHolder = result.relic ? result.relic.toLowerCase() : null;
                 appState.members = { online: users, offline: offlineUsers };
                 appState.memberProfiles = new Map([...users, ...offlineUsers]
                     .map(user => [String(user.username || user.name).toLowerCase(), user]));
@@ -15497,6 +15596,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     && message.kind !== 'system' && previous.kind !== 'system'
                     && !message.replyTo && !message.poll && !message.event
                     && previous.author.toLowerCase() === message.author.toLowerCase()
+                    && JSON.stringify(previous.swap) === JSON.stringify(message.swap)
                     && time - previousTime < GROUP_WINDOW_MS);
                 row.classList.toggle('grouped', grouped);
                 previous = message;
@@ -15719,11 +15819,10 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         // ↑ in an empty composer edits your most recent message in this channel.
         function editLastOwnMessage() {
             if (appState.activeDm || !appState.user) return false;
-            const me = appState.user.name.toLowerCase();
             const rows = [...messageList.children].reverse();
             const row = rows.find(item => item._message && item._message.kind === 'user'
                 && !item._message.deleted && !item._message.game && !item._message.audio
-                && item._message.author.toLowerCase() === me);
+                && isMyMessage(item._message));
             if (!row) return false;
             openEditMessage(row._message);
             return true;
@@ -16447,6 +16546,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 fragment.append(kudos);
             }
             if (profile.anthem) fragment.append(renderAnthem(profile));
+            fragment.append(renderGraffiti(profile, ownProfile));
             fragment.append(renderGuestbook(profile, ownProfile));
             appendPlusProfile(fragment, profile);
             return fragment;
@@ -20868,6 +20968,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
 
         function applyCosmetics(element, username) {
             for (const name of [...element.classList]) if (name.startsWith('cos-')) element.classList.remove(name);
+            element.classList.toggle('relic-holder', Boolean(appState.relicHolder) && String(username || '').toLowerCase() === appState.relicHolder);
             applyClubTag(element, appState.memberProfiles.get(String(username || '').toLowerCase())?.club);
             const equipped = appState.memberProfiles.get(String(username || '').toLowerCase())?.equipped;
             if (!equipped) return;
@@ -21363,6 +21464,10 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 if (data.access) panel.append(...devBallAccess(data));
             } else if (arenaState.tab === 'fusion') {
                 panel.append(renderFusionLab());
+            } else if (arenaState.tab === 'eggs') {
+                panel.append(renderEggs());
+            } else if (arenaState.tab === 'relic') {
+                panel.append(renderRelic());
             } else if (arenaState.tab === 'boss') {
                 panel.append(...renderBossPanel(data.boss));
             } else if (arenaState.tab === 'wanted') {
@@ -21464,12 +21569,17 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
 
         document.querySelectorAll('[data-arena-tab]').forEach(tab => tab.addEventListener('click', () => {
             arenaState.tab = tab.dataset.arenaTab;
+            tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            // These two can change while you're away, so they're fetched fresh.
+            if (arenaState.tab === 'eggs') wildState.eggs = null;
+            if (arenaState.tab === 'relic') wildState.relic = null;
             renderArena();
             loadArena();
         }));
         function openArena(tab) {
             if (tab) arenaState.tab = tab;
             openPlusDialog('arena-dialog', loadArena);
+            document.querySelector(`[data-arena-tab="${arenaState.tab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
         document.getElementById('arena-open').addEventListener('click', () => openArena());
 
@@ -22730,7 +22840,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const winnerName = squad && battle.winner === 0 ? party : battle.raid ? `${winner.username}’s army` : winner.username;
             const loserName = squad && battle.winner === 1 ? (battle.raid ? 'The whole raid party' : 'The whole squad') : loser.username;
             const banner = document.getElementById('battle-banner');
-            const detail = battle.bounty
+            const detail = battle.relic ? (battle.winner === 0 ? `${winnerName} takes the Relic!` : `${winnerName} keeps the Relic.`) : battle.bounty
                 ? battle.winner === 0
                     ? `${winnerName} claimed the ${battle.bounty.amount.toLocaleString()} XP bounty!`
                     : `${winnerName} escaped. The bounty is still up.`
@@ -25249,6 +25359,457 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             return holder;
         }
         document.getElementById('tourney-open').addEventListener('click', () => openPlusDialog('tourney-dialog', loadTournaments));
+
+        // ---- Eggs, the Relic, body swap and graffiti ------------------------------------
+        const wildState = { eggs: null, relic: null, swap: null, loading: {}, pickWith: '', pickBall: '', hatched: null, tickTimer: 0 };
+        const isMyMessage = message => appState.user?.name.toLowerCase() === message.author.toLowerCase() && !message.swap?.on;
+        const wildName = name => displayName(name);
+        function timeLeft(until) {
+            const minutes = Math.max(0, Math.ceil((until - Date.now()) / 60000));
+            if (minutes < 60) return `${minutes} min`;
+            const hours = Math.floor(minutes / 60);
+            return hours >= 48 ? `${Math.round(hours / 24)} days` : minutes % 60 ? `${hours}h ${minutes % 60}m` : hours === 1 ? 'an hour' : `${hours} hours`;
+        }
+        async function loadWild(key, after) {
+            if (wildState.loading[key]) return;
+            wildState.loading[key] = true;
+            let changed = false;
+            try {
+                const next = await request(`/api/wild/${key}`);
+                // Drawing it again would undo whatever you were just picking, so only when something changed.
+                changed = JSON.stringify(next) !== JSON.stringify(wildState[key]);
+                wildState[key] = next;
+            } catch (error) { showToast(error.message); }
+            finally { wildState.loading[key] = false; }
+            if (changed) after?.();
+        }
+        const arenaShows = tab => arenaState.tab === tab && document.getElementById('arena-dialog').open;
+        function wildOrb(ball, className = '') {
+            const orb = el('span', `ball-orb ${className}`.trim(), ball?.icon || '❔');
+            orb.style.setProperty('--ball', ball?.color || '#666a78');
+            return orb;
+        }
+        const orbitMembers = () => [...appState.memberProfiles.values()].map(user => user.username || user.name).filter(name => name && name !== 'Orbit' && name.toLowerCase() !== appState.user?.name.toLowerCase());
+
+        // Eggs
+        function renderEggs() {
+            const wrap = el('div', 'egg-lab');
+            const data = wildState.eggs;
+            if (!data) {
+                wrap.append(el('p', 'court-empty', 'Checking the nest…'));
+                loadWild('eggs', () => { if (arenaShows('eggs')) renderArena(); });
+                return wrap;
+            }
+            wrap.append(el('p', 'arena-note', `Make an egg with someone: you each put in a ball${data.cost ? ` and €\u2060$${data.cost}` : ''}. It hatches in ${data.hours} hours, sooner if you two chat, and you both get the baby. It takes after its parents, usually.`));
+            const redraw = view => { wildState.eggs = view; renderArena(); };
+            const picker = (label, action, extra) => {
+                const form = el('form', 'egg-form');
+                const select = document.createElement('select');
+                select.setAttribute('aria-label', 'Your ball for the egg');
+                for (const ball of data.balls) select.append(new Option(`${ball.icon} ${ball.name}`, ball.id));
+                select.value = data.balls.some(ball => ball.id === wildState.pickBall) ? wildState.pickBall : data.ball || data.balls[0].id;
+                select.addEventListener('change', () => { wildState.pickBall = select.value; });
+                const go = el('button', 'btn primary', label);
+                go.type = 'submit';
+                form.append(...extra, select, go);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    go.disabled = true;
+                    try { redraw(await action(select.value)); } catch (error) { showToast(error.message); go.disabled = false; }
+                });
+                return form;
+            };
+            const active = data.eggs.find(egg => egg.byMe || egg.status === 'warming');
+            for (const egg of data.eggs) {
+                const card = el('section', 'egg-card');
+                const shell = el('div', `egg${egg.warmth > 75 ? ' hot' : ''}`);
+                shell.style.setProperty('--a', egg.mine?.color || egg.theirs?.color || '#8b8d98');
+                shell.style.setProperty('--b', egg.theirs?.color || egg.mine?.color || '#8b8d98');
+                shell.append(el('span', '', egg.mine?.icon || '❔'), el('span', '', egg.theirs?.icon || '❔'));
+                const info = el('div', 'egg-info');
+                if (egg.status === 'warming') {
+                    info.append(el('strong', '', `You and ${wildName(egg.with)}`), el('p', '', `${egg.mine.icon} ${egg.mine.name} + ${egg.theirs.icon} ${egg.theirs.name}`));
+                    const bar = el('div', 'egg-bar');
+                    const fill = el('span');
+                    fill.style.width = `${Math.max(3, egg.warmth)}%`;
+                    bar.append(fill);
+                    info.append(bar, el('small', '', `${Math.floor(egg.warmth)}% warm. Hatches in ${timeLeft(egg.hatchesAt)}, sooner if you both chat.`));
+                } else if (egg.byMe) {
+                    info.append(el('strong', '', `Waiting for ${wildName(egg.with)}`), el('p', '', `You put in the ${egg.mine.icon} ${egg.mine.name}. They have ${timeLeft(egg.expiresAt)} to answer.`));
+                    info.append(plusButton('Take it back', async () => redraw(await request(`/api/wild/eggs/${egg.id}/decline`, { method: 'POST', body: '{}' })), 'btn'));
+                } else {
+                    info.append(el('strong', '', `${wildName(egg.with)} wants to make an egg with you`), el('p', '', `They’re putting in the ${egg.theirs.icon} ${egg.theirs.name}. What’s yours?`));
+                    info.append(picker(data.cost ? `Put mine in (€\u2060$${data.cost})` : 'Put mine in', ball => request(`/api/wild/eggs/${egg.id}/accept`, { method: 'POST', body: JSON.stringify({ ball }) }), []),
+                        plusButton('No thanks', async () => redraw(await request(`/api/wild/eggs/${egg.id}/decline`, { method: 'POST', body: '{}' })), 'btn'));
+                }
+                card.append(shell, info);
+                wrap.append(card);
+            }
+            if (!active && data.babies.length < data.max) {
+                const who = Object.assign(document.createElement('input'), { type: 'text', placeholder: 'Who with? @name', autocomplete: 'off', value: wildState.pickWith });
+                who.setAttribute('aria-label', 'Who to make an egg with');
+                who.setAttribute('list', 'egg-members');
+                who.addEventListener('input', () => { wildState.pickWith = who.value; });
+                const names = el('datalist');
+                names.id = 'egg-members';
+                for (const name of orbitMembers().slice(0, 300)) names.append(new Option(name));
+                wrap.append(el('h3', 'arena-section-title', 'Start an egg'), picker(data.cost ? `Ask them (€\u2060$${data.cost})` : 'Ask them', async ball => {
+                    const view = await request('/api/wild/eggs', { method: 'POST', body: JSON.stringify({ username: who.value, ball }) });
+                    wildState.pickWith = '';
+                    showToast('🥚 Asked! You get your eddies back if they say no.');
+                    return view;
+                }, [who, names]));
+            }
+            wrap.append(el('h3', 'arena-section-title', `Your babies (${data.babies.length}/${data.max})`));
+            if (!data.babies.length) wrap.append(el('p', 'court-empty', 'Nothing has hatched yet.'));
+            for (const baby of data.babies) {
+                const card = el('div', `fusion-card baby-card${baby.egg?.shiny ? ' shiny' : ''}${wildState.hatched === baby.id ? ' new' : ''}`);
+                const info = el('div', 'fusion-card-info');
+                info.append(el('strong', '', `${baby.egg?.shiny ? '✨ ' : ''}${baby.name}`), el('small', '', `${baby.parents.map(parent => `${parent.icon} ${parent.name}`).join(' + ')} · ${baby.hp} health`),
+                    el('small', '', `From ${baby.egg?.parents?.map(wildName).join(' and ')}${baby.egg?.mutated ? ' · surprise trait' : ''}`));
+                const actions = el('div', 'fusion-card-actions');
+                if (arenaState.data?.ball === baby.id) actions.append(el('span', 'ball-picked', 'Your ball'));
+                else actions.append(plusButton('Equip', async () => {
+                    await request('/api/arena/ball', { method: 'POST', body: JSON.stringify({ ball: baby.id }) });
+                    if (arenaState.data) arenaState.data.ball = baby.id;
+                    showToast(`${baby.icon} ${baby.name} is your ball now.`);
+                    renderArena();
+                }, 'btn primary', 'zap'));
+                const rename = plusButton('', async () => {
+                    const name = prompt('What should it be called?', baby.name);
+                    if (!name || name === baby.name) return;
+                    redraw(await request(`/api/wild/babies/${baby.id}`, { method: 'PATCH', body: JSON.stringify({ name }) }));
+                    arenaState.data = null;
+                    loadArena();
+                }, 'btn', 'pencil');
+                rename.setAttribute('aria-label', `Rename ${baby.name}`);
+                rename.title = 'Rename';
+                const release = plusButton('', async () => {
+                    if (!confirm(`Set ${baby.name} free? You can’t get it back.`)) return;
+                    await request(`/api/colosseum/fusion/${baby.id}`, { method: 'DELETE' });
+                    wildState.eggs = null;
+                    arenaState.data = null;
+                    loadArena();
+                }, 'btn', 'trash');
+                release.setAttribute('aria-label', `Release ${baby.name}`);
+                release.title = 'Set free';
+                actions.append(rename, release);
+                card.append(wildOrb(baby), info, actions);
+                wrap.append(card);
+            }
+            return wrap;
+        }
+        function eggNews(news) {
+            wildState.eggs = null;
+            if (news.kind === 'offer') showToast(`🥚 ${news.from} wants to make a ball egg with you. It’s in the Arena, under Eggs.`);
+            else if (news.kind === 'accepted') showToast(`🥚 ${news.from} put their ball in! Chat to keep the egg warm.`);
+            else if (news.kind === 'declined') showToast(`🥚 ${news.from} said no to the egg. You got your eddies back.`);
+            else if (news.kind === 'expired') showToast(`🥚 ${news.from} never answered about the egg. You got your eddies back.`);
+            else if (news.kind === 'hatched') {
+                wildState.hatched = news.baby.id;
+                arenaState.data = null;
+                showToast(`🐣 Your egg with ${news.with} hatched! Meet ${news.baby.egg?.shiny ? 'a shiny ' : ''}${news.baby.name}.`);
+                runDevEffect({ effect: 'confetti' });
+            }
+            if (arenaShows('eggs')) { renderArena(); if (!arenaState.data) loadArena(); }
+        }
+
+        // The Relic
+        function renderRelic() {
+            const wrap = el('div', 'relic-lab');
+            const data = wildState.relic;
+            if (!data) {
+                wrap.append(el('p', 'court-empty', 'Looking for it…'));
+                loadWild('relic', () => { if (arenaShows('relic')) renderArena(); });
+                return wrap;
+            }
+            const hero = el('section', `relic-hero${data.mine ? ' mine' : ''}`);
+            const face = el('div', 'relic-face');
+            if (data.holder) {
+                const avatar = el('div', 'avatar');
+                setAvatar(avatar, data.holder, appState.memberProfiles.get(data.holder.toLowerCase())?.avatar);
+                face.append(avatar);
+            }
+            face.append(el('span', 'relic-urn', '🏺'));
+            const text = el('div', 'relic-text');
+            text.append(el('small', '', 'The Relic is held by'), el('strong', '', data.mine ? 'You' : data.holder ? wildName(data.holder) : data.keeper),
+                el('p', '', data.holder ? `${data.ball.icon} ${data.ball.name} · held for ${timeLeft(Date.now() * 2 - data.since)} · ${data.defenses} ${data.defenses === 1 ? 'defense' : 'defenses'}`
+                    : `${data.ball.icon} ${data.ball.name} today. Beat it and the Relic is yours.`));
+            hero.append(face, text);
+            wrap.append(hero, el('p', 'arena-note', `There’s only one. Whoever has it gets a glowing name and €\u2060$${data.pay} an hour until someone beats them for it. Every fight is fair: no developer balls, implants or levels. If you’re the holder you can’t hide, the fight starts after a minute with or without you.`));
+            const line = el('p', 'relic-status');
+            const button = plusButton('', async () => {
+                const view = await request(`/api/wild/relic/${data.mine ? 'answer' : 'challenge'}`, { method: 'POST', body: '{}' });
+                wildState.relic = view;
+                renderArena();
+                if (view.battle) openBattle(view.battle).catch(() => {});
+            }, 'btn primary relic-go');
+            const now = Date.now();
+            let until = 0, status = '';
+            button.textContent = data.mine ? 'Fight them now' : `Fight for it${data.fee ? ` (€\u2060$${data.fee})` : ''}`;
+            button.disabled = true;
+            if (data.fighting > now) { status = 'They’re fighting over it right now!'; until = data.fighting; }
+            else if (data.challenge) {
+                until = data.challenge.until;
+                status = data.challenge.mine ? 'You’ve called them out. The fight starts in' : `${wildName(data.challenge.by)} is coming for ${data.mine ? 'you' : 'it'}. The fight starts in`;
+                button.disabled = !data.mine;
+                if (!data.mine) button.hidden = true;
+            } else if (data.mine) { button.hidden = true; status = data.restUntil ? `Nobody can touch you for ${timeLeft(data.restUntil)}.` : 'Anyone can come for you now. Keep a good ball equipped.'; }
+            else if (data.restUntil) { status = `They just fought for it. Open again in ${timeLeft(data.restUntil)}.`; until = data.restUntil; }
+            else if (data.againAt) { status = `You can try again in ${timeLeft(data.againAt)}.`; until = data.againAt; }
+            else if (!data.fairBall) status = 'You have a developer ball on. Pick an ordinary ball or a hybrid to go for it.';
+            else { button.disabled = false; status = data.holder && data.fee ? `If you lose, ${wildName(data.holder)} keeps your entry fee.` : ''; }
+            line.textContent = status;
+            wrap.append(button, line);
+            clearInterval(wildState.tickTimer);
+            if (until > now) {
+                const base = status;
+                const show = () => {
+                    if (!line.isConnected && line._shown) return clearInterval(wildState.tickTimer);
+                    line._shown = true;
+                    const left = Math.ceil((until - Date.now()) / 1000);
+                    if (left <= 0) {
+                        clearInterval(wildState.tickTimer);
+                        setTimeout(() => { if (arenaShows('relic')) { wildState.relic = null; renderArena(); } }, 1500);
+                    } else if (data.challenge) line.textContent = `${base} ${left}s.`;
+                };
+                wildState.tickTimer = setInterval(show, 1000);
+                if (data.challenge) line.textContent = `${base} ${Math.ceil((until - now) / 1000)}s.`;
+            }
+            if (data.history.length) {
+                const list = el('ol', 'relic-history');
+                for (const entry of data.history) {
+                    const row = el('li');
+                    const held = Math.max(1, Math.round((entry.to - entry.from) / 60000));
+                    row.append(el('strong', '', entry.who === data.keeper ? data.keeper : wildName(entry.who)), el('span', '', `${held < 60 ? `${held} min` : held < 2880 ? `${Math.round(held / 60)}h` : `${Math.round(held / 1440)} days`} · ${entry.defenses} ${entry.defenses === 1 ? 'defense' : 'defenses'}`));
+                    list.append(row);
+                }
+                wrap.append(el('h3', 'arena-section-title', 'Who had it before'), list);
+            }
+            return wrap;
+        }
+        function relicNews(news) {
+            const holder = news.holder ? news.holder.toLowerCase() : null;
+            if (holder !== appState.relicHolder) {
+                appState.relicHolder = holder;
+                refreshMessageNames();
+                renderMemberLists();
+            }
+            wildState.relic = null;
+            if (arenaShows('relic')) renderArena();
+        }
+        function relicAlert({ by, until }) {
+            const dialog = document.getElementById('relic-alert');
+            const time = document.getElementById('relic-alert-time');
+            document.getElementById('relic-alert-title').textContent = `${wildName(by)} is coming for the Relic`;
+            // Counted from now, in case this device's clock is off.
+            const ends = performance.now() + Math.min(60000, Math.max(5000, until - Date.now()));
+            const show = () => {
+                const left = Math.ceil((ends - performance.now()) / 1000);
+                if (left <= 0 || !dialog.open) { clearInterval(timer); if (dialog.open) dialog.close(); return; }
+                time.textContent = `The fight starts in ${left}s, ready or not.`;
+            };
+            const timer = setInterval(show, 500);
+            if (!dialog.open) dialog.showModal();
+            show();
+            playSquadAlert();
+        }
+        document.getElementById('relic-alert-wait').addEventListener('click', () => document.getElementById('relic-alert').close());
+        document.getElementById('relic-alert-fight').addEventListener('click', async () => {
+            document.getElementById('relic-alert').close();
+            try {
+                const view = await request('/api/wild/relic/answer', { method: 'POST', body: '{}' });
+                if (view.battle) await openBattle(view.battle);
+            } catch (error) { showToast(error.message); }
+        });
+
+        // Body swap
+        function swapTag(message) {
+            const { swap } = message;
+            if (swap.on) {
+                const tag = el('button', 'swap-tag', '🔀 body swap');
+                tag.type = 'button';
+                tag.title = `This isn’t really ${message.author}. Guess who it is!`;
+                tag.addEventListener('click', event => { event.stopPropagation(); openSwap(message.author); });
+                return tag;
+            }
+            const text = swap.mine ? `🔀 shown as ${displayName(swap.as)}` : swap.staff ? `🔀 as ${displayName(swap.as)}` : `🔀 was posing as ${displayName(swap.as)}`;
+            const tag = el('span', 'swap-tag', text);
+            tag.title = swap.mine ? 'Everyone but staff sees this under their name and picture.' : swap.staff ? 'Only staff can see who really wrote this.' : 'Sent during a body swap hour.';
+            return tag;
+        }
+        function renderSwapJoin(message) {
+            const open = Date.now() - Date.parse(message.createdAt) < 5 * 60000;
+            const button = plusButton(open ? '🔀 Join the swap' : '🔀 Body swap', async () => {
+                if (Date.now() - Date.parse(message.createdAt) < 5 * 60000) {
+                    wildState.swap = await request('/api/wild/swap/join', { method: 'POST', body: '{}' }).catch(error => { showToast(error.message); return null; });
+                }
+                openSwap();
+            }, 'chat-game-button');
+            return button;
+        }
+        function openSwap(as = null) {
+            wildState.guessing = as;
+            openPlusDialog('swap-dialog', () => { renderSwap(); loadWild('swap', renderSwap); });
+        }
+        function renderSwap() {
+            const body = document.getElementById('swap-body');
+            const data = wildState.swap;
+            if (!document.getElementById('swap-dialog').open) return;
+            if (!data) return body.replaceChildren(el('p', 'court-empty', 'Loading…'));
+            const parts = [];
+            const act = (action, payload = {}) => async () => {
+                wildState.swap = await request(`/api/wild/swap${action ? `/${action}` : ''}`, { method: 'POST', body: JSON.stringify(payload) });
+                renderSwap();
+                return wildState.swap;
+            };
+            const me = appState.user.name;
+            const people = () => {
+                const row = el('div', 'swap-people');
+                for (const name of data.players) {
+                    const chip = el('span', 'swap-person');
+                    const avatar = el('div', 'avatar');
+                    setAvatar(avatar, name, appState.memberProfiles.get(name.toLowerCase())?.avatar);
+                    chip.append(avatar, el('span', '', displayName(name)));
+                    row.append(chip);
+                }
+                return row;
+            };
+            if (data.phase === 'off') {
+                parts.push(el('p', 'arena-note', 'Everyone who joins gets somebody else’s name and picture in the public channels for an hour. Swapped messages carry a 🔀 tag. DMs and private channels stay normal, and staff can always see who’s who.'));
+                const start = plusButton(data.nextAt ? `Next one in ${timeLeft(data.nextAt)}` : 'Start one', act(''), 'btn primary');
+                start.disabled = Boolean(data.nextAt) && !['developer', 'owner', 'coowner'].includes(appState.profile?.role);
+                if (!start.disabled) start.textContent = 'Start one';
+                parts.push(start);
+                if (data.last?.pairs?.length) {
+                    const list = el('ul', 'swap-pairs');
+                    for (const pair of data.last.pairs) list.append(el('li', '', `${displayName(pair.who)} was ${displayName(pair.as)}`));
+                    parts.push(el('h3', 'arena-section-title', 'Last time'), list);
+                    if (data.last.best) parts.push(el('p', 'arena-note', `🕵️ Best detective: ${displayName(data.last.best.who)}, ${data.last.best.right} right.`));
+                }
+            } else if (data.phase === 'open') {
+                parts.push(el('p', 'swap-big', `Starts in ${timeLeft(data.startsAt)}`), el('p', 'arena-note', `${data.players.length} in so far. It needs at least ${data.min}. Staff will be able to see who you really are.`), people());
+                const row = el('div', 'swap-buttons');
+                row.append(plusButton(data.joined ? 'Leave' : 'Join the swap', act(data.joined ? 'leave' : 'join'), data.joined ? 'btn' : 'btn primary'));
+                if ((data.by === me || ['developer', 'owner', 'coowner'].includes(appState.profile?.role)) && data.players.length >= data.min) row.append(plusButton('Start now', act('start'), 'btn'));
+                parts.push(row);
+            } else {
+                parts.push(el('p', 'swap-big', data.as ? `You are ${displayName(data.as)}` : 'The swap is on'), el('p', 'arena-note', data.as
+                    ? `Everyone sees your messages under ${displayName(data.as)}’s name. Play the part! Everything goes back in ${timeLeft(data.endsAt)}.`
+                    : `Everything goes back in ${timeLeft(data.endsAt)}. You missed the sign-up, but you can still guess.`));
+                if (!data.canGuess) parts.push(people(), el('p', 'arena-note', 'Staff can already see who’s who, so there’s no guessing for you.'));
+                else {
+                    parts.push(el('h3', 'arena-section-title', 'Who’s really behind…'), el('p', 'arena-note', `One guess for each name. €\u2060$${data.reward} when you’re right.`));
+                    const list = el('div', 'swap-guesses');
+                    for (const name of data.players) {
+                        if (data.as === name) continue;
+                        const row = el('div', `swap-guess${wildState.guessing?.toLowerCase() === name.toLowerCase() ? ' asked' : ''}`);
+                        const avatar = el('div', 'avatar');
+                        setAvatar(avatar, name, appState.memberProfiles.get(name.toLowerCase())?.avatar);
+                        const guess = data.guesses[name.toLowerCase()];
+                        row.append(avatar, el('strong', '', displayName(name)));
+                        if (guess) row.append(el('span', guess.right ? 'right' : 'wrong', guess.right ? `✓ ${displayName(guess.who)}` : `✗ Not ${displayName(guess.who)}`));
+                        else {
+                            const select = document.createElement('select');
+                            select.setAttribute('aria-label', `Who is ${name} really?`);
+                            select.append(new Option('Who is it?', ''));
+                            for (const other of data.players) if (other !== name && other !== me) select.append(new Option(displayName(other), other));
+                            const go = plusButton('Guess', async () => {
+                                if (!select.value) return showToast('Pick someone first.');
+                                const result = await act('guess', { as: name, who: select.value })();
+                                showToast(result.right ? `🕵️ Right! You got €\u2060$${result.reward}.` : '🕵️ Nope, that’s not them.');
+                            }, 'btn primary');
+                            row.append(select, go);
+                        }
+                        list.append(row);
+                    }
+                    parts.push(list);
+                }
+            }
+            body.replaceChildren(...parts);
+            body.querySelector('.swap-guess.asked')?.scrollIntoView({ block: 'nearest' });
+        }
+        function swapNews(news) {
+            wildState.swap = null;
+            if (document.getElementById('swap-dialog').open) loadWild('swap', renderSwap);
+            if (news.phase !== 'live' || wildState.toldSwap === news.id) return;
+            wildState.toldSwap = news.id;
+            loadWild('swap', () => { if (wildState.swap?.as) showToast(`🔀 You are ${displayName(wildState.swap.as)} for the next hour. Play the part!`); });
+        }
+        document.getElementById('swap-open').addEventListener('click', () => openSwap());
+
+        // Graffiti: the tags go across the banner, the controls sit above the guestbook.
+        function renderGraffiti(profile, ownProfile) {
+            const section = el('section', 'profile-graffiti');
+            const path = `/api/wild/graffiti/${encodeURIComponent(profile.username)}`;
+            let color = 'pink';
+            const fill = view => {
+                const card = section.closest('.profile-card');
+                card?.querySelector('.graffiti-wall')?.remove();
+                if (view.tags.length && card) {
+                    const wall = el('div', 'graffiti-wall');
+                    wall.setAttribute('aria-hidden', 'true');
+                    for (const tag of view.tags) wall.append(el('span', `tag-${tag.color} spot-${tag.spot}`, tag.text));
+                    card.querySelector('.profile-banner')?.append(wall);
+                }
+                const parts = [];
+                const head = el('div', 'profile-kudos-head');
+                head.append(el('span', 'profile-section-label', 'Graffiti'));
+                if (ownProfile) {
+                    const allow = el('label', 'graffiti-allow');
+                    const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !view.off });
+                    box.addEventListener('change', () => request(path, { method: 'PUT', body: JSON.stringify({ off: !box.checked }) }).then(fill).catch(error => { showToast(error.message); box.checked = !box.checked; }));
+                    allow.append(box, document.createTextNode(' Let people spray my profile'));
+                    head.append(allow);
+                }
+                parts.push(head);
+                for (const tag of view.tags) {
+                    const row = el('div', 'graffiti-row');
+                    row.append(el('b', `tag-${tag.color}`, tag.text), el('small', '', `${displayName(tag.by)} · fades in ${timeLeft(tag.fades)}`));
+                    if (tag.canClean) {
+                        const own = tag.by.toLowerCase() === appState.user.name.toLowerCase();
+                        const price = own ? 0 : view.clean;
+                        row.append(plusButton(price ? `Clean (€\u2060$${price})` : 'Clean', async () => fill(await request(`${path}/${tag.id}`, { method: 'DELETE' })), 'btn'));
+                    }
+                    parts.push(row);
+                }
+                if (ownProfile) {
+                    if (!view.tags.length) parts.push(el('p', 'profile-muted', view.off ? 'Your wall is off limits.' : 'Your wall is clean. For now.'));
+                } else if (view.off) parts.push(el('p', 'profile-muted', 'No graffiti allowed here.'));
+                else if (view.againAt) parts.push(el('p', 'profile-muted', `You can spray them again in ${timeLeft(view.againAt)}.`));
+                else if (view.full) parts.push(el('p', 'profile-muted', 'This wall is full. Wait for one to fade.'));
+                else {
+                    const form = el('form', 'graffiti-form');
+                    const input = Object.assign(document.createElement('input'), { type: 'text', maxLength: view.max, placeholder: `Spray something on ${displayName(profile.username)}’s profile`, autocomplete: 'off' });
+                    input.setAttribute('aria-label', 'What to spray');
+                    const colors = el('div', 'graffiti-colors');
+                    for (const name of view.colors) {
+                        const swatch = el('button', `tag-${name}`);
+                        swatch.type = 'button';
+                        swatch.setAttribute('aria-label', name);
+                        swatch.setAttribute('aria-pressed', String(name === color));
+                        swatch.addEventListener('click', () => { color = name; for (const other of colors.children) other.setAttribute('aria-pressed', String(other === swatch)); });
+                        colors.append(swatch);
+                    }
+                    const go = el('button', 'btn primary', view.cost ? `Spray (€\u2060$${view.cost})` : 'Spray');
+                    go.type = 'submit';
+                    form.append(input, colors, go);
+                    form.addEventListener('submit', async event => {
+                        event.preventDefault();
+                        if (!input.value.trim()) return input.focus();
+                        go.disabled = true;
+                        try {
+                            fill(await request(path, { method: 'POST', body: JSON.stringify({ text: input.value, color }) }));
+                            section.closest('.profile-card')?.querySelector('.profile-banner')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                        } catch (error) { showToast(error.message); go.disabled = false; }
+                    });
+                    parts.push(form);
+                }
+                section.replaceChildren(...parts);
+            };
+            request(path).then(fill).catch(() => section.remove());
+            return section;
+        }
 
         // Fusion lab: two to five balls into one, or one more ball into a hybrid you already have.
         const fusionState = { data: null, picks: [], icon: '', name: '', upgrade: null, loading: false, flash: null };
@@ -35306,6 +35867,11 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 funState.calTimer = setTimeout(loadCalendar, 250 + Math.random() * 500);
             });
             on('guestbook', data => showToast(`${data.from} signed your guestbook.`));
+            on('graffiti', data => showToast(`🎨 ${data.by} sprayed “${data.text}” on your profile.`));
+            on('egg', eggNews);
+            on('relic', relicNews);
+            on('relicChallenge', relicAlert);
+            on('bodySwap', swapNews);
             on('party', data => { if (typeof onPartyEvent === 'function') onPartyEvent(data); });
             on('watch', data => {
                 if (!appState.activeDm && data.channel === appState.channel) refreshWatch();
