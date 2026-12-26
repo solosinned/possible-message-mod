@@ -109,6 +109,30 @@ test('nobody ends up inside a wall, and the same fight always plays the same way
     assert.equal(plain.frames[0].b[0][0] < 100, true);
 });
 
+test('a portal by the side doesn’t keep a ball going round and round', () => {
+    // Walls above and below each end: a ball moving straight up and down used to drop back in over and over.
+    const map = {
+        cells: rows('............', '.###....###.', '............', '............', '.....~~.....', '.....~~.....', '.....~~.....', '.....~~.....', '............', '............', '.###....###.', '............'),
+        bumpers: [[6, 2], [6, 10]], portals: [[1, 6, 11, 6]]
+    };
+    let trips = 0, loops = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+        const fight = arena.simulateFight([[{ type: 'bull' }], [{ type: 'thorn' }]], seed, { map });
+        for (const who of [0, 1]) {
+            const jumps = [];
+            for (let at = 1; at < fight.frames.length; at++) {
+                const now = fight.frames[at].b[who], before = fight.frames[at - 1].b[who];
+                if (now[2] > 0 && fight.frames[at].o.some(object => object[0] === 95) && Math.abs(now[0] - before[0]) > 200) jumps.push(at);
+            }
+            trips += jumps.length;
+            // Four trips inside four seconds is stuck.
+            if (jumps.some((at, index) => index >= 3 && at - jumps[index - 3] < 60)) loops++;
+        }
+    }
+    assert.ok(trips > 60, `they still get used (${trips})`);
+    assert.equal(loops, 0);
+});
+
 test('saving, editing, voting and taking down', async t => {
     const { baseUrl, state } = await startServer(t);
     const [ana, bo, cy] = [await join(baseUrl, 'Ana'), await join(baseUrl, 'Boo'), await join(baseUrl, 'Cyd')];

@@ -445,7 +445,16 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             ball.x = portal.to.x;
             ball.y = portal.to.y;
             ball.portalFrom = portal.to;
-            ball.portalReady = time + 0.4;
+            // Going round and round? It stays shut to this ball for longer each time.
+            ball.portalTrips = time - (ball.portalLast ?? -9) < 3 ? ball.portalTrips + 1 : 0;
+            ball.portalLast = time;
+            ball.portalReady = time + 0.4 * 2 ** Math.min(3, ball.portalTrips);
+            // It comes out leaning towards the middle, so it can't run up and down the side and straight back in.
+            const speed = Math.hypot(ball.vx, ball.vy);
+            if (speed > 1) {
+                const x = ball.vx / speed + ((SIZE / 2 - ball.x) / SIZE) * 1.4, y = ball.vy / speed + ((SIZE / 2 - ball.y) / SIZE) * 1.4, length = Math.hypot(x, y);
+                if (length > 0.05) { ball.vx = (x / length) * speed; ball.vy = (y / length) * speed; }
+            }
             for (const end of [portal, portal.to]) objects.push({ kind: 95, x: end.x, y: end.y, life: 0.4 });
         }
     };
