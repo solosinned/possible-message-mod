@@ -13,6 +13,12 @@ padding:10px 18px;background:#7057aa;color:#fff;cursor:pointer}</style></head>
 
 self.addEventListener('install', event => {
     event.waitUntil(self.skipWaiting());
+    // Nothing here ever answers an /api/ call, so browsers that allow it send those straight to the
+    // server. Going through here only slowed them down, and lost the ones sent while closing the page.
+    try {
+        const routed = event.addRoutes?.({ condition: { urlPattern: '/api/*' }, source: 'network' });
+        if (routed) event.waitUntil(routed.catch(() => {}));
+    } catch { /* An older browser: everything still works the long way round. */ }
 });
 
 self.addEventListener('activate', event => {

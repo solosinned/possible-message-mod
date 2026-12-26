@@ -132,6 +132,7 @@ function accountRows(accounts, mediaCache = null, keep = null) {
             daily,
             spentXp,
             listening,
+            channelReadIds,
             avatar,
             banner,
             bgImage,
@@ -141,7 +142,7 @@ function accountRows(accounts, mediaCache = null, keep = null) {
         serializedRow(rows, rowId('account', key), profile);
         serializedRow(rows, rowId('accountActivity', key), activityFields({
             messageCount, activeSeconds, xp, weeklyXp, weeklyXpWeek, lastXpAt, streak,
-            achievements, triviaWins, voiceMessages, invitesCount, inviteCredited, daily, spentXp, listening
+            achievements, triviaWins, voiceMessages, invitesCount, inviteCredited, daily, spentXp, listening, channelReadIds
         }));
         for (const [field, value] of Object.entries({ avatar, banner, bgImage, music })) {
             if (value !== null && value !== undefined) {
@@ -158,7 +159,7 @@ function accountRows(accounts, mediaCache = null, keep = null) {
 function activityFields(account) {
     const fields = { messageCount: account.messageCount, activeSeconds: account.activeSeconds };
     for (const key of ['xp', 'weeklyXp', 'weeklyXpWeek', 'lastXpAt', 'streak',
-        'achievements', 'triviaWins', 'voiceMessages', 'invitesCount', 'inviteCredited', 'daily', 'spentXp', 'listening']) {
+        'achievements', 'triviaWins', 'voiceMessages', 'invitesCount', 'inviteCredited', 'daily', 'spentXp', 'listening', 'channelReadIds']) {
         if (account[key] !== undefined) fields[key] = account[key];
     }
     return fields;

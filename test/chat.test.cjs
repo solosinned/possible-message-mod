@@ -570,6 +570,108 @@ test('keeps each feature in its own Supabase row and still loads the older singl
     assert.equal(restartedState.extras.scheduled.messages.length, 2);
 });
 
+test('reading a channel never waits for the database, and everyone’s markers are saved in one go', async t => {
+    const state = createChatState();
+    state.activitySaveDelayMs = 150;
+    const supabase = createMockSupabaseClients();
+    const baseUrl = await startServer(t, { state, supabaseClients: supabase.clients });
+    const people = [(await join(baseUrl, 'Alice')).cookie];
+    // The pretend Supabase only signs up Alice, so the others are copies of her.
+    const [[, session]] = state.sessions;
+    for (const name of ['Bob', 'Cara']) {
+        const token = require('node:crypto').randomBytes(24).toString('hex');
+        state.accounts.set(name.toLowerCase(), { ...structuredClone(state.accounts.get('alice')), username: name, email: `${name}@example.com` });
+        state.sessions.set(require('node:crypto').createHash('sha256').update(`orbit-session:${token}`).digest('hex'),
+            { ...session, userId: name.toLowerCase() });
+        people.push(`chat_session=${token}`);
+    }
+    await state.supabaseStore.saveAccounts(state);
+    const call = (cookie, url, body) => fetch(`${baseUrl}${url}`, body === undefined ? { headers: { Cookie: cookie } }
+        : { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify(body) });
+    const message = (await (await call(people[0], '/api/messages', { channel: 'general', content: 'Hello' })).json()).message;
+    await new Promise(resolve => setTimeout(resolve, 400));
+
+    // Hold the save queue, as a slow database would: reading must still answer.
+    let release;
+    const lockHeld = state.supabaseStore.enqueue(() => new Promise(resolve => { release = resolve; }));
+    const failsafe = setTimeout(() => release(), 4000);
+    const before = supabase.getUpsertedIdBatches().length;
+    const replies = await Promise.race([
+        Promise.all(people.slice(1).map(cookie => call(cookie, '/api/channels/general/read', {}).then(response => response.json()))),
+        new Promise((resolve, reject) => setTimeout(() => reject(new Error('reading waited for the database')), 3000).unref())
+    ]);
+    for (const reply of replies) {
+        assert.equal(reply.readId, message.id);
+        assert.equal(reply.channels.find(channel => channel.id === 'general').count, 0, 'the new counts come back with it');
+    }
+    // Reading the same thing again, or an older message, changes nothing.
+    assert.equal((await (await call(people[1], '/api/channels/general/read', {})).json()).readId, message.id);
+    clearTimeout(failsafe);
+    release();
+    await lockHeld;
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const written = supabase.getUpsertedIdBatches().slice(before);
+    assert.equal(written.length, 1, 'one save for everyone');
+    assert.deepEqual([...written[0]].sort(), ['accountActivity:bob', 'accountActivity:cara']);
+
+    const restartedState = createChatState();
+    const restarted = await createChatServer({
+        host: '127.0.0.1', port: 0, userStorePath: path.join(os.tmpdir(), `supabase-read-${process.pid}.json`),
+        state: restartedState, supabaseClients: supabase.clients
+    });
+    t.after(() => new Promise(resolve => restarted.close(() => resolve())));
+    assert.equal(restartedState.accounts.get('bob').channelReadIds.general, message.id);
+    assert.equal(restartedState.accounts.get('cara').channelReadIds.general, message.id);
+});
+
+test('read markers saved the older way, inside the profile row, still load', async t => {
+    const supabase = createMockSupabaseClients();
+    const state = createChatState();
+    state.activitySaveDelayMs = 50;
+    const baseUrl = await startServer(t, { state, supabaseClients: supabase.clients });
+    await join(baseUrl, 'Alice');
+    await new Promise(resolve => setTimeout(resolve, 200));
+    const rows = structuredClone(supabase.getStoredRows());
+    rows.find(row => row.id === 'account:alice').data.channelReadIds = { general: 41 };
+    delete rows.find(row => row.id === 'accountActivity:alice').data.channelReadIds;
+    const older = createMockSupabaseClients(rows);
+    const restartedState = createChatState();
+    const restarted = await createChatServer({
+        host: '127.0.0.1', port: 0, userStorePath: path.join(os.tmpdir(), `supabase-read-old-${process.pid}.json`),
+        state: restartedState, supabaseClients: older.clients
+    });
+    t.after(() => new Promise(resolve => restarted.close(() => resolve())));
+    assert.equal(restartedState.accounts.get('alice').channelReadIds.general, 41);
+});
+
+test('who is typing comes along with new messages, without the people you blocked or yourself', async t => {
+    const state = createChatState();
+    const baseUrl = await startServer(t, { state });
+    const alice = (await join(baseUrl, 'Alice')).cookie, bob = (await join(baseUrl, 'Bob')).cookie;
+    await join(baseUrl, 'Cara');
+    state.accounts.get('alice').blockedUsers = ['cara'];
+    const soon = Date.now() + 5000;
+    state.typing.set('general', new Map([['alice', soon], ['bob', soon], ['cara', soon]]));
+    const typing = async cookie => (await (await fetch(`${baseUrl}/api/messages?channel=general&after=0`, { headers: { Cookie: cookie } })).json()).typing;
+    assert.deepEqual(await typing(alice), ['Bob']);
+    assert.deepEqual((await typing(bob)).sort(), ['Alice', 'Cara']);
+    state.typing.get('general').set('alice', Date.now() - 1);
+    assert.deepEqual(await typing(bob), ['Cara'], 'people who stopped drop off');
+});
+
+test('no style rule makes the browser recheck the whole chat when one message arrives', async () => {
+    const page = await fs.readFile(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    const selectors = page.slice(0, page.lastIndexOf('</style>')).split('\n')
+        .filter(line => line.includes('{') && /\[class|is-scrolling|:has\(/.test(line)).map(line => line.slice(0, line.indexOf('{')));
+    assert.ok(selectors.length > 10, 'the styles were found');
+    // A loose class match with something nested under it is checked again on every class change, anywhere.
+    assert.deepEqual(selectors.filter(rule => /\[class[^\]]*\][^\s,]* +[a-z.#*:[]/i.test(rule)), []);
+    // The chat gets this class each time it scrolls to a new message, so what's under it has to be exact.
+    assert.ok(selectors.some(rule => rule.includes('.is-scrolling')));
+    assert.deepEqual(selectors.filter(rule => /\.is-scrolling[^,]*\[class/.test(rule)), []);
+    assert.deepEqual(selectors.filter(rule => /\.(channels|message-scroll|message-list|members)[\w-]*:has\(/.test(rule)), []);
+});
+
 test('profile pictures are served fresh after a change even though decoded files are cached', async t => {
     const baseUrl = await startServer(t);
     const registration = await join(baseUrl, 'Alice');
