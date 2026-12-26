@@ -1379,11 +1379,11 @@ async function handlePublic(ctx) {
         response.end(MANIFEST);
         return true;
     }
-    if (request.method === 'GET' && (pathname === '/sw.js' || pathname === '/beat-worker.js' || /^\/icons\/orbit-(192|512|maskable-512)\.png$/.test(pathname))) {
+    if (request.method === 'GET' && (pathname === '/sw.js' || pathname === '/beat-worker.js' || pathname === '/fonts/permanent-marker.woff2' || /^\/icons\/orbit-(192|512|maskable-512)\.png$/.test(pathname))) {
         const file = deps.staticFile(pathname);
         if (!file) return false;
         response.writeHead(200, {
-            'Content-Type': pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'image/png',
+            'Content-Type': pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : pathname.endsWith('.woff2') ? 'font/woff2' : 'image/png',
             'Cache-Control': pathname.endsWith('.js') ? 'no-cache' : 'public, max-age=604800',
             'X-Content-Type-Options': 'nosniff',
             ...(pathname === '/sw.js' ? { 'Service-Worker-Allowed': '/' } : {})

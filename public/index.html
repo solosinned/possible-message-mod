@@ -3883,13 +3883,15 @@
         .swap-guess .right { color: var(--good, #4cc38a); }
         .swap-guess .wrong { color: var(--muted); }
         .swap-pairs { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+        /* Only downloaded when there's graffiti to show. */
+        @font-face { font-family: 'Orbit Marker'; src: url('/fonts/permanent-marker.woff2') format('woff2'); font-display: swap; }
         .profile-graffiti { display: grid; gap: 8px; margin-top: 16px; }
         .profile-graffiti p { margin: 0; }
         .graffiti-allow { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--fg-3); font-size: var(--t-xs); cursor: pointer; }
         .profile-graffiti .tag-pink, .graffiti-wall .tag-pink { --spray: #ff4fa3; } .profile-graffiti .tag-cyan, .graffiti-wall .tag-cyan { --spray: #38d9f5; } .profile-graffiti .tag-lime, .graffiti-wall .tag-lime { --spray: #a5ee3a; }
         .profile-graffiti .tag-orange, .graffiti-wall .tag-orange { --spray: #ff9a35; } .profile-graffiti .tag-purple, .graffiti-wall .tag-purple { --spray: #b57bff; } .profile-graffiti .tag-white, .graffiti-wall .tag-white { --spray: #f4f4f6; }
         .graffiti-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-        .graffiti-row b { overflow: hidden; color: var(--spray); font-family: 'Marker Felt', 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive; text-overflow: ellipsis; white-space: nowrap; }
+        .graffiti-row b { overflow: hidden; font-weight: 400; color: var(--spray); font-family: 'Orbit Marker', 'Marker Felt', 'Segoe Print', 'Comic Sans MS', cursive; text-overflow: ellipsis; white-space: nowrap; }
         .graffiti-row small { flex: 1; color: var(--fg-3); font-size: var(--t-xs); }
         .graffiti-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .graffiti-form input { flex: 1 1 100%; min-width: 0; min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); color: var(--fg); font: inherit; font-size: var(--t-sm); }
@@ -3898,7 +3900,7 @@
         .graffiti-colors button[aria-pressed="true"] { border-color: var(--fg); box-shadow: 0 0 0 2px var(--panel) inset; }
         .profile-banner:has(> .graffiti-wall) { position: relative; }
         .graffiti-wall { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
-        .graffiti-wall span { position: absolute; max-width: 92%; overflow: hidden; padding: 4px 10px; color: var(--spray); font-family: 'Marker Felt', 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive; font-size: 25px; font-weight: 700; line-height: 1.1; white-space: nowrap; text-shadow: 0 0 7px var(--spray), 0 0 1px #000, 2px 3px 0 rgba(0,0,0,.55); }
+        .graffiti-wall span { position: absolute; max-width: 92%; overflow: hidden; padding: 4px 10px; color: var(--spray); font-family: 'Orbit Marker', 'Marker Felt', 'Segoe Print', 'Comic Sans MS', cursive; font-size: 25px; font-weight: 400; line-height: 1.1; white-space: nowrap; text-shadow: 0 0 7px var(--spray), 0 0 1px #000, 2px 3px 0 rgba(0,0,0,.55); }
         .graffiti-wall .spot-0 { top: 6px; left: 4%; transform: rotate(-4deg); }
         .graffiti-wall .spot-1 { top: 38%; right: 4%; transform: rotate(3deg); font-size: 22px; }
         .graffiti-wall .spot-2 { bottom: 2px; right: 22%; transform: rotate(-2deg); font-size: 19px; }
@@ -25560,7 +25562,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             else if (!data.fairBall) status = 'You have a developer ball on. Pick an ordinary ball or a hybrid to go for it.';
             else { button.disabled = false; status = data.holder && data.fee ? `If you lose, ${wildName(data.holder)} keeps your entry fee.` : ''; }
             line.textContent = status;
-            wrap.append(button, line);
+            if (!button.hidden) wrap.append(button);
+            wrap.append(line);
             clearInterval(wildState.tickTimer);
             if (until > now) {
                 const base = status;
@@ -25941,7 +25944,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 // The new hybrid joins your ball list.
                 arenaState.data = null;
                 loadArena();
-                setTimeout(() => { fusionState.picks = []; fusionState.upgrade = null; fusionState.flash = null; if (arenaState.tab === 'fusion') renderArena(); }, document.documentElement.classList.contains('perf-lite') ? 300 : 1400);
+                setTimeout(() => { fusionState.picks = []; fusionState.name = ''; fusionState.upgrade = null; fusionState.flash = null; if (arenaState.tab === 'fusion') renderArena(); }, document.documentElement.classList.contains('perf-lite') ? 300 : 1400);
             };
             form.addEventListener('submit', async event => {
                 event.preventDefault();
@@ -25960,7 +25963,6 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                         const result = await request('/api/colosseum/fusion', { method: 'POST', body: JSON.stringify({ balls: picks, name: name.value, icon: parts.includes(fusionState.icon) ? fusionState.icon : parts[0] }) });
                         data.hybrids.push(result.hybrid);
                         showToast(`⚡ ${result.hybrid.name} is born. Equip it below.`);
-                        fusionState.name = '';
                         finish(result);
                     }
                 } catch (error) {

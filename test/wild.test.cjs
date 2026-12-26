@@ -242,6 +242,9 @@ test('graffiti: costs eddies, fades, and the owner is in charge of their wall', 
     assert.equal((await ben.put('/api/wild/graffiti/Ben', { off: true })).json.off, true);
     assert.equal((await ana.post('/api/wild/graffiti/Ben', { text: 'hello' })).status, 403);
     assert.equal((await ana.put('/api/wild/graffiti/Ben', { off: false })).status, 403, 'only Ben decides that');
+    const font = await fetch(`${baseUrl}/fonts/permanent-marker.woff2`);
+    assert.equal(font.status, 200);
+    assert.equal(font.headers.get('content-type'), 'font/woff2');
 });
 
 test('body swap: borrowed names in public channels, real ones for staff, and a reveal', async t => {
