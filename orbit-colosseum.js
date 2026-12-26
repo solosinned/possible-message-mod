@@ -647,6 +647,9 @@ function hybridView(item, account) {
         refund: scrapRefund(item),
         createdAt: item.createdAt,
         retired: Boolean(item.retired),
+        dev: Boolean(arena.BALLS[item.id]?.devOnly),
+        // Made with dev balls its owner can't fuse (or doesn't have) anymore.
+        locked: Boolean(account) && !item.retired && !arena.canUseBall(account, item.id),
         equipped: account?.arenaBall === item.id
     };
 }
@@ -670,6 +673,10 @@ function mixColors(colors) {
 function buildHybrid({ owner, name, parts, icon, egg = null, color = null }) {
     const balls = parts.map(id => arena.BALLS[id]);
     const stats = arena.FUSED_STATS[parts.length];
+    // Dev balls have very different health, so a hybrid with any in it starts from their average
+    // and pays the same share for every extra ball as an ordinary one does.
+    const dev = balls.filter(ball => ball.devOnly);
+    const hp = dev.length ? Math.round(dev.reduce((sum, ball) => sum + (ball.hp || 80), 0) / dev.length * stats.hp / 80) : stats.hp;
     return {
         id: `hy-${crypto.randomBytes(3).toString('hex')}`,
         owner: userId(owner),
@@ -681,7 +688,7 @@ function buildHybrid({ owner, name, parts, icon, egg = null, color = null }) {
         icon: parts.includes(icon) ? arena.BALLS[icon].icon : balls[0].icon,
         color: color || mixColors(balls.map(ball => ball.color)),
         contact: Math.round(balls.reduce((sum, ball) => sum + ball.contact, 0) / balls.length),
-        hp: stats.hp,
+        hp,
         power: stats.power,
         ...(egg ? { egg } : {}),
         createdAt: Date.now()
@@ -722,7 +729,8 @@ async function fusionRoute(ctx) {
     const freeEddies = account.role === 'developer';
     if (request.method === 'GET') {
         d.sendJson(ctx.response, 200, {
-            balls: arena.NORMAL_BALLS().map(id => ({ id, name: arena.BALLS[id].name, icon: arena.BALLS[id].icon, color: arena.BALLS[id].color, contact: arena.BALLS[id].contact, blurb: arena.BALLS[id].blurb })),
+            canFuseDev: arena.canFuseDev(account),
+            balls: arena.fusableBalls(account).map(id => ({ id, ...(arena.BALLS[id].devOnly ? { dev: true, hp: arena.BALLS[id].hp || 80 } : {}), name: arena.BALLS[id].name, icon: arena.BALLS[id].icon, color: arena.BALLS[id].color, contact: arena.BALLS[id].contact, blurb: arena.BALLS[id].blurb })),
             hybrids: mine().filter(item => !item.retired).map(item => hybridView(item, account)),
             cost: { eddies: freeEddies ? 0 : FUSE_EDDIES[2], xp: unlimitedXp ? 0 : FUSE_XP },
             costs: Object.fromEntries(Object.entries(FUSE_EDDIES).map(([size, price]) => [size, freeEddies ? 0 : price])),
@@ -737,10 +745,11 @@ async function fusionRoute(ctx) {
     }
     if (request.method !== 'POST') return false;
     const body = await d.readJson(request);
-    const normal = new Set(arena.NORMAL_BALLS());
+    const allowed = new Set(arena.fusableBalls(account));
     // Two to five balls. Older pages still send just a and b.
     const parts = (Array.isArray(body.balls) ? body.balls : [body.a, body.b]).slice(0, arena.MAX_FUSED + 1).map(id => String(id || ''));
-    if (parts.length < 2 || !parts.every(id => normal.has(id))) throw httpError(400, 'Pick two of the ordinary balls to fuse.');
+    refuseDevParts(account, parts, allowed);
+    if (parts.length < 2 || !parts.every(id => allowed.has(id))) throw httpError(400, 'Pick two of the ordinary balls to fuse.');
     if (parts.length > arena.MAX_FUSED) throw httpError(400, `You can fuse up to ${arena.MAX_FUSED} balls.`);
     if (new Set(parts).size !== parts.length) throw httpError(400, 'Pick different balls. Each one can only go in once.');
     const name = cleanText(body.name, 24);
@@ -770,6 +779,12 @@ async function fusionRoute(ctx) {
     return true;
 }
 
+function refuseDevParts(account, parts, allowed) {
+    const dev = parts.find(id => Object.hasOwn(arena.BALLS, id) && arena.BALLS[id].devOnly && !arena.BALLS[id].hybridOf && !allowed.has(id));
+    if (!dev) return;
+    throw httpError(403, arena.canFuseDev(account) ? `You don’t have ${arena.BALLS[dev].name}, so you can’t fuse it.` : 'Only people the developer picked can fuse dev balls.');
+}
+
 const sameParts = (first, second) => first.length === second.length && first.every(id => second.includes(id));
 
 // Fuses one more ball into a hybrid you already have, up to five.
@@ -785,7 +800,10 @@ async function upgradeRoute(ctx, match) {
     const body = await d.readJson(request);
     const extra = String(body.ball || '');
     const had = arena.hybridParts(old);
-    if (!arena.NORMAL_BALLS().includes(extra)) throw httpError(400, 'Pick one of the ordinary balls to add.');
+    if (!arena.canUseBall(account, old.id)) throw httpError(403, `${old.name} has dev balls in it that you can’t fuse right now.`);
+    const allowed = new Set(arena.fusableBalls(account));
+    refuseDevParts(account, [extra], allowed);
+    if (!allowed.has(extra)) throw httpError(400, 'Pick one of the ordinary balls to add.');
     if (had.includes(extra)) throw httpError(400, `${old.name} already has ${arena.BALLS[extra].name} in it.`);
     if (had.length >= arena.MAX_FUSED) throw httpError(400, `${old.name} is full. ${arena.MAX_FUSED} balls is the most you can fuse.`);
     const parts = [...had, extra];

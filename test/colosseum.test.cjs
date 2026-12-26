@@ -148,7 +148,7 @@ test('the fusion lab makes a hybrid you can equip and fight with, and scrapping 
     res = await ana.post('/api/colosseum/fusion', { a: 'blade', b: 'blade', name: 'Twin' });
     assert.equal(res.status, 400);
     res = await ana.post('/api/colosseum/fusion', { a: 'blade', b: 'overlord', name: 'Cheat' });
-    assert.equal(res.status, 400, 'dev balls can’t be fused');
+    assert.equal(res.status, 403, 'dev balls can’t be fused without permission');
     res = await ana.post('/api/colosseum/fusion', { a: 'blade', b: 'medic', name: 'Blade' });
     assert.equal(res.status, 409, 'name taken');
     res = await ana.post('/api/colosseum/fusion', { a: 'blade', b: 'medic', name: 'Saint Edge', icon: 'b' });

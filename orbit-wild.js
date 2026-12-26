@@ -583,7 +583,7 @@ const ROUTES = [
     [/^\/api\/wild\/eggs\/([a-f0-9]{12})\/(accept|decline)$/, eggActionRoute],
     [/^\/api\/wild\/babies\/(hy-[a-f0-9]{6})$/, babyRoute],
     [/^\/api\/wild\/relic(?:\/(challenge|answer))?$/, relicRoute],
-    [/^\/api\/wild\/swap(?:\/(join|leave|start|guess))?$/, swap.route],
+    [/^\/api\/wild\/swap(?:\/(join|leave|start|guess|end))?$/, swap.route],
     [/^\/api\/wild\/graffiti\/([^/]{1,120})(?:\/([a-f0-9]{12}))?$/, graffitiRoute]
 ];
 
