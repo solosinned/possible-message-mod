@@ -12,6 +12,7 @@ const crypto = require('node:crypto');
 const features = require('./features.js');
 const cyber = require('./orbit-cyber.js');
 const powers = require('./orbit-powers.js');
+const swap = require('./orbit-swap.js');
 
 function httpError(status, message) {
     return Object.assign(new Error(message), { statusCode: status });
@@ -233,7 +234,7 @@ async function braindanceRoute(ctx, match) {
             views: 0,
             messages: picked.map(item => ({
                 id: item.id,
-                author: item.blackout ? 'Unknown' : item.author,
+                author: item.blackout ? 'Unknown' : swap.shownName(state, item),
                 kind: item.kind === 'system' ? 'system' : 'user',
                 content: String(item.content || '').slice(0, BRAINDANCE_TEXT),
                 image: Boolean(item.image),

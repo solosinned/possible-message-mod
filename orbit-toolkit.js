@@ -12,6 +12,7 @@ const features = require('./features.js');
 const cyber = require('./orbit-cyber.js');
 const plus = require('./orbit-plus.js');
 const powers = require('./orbit-powers.js');
+const swap = require('./orbit-swap.js');
 
 const DAY_MS = 86400000;
 const MINUTE_MS = 60000;
@@ -83,7 +84,7 @@ function refView(state, d, uid, ref) {
     return {
         ...view,
         place: ref.dm ? `@${view.dm}` : `#${d.channelDisplayName(state, ref.channel)}`,
-        author: message.author,
+        author: ref.dm ? message.author : swap.shownNameFor(state, message, uid, Boolean(d.isStaff?.(state.accounts.get(uid)?.role))),
         text: previewOf(message),
         createdAt: message.createdAt || null
     };
@@ -301,7 +302,7 @@ function pushAlertWords(state, d, account, message, channel) {
         if (!d.canSeeMessage(state, channel.id, message, uid)) continue;
         plus.pushToAccount(state, target, {
             title: `“${word}” in #${channel.name}`,
-            body: `${account.nickname || account.username}: ${plus.previewText(message)}`,
+            body: `${swap.faceOf(state, message, account).nickname || swap.faceOf(state, message, account).username}: ${plus.previewText(message)}`,
             url: `/?channel=${encodeURIComponent(channel.id)}&message=${message.id}`,
             tag: `channel-${channel.id}`
         });
@@ -873,7 +874,8 @@ function hallStore(state) {
 function rankMessage(state, hall, channelId, message) {
     const index = hall.items.findIndex(item => item.id === message.id && item.channel === channelId);
     const score = reactors(message);
-    const fits = score >= HALL_MIN && !message.deleted && message.kind !== 'system' && !message.recipientUserId && isPublic(state, channelId);
+    // Not while its author is still a secret. It counts again once the swap is over.
+    const fits = score >= HALL_MIN && !swap.hidden(state, message) && !message.deleted && message.kind !== 'system' && !message.recipientUserId && isPublic(state, channelId);
     if (!fits) {
         if (index >= 0) { hall.items.splice(index, 1); state.extrasDirty = true; }
         return;

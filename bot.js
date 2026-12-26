@@ -28,6 +28,8 @@ const casino = require('./orbit-casino.js');
 const toolkit = require('./orbit-toolkit.js');
 const playroom = require('./orbit-playroom.js');
 const parlor = require('./orbit-parlor.js');
+const swap = require('./orbit-swap.js');
+const wild = require('./orbit-wild.js');
 const powers = require('./orbit-powers.js');
 const mirrors = require('./orbit-mirrors.js');
 const nexus = require('./orbit-nexus.js');
@@ -1809,6 +1811,12 @@ async function saveTouchedMessage(state, message) {
     await saveMessages(state, { messages: [message] });
 }
 
+// An ordinary channel everyone can read: not private, not staff-only, not a courtroom, not Vortex.
+function isPublicChatChannel(state, channel) {
+    return Boolean(channel) && !state.privateChannels.has(channel.id) && !channel.staffPost && !channel.court
+        && ![ORBIT_VORTEX_CHANNEL_ID, plus.STAFF_CHANNEL_ID, plus.STAFF_PRIVATE_CHANNEL_ID].includes(channel.id);
+}
+
 function maintenanceBlocks(state, account) {
     const maintenance = state.extras.settings.maintenance;
     return Boolean(maintenance.enabled && maintenance.lockChat && !STAFF_ROLES.has(account?.role));
@@ -2018,6 +2026,8 @@ async function runScheduledWork(state, now = Date.now()) {
         // Reminders that are due, the monthly pixel wall and Exchange prices.
         if (state.nexusDeps) await toolkit.tick(state, state.nexusDeps, now);
         if (state.nexusDeps) await playroom.tick(state, state.nexusDeps, now);
+        // Ball eggs, the Relic, fading graffiti and body swap hour.
+        if (state.nexusDeps) await wild.tick(state, state.nexusDeps, now);
     } catch (error) {
         console.error(`Scheduled work failed: ${error.message}`);
     } finally {
@@ -2460,6 +2470,11 @@ function sendJson(response, statusCode, payload, headers = {}) {
     const viewerName = String(response.orbitViewer || '').toLowerCase();
     let viewerIsStaff = null;
     const replacer = state ? function replacer(key, value) {
+        // Body swap hour: a swapped message goes out under the borrowed name, except to its author and staff.
+        if (value && typeof value === 'object' && value.swap?.as && typeof value.author === 'string') {
+            if (viewerIsStaff === null) viewerIsStaff = STAFF_ROLES.has(state.accounts.get(viewerName)?.role);
+            value = swap.view(state, value, viewerName, viewerIsStaff);
+        }
         // A /sudo message shows who really sent it only to the member it's pinned on and to staff.
         if (key === 'forcedBy') {
             if (viewerIsStaff === null) viewerIsStaff = STAFF_ROLES.has(state.accounts.get(viewerName)?.role);
@@ -3795,6 +3810,9 @@ async function createChatServer({
         }
         if (pathname === '/api/parlor' || pathname.startsWith('/api/parlor/')) {
             if (await parlor.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname.startsWith('/api/wild/')) {
+            if (await wild.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
         }
         if (pathname.startsWith('/api/nexus/')) {
             if (await nexus.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
@@ -6624,7 +6642,7 @@ async function createChatServer({
                 .filter(account => !onlineIds.has(account.username.toLowerCase()) && !account.banned)
                 .map(memberDirectoryProfile)
                 .sort(compareMembersByRole);
-            const body = JSON.stringify({ users, offlineUsers, lastfmEnabled: Boolean(state.lastfm?.enabled) });
+            const body = JSON.stringify({ users, offlineUsers, lastfmEnabled: Boolean(state.lastfm?.enabled), relic: wild.relicHolder(state, now) });
             const etag = `"${crypto.createHash('sha1').update(body).digest('base64url')}"`;
             state.usersCache = cached?.etag === etag ? { ...cached, at: now, lastfmUsers } : { at: now, body, etag, encoded: {}, lastfmUsers };
             sendUsersResponse(request, response, state.usersCache);
@@ -6645,7 +6663,8 @@ async function createChatServer({
             sendJson(response, 200, {
                 users: [...channelTyping.keys()]
                     .filter(userId => !signedInAccount.blockedUsers.includes(userId))
-                    .map(userId => state.accounts.get(userId)?.username)
+                    .map(userId => STAFF_ROLES.has(signedInAccount.role) ? state.accounts.get(userId)?.username
+                        : swap.typingName(state, userId, isPublicChatChannel(state, getChannel(state, channelId))))
                     .filter(Boolean)
             });
             return;
@@ -6716,7 +6735,7 @@ async function createChatServer({
                 .flatMap(([channelId]) => getVisibleChannelHistory(state, channelId, session.userId))
                 .filter(message => !message.deleted
                     && (!query || `${message.content} ${message.image ? 'image' : ''}`.toLocaleLowerCase().includes(query))
-                    && (!author || message.author.toLocaleLowerCase().includes(author))
+                    && (!author || swap.shownNameFor(state, message, session.userId, STAFF_ROLES.has(signedInAccount.role)).toLocaleLowerCase().includes(author))
                     && (!has || SEARCH_HAS[has](message))
                     && ((!since && until === Infinity) || (Date.parse(message.createdAt) >= since && Date.parse(message.createdAt) < until)))
                 .sort((a, b) => b.id - a.id)
@@ -7389,6 +7408,7 @@ async function createChatServer({
                 if (attachment) message.attachment = state.uploads.claim(attachment.id, session.userId) || attachment;
                 if (forumPost) message.forum = forumPost;
                 message.replyTo = replyTo;
+                swap.stamp(state, currentAccount, message, replyTo ? channelMessages.find(item => item.id === replyTo.id) : null, isPublicChatChannel(state, channel));
                 const caught = serverEvents.beforeMessage(state, currentAccount, message, replyTo ? channelMessages.find(item => item.id === replyTo.id) : null);
                 // A ghosted member's message stays here instead of going to Vortex.
                 if (channel.id === ORBIT_VORTEX_CHANNEL_ID && message.ghost) message.source = 'orbit-vortex';
@@ -7447,6 +7467,7 @@ async function createChatServer({
                 if (!message.recipientUserId) {
                     fun.afterChannelMessage(state, currentAccount, message, channel);
                     calendar.recordMessage(state, currentAccount, now);
+                    wild.onMessage(state, currentAccount, now);
                     nexus.recordMessage(state, currentAccount, now);
                 }
                 sendJson(response, 201, {

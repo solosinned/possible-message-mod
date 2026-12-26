@@ -10,6 +10,7 @@ const http = require('node:http');
 const https = require('node:https');
 const net = require('node:net');
 const features = require('./features');
+const swap = require('./orbit-swap.js');
 
 // ---- Constants --------------------------------------------------------------
 
@@ -1279,8 +1280,9 @@ function afterChannelMessage(state, account, message, channel) {
             const hit = mentioned.has(targetId) || target.interestRoles.some(id => roleIds.has(id));
             if (!hit || target.blockedUsers?.includes(account.username.toLowerCase())) continue;
             if (target.channelNotify?.[channel.id] === 'none' || target.onboarding?.notifications === 'quiet') continue;
+            const face = swap.faceOf(state, message, account);
             pushToAccount(state, target, {
-                title: `${account.nickname || account.username} in #${channel.name}`,
+                title: `${face.nickname || face.username} in #${channel.name}`,
                 body: previewText(message),
                 url: `/?channel=${encodeURIComponent(channel.id)}&message=${message.id}`,
                 tag: `channel-${channel.id}`
@@ -2117,7 +2119,7 @@ function mediaRoute(ctx) {
     const page = items.slice(0, 24).map(message => ({
         id: message.id,
         channelId,
-        author: message.author,
+        author: swap.shownNameFor(state, message, session.userId, deps.isStaff?.(state.accounts.get(session.userId)?.role)),
         createdAt: message.createdAt,
         image: message.image || null,
         sticker: message.sticker || null

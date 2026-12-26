@@ -3042,6 +3042,7 @@ function battleSummary(battle) {
         deathSong: battle.deathSong || null,
         hazard: battle.fight?.hazard?.id || null,
         tournament: battle.tournament || null,
+        relic: battle.relic || undefined,
         at: battle.at,
         endsAt: battle.endsAt
     };
