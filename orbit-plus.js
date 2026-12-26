@@ -1379,7 +1379,7 @@ async function handlePublic(ctx) {
         response.end(MANIFEST);
         return true;
     }
-    if (request.method === 'GET' && (pathname === '/sw.js' || pathname === '/beat-worker.js' || pathname === '/fonts/permanent-marker.woff2' || /^\/icons\/orbit-(192|512|maskable-512)\.png$/.test(pathname))) {
+    if (request.method === 'GET' && (pathname === '/sw.js' || pathname === '/beat-worker.js' || pathname === '/fight-extras.js' || pathname === '/arena-builder.js' || pathname === '/fonts/permanent-marker.woff2' || /^\/icons\/orbit-(192|512|maskable-512)\.png$/.test(pathname))) {
         const file = deps.staticFile(pathname);
         if (!file) return false;
         response.writeHead(200, {

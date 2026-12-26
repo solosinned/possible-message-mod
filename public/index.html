@@ -3342,6 +3342,82 @@
         .arena-challenge-form :is(input, select) { flex: 1 1 180px; min-width: 0; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background-color: var(--sunken); color: var(--fg); font: inherit; }
         .arena-challenge-form :is(input, select):focus { border-color: var(--accent); }
         .arena-challenge-form button { min-height: 38px; }
+        /* 2v2: four seats, two a side. */
+        .duo-card { display: grid; gap: 10px; width: min(440px, 100%); margin-top: 8px; padding: 12px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--panel); }
+        .duo-sides { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 10px; }
+        .duo-sides > b { align-self: center; color: var(--muted); font-size: 12px; font-weight: 900; }
+        .duo-side { display: grid; align-content: start; gap: 6px; min-width: 0; padding-top: 8px; border-top: 3px solid #4d8dff; }
+        .duo-side.two { border-color: #ff5c6c; }
+        .duo-seat { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 40px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--sunken); color: var(--fg); font: inherit; font-size: 13px; text-align: left; }
+        button.duo-seat { border-style: dashed; border-color: var(--accent-line); color: var(--accent-text); font-weight: 700; cursor: pointer; }
+        button.duo-seat:hover:not(:disabled) { background: var(--accent-soft); }
+        button.duo-seat:disabled { color: var(--muted); cursor: default; }
+        .duo-seat .ball-orb { flex: none; width: 28px; height: 28px; font-size: 14px; box-shadow: none; }
+        .duo-seat span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .duo-combo { margin: 0; color: var(--muted); font-size: 12px; }
+        .duo-combo strong { color: var(--fg); }
+        .duo-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+        .duo-foot span { flex: 1 1 140px; }
+        .duo-foot button, .duo-invite-join { min-height: 34px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: var(--fg); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+        /* The Style tab. */
+        .style-lab { display: grid; grid-template-columns: minmax(200px, 236px) minmax(0, 1fr); align-items: start; gap: 18px; }
+        .style-stage { position: sticky; top: 0; display: grid; gap: 10px; }
+        .style-stage canvas { width: 100%; aspect-ratio: 1; border-radius: 14px; background: #0b0d14; }
+        .style-pick-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+        .style-pick-name span { color: var(--muted); font-size: 13px; }
+        .style-wallet { margin: 0; color: var(--muted); font-size: 13px; }
+        .style-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+        .style-kinds button { min-height: 34px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer; }
+        .style-kinds button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+        .style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+        .style-item { position: relative; display: grid; justify-items: center; gap: 4px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--fg); font: inherit; font-size: 13px; cursor: pointer; }
+        .style-item:hover { border-color: var(--line-strong); }
+        .style-item[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+        .style-item canvas { width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; background: #12151f; }
+        .style-item small { color: var(--muted); font-size: 12px; }
+        .style-item.worn small { color: var(--accent-text); font-weight: 700; }
+        .style-quote { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; padding: 4px; border-radius: 8px; background: #12151f; color: #fff; font-weight: 800; text-align: center; }
+        .style-walkout { display: grid; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+        .style-walkout label { display: grid; gap: 5px; font-size: 13px; }
+        .style-walkout label.check { display: flex; align-items: center; gap: 8px; }
+        .style-walkout input[type="text"] { min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); color: var(--fg); font: inherit; }
+        .style-walkout input[type="range"] { width: 100%; accent-color: var(--accent); }
+        /* Secret fusions. */
+        .secret-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 8px; }
+        .secret-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-items: start; gap: 4px 10px; padding: 12px; border: 1px dashed var(--line-strong); border-radius: 12px; font-size: 13px; }
+        .secret-card .ball-orb { grid-row: span 3; width: 40px; height: 40px; font-size: 19px; }
+        .secret-card p { margin: 0; color: var(--muted); }
+        .secret-card small { color: var(--muted); font-size: 12px; }
+        .secret-card.known { border-style: solid; border-color: var(--secret); background: color-mix(in srgb, var(--secret) 10%, transparent); }
+        .secret-card.unknown .ball-orb { background: transparent; box-shadow: inset 0 0 0 2px var(--line-strong); color: var(--muted); font-weight: 900; }
+        .fusion-whisper { margin: 10px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--accent-soft); font-size: 13px; }
+        .secret-reveal { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; align-content: center; gap: 12px; padding: 24px; overflow: hidden; background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--secret) 34%, #05060b), #05060b 62%); color: #fff; text-align: center; animation: fusefind-fade .3s both; }
+        .secret-reveal-stage { position: relative; width: 240px; height: 200px; }
+        .secret-reveal-stage > .ball-orb { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; font-size: 28px; }
+        .secret-reveal-stage > .part { animation: fusefind-in 1.5s cubic-bezier(.6, 0, .9, .4) both; }
+        .secret-reveal-stage > .whole { width: 116px; height: 116px; margin: -58px 0 0 -58px; font-size: 56px; box-shadow: inset 0 -10px 22px rgb(0 0 0 / .3), 0 0 60px var(--secret); animation: fusefind-pop .7s 1.45s cubic-bezier(.2, 1.4, .4, 1) both; }
+        .secret-reveal-stage > i { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border: 4px solid var(--secret); border-radius: 50%; opacity: 0; animation: fusefind-ring 1s 1.45s ease-out both; }
+        .secret-reveal-stage > i + i { animation-delay: 1.62s; }
+        .secret-reveal :is(h2, p, .secret-reveal-actions) { margin: 0; animation: fusefind-rise .5s 1.9s both; }
+        .secret-reveal h2 { font-size: clamp(26px, 6vw, 40px); }
+        .secret-reveal .first { color: #ffd97a; font-weight: 800; }
+        .secret-reveal p { max-width: 420px; color: rgb(255 255 255 / .82); }
+        .secret-reveal-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+        .secret-reveal-actions button { min-height: 40px; padding: 8px 18px; border: 1px solid rgb(255 255 255 / .35); border-radius: 999px; background: rgb(255 255 255 / .08); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+        .secret-reveal-actions button:first-child { border-color: transparent; background: #fff; color: #11131b; }
+        @keyframes fusefind-fade { from { opacity: 0; } }
+        @keyframes fusefind-in { 0% { opacity: 0; transform: rotate(var(--at)) translateX(230px) rotate(calc(-1 * var(--at))) scale(.6); } 35% { opacity: 1; } 92% { opacity: 1; transform: rotate(calc(var(--at) + 460deg)) translateX(26px) rotate(calc(-1 * var(--at) - 460deg)) scale(1); } 100% { opacity: 0; transform: rotate(calc(var(--at) + 520deg)) translateX(0) rotate(calc(-1 * var(--at) - 520deg)) scale(.3); } }
+        @keyframes fusefind-pop { from { opacity: 0; transform: scale(0) rotate(-30deg); } }
+        @keyframes fusefind-ring { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(3.4); } }
+        @keyframes fusefind-rise { from { opacity: 0; transform: translateY(12px); } }
+        html.perf-lite .secret-reveal * { animation-duration: .01s; animation-delay: 0s; }
+        @media (prefers-reduced-motion: reduce) { .secret-reveal * { animation-duration: .01s !important; animation-delay: 0s !important; } }
+        @media (max-width: 720px) {
+            .style-lab { grid-template-columns: minmax(0, 1fr); }
+            .style-stage { top: -1px; z-index: 2; grid-template-columns: 128px minmax(0, 1fr); align-items: center; padding: 8px 0; background: var(--panel-solid, var(--panel)); }
+            .style-stage canvas { grid-row: span 4; }
+            .duo-sides { gap: 6px; }
+        }
         .arena-note { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
         .wanted-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 12px 0; }
         .wanted-card { position: relative; display: grid; gap: 4px; justify-items: center; padding: 14px 12px 12px; border-radius: 6px; background: linear-gradient(160deg, #f3e2bd, #e2c48f); color: #3b2610; text-align: center; box-shadow: 0 6px 16px rgba(0,0,0,.28); transform: rotate(var(--tilt, -1deg)); }
@@ -3388,9 +3464,23 @@
         .battle-side.right .battle-hp span { transform-origin: right center; }
         .battle-hp span.low { background: linear-gradient(90deg, #e5484d, #ff8b70); }
         /* The arena shrinks on short screens so the controls and buttons always fit. */
+        .battle-combo { grid-column: 1 / -1; position: relative; height: 5px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.1); }
+        .battle-combo span { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #ffb02e, #fff0a8); transform: scaleX(0); transform-origin: left; }
+        .battle-side.right .battle-combo span { transform-origin: right; }
+        .battle-combo.ready { box-shadow: 0 0 10px rgba(255,200,80,.8); }
+        .battle-side.pair .ball-orb { width: 28px; height: 28px; font-size: 13px; }
+        .battle-side.pair .battle-squad-orbs { padding: 0 5px; }
+        .battle-side.pair .ball-orb + .ball-orb { margin-left: -8px; }
+        .battle-side.pair .battle-side-name { font-size: 13px; line-height: 1.25; white-space: normal; }
+        .battle-side.pair .battle-side-name small { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+        .battle-stage.walking .battle-hazard { display: none; }
+        .battle-skip { position: absolute; right: 10px; top: 10px; z-index: 4; padding: 7px 12px; border: 1px solid rgba(255,255,255,.28); border-radius: 999px; background: rgba(8,10,18,.78); color: #f3f4f8; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .battle-skip:hover { background: rgba(40,44,62,.9); }
         .battle-stage { position: relative; width: calc(100% - 32px); max-width: max(220px, calc(100dvh - 276px)); margin: 0 auto; overflow: hidden; border-radius: 14px; aspect-ratio: 1; }
         .battle-hazard { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(8,10,18,.72); color: #f3f4f8; font-size: 12px; font-weight: 700; pointer-events: none; }
         .battle-hazard[hidden] { display: none; }
+        .battle-hazard.brief { animation: battle-hazard-out .5s 4.5s ease-in forwards; }
+        @keyframes battle-hazard-out { to { opacity: 0; visibility: hidden; } }
         .battle-crowd-layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
         .battle-crowd-layer span { position: absolute; font-size: 30px; line-height: 1; translate: -50% -50%; animation: crowd-throw 1.7s cubic-bezier(.2,.7,.3,1) forwards; }
         .battle-crowd-layer .tomato::after { content: ''; position: absolute; inset: -9px; z-index: -1; border-radius: 46% 54% 60% 40% / 52% 44% 56% 48%; background: radial-gradient(circle, rgba(214,40,40,.85) 30%, rgba(214,40,40,.45) 58%, transparent 72%); opacity: 0; animation: crowd-splat 1.4s ease-out .3s forwards; }
@@ -3722,6 +3812,15 @@
         .hazard-banner.hz-shrink { --hz-a: #8a6a0a; --hz-b: #2a2105; }
         .hazard-banner.hz-storm { --hz-a: #1f4fa8; --hz-b: #0c1733; }
         .hazard-banner.hz-bumpers { --hz-a: #a92a78; --hz-b: #1f4a66; }
+        .hazard-banner.hz-map { --hz-a: #3d4a68; --hz-b: #171d2c; }
+        .hazard-banner .arena-thumb { flex: none; width: 64px; height: 64px; }
+        .arena-thumb { display: block; border-radius: 10px; background: #0b0d14; }
+        .arena-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 12px 0 0; font-size: 14px; }
+        .arena-where select { flex: 1 1 200px; min-width: 0; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background-color: var(--sunken); color: var(--fg); font: inherit; }
+        .arena-challenge-map { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 4px 0 8px; text-align: left; }
+        .arena-challenge-map[hidden] { display: none; }
+        .arena-challenge-map .arena-thumb { width: 84px; height: 84px; }
+        .arena-challenge-map small { display: block; color: var(--muted); }
 
         /* Tournaments */
         .tourney-panel { display: grid; gap: 12px; }
@@ -6368,6 +6467,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         <div class="announcement-form">
             <h2 id="arena-challenge-title">You’ve been challenged!</h2>
             <div class="arena-challenge-vs" id="arena-challenge-vs"></div>
+            <div class="arena-challenge-map" id="arena-challenge-map" hidden></div>
             <p id="arena-challenge-body"></p>
             <div class="announcement-error" id="arena-challenge-error" role="alert"></div>
             <div class="announcement-buttons">
@@ -6388,6 +6488,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 <button type="button" role="tab" data-arena-tab="wanted" aria-selected="false">Wanted</button>
                 <button type="button" role="tab" data-arena-tab="fights" aria-selected="false">Fights</button>
                 <button type="button" role="tab" data-arena-tab="fusion" aria-selected="false">Fusion lab</button>
+                <button type="button" role="tab" data-arena-tab="build" aria-selected="false">Build</button>
+                <button type="button" role="tab" data-arena-tab="style" aria-selected="false">Style</button>
                 <button type="button" role="tab" data-arena-tab="eggs" aria-selected="false">Eggs</button>
                 <button type="button" role="tab" data-arena-tab="relic" aria-selected="false">The Relic</button>
             </div>
@@ -6407,6 +6509,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             <button type="button" class="battle-sound-prompt" id="battle-sound-prompt" hidden>🔊 Tap to hear the death song</button>
             <div class="battle-hazard" id="battle-hazard" hidden></div>
             <div class="battle-crowd-layer" id="battle-crowd-layer" aria-hidden="true"></div>
+            <button type="button" class="battle-skip" id="battle-skip" hidden>Skip walkouts</button>
         </div>
         <div class="battle-controls" id="battle-controls">
             <button type="button" class="battle-pause" id="battle-pause" aria-label="Pause">❚❚</button>
@@ -8867,6 +8970,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             if (message.squadId && message.channelId && !message.deleted) content.append(renderSquadJoin(message.squadId));
             if (message.swapRound && message.channelId && !message.deleted) content.append(renderSwapJoin(message));
             if (message.betId && message.channelId && !message.deleted) content.append(renderBetBox(message.betId));
+            if (message.duoId && message.channelId && !message.deleted) content.append(renderDuoCard(message.duoId));
             if (message.raidId && message.channelId && !message.deleted) content.append(renderRaidJoin(message.raidId));
             if (message.heistId && message.channelId && !message.deleted) content.append(renderHeistJoin(message.heistId));
             if (message.mysteryId && message.channelId && !message.deleted) content.append(renderMysteryJoin(message.mysteryId));
@@ -15430,6 +15534,19 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 }
                 return;
             }
+            const duoCommand = /^\/(?:2v2|duo)(?:\s+@?(\S+))?\s*$/i.exec(content);
+            if (duoCommand && !appState.selectedImage && !appState.selectedAttachment) {
+                try {
+                    const word = duoCommand[1] || '';
+                    await startDuo(/^(bots?|orbit)$/i.test(word) ? { bots: true } : { partner: word });
+                    messageInput.value = '';
+                    messageInput.style.height = 'auto';
+                    saveDraft();
+                } catch (error) {
+                    showToast(error.message);
+                }
+                return;
+            }
             if (/^\/(mystery|hollow)\s*$/i.test(content) && !appState.selectedImage && !appState.selectedAttachment) {
                 messageInput.value = '';
                 messageInput.style.height = 'auto';
@@ -19005,6 +19122,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             ['shrug', 'Append ¯\\_(ツ)_/¯', '/shrug'],
             ['clear', 'Clear the chat on your screen (only you)', '/clear'],
             ['challenge', 'Challenge someone to a ball fight', '/challenge @name'],
+            ['2v2', 'Start a two on two fight, with or without a partner', '/2v2 @name'],
             ['raid', 'Raise a party to fight General Grant’s army', '/raid'],
             ['heist', 'Plan or join a heist on the Vault', '/heist'],
             ['mystery', 'Open or join a game of Hollow Night', '/mystery'],
@@ -21400,11 +21518,347 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             refresh();
             return wrap;
         }
+        // Which arena the fights you start happen in: today's, or one somebody built.
+        function arenaWhere(data) {
+            const label = el('label', 'arena-where', 'Arena'), select = document.createElement('select');
+            const maps = data.arenas || [];
+            if (!maps.some(map => map.id === arenaState.arenaPick)) arenaState.arenaPick = '';
+            select.append(new Option(`Today’s: ${data.hazard?.name || 'Calm arena'}`, ''));
+            for (const [title, list] of [['Yours', maps.filter(map => map.mine)], ['Built by members', maps.filter(map => !map.mine)]]) {
+                if (!list.length) continue;
+                const group = Object.assign(document.createElement('optgroup'), { label: title });
+                group.append(...list.map(map => new Option(map.mine ? map.name : `${map.name} by ${map.by}`, map.id)));
+                select.append(group);
+            }
+            select.value = arenaState.arenaPick;
+            select.addEventListener('change', () => { arenaState.arenaPick = select.value; });
+            label.id = 'arena-where';
+            label.append(select);
+            return label;
+        }
+        // The builder lives in a file of its own, fetched the first time someone opens it.
+        let builderLoad = null;
+        function renderBuildTab(body) {
+            if (window.OrbitBuilder) { window.OrbitBuilder.show(body, builderTools); return; }
+            body.replaceChildren(el('p', 'court-empty', 'Getting the tools out…'));
+            builderLoad ||= new Promise(resolve => {
+                const script = document.createElement('script');
+                script.src = '/arena-builder.js';
+                script.onload = () => resolve(Boolean(window.OrbitBuilder));
+                script.onerror = () => { builderLoad = null; script.remove(); resolve(false); };
+                document.head.append(script);
+            });
+            builderLoad.then(ready => {
+                if (arenaState.tab !== 'build') return;
+                if (ready) window.OrbitBuilder.show(body, builderTools);
+                else body.replaceChildren(el('p', 'court-empty', 'The builder couldn’t load. Close the Arena and open it again.'));
+            });
+        }
+        const builderTools = {
+            el, request, showToast, plusButton, paintArena, arenaThumb, drawBumper, drawArenaMap, hazardBanner,
+            get portalColors() { return PORTAL_COLORS; },
+            // Fight Orbit on it. `back` runs when the fight is closed.
+            async watch(battle, back) {
+                document.getElementById('arena-dialog').close();
+                battleView.back = back;
+                await openBattle(battle.id);
+            },
+            practice: arena => challengeMember('Orbit', null, '', false, { arena }),
+            open: () => openArena('build'),
+            fightOn(id) {
+                arenaState.arenaPick = id;
+                arenaState.tab = 'balls';
+                loadArena().then(() => document.getElementById('arena-where')?.scrollIntoView({ block: 'center' }));
+            }
+        };
+        function duoForm() {
+            const form = el('form', 'arena-challenge-form');
+            const partner = Object.assign(document.createElement('input'), { type: 'text', placeholder: 'Partner’s username (optional)', maxLength: 40, autocomplete: 'off' });
+            partner.setAttribute('aria-label', 'Partner’s username, optional');
+            const go = el('button', 'btn primary', 'Start a 2v2');
+            go.type = 'submit';
+            form.append(partner, go, plusButton('With bots', () => startDuo({ bots: true, arena: arenaState.arenaPick }), 'btn'));
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                go.disabled = true;
+                try { await startDuo({ partner: partner.value, arena: arenaState.arenaPick }); } catch (error) { showToast(error.message); }
+                go.disabled = false;
+            });
+            return form;
+        }
+
+        // ---- Style: trails, hats, victory poses, taunts and walkouts ---------------------------
+        const styleState = { data: null, kind: 'trail', pick: null, raf: 0, thumbs: new Map(), poseAt: 0, walk: null, song: null };
+        async function loadStyle() {
+            await loadFightExtras();
+            try { styleState.data = await request('/api/style'); } catch (error) { showToast(error.message); return; }
+            if (arenaState.tab === 'style' && document.getElementById('arena-dialog').open) renderArena();
+        }
+        const styleItem = key => styleState.data.catalog.find(item => item.key === key);
+        // A little picture of an item, drawn once with your own ball.
+        function styleThumb(item) {
+            const key = `${item.key}:${arenaState.data?.ball}:${styleState.data.avatar || ''}`;
+            const cached = styleState.thumbs.get(key);
+            if (cached) return cached;
+            const canvas = document.createElement('canvas');
+            const W = 160, H = 120;
+            canvas.width = W * 2; canvas.height = H * 2;
+            const paint = () => {
+                const ctx = canvas.getContext('2d'), fx = window.OrbitFight;
+                ctx.setTransform(2, 0, 0, 2, 0, 0);
+                ctx.clearRect(0, 0, W, H);
+                const sprite = battleSprite(arenaState.data?.ball || 'blade', 0, 1.5, styleState.data.avatar);
+                const ball = (x, y, r, turn = 0) => { ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.drawImage(sprite, -r * 1.32, -r * 1.32, r * 2.64, r * 2.64); ctx.restore(); };
+                ctx.save();
+                if (item.kind === 'hat') { ball(80, 76, 31); fx.drawHat(ctx, item.id, 80, 76, 31, 1200); }
+                else if (item.kind === 'trail') { fx.drawTrail(ctx, item.id, Array.from({ length: 13 }, (_, k) => ({ x: 122 - k * 9.5, y: 60 + Math.sin(k / 2) * 17, f: 90 - k })), 20, 4200); ctx.restore(); ctx.save(); ball(122, 60, 20); }
+                else if (item.kind === 'pose') { const t = 1.2, move = fx.poseMove(item.id, t), r = item.id === 'giant' ? 20 : 19; ctx.translate(20, 0); fx.poseBack(ctx, item.id, 60, 72, r, t, 4000, 120); ctx.save(); ctx.translate(60 + move.dx * r, 72 + move.dy * r); ctx.scale(move.scale, move.scale); ball(0, 0, r, move.turn); ctx.restore(); fx.poseFront(ctx, item.id, 60, 72, r, t, 4000, 120, false); }
+                else if (item.kind === 'entrance') { ctx.scale(W / 360, W / 360); ctx.translate(0, -30); fx.drawWalkout(ctx, { size: 360, team: 0, seconds: 4.5, title: '', nickname: '', line: '', entrance: item.id, lite: false, fighters: [{ sprite }] }, 1.38, 4380); }
+                ctx.restore();
+            };
+            paint();
+            // Again once your profile picture has loaded.
+            const picture = styleState.data.avatar ? battleAvatar(styleState.data.avatar) : null;
+            if (picture && !picture.ready) picture.image.addEventListener('load', () => setTimeout(paint, 30), { once: true });
+            styleState.thumbs.set(key, canvas);
+            return canvas;
+        }
+        function styleLoop() {
+            cancelAnimationFrame(styleState.raf);
+            const canvas = document.getElementById('style-canvas');
+            if (!canvas) return;
+            const size = 360, began = performance.now();
+            let seen = 0;
+            const draw = now => {
+                if (!canvas.isConnected || !document.getElementById('arena-dialog').open || arenaState.tab !== 'style') { stopStyleWalk(); return; }
+                styleState.raf = requestAnimationFrame(draw);
+                const lite = document.documentElement.classList.contains('perf-lite');
+                if (lite && now - seen < 33) return;
+                seen = now;
+                const fx = window.OrbitFight, data = styleState.data;
+                const pixels = Math.round(canvas.clientWidth * Math.min(2, window.devicePixelRatio || 1)) || 360;
+                if (canvas.width !== pixels) { canvas.width = pixels; canvas.height = pixels; }
+                const ctx = canvas.getContext('2d', { alpha: false }), scale = pixels / size;
+                ctx.setTransform(scale, 0, 0, scale, 0, 0);
+                if (styleState.walk) {
+                    const t = (now - styleState.walk.at) / 1000;
+                    if (t < WALKOUT_SECONDS) { styleState.walk.scene ||= walkoutScene(styleState.walk.info, size, scale); return fx.drawWalkout(ctx, styleState.walk.scene, t, now); }
+                    stopStyleWalk();
+                }
+                const pick = styleState.pick ? styleItem(styleState.pick) : null;
+                const wear = kind => (pick?.kind === kind ? pick.id : data.wearing[kind]);
+                const sprite = battleSprite(arenaState.data?.ball || 'blade', 0, scale, data.avatar);
+                ctx.drawImage(battleFloor(size, pixels), 0, 0, size, size);
+                const at = seconds => ({ x: size / 2 + Math.sin(seconds * 1.5) * 118, y: size / 2 + 14 + Math.sin(seconds * 2.35 + 1) * 96 });
+                const seconds = prefersReducedMotion.matches ? 2 : (now - began) / 1000, r = 34;
+                if (pick?.kind === 'pose' || pick?.kind === 'entrance') {
+                    const t = pick.kind === 'pose' ? ((now - styleState.poseAt) / 1000) % 3.6 : 0, x = size / 2, y = size * 0.56, move = fx.poseMove(pick.id, t);
+                    if (pick.kind === 'pose') { ctx.save(); fx.poseBack(ctx, pick.id, x, y, r, t, now, size); ctx.restore(); }
+                    ctx.save(); ctx.translate(x + move.dx * r, y + move.dy * r); ctx.rotate(move.turn); ctx.scale(move.scale * (2 - move.squash), move.scale * move.squash); ctx.drawImage(sprite, -r * 1.32, -r * 1.32, r * 2.64, r * 2.64); ctx.restore();
+                    if (wear('hat')) fx.drawHat(ctx, wear('hat'), x + move.dx * r, y + move.dy * r, r * move.scale, now, move.turn);
+                    if (pick.kind === 'pose') { ctx.save(); fx.poseFront(ctx, pick.id, x, y, r, t, now, size, lite); ctx.restore(); }
+                    return;
+                }
+                const here = at(seconds);
+                if (wear('trail')) { ctx.save(); fx.drawTrail(ctx, wear('trail'), Array.from({ length: 15 }, (_, k) => ({ ...at(seconds - k / 15), f: Math.floor(seconds * 15) - k + 1000 })), r, now, lite); ctx.restore(); }
+                ctx.drawImage(sprite, here.x - r * 1.32, here.y - r * 1.32, r * 2.64, r * 2.64);
+                if (wear('hat')) fx.drawHat(ctx, wear('hat'), here.x, here.y, r, now, Math.max(-0.3, Math.min(0.3, -Math.cos(seconds * 1.5) * 0.25)));
+                if (pick?.kind === 'taunt') fx.bubble(ctx, pick.name, here.x, here.y - r * 1.5, size, (seconds % 2.4) / 2.4);
+            };
+            styleState.raf = requestAnimationFrame(draw);
+        }
+        function stopStyleWalk() {
+            styleState.walk = null;
+            if (styleState.song) fadeOutSong(styleState.song, 0.35);
+            styleState.song = null;
+        }
+        document.getElementById('arena-dialog').addEventListener('close', stopStyleWalk);
+        // Shows your walkout the way everyone else will see it, with whatever you're trying on.
+        function previewWalkout(entrance) {
+            const data = styleState.data, ball = arenaState.data?.ball || 'blade';
+            stopStyleWalk();
+            const wears = kind => (styleState.pick?.startsWith(`${kind}:`) ? styleState.pick.split(':')[1] : data.wearing[kind]);
+            styleState.walk = { at: performance.now(), info: {
+                side: 0, entrance, nickname: styleState.nickname ?? data.nickname, record: { wins: arenaState.data?.record.wins || 0, losses: arenaState.data?.record.losses || 0 },
+                fighters: [{ username: appState.user.name, ball, avatar: data.avatar, style: { hat: wears('hat'), trail: wears('trail') } }]
+            } };
+            if (data.music && (styleState.withSong ?? data.song)) {
+                styleState.song = walkoutSong({ url: data.music, at: styleState.songAt ?? data.songAt });
+                if (styleState.song) playWalkoutSong(styleState.song);
+            }
+        }
+        function renderStyleTab() {
+            const wrap = el('div', 'style-lab');
+            const data = styleState.data;
+            if (!data) { wrap.append(el('p', 'court-empty', 'Opening the wardrobe…')); loadStyle(); return wrap; }
+            if (!window.OrbitFight) { wrap.append(el('p', 'court-empty', 'Styles couldn’t load. Close the Arena and open it again.')); return wrap; }
+            const pick = styleState.pick ? styleItem(styleState.pick) : null;
+            const save = async (path, body) => {
+                styleState.data = await request(path, { method: 'POST', body: JSON.stringify(body) });
+                if (arenaState.tab === 'style') renderArena();
+            };
+            // The stage keeps the same canvas when you click around, so the ball never jumps.
+            const stage = el('div', 'style-stage');
+            const canvas = document.getElementById('style-canvas') || Object.assign(document.createElement('canvas'), { id: 'style-canvas', width: 360, height: 360 });
+            canvas.setAttribute('aria-label', 'Preview of your ball');
+            stage.append(canvas);
+            const label = el('div', 'style-pick-name');
+            if (pick) label.append(el('strong', '', pick.name), el('span', '', pick.owned ? (data.wearing[pick.kind] === pick.id ? (pick.kind === 'entrance' ? 'Using it' : 'Wearing it') : 'Yours') : eddiesText(pick.price)));
+            else label.append(el('strong', '', 'Your look'));
+            stage.append(label);
+            if (pick) {
+                const worn = data.wearing[pick.kind] === pick.id;
+                if (!pick.owned) stage.append(plusButton(pick.price ? `Buy for ${eddiesText(pick.price)}` : 'Get it for free', async () => { await save('/api/style/buy', { key: pick.key }); showToast(`${pick.name} is yours, and you’re wearing it.`); }, 'btn primary'));
+                else if (!worn) stage.append(plusButton(pick.kind === 'entrance' ? 'Use this walkout' : 'Wear it', () => save('/api/style/wear', { kind: pick.kind, id: pick.id }), 'btn primary'));
+                else if (pick.kind !== 'entrance') stage.append(plusButton('Take it off', async () => { styleState.pick = null; await save('/api/style/wear', { kind: pick.kind, id: null }); }, 'btn'));
+            }
+            if (styleState.kind === 'entrance') stage.append(plusButton('Preview walkout', () => previewWalkout(pick?.kind === 'entrance' ? pick.id : data.wearing.entrance), 'btn', 'play'));
+            stage.append(el('p', 'style-wallet', `You have €\u2060$${data.eddies.toLocaleString()}. Styles are looks only, they never change a fight.`));
+            const side = el('div');
+            const kinds = el('div', 'style-kinds');
+            for (const [kind, info] of Object.entries(data.kinds)) {
+                const button = plusButton(info.name, () => { styleState.kind = kind; styleState.pick = kind === 'taunt' || kind === 'entrance' || !data.wearing[kind] ? null : `${kind}:${data.wearing[kind]}`; stopStyleWalk(); renderArena(); });
+                button.setAttribute('aria-pressed', String(styleState.kind === kind));
+                kinds.append(button);
+            }
+            const grid = el('div', 'style-grid');
+            for (const item of data.catalog.filter(entry => entry.kind === styleState.kind)) {
+                const worn = data.wearing[item.kind] === item.id;
+                const card = el('button', `style-item${worn ? ' worn' : ''}`);
+                card.type = 'button';
+                card.setAttribute('aria-pressed', String(styleState.pick === item.key));
+                if (item.kind === 'taunt') card.append(el('span', 'style-quote', item.name), el('small', '', worn ? 'Wearing' : item.owned ? 'Yours' : eddiesText(item.price)));
+                else card.append(styleThumb(item), el('span', '', item.name), el('small', '', worn ? (item.kind === 'entrance' ? 'Using' : 'Wearing') : item.owned ? 'Yours' : eddiesText(item.price)));
+                card.addEventListener('click', () => {
+                    styleState.pick = item.key;
+                    styleState.poseAt = performance.now();
+                    if (item.kind === 'entrance') previewWalkout(item.id);
+                    renderArena();
+                });
+                grid.append(card);
+            }
+            side.append(kinds, grid);
+            if (styleState.kind === 'entrance') {
+                const form = el('form', 'style-walkout');
+                const nickname = Object.assign(document.createElement('input'), { type: 'text', maxLength: 28, placeholder: 'The Night Shift', value: styleState.nickname ?? data.nickname });
+                nickname.addEventListener('input', () => { styleState.nickname = nickname.value; });
+                const nameLabel = el('label', '', 'Nickname, shown over your name');
+                nameLabel.append(nickname);
+                form.append(nameLabel);
+                if (data.music) {
+                    const check = Object.assign(document.createElement('input'), { type: 'checkbox', checked: styleState.withSong ?? data.song });
+                    check.addEventListener('change', () => { styleState.withSong = check.checked; });
+                    const checkLabel = el('label', 'check');
+                    checkLabel.append(check, document.createTextNode('Walk out to my profile song'));
+                    const range = Object.assign(document.createElement('input'), { type: 'range', min: '0', max: String(Math.max(60, data.songAt + 5)), step: '0.5' });
+                    range.value = String(styleState.songAt ?? data.songAt);
+                    const rangeLabel = el('label');
+                    const time = el('span', '', `Start the song at ${fightClock(Number(range.value))}`);
+                    range.addEventListener('input', () => { styleState.songAt = Number(range.value); time.textContent = `Start the song at ${fightClock(styleState.songAt)}`; });
+                    // Hear it from the new spot as soon as you let go.
+                    range.addEventListener('change', () => previewWalkout(pick?.kind === 'entrance' ? pick.id : data.wearing.entrance));
+                    const probe = new Audio();
+                    probe.preload = 'metadata';
+                    probe.addEventListener('loadedmetadata', () => { if (Number.isFinite(probe.duration)) { range.max = String(Math.max(1, Math.floor(probe.duration - 5))); range.value = String(styleState.songAt ?? data.songAt); } }, { once: true });
+                    probe.src = data.music;
+                    rangeLabel.append(time, range);
+                    form.append(checkLabel, rangeLabel);
+                } else form.append(el('p', 'arena-note', 'Add a song to your profile and you’ll walk out to it.'));
+                const show = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !walkoutsOff() });
+                show.addEventListener('change', () => { if (show.checked) localStorage.removeItem('orbit-walkouts'); else localStorage.setItem('orbit-walkouts', 'off'); });
+                const showLabel = el('label', 'check');
+                showLabel.append(show, document.createTextNode('Show me walkouts before fights'));
+                const go = el('button', 'btn primary', 'Save walkout');
+                go.type = 'submit';
+                form.append(showLabel, go);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    go.disabled = true;
+                    try {
+                        await save('/api/style/walkout', { nickname: styleState.nickname ?? data.nickname, songAt: styleState.songAt ?? data.songAt, song: styleState.withSong ?? data.song });
+                        styleState.nickname = styleState.songAt = styleState.withSong = undefined;
+                        renderArena();
+                        showToast('Walkout saved. People see it before your one on one and 2v2 fights.');
+                    } catch (error) { showToast(error.message); go.disabled = false; }
+                });
+                side.append(form);
+            }
+            wrap.append(stage, side);
+            queueMicrotask(styleLoop);
+            return wrap;
+        }
+
+        // ---- Secret fusions ---------------------------------------------------------------------
+        function renderSecrets(data) {
+            const wrap = el('section');
+            const found = data.secrets.filter(secret => secret.secret).length;
+            wrap.append(el('h3', 'arena-section-title', `Secret fusions (${found}/${data.secrets.length} found)`),
+                el('p', 'arena-note', 'Eight exact mixes make something nobody has seen before. The riddles are all you get. When a mix has a ball from one of them, the lab lets you know.'));
+            const grid = el('div', 'secret-grid');
+            for (const slot of data.secrets) {
+                const card = el('div', `secret-card ${slot.secret ? 'known' : 'unknown'}`);
+                if (slot.secret) {
+                    card.style.setProperty('--secret', slot.secret.color);
+                    const orb = el('span', 'ball-orb', slot.secret.icon);
+                    orb.style.setProperty('--ball', slot.secret.color);
+                    card.append(orb, el('strong', '', slot.secret.name), el('p', '', slot.secret.blurb),
+                        el('small', '', slot.by ? `First found by ${slot.by}${slot.at ? ` on ${new Date(slot.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}` : 'You made it'));
+                } else card.append(el('span', 'ball-orb', '?'), el('strong', '', `${slot.size} balls`), el('p', '', `“${slot.riddle}”`));
+                grid.append(card);
+            }
+            wrap.append(grid);
+            if (data.canSeeRecipes) {
+                const peek = plusButton(fusionState.recipes ? 'Hide the recipes' : 'Show me the recipes', async () => {
+                    fusionState.recipes = fusionState.recipes ? null : (await request('/api/colosseum/fusion/recipes')).recipes;
+                    renderArena();
+                }, 'btn');
+                peek.title = 'Only you can see this. Secrets you make don’t take the credit from whoever finds them first.';
+                peek.style.marginTop = '10px';
+                wrap.append(peek);
+                if (fusionState.recipes) {
+                    const list = el('div', 'fusion-kit');
+                    list.style.marginTop = '8px';
+                    for (const recipe of fusionState.recipes) list.append(el('p', '', `${recipe.icon} ${recipe.name}: ${recipe.balls.map(ball => `${ball.icon} ${ball.name}`).join(' + ')}`));
+                    wrap.append(list);
+                }
+            }
+            return wrap;
+        }
+        function revealSecret(result) {
+            document.querySelector('.secret-reveal')?.remove();
+            const { secret, hybrid } = result;
+            const cover = el('div', 'secret-reveal');
+            cover.style.setProperty('--secret', secret.color);
+            cover.setAttribute('role', 'alert');
+            const stage = el('div', 'secret-reveal-stage');
+            hybrid.parents.forEach((parent, index) => {
+                const orb = el('span', 'ball-orb part', parent.icon);
+                orb.style.setProperty('--ball', parent.color || '#888');
+                orb.style.setProperty('--at', `${Math.round((index / hybrid.parents.length) * 360)}deg`);
+                stage.append(orb);
+            });
+            const whole = el('span', 'ball-orb whole', secret.icon);
+            whole.style.setProperty('--ball', secret.color);
+            stage.append(el('i'), el('i'), whole);
+            const actions = el('div', 'secret-reveal-actions');
+            actions.append(plusButton('Try it out', async () => {
+                await request('/api/arena/ball', { method: 'POST', body: JSON.stringify({ ball: hybrid.id }) });
+                if (arenaState.data) arenaState.data.ball = hybrid.id;
+                cover.remove();
+                await challengeMember('Orbit', null, '');
+            }), plusButton('Close', () => cover.remove()));
+            cover.append(stage, el('h2', '', secret.name), el('p', secret.first ? 'first' : '', secret.first ? 'You’re the first to ever make it!' : 'You worked it out!'), el('p', '', secret.blurb), actions);
+            document.getElementById('arena-dialog').append(cover);
+            actions.firstChild.focus({ preventScroll: true });
+        }
+        const secretWhisper = near => (near ? `The mix hums. ${near === 1 ? 'One of those balls belongs' : `${near} of those balls belong`} to the same secret, but something isn’t right yet.` : '');
+
         function renderArena() {
             const data = arenaState.data;
             const body = document.getElementById('arena-body');
             document.querySelectorAll('[data-arena-tab]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.arenaTab === arenaState.tab)));
             if (!data) return;
+            if (arenaState.tab === 'build') { renderBuildTab(body); return; }
             const panel = document.createElement('div');
             if (arenaState.tab === 'balls') {
                 const record = el('div', 'arena-record');
@@ -21458,7 +21912,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     event.preventDefault();
                     go.disabled = true;
                     try {
-                        await challengeMember(input.value);
+                        await challengeMember(input.value, undefined, '', false, { arena: arenaState.arenaPick });
                         input.value = '';
                     } catch (error) {
                         showToast(error.message);
@@ -21470,7 +21924,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 botPick.setAttribute('aria-label', 'Orbit’s ball');
                 botPick.append(new Option('Orbit picks a random ball', ''), ...data.balls.map(ball => new Option(`Orbit uses ${ball.icon} ${ball.name}`, ball.id)));
                 const practiceGo = plusButton('Practice vs Orbit', async () => {
-                    await challengeMember('Orbit', null, botPick.value).catch(error => showToast(error.message));
+                    await challengeMember('Orbit', null, botPick.value, false, { arena: arenaState.arenaPick }).catch(error => showToast(error.message));
                 }, 'btn primary', 'play');
                 const nemesisGo = plusButton('☠️ Fight the Nemesis', async () => {
                     await challengeMember('Orbit', null, null, false, { nemesis: true }).catch(error => showToast(error.message));
@@ -21486,14 +21940,18 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 }
                 // Developers set the death song that plays during Solo the Sinner's final battle.
                 const deathSongs = appState.profile?.role === 'developer' ? [renderDeathSongTool(), renderDeathSongTool('wil')] : [];
-                panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), form,
+                panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), arenaWhere(data), form,
                     el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'),
                     el('p', 'arena-note', 'Up against someone with a dev ball? Type /challenge @name squad and up to 3 others can join you from chat. It’s 4 vs 1 in a bigger arena. Everyone in the squad gets 150 health and extra damage, but the dev ball hits 1.5x harder.'),
+                    el('h3', 'arena-section-title', '2v2'), duoForm(),
+                    el('p', 'arena-note', 'Two on two. Every pair of balls has a combo move they pull off together once their meter is full. Leave the name empty to let anyone sit next to you. In chat: /2v2 @name, or /2v2 bots.'),
                     el('h3', 'arena-section-title', 'Practice'), practice,
                     el('p', 'arena-note', 'Fight the Orbit bot to try out balls. Nothing is at stake and only you see it. In chat: /challenge @Orbit, or /challenge @Orbit thorn to pick its ball.'), ...deathSongs);
                 if (data.access) panel.append(...devBallAccess(data));
             } else if (arenaState.tab === 'fusion') {
                 panel.append(renderFusionLab());
+            } else if (arenaState.tab === 'style') {
+                panel.append(renderStyleTab());
             } else if (arenaState.tab === 'eggs') {
                 panel.append(renderEggs());
             } else if (arenaState.tab === 'relic') {
@@ -21531,9 +21989,10 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                         const [a, b] = battle.players;
                         const live = battle.endsAt > Date.now();
                         li.append(ballOrb(a.ball));
-                        const text = el('span', '', `${a.username} vs ${b.username}${battle.practice ? ' (practice)' : ''}`);
-                        text.append(el('br'), el('small', '', live ? `${ballInfo(a.ball).name} vs ${ballInfo(b.ball).name}`
-                            : `${battle.players[battle.winner].username} won${battle.bounty ? ` · ${battle.bounty.amount.toLocaleString()} XP bounty` : ''}`));
+                        const names = [0, 1].map(side => (battle.duo ? battle.fighters.slice(side * 2, side * 2 + 2).map(player => player.username).join(' & ') : battle.players[side].username));
+                        const text = el('span', '', `${names[0]} vs ${names[1]}${battle.practice ? ' (practice)' : ''}`);
+                        text.append(el('br'), el('small', '', live ? (battle.duo ? `2v2 · ${battle.duo.combos[0].name} vs ${battle.duo.combos[1].name}` : `${ballInfo(a.ball).name} vs ${ballInfo(b.ball).name}`)
+                            : `${names[battle.winner]} won${battle.bounty ? ` · ${battle.bounty.amount.toLocaleString()} XP bounty` : ''}`));
                         li.append(text);
                         if (live) li.append(el('span', 'arena-live', 'Live'));
                         li.append(plusButton(live ? 'Watch' : 'Replay', () => openBattle(battle.id).catch(error => showToast(error.message)), '', 'play'));
@@ -21603,6 +22062,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             // These two can change while you're away, so they're fetched fresh.
             if (arenaState.tab === 'eggs') wildState.eggs = null;
             if (arenaState.tab === 'relic') wildState.relic = null;
+            if (arenaState.tab === 'style') styleState.data = null;
             renderArena();
             loadArena();
         }));
@@ -21610,7 +22070,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             if (tab) arenaState.tab = tab;
             openPlusDialog('arena-dialog', loadArena);
         }
-        document.getElementById('arena-open').addEventListener('click', () => openArena());
+        document.getElementById('arena-open').addEventListener('click', () => { loadFightExtras(); openArena(); });
 
         async function challengeMember(username, channel = currentChatChannel(), botBall = '', squad = false, extra = {}) {
             const name = String(username || '').trim().replace(/^@/, '');
@@ -21683,6 +22143,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             document.querySelectorAll('.chat-game-button[data-raid-id]').forEach(syncRaidButton);
         }
 
+        // A card that grows while you're reading the newest messages shouldn't push itself out of view.
+        function keepAtBottom(change) {
+            const stay = isNearBottom();
+            change();
+            if (stay) scrollMessagesToBottom();
+        }
         // Betting on a pending 1v1 fight, right under its challenge message.
         const betState = new Map();
         function renderBetBox(betId) {
@@ -21702,7 +22168,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             return box;
         }
         function syncBetBoxes(betId) {
-            document.querySelectorAll(`.bet-box[data-bet-id="${betId}"]`).forEach(syncBetBox);
+            keepAtBottom(() => document.querySelectorAll(`.bet-box[data-bet-id="${betId}"]`).forEach(syncBetBox));
         }
         function syncBetBox(box) {
             const book = betState.get(box.dataset.betId);
@@ -21713,7 +22179,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 return;
             }
             const me = appState.user?.name?.toLowerCase();
-            const fighting = [book.from, book.to].some(name => name?.toLowerCase() === me);
+            const fighting = [book.from, book.to, ...(book.members || [])].some(name => name?.toLowerCase() === me);
             const pot = (book.totals?.from || 0) + (book.totals?.to || 0);
             const summary = `🎲 ${book.count} bet${book.count === 1 ? '' : 's'} · ${pot.toLocaleString()} XP on the line`;
             if (book.mine) {
@@ -21751,6 +22217,108 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 });
                 box.append(button);
             }
+        }
+
+        // ---- 2v2: a card with four seats ------------------------------------------------------
+        const duoState = new Map();
+        async function startDuo(options = {}, channel = currentChatChannel()) {
+            const result = await request('/api/duos', { method: 'POST', body: JSON.stringify({ ...options, channel }) });
+            duoState.set(result.lobby.id, result.lobby);
+            syncDuoCards(result.lobby.id);
+            if (result.battle) {
+                document.getElementById('arena-dialog').close();
+                await openBattle(result.battle.id);
+            } else {
+                document.getElementById('arena-dialog').close();
+                showToast(result.lobby.invited ? `🤝 2v2 opened. ${result.lobby.invited} has the seat next to you.` : '🤝 2v2 opened. People can take a seat from chat.');
+            }
+        }
+        async function duoAction(id, action, body = {}) {
+            try {
+                const result = await request(`/api/duos/${id}/${action}`, { method: 'POST', body: JSON.stringify(body) });
+                duoState.set(id, result.lobby);
+                if (result.battle) await openBattle(result.battle.id);
+            } finally {
+                syncDuoCards(id);
+            }
+        }
+        function renderDuoCard(id) {
+            const card = el('div', 'duo-card');
+            card.dataset.duoId = id;
+            if (!duoState.has(id)) {
+                duoState.set(id, null);
+                request(`/api/duos/${id}`).then(result => duoState.set(id, result.lobby)).catch(() => duoState.set(id, { status: 'gone' })).finally(() => syncDuoCards(id));
+            }
+            syncDuoCard(card);
+            return card;
+        }
+        function syncDuoCards(id) {
+            keepAtBottom(() => document.querySelectorAll(`.duo-card[data-duo-id="${id}"]`).forEach(syncDuoCard));
+        }
+        function syncDuoCard(card) {
+            const lobby = duoState.get(card.dataset.duoId);
+            card.replaceChildren();
+            card.hidden = !lobby || lobby.status === 'gone';
+            if (card.hidden) return;
+            const me = appState.user?.name?.toLowerCase();
+            const mine = lobby.seats.flat().some(seat => seat && !seat.bot && seat.username.toLowerCase() === me);
+            const leader = lobby.leader.toLowerCase() === me;
+            const open = lobby.status === 'open';
+            const sides = el('div', 'duo-sides');
+            lobby.seats.forEach((side, index) => {
+                const box = el('div', `duo-side${index ? ' two' : ''}`);
+                for (const seat of side) {
+                    if (seat) {
+                        const taken = el('div', 'duo-seat');
+                        taken.append(ballOrb(seat.ball, seat.avatar), el('span', '', seat.username));
+                        taken.title = `${seat.username} · ${ballInfo(seat.ball).name}`;
+                        box.append(taken);
+                        continue;
+                    }
+                    const saved = index === 0 && lobby.invited && lobby.invited.toLowerCase() !== me ? lobby.invited : null;
+                    const take = plusButton('', () => duoAction(lobby.id, 'join', { side: index }), 'duo-seat');
+                    take.append(el('span', '', saved ? `Saved for ${saved}` : index === 0 && lobby.invited ? 'Your seat. Join!' : open ? 'Take this seat' : 'Empty'));
+                    take.disabled = !open || mine || Boolean(saved);
+                    box.append(take);
+                }
+                const combo = lobby.combos[index];
+                if (combo) {
+                    const line = el('p', 'duo-combo');
+                    line.append(document.createTextNode(`${combo.icon} `), el('strong', '', combo.name), document.createTextNode(`: ${combo.blurb}`));
+                    box.append(line);
+                }
+                sides.append(box);
+                if (!index) sides.append(el('b', '', 'VS'));
+            });
+            const foot = el('div', 'duo-foot');
+            const left = lobby.seats.flat().filter(seat => !seat).length;
+            foot.append(el('span', '', open ? `${left} seat${left === 1 ? '' : 's'} left${lobby.arena ? `, on ${lobby.arena}` : ''}. The two balls on a side share a combo move.`
+                : lobby.status === 'betting' ? 'Full! Place your bets, the fight starts in a few seconds.'
+                    : lobby.status === 'started' ? 'The fight is on.' : lobby.status === 'expired' ? 'Not enough people sat down in time.' : 'This 2v2 was called off.'));
+            if (open && leader) foot.append(plusButton('Fill with bots', () => duoAction(lobby.id, 'bots')));
+            if (open && mine) foot.append(plusButton(leader ? 'Call it off' : 'Leave', () => duoAction(lobby.id, 'leave')));
+            card.append(sides, foot);
+            // Betting opens the moment the last seat is taken.
+            if (['betting', 'started'].includes(lobby.status) && betState.get(lobby.id)?.status !== 'gone') card.append(renderBetBox(lobby.id));
+        }
+        // Someone wants you as their partner.
+        function showDuoInvite(lobby) {
+            document.querySelector('.duo-invite')?.remove();
+            const box = el('section', 'squad-alert duo-invite');
+            box.setAttribute('role', 'alertdialog');
+            const body = el('div', 'squad-alert-body');
+            const copy = el('div', 'squad-alert-copy');
+            const line = el('strong');
+            line.append(el('b', '', lobby.leader), document.createTextNode(' wants you for a 2v2'));
+            const combo = arenaState.data?.ball ? '' : 'Your two balls get a combo move together.';
+            copy.append(line, el('span', '', combo || 'Take the seat next to them.'));
+            const join = plusButton('Join', async () => { await duoAction(lobby.id, 'join', { side: 0 }); box.remove(); showToast('🤝 You’re in. The fight starts when all four seats are taken.'); }, 'squad-alert-join');
+            const close = plusButton('✕', () => box.remove(), 'squad-alert-close');
+            close.setAttribute('aria-label', 'Dismiss');
+            body.append(el('div', 'squad-alert-emblem', '🤝'), copy, join, close);
+            box.append(body);
+            document.body.append(box);
+            setTimeout(() => box.remove(), 45_000);
         }
 
         // "Join the squad" under a squad's message in chat.
@@ -22148,6 +22716,13 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const vs = document.getElementById('arena-challenge-vs');
             vs.replaceChildren(ballOrb(from.ball), el('b', '', 'VS'), ...(mine ? [ballOrb(mine)] : []));
             document.getElementById('arena-challenge-error').textContent = '';
+            const place = document.getElementById('arena-challenge-map'), map = challengeCurrent.arena;
+            place.hidden = !map;
+            if (map) {
+                const text = el('div');
+                text.append(el('small', '', 'Fighting on'), el('strong', '', map.name), el('small', '', `Built by ${map.by}`));
+                place.replaceChildren(arenaThumb(map, 168), text);
+            }
             const body = document.getElementById('arena-challenge-body');
             const yes = document.getElementById('arena-challenge-yes');
             const no = document.getElementById('arena-challenge-no');
@@ -22217,6 +22792,22 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
 
         // ---- Watching a fight -----------------------------------------------------------
 
+        // Styles, walkouts, combo moves and secret fusions are drawn by a file of their own, fetched
+        // the first time a fight or the Arena opens. A fight never waits long for it.
+        let fightExtrasLoad = null;
+        function loadFightExtras() {
+            if (window.OrbitFight) return Promise.resolve(true);
+            fightExtrasLoad ||= new Promise(resolve => {
+                const script = document.createElement('script');
+                script.src = '/fight-extras.js';
+                script.onload = () => resolve(Boolean(window.OrbitFight));
+                script.onerror = () => { fightExtrasLoad = null; script.remove(); resolve(false); };
+                document.head.append(script);
+            });
+            return fightExtrasLoad;
+        }
+        const walkoutsOff = () => localStorage.getItem('orbit-walkouts') === 'off';
+
         const battleView = { id: null, battle: null, raf: 0, startedAt: 0, last: -1, floats: [], trails: [], ended: false, rate: 1, base: 0, paused: false, endedAt: 0, scrubbing: false, scrubIdx: -1, saved: null };
         // Where the fight is right now, in recorded frames. Speed changes and seeking rebase the clock.
         function battlePosition(now = performance.now()) {
@@ -22268,7 +22859,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             if (!battle) return;
             const frames = battle.fight.frames;
             target = Math.max(0, Math.min(frames.length - 1, Math.round(target)));
-            // Seeking during the countdown just skips it.
+            // Seeking during the walkouts or the countdown just skips them.
+            stopWalkout();
             clearInterval(battleView.countdownTimer);
             document.getElementById('battle-countdown').hidden = true;
             battleView.base = target;
@@ -22338,29 +22930,35 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             } finally {
                 battleView.loading = false;
             }
+            await Promise.race([loadFightExtras(), new Promise(resolve => setTimeout(resolve, 2500))]);
             if (battleView.id !== id) return;
             arenaState.balls ||= battle.balls;
             battleView.id = id;
             battleView.battle = battle;
             if (!dialog.open) dialog.showModal();
-            playBattle();
+            playBattle(true);
         }
+        // "Ada", or "Ada & Bo" for a pair in a 2v2.
+        const battlePair = (battle, index) => (battle.duo ? battleFighters(battle).filter((_, ball) => battleTeam(battle, ball) === index) : null);
+        const battleSideName = (battle, index) => (battlePair(battle, index) || [battle.players[index]]).map(player => player.username).join(' & ');
         // index is the side (0 or 1); frame is the recorded frame to read health from.
         function battleSide(index, frame) {
             const battle = battleView.battle;
             const player = battle.players[index];
             const info = ballInfo(player.ball);
             const squad = index === 0 && battle.squad?.length ? battle.squad : null;
+            const pair = battlePair(battle, index);
             const side = document.getElementById(`battle-side-${index}`);
             if (!side.firstChild) {
+                side.classList.toggle('pair', Boolean(pair));
                 const raidArmy = index === 1 && battle.raid;
                 const maxtac = battle.cyberpsycho && index === 1;
                 const psycho = battle.cyberpsycho && index === 0;
                 const drones = maxtac ? battleFighters(battle).filter((f, ball) => battleTeam(battle, ball) === 1 && f.ball === 'drone') : [];
-                const title = maxtac ? `${player.username} — MAXTAC` : psycho ? `${player.username} — CYBERPSYCHO` : squad ? (battle.raid ? `Raid party of ${squad.length}` : `Squad of ${squad.length}`) : raidArmy ? `${player.username}’s army` : player.username;
+                const title = pair ? battleSideName(battle, index) : maxtac ? `${player.username} — MAXTAC` : psycho ? `${player.username} — CYBERPSYCHO` : squad ? (battle.raid ? `Raid party of ${squad.length}` : `Squad of ${squad.length}`) : raidArmy ? `${player.username}’s army` : player.username;
                 const name = el('div', 'battle-side-name' + (maxtac ? ' battle-side-maxtac' : psycho ? ' battle-side-psycho' : ''), title);
                 const army = battle.armies?.[index];
-                name.append(el('small', '', maxtac ? `${info.icon} ${info.name} + ${drones.length} gun drones`
+                name.append(el('small', '', pair ? `${battle.duo.combos[index].icon} ${battle.duo.combos[index].name}` : maxtac ? `${info.icon} ${info.name} + ${drones.length} gun drones`
                     : psycho ? `${info.icon} ${info.name} · gone rogue`
                     : squad ? squad.map(member => member.username).join(', ')
                     : raidArmy ? `${battle.raid.enemies} musketeers, then the General`
@@ -22369,10 +22967,26 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 bar.append(el('span'));
                 const face = fighter => (fighter.bot ? null : fighter.avatar);
                 let orb;
-                if (squad) { orb = el('div', 'battle-squad-orbs'); orb.append(...squad.map(member => ballOrb(member.ball, face(member)))); }
+                if (pair) { orb = el('div', 'battle-squad-orbs'); orb.append(...pair.map(member => ballOrb(member.ball, face(member)))); }
+                else if (squad) { orb = el('div', 'battle-squad-orbs'); orb.append(...squad.map(member => ballOrb(member.ball, face(member)))); }
                 else if (maxtac) { orb = el('div', 'battle-squad-orbs'); orb.append(ballOrb(player.ball, face(player)), ...drones.map(() => ballOrb('drone'))); }
                 else orb = ballOrb(player.ball, face(player));
                 side.replaceChildren(orb, name, bar);
+                if (pair) {
+                    const combo = el('div', 'battle-combo');
+                    combo.title = 'Combo meter. When it’s full, they pull off their move together.';
+                    combo.append(el('span'));
+                    side.append(combo);
+                }
+            }
+            if (pair) {
+                const meter = side.querySelector('.battle-combo');
+                const full = frame?.m?.[index] || 0;
+                if (meter && meter.dataset.full !== String(full)) {
+                    meter.dataset.full = String(full);
+                    meter.firstChild.style.transform = `scaleX(${full / 100})`;
+                    meter.classList.toggle('ready', full >= 100);
+                }
             }
             const fill = side.querySelector('.battle-hp span');
             let hp = 0;
@@ -22392,8 +23006,9 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 if (fill.classList.contains('low') !== low) fill.classList.toggle('low', low);
             }
         }
-        function playBattle() {
+        function playBattle(first = false) {
             const battle = battleView.battle;
+            stopWalkout();
             cancelAnimationFrame(battleView.raf);
             battleView.raf = 0;
             battleView.last = -1;
@@ -22416,7 +23031,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 has: new Set([...(ballInfo(fighter.ball).abilities || [fighter.ball]), ...(battle.fight.copied || []).filter(([index]) => index === ball).map(([, ability]) => ability)]),
                 copied: (battle.fight.copied || []).find(([index]) => index === ball)?.[1] || null,
                 // Players fight as their profile picture; bots and musketeers keep the emoji.
-                avatar: !fighter.bot && typeof fighter.avatar === 'string' && fighter.avatar.startsWith('/media/') ? fighter.avatar : null
+                avatar: !fighter.bot && typeof fighter.avatar === 'string' && fighter.avatar.startsWith('/media/') ? fighter.avatar : null,
+                style: fighter.style || null
             }));
             for (const meta of battleView.meta) if (meta.avatar) battleAvatar(meta.avatar);
             document.getElementById('battle-crowd-layer').replaceChildren();
@@ -22434,6 +23050,13 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 for (let f = frames.length - 1; f >= 0; f--) { if (frames[f].b[ball][2] > 0) { lastAlive = f; break; } }
                 return lastAlive < 0 ? 0 : lastAlive >= frames.length - 1 ? Infinity : lastAlive + 1;
             });
+            battleView.taunts = window.OrbitFight ? fightTaunts(battle) : [];
+            // The winner's victory pose gets a moment before the result covers the arena.
+            // When both sides drop at once, whoever on the winning side lasted longest gets up for it.
+            const won = battleView.meta.map((meta, ball) => ball).filter(ball => battleView.meta[ball].team === battle.winner);
+            const lasted = Math.max(...won.map(ball => battleView.downAt[ball]));
+            battleView.posers = won.filter(ball => battleView.downAt[ball] === lasted).slice(0, 4);
+            battleView.posing = Boolean(window.OrbitFight) && !prefersReducedMotion.matches && battleView.posers.some(ball => battleView.meta[ball].style?.pose);
             // Solo the Sinner's last stand: find the frozen cinematic frames, and arm the death song.
             battleView.death = null;
             battleView.songStarted = false;
@@ -22476,8 +23099,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             highlight.disabled = false;
             const hazardChip = document.getElementById('battle-hazard');
             const hazardId = battle.fight.hazard?.id;
-            hazardChip.hidden = !HAZARD_LOOK[hazardId];
-            hazardChip.textContent = HAZARD_LOOK[hazardId] || '';
+            hazardChip.textContent = hazardLabel(hazardId, battle.fight.hazard?.name);
+            hazardChip.hidden = !hazardChip.textContent;
+            // It would sit on top of whatever is built in that corner, so it only introduces the place.
+            hazardChip.classList.remove('brief');
+            void hazardChip.offsetWidth;
+            hazardChip.classList.toggle('brief', hazardId === 'map');
             document.getElementById('battle-title').textContent = battle.replay
                 ? battle.replayKind === 'replay' ? `🎬 ${battle.title}${battle.savedBy ? ` · saved by ${battle.savedBy}` : ''}`
                     : battle.replayKind === 'tournament' ? `🏆 ${battle.title}` : `⭐ Highlight · ${battle.title}`
@@ -22486,13 +23113,14 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 : battle.bounty
                 ? `🎯 ${battle.bounty.amount.toLocaleString()} XP bounty on ${battle.bounty.target}`
                 : battle.nemesis ? '☠️ NEMESIS · an unkillable bot — survive as long as you can'
-                : battle.practice ? 'Practice fight · nothing at stake'
+                : battle.practice ? `Practice ${battle.duo ? '2v2' : 'fight'} · nothing at stake`
                     : battle.raid ? `Raid · ${battle.raid.enemies} musketeers stand before ${b.username}`
-                        : battle.squad?.length ? `Squad of ${battle.squad.length} vs ${b.username}` : `${a.username} vs ${b.username}`;
+                        : battle.squad?.length ? `Squad of ${battle.squad.length} vs ${b.username}` : `${battle.duo ? '2v2 · ' : ''}${battleSideName(battle, 0)} vs ${battleSideName(battle, 1)}`;
             document.getElementById('battle-banner').hidden = true;
             const countdown = document.getElementById('battle-countdown');
             const steps = ['3', '2', '1', 'FIGHT!'];
             drawBattle(0);
+            clearInterval(battleView.countdownTimer);
             let step = 0;
             const showStep = () => {
                 countdown.hidden = false;
@@ -22501,17 +23129,135 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 void countdown.offsetWidth;
                 countdown.classList.add('pop');
             };
-            showStep();
-            clearInterval(battleView.countdownTimer);
-            battleView.countdownTimer = setInterval(() => {
-                step += 1;
-                if (step < steps.length) return showStep();
+            const count = () => {
+                showStep();
                 clearInterval(battleView.countdownTimer);
-                countdown.hidden = true;
-                battleView.base = 0;
-                battleView.startedAt = performance.now();
-                if (!battleView.raf) battleView.raf = requestAnimationFrame(battleLoop);
-            }, 550);
+                battleView.countdownTimer = setInterval(() => {
+                    step += 1;
+                    if (step < steps.length) return showStep();
+                    clearInterval(battleView.countdownTimer);
+                    countdown.hidden = true;
+                    battleView.base = 0;
+                    battleView.startedAt = performance.now();
+                    if (!battleView.raf) battleView.raf = requestAnimationFrame(battleLoop);
+                }, 550);
+            };
+            const walkouts = first && !battle.replay && window.OrbitFight && !walkoutsOff() ? (battle.walkouts || []).map((walk, side) => walk && { ...walk, side }).filter(Boolean) : [];
+            countdown.hidden = true;
+            if (walkouts.length) runWalkouts(canvas, walkouts, () => { drawBattle(0); count(); });
+            else count();
+        }
+        // The best hits of a fight get the taunt of whoever is on that side. In a pair, they take turns.
+        function fightTaunts(battle) {
+            const { frames, fps } = battle.fight, taunts = [];
+            for (const side of [0, 1]) {
+                const talkers = battleView.meta.map((meta, ball) => ({ ball, text: meta.team === side && meta.style?.taunt })).filter(item => item.text);
+                if (!talkers.length) continue;
+                const hits = [];
+                for (let index = fps; index < frames.length - fps; index++) for (const [, , amount, who] of frames[index].h || []) if (battleView.meta[who]?.team !== side && amount >= 5) hits.push({ index, amount });
+                hits.sort((a, b) => b.amount - a.amount);
+                const taken = [];
+                for (const { ball, text } of talkers) {
+                    const best = hits.find(hit => frames[Math.min(frames.length - 1, hit.index + fps)].b[ball][2] > 0 && taken.every(at => Math.abs(at - hit.index) > fps * 3));
+                    if (!best) continue;
+                    taken.push(best.index);
+                    taunts.push({ ball, text, at: best.index });
+                }
+            }
+            return taunts;
+        }
+        // ---- Walkouts: each side comes out to its own entrance and song before the countdown ----
+        const walkoutState = { raf: 0, songs: [], done: null };
+        function stopWalkout() {
+            cancelAnimationFrame(walkoutState.raf);
+            walkoutState.raf = 0;
+            for (const song of walkoutState.songs) fadeOutSong(song, 0);
+            walkoutState.songs = [];
+            walkoutState.done = null;
+            document.getElementById('battle-skip').hidden = true;
+            document.querySelector('.battle-stage').classList.remove('walking');
+        }
+        function fadeOutSong(audio, seconds) {
+            clearInterval(audio.fadeTimer);
+            if (!seconds || audio.paused) { audio.pause(); return; }
+            const from = audio.volume, began = performance.now();
+            audio.fadeTimer = setInterval(() => {
+                const k = Math.min(1, (performance.now() - began) / (seconds * 1000));
+                audio.volume = from * (1 - k);
+                if (k >= 1) { clearInterval(audio.fadeTimer); audio.pause(); }
+            }, 40);
+        }
+        function walkoutSong(song) {
+            if (!song?.url?.startsWith('/media/')) return null;
+            const audio = new Audio();
+            audio.preload = 'auto';
+            audio.volume = 0;
+            audio.src = song.url;
+            audio.addEventListener('loadedmetadata', () => { try { audio.currentTime = Math.min(song.at || 0, Math.max(0, (audio.duration || 0) - 5)); } catch {} }, { once: true });
+            return audio;
+        }
+        function playWalkoutSong(audio) {
+            audio.play().then(() => {
+                const began = performance.now();
+                clearInterval(audio.fadeTimer);
+                audio.fadeTimer = setInterval(() => {
+                    audio.volume = Math.min(0.8, ((performance.now() - began) / 350) * 0.8);
+                    if (audio.volume >= 0.8) clearInterval(audio.fadeTimer);
+                }, 40);
+            }).catch(() => {}); // The browser is holding sound back: the walkout just plays without it.
+        }
+        // Don't leave someone's song playing in a tab nobody is looking at.
+        document.addEventListener('visibilitychange', () => { if (document.hidden && walkoutState.raf) document.getElementById('battle-skip').onclick?.(); });
+        const WALKOUT_SECONDS = 4.5;
+        function walkoutScene(walk, size, scale) {
+            const lite = document.documentElement.classList.contains('perf-lite');
+            const balls = walk.fighters.map(fighter => ballInfo(fighter.ball));
+            const record = walk.record.wins + walk.record.losses ? `${walk.record.wins} W  ${walk.record.losses} L` : 'first fight';
+            return {
+                size, team: walk.side, seconds: WALKOUT_SECONDS, entrance: walk.entrance, nickname: walk.nickname, lite,
+                title: walk.fighters.map(fighter => fighter.username).join(' & ').toUpperCase(),
+                line: balls.length > 1 ? `${balls.map(ball => `${ball.icon} ${ball.name}`).join('  ·  ')}` : `${balls[0].icon} ${balls[0].name}  ·  ${record}`,
+                fighters: walk.fighters.map(fighter => ({
+                    hat: fighter.style?.hat, trail: fighter.style?.trail,
+                    // Asked for every frame, so a profile picture shows up as soon as it has loaded.
+                    get sprite() { return battleSprite(fighter.ball, walk.side, scale, !fighter.bot && fighter.avatar?.startsWith('/media/') ? fighter.avatar : null); }
+                }))
+            };
+        }
+        function runWalkouts(canvas, walks, onDone) {
+            stopWalkout();
+            const skip = document.getElementById('battle-skip');
+            const pixels = canvas.width, size = 360;
+            const ctx = canvas.getContext('2d', { alpha: false });
+            const scale = pixels / (battleView.battle?.fight?.size || size);
+            const scenes = walks.map(walk => walkoutScene(walk, size, scale));
+            const songs = walks.map(walk => walkoutSong(walk.song));
+            walkoutState.songs = songs.filter(Boolean);
+            // Performance mode gets them over with quicker. Reduced motion holds one still picture.
+            const still = prefersReducedMotion.matches;
+            const length = scenes[0]?.lite || still ? 2600 : WALKOUT_SECONDS * 1000;
+            let current = -1, began = 0;
+            const finish = () => { const done = walkoutState.done; for (const song of walkoutState.songs) fadeOutSong(song, 0.4); walkoutState.songs = []; stopWalkout(); done?.(); };
+            walkoutState.done = onDone;
+            skip.hidden = false;
+            skip.parentElement.classList.add('walking');
+            skip.textContent = walks.length > 1 ? 'Skip walkouts' : 'Skip';
+            skip.onclick = finish;
+            const loop = now => {
+                began ||= now;
+                const at = Math.floor((now - began) / length);
+                if (at >= scenes.length) return finish();
+                if (at !== current) {
+                    if (songs[current]) fadeOutSong(songs[current], 0.4);
+                    current = at;
+                    if (songs[at]) playWalkoutSong(songs[at]);
+                }
+                const t = still ? 3 : ((now - began - at * length) / length) * WALKOUT_SECONDS;
+                ctx.setTransform(pixels / size, 0, 0, pixels / size, 0, 0);
+                try { window.OrbitFight.drawWalkout(ctx, scenes[at], t, now); } catch (error) { console.warn('Walkout draw error:', error); return finish(); }
+                walkoutState.raf = requestAnimationFrame(loop);
+            };
+            walkoutState.raf = requestAnimationFrame(loop);
         }
         // Solo's death song plays through the page's sound engine. The first click anywhere on
         // the page unlocks it, so it isn't blocked when it starts half a minute into a fight
@@ -22635,14 +23381,14 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 if (!battleView.drawError) { battleView.drawError = true; console.warn('Fight draw error:', error); }
             }
             updateBattleScrub(position, done);
-            if (done && !battleView.ended) {
+            if (done && !battleView.ended && (!battleView.posing || afterEnd >= 2)) {
                 battleView.ended = true;
                 stopDeathSong(2.5);
                 showBattleResult();
             }
             // Paused: the frame stays put, so there's nothing more to draw until something changes.
             if (battleView.paused) return;
-            if (!done || afterEnd < 1.5) battleView.raf = requestAnimationFrame(battleLoop);
+            if (!done || afterEnd < (battleView.posing ? 4 : 1.5)) battleView.raf = requestAnimationFrame(battleLoop);
         }
         document.getElementById('battle-pause').addEventListener('click', () => toggleBattlePause());
         document.querySelectorAll('#battle-controls [data-speed]').forEach(button => button.addEventListener('click', () => {
@@ -22665,16 +23411,16 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const winner = battle.players[battle.winner];
             const loser = battle.players[1 - battle.winner];
             const party = battle.raid ? 'The raid party' : 'The squad';
-            const winnerName = squad && battle.winner === 0 ? party : battle.raid ? `${winner.username}’s army` : winner.username;
-            const loserName = squad && battle.winner === 1 ? (battle.raid ? 'The whole raid party' : 'The whole squad') : loser.username;
+            const winnerName = battle.duo ? battleSideName(battle, battle.winner) : squad && battle.winner === 0 ? party : battle.raid ? `${winner.username}’s army` : winner.username;
+            const loserName = battle.duo ? battleSideName(battle, 1 - battle.winner) : squad && battle.winner === 1 ? (battle.raid ? 'The whole raid party' : 'The whole squad') : loser.username;
             const banner = document.getElementById('battle-banner');
             const detail = battle.relic ? (battle.winner === 0 ? `${winnerName} takes the Relic!` : `${winnerName} keeps the Relic.`) : battle.bounty
                 ? battle.winner === 0
                     ? `${winnerName} claimed the ${battle.bounty.amount.toLocaleString()} XP bounty!`
                     : `${winnerName} escaped. The bounty is still up.`
                 : battle.fight.timeout && battleView.death ? `The song ended with ${winnerName} still standing.`
-                : battle.fight.timeout ? `Time ran out. ${winnerName} had more health left.` : `${loserName} was knocked out.`;
-            banner.replaceChildren(el('strong', '', `${winnerName} wins!`), el('span', '', detail));
+                : battle.fight.timeout ? `Time ran out. ${winnerName} had more health left.` : `${loserName} ${battle.duo ? 'were' : 'was'} knocked out.`;
+            banner.replaceChildren(el('strong', '', `${winnerName} ${battle.duo ? 'win' : 'wins'}!`), el('span', '', detail));
             banner.hidden = false;
             const me = appState.user?.name?.toLowerCase();
             const winners = battleFighters(battle).filter((_, ball) => battleTeam(battle, ball) === battle.winner);
@@ -22683,7 +23429,14 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         }
         document.getElementById('battle-replay').addEventListener('click', () => { if (battleView.battle) playBattle(); });
         document.getElementById('battle-close').addEventListener('click', () => document.getElementById('battle-viewer').close());
+        // A test fight from the arena builder goes back to the builder.
         document.getElementById('battle-viewer').addEventListener('close', () => {
+            const back = battleView.back;
+            battleView.back = null;
+            back?.();
+        });
+        document.getElementById('battle-viewer').addEventListener('close', () => {
+            stopWalkout();
             cancelAnimationFrame(battleView.raf);
             clearInterval(battleView.countdownTimer);
             battleView.songToken = (battleView.songToken || 0) + 1;
@@ -22699,13 +23452,21 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         });
         battleCanvasObserver.observe(document.getElementById('battle-canvas'));
         function battleFloor(size, pixels, hazard = null) {
-            const key = `${pixels}:${size}:${hazard ? `${hazard.id}:${(hazard.pools || []).join('|')}:${(hazard.bumpers || []).join('|')}` : ''}`;
+            const key = `${pixels}:${size}:${hazard ? `${hazard.id}:${hazard.cells || ''}:${(hazard.pools || []).join('|')}:${(hazard.bumpers || []).join('|')}:${(hazard.portals || []).join('|')}` : ''}`;
             if (battleCache.floor && battleCache.pixels === key) return battleCache.floor;
             const canvas = document.createElement('canvas');
             canvas.width = pixels;
             canvas.height = pixels;
             const ctx = canvas.getContext('2d');
             ctx.scale(pixels / size, pixels / size);
+            paintArena(ctx, size, hazard);
+            battleCache.floor = canvas;
+            battleCache.pixels = key;
+            battleCache.sprites.clear();
+            return canvas;
+        }
+        // The empty arena: floor, grid, whatever is built into it, and the edge.
+        function paintArena(ctx, size, hazard = null) {
             const floor = ctx.createRadialGradient(size / 2, size / 2, 20, size / 2, size / 2, size * 0.75);
             floor.addColorStop(0, '#1c2030');
             floor.addColorStop(1, '#0b0d14');
@@ -22714,7 +23475,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             ctx.strokeStyle = 'rgba(255,255,255,.05)';
             ctx.lineWidth = 1;
             ctx.beginPath();
-            for (let line = 30; line < size; line += 30) {
+            const step = hazard?.cells ? size / 12 : 30;
+            for (let line = step; line < size - 1; line += step) {
                 ctx.moveTo(line, 0); ctx.lineTo(line, size);
                 ctx.moveTo(0, line); ctx.lineTo(size, line);
             }
@@ -22723,9 +23485,15 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             ctx.strokeStyle = 'rgba(255,207,92,.45)';
             ctx.lineWidth = 3;
             ctx.strokeRect(1.5, 1.5, size - 3, size - 3);
-            battleCache.floor = canvas;
-            battleCache.pixels = key;
-            battleCache.sprites.clear();
+        }
+        // A small picture of an arena somebody built.
+        function arenaThumb(map, pixels = 220) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = pixels;
+            canvas.className = 'arena-thumb';
+            const ctx = canvas.getContext('2d');
+            ctx.scale(pixels / 360, pixels / 360);
+            paintArena(ctx, 360, { ...map, id: 'map' });
             return canvas;
         }
         // Soft round glows (fire, explosions) drawn once and stamped, instead of a new gradient every frame.
@@ -22758,9 +23526,95 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         // The still parts (lava pools, bumpers, tint) are baked into the cached floor; only the
         // moving bits are drawn each frame, and performance mode skips the decorative ones.
         const HAZARD_LOOK = { lava: '🌋 Lava floor', zerog: '🪐 Low gravity', shrink: '🧱 Closing walls', storm: '⛈️ Lightning storm', bumpers: '🎯 Pinball bumpers' };
+        const hazardLabel = (id, name) => (id === 'map' && name ? `🏗️ ${name}` : HAZARD_LOOK[id] || '');
         const hazardSeed = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+        function drawBumper(ctx, x, y, r) {
+            ctx.fillStyle = 'rgba(0,229,255,.12)';
+            ctx.beginPath(); ctx.arc(x, y, r + 10, 0, Math.PI * 2); ctx.fill();
+            const body = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, 1, x, y, r);
+            body.addColorStop(0, '#ffffff'); body.addColorStop(0.3, '#7df9ff'); body.addColorStop(1, '#0a4a8a');
+            ctx.fillStyle = body;
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ff3dd8'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = '#0a1830';
+            ctx.font = `800 ${Math.round(r * 1.05)}px system-ui, sans-serif`;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('★', x, y + 1);
+        }
+        const PORTAL_COLORS = ['90,209,255', '255,176,74'];
+        // An arena somebody built: squares of wall and lava, with bumpers and portals where four squares meet.
+        function drawArenaMap(ctx, size, map) {
+            const cell = size / 12;
+            const is = (column, row, mark) => column >= 0 && row >= 0 && column < 12 && row < 12 && map.cells[row * 12 + column] === mark;
+            // One path around every square with this mark: joined where they touch, rounded where they don't.
+            const outline = (mark, grow, round) => {
+                ctx.beginPath();
+                for (let index = 0; index < 144; index++) {
+                    if (map.cells[index] !== mark) continue;
+                    const column = index % 12, row = Math.floor(index / 12);
+                    const left = is(column - 1, row, mark), right = is(column + 1, row, mark), up = is(column, row - 1, mark), down = is(column, row + 1, mark);
+                    const x = column * cell - (left ? 0.5 : grow), y = row * cell - (up ? 0.5 : grow);
+                    const w = (column + 1) * cell + (right ? 0.5 : grow) - x, h = (row + 1) * cell + (down ? 0.5 : grow) - y;
+                    ctx.roundRect(x, y, w, h, [up || left ? 0 : round, up || right ? 0 : round, down || right ? 0 : round, down || left ? 0 : round]);
+                }
+            };
+            if (map.cells.includes('~')) {
+                ctx.fillStyle = 'rgba(255,90,20,.16)'; outline('~', 6, 12); ctx.fill();
+                ctx.fillStyle = '#4a0f06'; outline('~', 0, 9); ctx.fill();
+                ctx.save();
+                outline('~', -3, 7); ctx.clip();
+                ctx.fillStyle = '#d63a12'; ctx.fillRect(0, 0, size, size);
+                for (let index = 0; index < 144; index++) {
+                    if (map.cells[index] !== '~') continue;
+                    const x = (index % 12 + 0.5) * cell, y = (Math.floor(index / 12) + 0.5) * cell;
+                    const hot = ctx.createRadialGradient(x, y, 0, x, y, cell * 0.75);
+                    hot.addColorStop(0, '#ffd977'); hot.addColorStop(0.4, 'rgba(255,150,46,.85)'); hot.addColorStop(1, 'rgba(255,120,30,0)');
+                    ctx.fillStyle = hot; ctx.fillRect(x - cell, y - cell, cell * 2, cell * 2);
+                    ctx.fillStyle = 'rgba(70,14,5,.6)';
+                    for (let blob = 0; blob < 2; blob++) {
+                        const angle = hazardSeed(index + blob * 7) * Math.PI * 2, reach = (0.25 + hazardSeed(index * 3 + blob) * 0.3) * cell;
+                        ctx.beginPath(); ctx.ellipse(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, cell * 0.15, cell * 0.09, angle, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+                ctx.restore();
+            }
+            (map.portals || []).forEach(([a, b, c, d], pair) => {
+                const color = PORTAL_COLORS[pair % PORTAL_COLORS.length];
+                for (const [x, y] of [[a * cell, b * cell], [c * cell, d * cell]]) {
+                    const r = cell * 0.72, well = ctx.createRadialGradient(x, y, 1, x, y, r * 1.35);
+                    well.addColorStop(0, '#05060c'); well.addColorStop(0.45, `rgba(${color},.35)`); well.addColorStop(0.75, `rgba(${color},.75)`); well.addColorStop(1, `rgba(${color},0)`);
+                    ctx.fillStyle = well;
+                    ctx.beginPath(); ctx.arc(x, y, r * 1.35, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = `rgb(${color})`; ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+                }
+            });
+            if (map.cells.includes('#')) {
+                ctx.save();
+                ctx.translate(0, cell * 0.16);
+                ctx.fillStyle = 'rgba(0,0,0,.45)'; outline('#', 1, 6); ctx.fill();
+                ctx.restore();
+                ctx.fillStyle = '#0a0d16'; outline('#', 0, 6); ctx.fill();
+                ctx.save();
+                outline('#', -1.5, 5); ctx.clip();
+                ctx.fillStyle = '#5b6684'; ctx.fillRect(0, 0, size, size);
+                for (let index = 0; index < 144; index++) {
+                    if (map.cells[index] !== '#') continue;
+                    const column = index % 12, row = Math.floor(index / 12), x = column * cell, y = row * cell;
+                    if ((column + row) % 2) { ctx.fillStyle = 'rgba(255,255,255,.045)'; ctx.fillRect(x, y, cell, cell); }
+                    // Lit along the top, with the front face showing along the bottom.
+                    if (!is(column, row - 1, '#')) { ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(x, y, cell, 3.2); }
+                    if (!is(column, row + 1, '#')) { ctx.fillStyle = '#2f374d'; ctx.fillRect(x, y + cell * 0.72, cell, cell * 0.3); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x, y + cell * 0.72, cell, 1.2); }
+                }
+                ctx.restore();
+            }
+            for (const [x, y] of map.bumpers || []) drawBumper(ctx, x * cell, y * cell, cell * 17 / 30);
+        }
         function drawHazardFloor(ctx, size, hazard) {
-            if (hazard.id === 'lava') {
+            if (hazard.id === 'map') {
+                drawArenaMap(ctx, size, hazard);
+            } else if (hazard.id === 'lava') {
                 for (const [x, y, r] of hazard.pools || []) {
                     ctx.fillStyle = 'rgba(20,4,2,.85)';
                     ctx.beginPath(); ctx.arc(x, y, r + 7, 0, Math.PI * 2); ctx.fill();
@@ -22777,20 +23631,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     ctx.beginPath(); ctx.arc(x, y, r + 1, 0, Math.PI * 2); ctx.stroke();
                 }
             } else if (hazard.id === 'bumpers') {
-                for (const [x, y, r] of hazard.bumpers || []) {
-                    ctx.fillStyle = 'rgba(0,229,255,.12)';
-                    ctx.beginPath(); ctx.arc(x, y, r + 10, 0, Math.PI * 2); ctx.fill();
-                    const body = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, 1, x, y, r);
-                    body.addColorStop(0, '#ffffff'); body.addColorStop(0.3, '#7df9ff'); body.addColorStop(1, '#0a4a8a');
-                    ctx.fillStyle = body;
-                    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-                    ctx.strokeStyle = '#ff3dd8'; ctx.lineWidth = 3;
-                    ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.stroke();
-                    ctx.fillStyle = '#0a1830';
-                    ctx.font = `800 ${Math.round(r * 1.05)}px system-ui, sans-serif`;
-                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                    ctx.fillText('★', x, y + 1);
-                }
+                for (const [x, y, r] of hazard.bumpers || []) drawBumper(ctx, x, y, r);
             } else if (hazard.id === 'zerog') {
                 const tint = ctx.createRadialGradient(size / 2, size / 2, size * 0.2, size / 2, size / 2, size * 0.75);
                 tint.addColorStop(0, 'rgba(90,60,200,0)'); tint.addColorStop(1, 'rgba(90,60,200,.24)');
@@ -22824,7 +23665,27 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             return hazardStripes.pattern;
         }
         function drawHazardLive(ctx, size, hazard, inset, now, lite) {
-            if (hazard.id === 'lava' && !lite) {
+            if (hazard.id === 'map' && !lite) {
+                const cell = size / 12;
+                (hazard.portals || []).forEach(([a, b, c, d], pair) => {
+                    ctx.strokeStyle = `rgba(${PORTAL_COLORS[pair % PORTAL_COLORS.length]},.9)`;
+                    ctx.lineWidth = 2; ctx.lineCap = 'round';
+                    for (const [x, y, way] of [[a, b, 1], [c, d, -1]]) {
+                        for (let arm = 0; arm < 3; arm++) {
+                            const turn = way * now / 420 + arm * Math.PI * 2 / 3;
+                            ctx.beginPath(); ctx.arc(x * cell, y * cell, cell * (0.26 + arm * 0.13), turn, turn + 1.7); ctx.stroke();
+                        }
+                    }
+                    ctx.lineCap = 'butt';
+                });
+                if (hazard.cells.includes('~')) {
+                    const warm = glowSprite('rgba(255,230,150,.7)', 'rgba(255,110,30,.3)');
+                    for (let index = 0; index < 144; index++) {
+                        if (hazard.cells[index] !== '~') continue;
+                        stampGlow(ctx, warm, (index % 12 + 0.5) * cell, (Math.floor(index / 12) + 0.5) * cell, cell * 0.8, 0.22 + 0.2 * Math.sin(now / 420 + index * 1.7));
+                    }
+                }
+            } else if (hazard.id === 'lava' && !lite) {
                 (hazard.pools || []).forEach(([x, y, r], i) => {
                     const pulse = Math.sin(now / 380 + i * 2);
                     stampGlow(ctx, glowSprite('rgba(255,230,150,.7)', 'rgba(255,110,30,.3)'), x + Math.sin(now / 900 + i) * r * 0.15, y + Math.cos(now / 700 + i) * r * 0.15, r * (0.75 + 0.08 * pulse), 0.35 + 0.2 * pulse);
@@ -22851,7 +23712,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 ctx.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
             }
         }
-        // 90 storm warning, 91 lightning strike, 92 lava sizzle, 93 bumper flash.
+        // 90 storm warning, 91 lightning strike, 92 lava sizzle, 93 bumper flash, 95 someone going through a portal.
         function drawHazardObject(ctx, kind, x, y, extra, lite) {
             const life = Math.max(0, extra / 100);
             if (kind === 90) {
@@ -22880,6 +23741,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 const t = Math.min(1, life / 0.3);
                 ctx.strokeStyle = `rgba(125,249,255,${t})`; ctx.lineWidth = 3;
                 ctx.beginPath(); ctx.arc(x, y, 20 + (1 - t) * 18, 0, Math.PI * 2); ctx.stroke();
+            } else if (kind === 95) {
+                const t = Math.min(1, life / 0.4);
+                ctx.fillStyle = `rgba(255,255,255,${0.45 * t})`;
+                ctx.beginPath(); ctx.arc(x, y, 30 * t, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = `rgba(210,235,255,${t})`; ctx.lineWidth = 4 * t + 0.5;
+                ctx.beginPath(); ctx.arc(x, y, 18 + (1 - t) * 34, 0, Math.PI * 2); ctx.stroke();
             }
         }
 
@@ -23310,10 +24177,14 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const lerp = (a, b) => a + (b - a) * mix;
             const fighters = battleFighters(battle);
             const meta = battleView.meta || fighters.map((fighter, ball) => ({ type: fighter.ball, team: battleTeam(battle, ball), has: new Set(ballInfo(fighter.ball).abilities || [fighter.ball]), avatar: null }));
+            const far = battle.fight.hazard?.portals?.length ? size * 0.18 : 0;
             const balls = from.b.map((ball, i) => {
                 const next = to.b[i];
+                // Through a portal it's here, then there. Nothing in between.
+                const hop = far && Math.hypot(next[0] - ball[0], next[1] - ball[1]) > far;
+                const side = mix < 0.5 ? ball : next;
                 return {
-                    x: lerp(ball[0], next[0]), y: lerp(ball[1], next[1]), hp: ball[2], r: lerp(ball[3], next[3]),
+                    x: hop ? side[0] : lerp(ball[0], next[0]), y: hop ? side[1] : lerp(ball[1], next[1]), hp: ball[2], r: lerp(ball[3], next[3]),
                     angle: Math.abs(next[4] - ball[4]) > 300 ? next[4] / 100 : lerp(ball[4], next[4]) / 100,
                     flags: ball[5], more: ball[6] || 0, type: meta[i].type, team: meta[i].team, has: meta[i].has
                 };
@@ -23329,15 +24200,52 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 return best;
             };
 
+            const fx = window.OrbitFight || null;
+            if (fx && !cinematic && !(battleView.posing && afterEnd > 0)) {
+                // Trails come straight from the recorded frames, so they're right even when you skip around.
+                balls.forEach((ball, i) => {
+                    const trail = meta[i].style?.trail;
+                    if (!trail || ball.hp <= 0 || ball.flags & 512) return;
+                    const points = [{ x: ball.x, y: ball.y, f: index + 1 }];
+                    for (let back = 0; back < 14 && index - back >= 0; back++) {
+                        const old = frames[index - back].b[i], last = points[points.length - 1];
+                        if (old[2] <= 0 || old[5] & 512 || Math.hypot(old[0] - last.x, old[1] - last.y) > (far || 90)) break;
+                        points.push({ x: old[0], y: old[1], f: index - back });
+                    }
+                    ctx.save();
+                    fx.drawTrail(ctx, trail, points, ball.r, performance.now(), liteDraw);
+                    ctx.restore();
+                });
+            }
+            // Victory pose: the winner takes the middle of the arena once it's over.
+            const posing = new Set();
+            if (fx && battleView.posing && afterEnd > 0) {
+                const standing = battleView.posers;
+                const come = 1 - (1 - Math.min(1, afterEnd / 0.55)) ** 3;
+                ctx.fillStyle = `rgba(4,5,12,${0.5 * come})`;
+                ctx.fillRect(0, 0, size, size);
+                standing.forEach((i, slot) => {
+                    const ball = balls[i];
+                    ball.x += (size / 2 + (standing.length > 1 ? (slot - (standing.length - 1) / 2) * 104 : 0) - ball.x) * come;
+                    ball.y += (size * 0.56 - ball.y) * come;
+                    posing.add(i);
+                    if (meta[i].style?.pose) { ctx.save(); fx.poseBack(ctx, meta[i].style.pose, ball.x, ball.y, ball.r, afterEnd, performance.now(), size); ctx.restore(); }
+                });
+            }
+
             // Objects: 1 arrow, 2 bomb, 3 explosion, 4 mini ball, 5 spark,
             // 6 lightning, 7 fire, 8 fire nova, 10 teleport puff, 15 black hole, 16 meteor,
             // 17 acid glob, 18 echo, 19 laser, 20 time stop, 21 regrow, 25 mine, 26 boomerang, 27 jackpot, 28 hook, 29 tar, 30 katana, 31 wind slash,
             // 52-69 Solo the Sinner's lure, deal, hellchains, pillars, crescendo, gavel, verdict, purgatory and its death-phase kit.
             const now = performance.now();
             const callouts = []; // big ability names, drawn last so nothing covers them
-            for (const object of from.o) {
+            for (const object of posing.size ? [] : from.o) {
                 const [kind, x, y, extra, extra2] = object;
-                if (kind >= 90 && kind <= 93) { drawHazardObject(ctx, kind, x, y, extra, liteDraw); continue; }
+                if (kind >= 120) {
+                    if (fx) { ctx.save(); fx.drawObject(ctx, object, { now, lite: liteDraw, size }); ctx.restore(); }
+                    continue;
+                }
+                if ((kind >= 90 && kind <= 93) || kind === 95) { drawHazardObject(ctx, kind, x, y, extra, liteDraw); continue; }
                 if (kind >= 100) {
                     // Only things that belong to a fighter need it: its chain, or its mirror copy.
                     const owner = kind === 101 || kind === 109 ? balls[extra] : null;
@@ -24461,6 +25369,17 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
 
             balls.forEach((ball, i) => {
                 if (ball.flags & 512) return; // still waiting to come in
+                if (posing.has(i)) {
+                    const move = fx.poseMove(meta[i].style?.pose, afterEnd), drawn = ball.r * (66 / 50);
+                    ball.x += move.dx * ball.r; ball.y += move.dy * ball.r;
+                    ctx.save();
+                    ctx.translate(ball.x, ball.y); ctx.rotate(move.turn); ctx.scale(move.scale * (2 - move.squash), move.scale * move.squash);
+                    ctx.drawImage(battleSprite(ball.type, ball.team, (pixels / size) * (move.scale > 1.5 ? 2 : 1), meta[i].avatar), -drawn, -drawn, drawn * 2, drawn * 2);
+                    ctx.restore();
+                    if (meta[i].style?.hat) fx.drawHat(ctx, meta[i].style.hat, ball.x, ball.y, ball.r * move.scale, now, move.turn);
+                    if (meta[i].style?.pose) { ctx.save(); fx.poseFront(ctx, meta[i].style.pose, ball.x - move.dx * ball.r, ball.y - move.dy * ball.r, ball.r, afterEnd, now, size, liteDraw); ctx.restore(); }
+                    return;
+                }
                 // Solo the Sinner's rebuild: during the freeze its picture reassembles from shards.
                 if (cinematic > 0 && death && i === death.i) {
                     const p = cinematic;
@@ -24876,6 +25795,21 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 }
             });
 
+            if (fx && !cinematic) {
+                balls.forEach((ball, i) => {
+                    const hat = meta[i].style?.hat;
+                    // It leans back a little with the ball's speed.
+                    if (hat && ball.hp > 0 && !(ball.flags & 512) && !posing.has(i)) fx.drawHat(ctx, hat, ball.x, ball.y, ball.r, now, Math.max(-0.3, Math.min(0.3, (from.b[i][0] - to.b[i][0]) * 0.022)));
+                });
+                for (const { ball, text, at } of battleView.taunts || []) if (position >= at && position < at + 26 && balls[ball].hp > 0 && !posing.size) fx.bubble(ctx, text, balls[ball].x, balls[ball].y - balls[ball].r * 1.5, size, (position - at) / 26);
+                // Teammates take turns, so their bubbles don't cover each other.
+                [...posing].filter(i => meta[i].style?.taunt).forEach((i, turn) => {
+                    const t = (afterEnd - 0.4 - turn * 1.6) / 1.6;
+                    if (t > 0 && t < 1) fx.bubble(ctx, meta[i].style.taunt, balls[i].x, balls[i].y - balls[i].r * 1.9 * fx.poseMove(meta[i].style.pose, afterEnd).scale, size, t);
+                });
+                if (!posing.size) fx.drawCallouts(ctx, from.o, { size, pairs: battle.duo ? [battleSideName(battle, 0), battleSideName(battle, 1)] : [] });
+            }
+
             // Damage numbers.
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -24934,7 +25868,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const text = el('div', 'hazard-text');
             const until = hazard.until ? ` Changes ${formatRelativeFuture(new Date(hazard.until).toISOString())}.` : '';
             text.append(el('strong', '', `${hazard.forced ? 'Arena event' : 'Today’s arena'}: ${hazard.name}`), el('small', '', `${hazard.blurb}${until}`));
-            box.append(el('span', 'hazard-icon', hazard.icon), text);
+            box.append(hazard.map ? arenaThumb(hazard.map, 128) : el('span', 'hazard-icon', hazard.icon), text);
             return box;
         }
         function renderReplayButton(id) {
@@ -25787,6 +26721,9 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const finish = result => {
                 fusionState.flash = result.hybrid.id;
                 fusionState.data.eddies = result.eddies;
+                if (result.secrets) fusionState.data.secrets = result.secrets;
+                fusionState.whisper = secretWhisper(result.near);
+                if (result.secret) revealSecret(result);
                 renderArena();
                 // The new hybrid joins your ball list.
                 arenaState.data = null;
@@ -25804,12 +26741,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                         data.hybrids.splice(at, 1, result.hybrid);
                         fusionState.upgrade = null;
                         fusionState.picks = [];
-                        showToast(`⚡ ${result.hybrid.name} now has ${result.hybrid.parents.length} balls in it.`);
+                        if (!result.secret) showToast(`⚡ ${result.hybrid.name} now has ${result.hybrid.parents.length} balls in it.`);
                         finish(result);
                     } else {
                         const result = await request('/api/colosseum/fusion', { method: 'POST', body: JSON.stringify({ balls: picks, name: name.value, icon: parts.includes(fusionState.icon) ? fusionState.icon : parts[0] }) });
                         data.hybrids.push(result.hybrid);
-                        showToast(`⚡ ${result.hybrid.name} is born. Equip it below.`);
+                        if (!result.secret) showToast(`⚡ ${result.hybrid.name} is born. Equip it below.`);
                         finish(result);
                     }
                 } catch (error) {
@@ -25818,6 +26755,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 }
             });
             wrap.append(form);
+            if (fusionState.whisper) wrap.append(el('p', 'fusion-whisper', fusionState.whisper));
+            wrap.append(renderSecrets(data));
             wrap.append(el('h3', 'arena-section-title', `Your hybrids (${data.hybrids.length}/${data.limits.active})`));
             if (!data.hybrids.length) wrap.append(el('p', 'court-empty', 'No hybrids yet.'));
             const equipped = arenaState.data?.ball;
@@ -25826,7 +26765,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 const orb = el('span', 'ball-orb', hybrid.icon);
                 orb.style.setProperty('--ball', hybrid.color);
                 const info = el('div', 'fusion-card-info');
-                info.append(el('strong', '', hybrid.name), el('small', '', `${hybrid.parents.map(parent => `${parent.icon} ${parent.name}`).join(' + ')} · ${hybrid.hp.toLocaleString()} health`));
+                info.append(el('strong', '', hybrid.name), el('small', '', `${hybrid.parents.map(parent => `${parent.icon} ${parent.name}`).join(' + ')} · ${hybrid.hp.toLocaleString()} health${hybrid.secret ? ` · secret: ${hybrid.secret.name}` : ''}`));
                 const actions = el('div', 'fusion-card-actions');
                 if (hybrid.locked) actions.append(Object.assign(el('span', 'ball-picked', '🔒 Locked'), { title: 'It has dev balls in it that you can’t fuse right now.' }));
                 else if (equipped === hybrid.id) actions.append(el('span', 'ball-picked', 'Your ball'));
@@ -28304,7 +29243,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 const info = el('div', 'highlight-info');
                 const meta = [`${winner} won`];
                 if (item.seconds) meta.push(fightClock(item.seconds));
-                if (HAZARD_LOOK[item.hazard]) meta.push(HAZARD_LOOK[item.hazard]);
+                if (hazardLabel(item.hazard, item.arena)) meta.push(hazardLabel(item.hazard, item.arena));
                 if (item.tournament) meta.push(`🏆 ${item.tournament.name}`);
                 if (tab !== 'featured') meta.push(`${item.views} view${item.views === 1 ? '' : 's'}`);
                 if (item.owner && tab !== 'mine') meta.push(`by ${item.owner}`);
@@ -35537,6 +36476,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             on('gigPaid', data => {
                 showToast(`💰 Gig paid: “${data.title}” — +€$ ${data.eddies}${data.cred ? `, +${data.cred} cred` : ''}.`);
                 if (document.getElementById('cyber-dialog')?.open) loadCyber();
+            });
+            on('duoLobby', lobby => { duoState.set(lobby.id, lobby); syncDuoCards(lobby.id); });
+            on('duoInvite', lobby => { duoState.set(lobby.id, lobby); showDuoInvite(lobby); });
+            on('secretFusion', data => {
+                if (data.by !== appState.user?.name) showToast(`🧪 ${data.by} found a secret fusion: ${data.icon} ${data.name}!`);
+                if (fusionState.data && arenaState.tab === 'fusion' && !document.querySelector('.secret-reveal')) loadFusion();
             });
             on('arenaRaid', raid => {
                 raidState.set(raid.id, raid);

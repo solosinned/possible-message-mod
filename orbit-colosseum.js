@@ -10,6 +10,7 @@
 
 const crypto = require('node:crypto');
 const arena = require('./orbit-arena.js');
+const fusions = require('./orbit-fusions.js');
 const cyber = require('./orbit-cyber.js');
 const features = require('./features.js');
 
@@ -37,6 +38,8 @@ function replayStore(state) {
 }
 
 // Everyone in a fight, in the order the fight records them.
+// "Ada", or "Ada & Bo" for a pair in a 2v2.
+const sideName = (summary, team) => (summary.duo ? summary.fighters.slice(team * 2, team * 2 + 2).map(player => player.username).join(' & ') : summary.players[team].username);
 function battleBalls(summary) {
     return new Set([...(summary.fighters || []), ...(summary.squad || []), ...(summary.players || [])].map(player => player?.ball).filter(Boolean));
 }
@@ -54,6 +57,7 @@ function replayView(state, item, d, viewer = null) {
         squad: item.battle.squad || null,
         winner: item.battle.winner,
         hazard: item.battle.hazard || null,
+        arena: item.battle.arena,
         tournament: item.battle.tournament || null,
         seconds: item.seconds || null,
         views: item.views || 0,
@@ -124,7 +128,7 @@ async function replaysRoute(ctx) {
         throw httpError(400, `You have ${MAX_REPLAYS_EACH} saved replays. Delete one to save another.`);
     }
     const summary = arena.battleSummary(battle);
-    const fallback = `${summary.squad ? `Squad of ${summary.squad.length}` : summary.players[0].username} vs ${summary.players[1].username}`;
+    const fallback = `${summary.squad ? `Squad of ${summary.squad.length}` : sideName(summary, 0)} vs ${sideName(summary, 1)}`;
     const title = cleanText(body.title, 80) || fallback;
     const item = {
         id: crypto.randomBytes(5).toString('hex'),
@@ -243,7 +247,7 @@ function tournamentView(state, t, d) {
         rules: t.rules || 'standard',
         status: t.status,
         host: name(t.host),
-        hazard: t.hazard ? { id: t.hazard, ...arena.HAZARDS[t.hazard] } : null,
+        hazard: t.hazard ? { id: t.hazard, ...arena.stageInfo(t.hazard, t.map) } : null,
         createdAt: t.createdAt,
         expiresAt: t.expiresAt,
         startedAt: t.startedAt || null,
@@ -292,10 +296,10 @@ function runMatch(state, d, t, roundIndex, matchIndex, now) {
         return 0;
     }
     const store = arena.bountyStore(state);
-    const players = [left, right].map(account => ({ ...arena.fighter(account, d), ball: tournamentBall(t, account) }));
+    const players = [left, right].map(account => ({ ...arena.fighter(account, d, state), ball: tournamentBall(t, account) }));
     players.forEach((player, index) => { player.level = arena.ballLevel(store, userId([left, right][index]), player.ball); });
     const sides = [left, right].map((account, index) => arena.sideFor(players[index], arena.withChrome(account, players[index].ball, arena.levelBoost(players[index].level, players[index].ball))));
-    const { fight, fighters, armies } = arena.fightSides(sides[0], sides[1], { hazard: t.hazard });
+    const { fight, fighters, armies } = arena.fightSides(sides[0], sides[1], t.map ? { map: arena.fairMap(t.map) } : { hazard: t.hazard });
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const label = roundLabel(t, roundIndex);
     const battle = {
@@ -390,7 +394,9 @@ async function startTournament(state, d, t, now = Date.now()) {
     t.status = 'running';
     t.bracket = bracket;
     t.startedAt = now;
-    t.hazard = arena.currentHazard(state, now).id;
+    const stage = arena.currentHazard(state, now);
+    t.hazard = stage.id;
+    if (stage.map) t.map = stage.map; else delete t.map;
     t.rounds = [first];
     t.round = 0;
     let longest = 0;
@@ -399,7 +405,7 @@ async function startTournament(state, d, t, now = Date.now()) {
     await d.saveExtras(state);
     sendTournamentLive(state, d, t);
     scheduleNext(state, d, t);
-    const hazard = arena.HAZARDS[t.hazard];
+    const hazard = arena.stageInfo(t.hazard, t.map);
     d.postChannelMessage(state, t.channel || 'general', 'System',
         `🏆 The **${t.name}** tournament has begun! ${players.length} fighters, a **€$${(t.fee * t.entrants.length + (t.bonus || 0)).toLocaleString()}** prize pool${t.hazard !== 'calm' ? `, and today’s arena is **${hazard.icon} ${hazard.name}**` : ''}. Watch the bracket live.`,
         'system', { tournamentId: t.id }).catch(() => {});
@@ -632,6 +638,70 @@ const MAX_ACTIVE_HYBRIDS = 3;
 const MAX_HYBRIDS_EVER = 20;
 const HYBRID_NAME = /^[\p{L}\p{N} '’.!?&_-]{3,24}$/u;
 
+// ---- Secret fusions. The exact mixes are this server's own (orbit-fusions.js) and never leave it,
+// except to a developer who asks.
+const secretCard = id => {
+    const secret = fusions.SECRETS[id];
+    return secret ? { id, name: secret.name, icon: secret.icon, color: secret.color, blurb: secret.blurb } : null;
+};
+function secretsView(state, account) {
+    const store = fusions.secretStore(state.extras.plus), me = userId(account);
+    const made = store.made?.[me] || [];
+    return fusions.IDS.map((id, index) => {
+        const found = store.found[id] || store.quiet?.[id]?.[me] || null;
+        const known = found || made.includes(id);
+        return {
+            slot: index + 1, size: fusions.SECRETS[id].pools.length, riddle: fusions.SECRETS[id].riddle, made: made.includes(id),
+            secret: known ? secretCard(id) : null, by: found?.by || null, at: found?.at || null
+        };
+    });
+}
+// Turns a hybrid into the secret its balls make, and gives whoever got there first the credit.
+// Returns what to tell them, and how to take it back if saving fails.
+function applySecret(state, account, item, parts, d, before = null) {
+    const plus = state.extras.plus, store = fusions.secretStore(plus), me = userId(account);
+    const id = fusions.secretFor(plus, parts);
+    if (!id) {
+        const kept = before && fusions.SECRETS[before.secret];
+        if (kept) Object.assign(item, { secret: before.secret, color: before.color });
+        return { secret: null, near: kept ? 0 : fusions.nearMiss(plus, parts, new Set(store.made?.[me] || [])), undo() {} };
+    }
+    const { icon, color } = fusions.SECRETS[id];
+    Object.assign(item, { secret: id, icon, color });
+    const made = store.made?.[me] || [];
+    store.made ||= {};
+    store.made[me] = [...new Set([...made, id])];
+    let first = false;
+    // Developers can look the recipes up, so they don't take the credit from everyone else.
+    if (!store.found[id] && account.role !== 'developer') {
+        const find = { by: account.username, at: Date.now() };
+        first = true;
+        // What someone finds while ghosted is only theirs: the real first is still open.
+        if (d.accountIsGhosted?.(account)) { store.quiet ||= {}; (store.quiet[id] ||= {})[me] = find; } else store.found[id] = find;
+    }
+    return { secret: { ...secretCard(id), first }, near: 0, undo() {
+        store.made[me] = made;
+        if (!first) return;
+        if (store.found[id]?.by === account.username) delete store.found[id];
+        else if (store.quiet?.[id]) delete store.quiet[id][me];
+    } };
+}
+function announceSecret(state, account, secret, d) {
+    if (!secret?.first || d.accountIsGhosted?.(account)) return;
+    const left = fusions.IDS.length - Object.keys(fusions.secretStore(state.extras.plus).found).length;
+    d.liveSend(state, null, 'secretFusion', { by: account.username, name: secret.name, icon: secret.icon });
+    d.postChannelMessage(state, 'general', 'System', `🧪 **${account.username}** found a secret fusion: ${secret.icon} **${secret.name}**! ${left ? `${left} still out there.` : 'That was the last one!'}`, 'system').catch(() => {});
+}
+async function recipesRoute(ctx) {
+    const { state, account, request, deps: d } = ctx;
+    if (request.method !== 'GET') return false;
+    if (account.role !== 'developer') throw httpError(403, 'Only the developer can see the recipes.');
+    const store = fusions.secretStore(state.extras.plus);
+    await d.saveExtras(state);
+    d.sendJson(ctx.response, 200, { recipes: fusions.IDS.map(id => ({ ...secretCard(id), balls: store.recipes[id].map(ball => ({ id: ball, name: arena.BALLS[ball].name, icon: arena.BALLS[ball].icon })) })) });
+    return true;
+}
+
 function hybridView(item, account) {
     const parent = id => ({ id, name: arena.BALLS[id]?.name || id, icon: arena.BALLS[id]?.icon || '⚪', color: arena.BALLS[id]?.color || '#888' });
     return {
@@ -648,6 +718,7 @@ function hybridView(item, account) {
         createdAt: item.createdAt,
         retired: Boolean(item.retired),
         dev: Boolean(arena.BALLS[item.id]?.devOnly),
+        secret: secretCard(item.secret),
         // Made with dev balls its owner can't fuse (or doesn't have) anymore.
         locked: Boolean(account) && !item.retired && !arena.canUseBall(account, item.id),
         equipped: account?.arenaBall === item.id
@@ -738,6 +809,8 @@ async function fusionRoute(ctx) {
             max: arena.MAX_FUSED,
             hp: arena.HYBRID_HP,
             limits: { active: MAX_ACTIVE_HYBRIDS },
+            secrets: secretsView(state, account),
+            canSeeRecipes: account.role === 'developer' || undefined,
             eddies: cyber.eddies(account),
             xp: d.spendableXp ? d.spendableXp(account) : null
         });
@@ -765,6 +838,7 @@ async function fusionRoute(ctx) {
     const icon = body.icon === 'b' ? parts[1] : body.icon === 'a' ? parts[0] : String(body.icon || '');
     const item = buildHybrid({ owner: account, name, parts, icon });
     if (arena.BALLS[item.id]) throw httpError(409, 'Try that again.');
+    const find = applySecret(state, account, item, parts, d);
     store.items.push(item);
     arena.ensureHybrids(state);
     const before = account.arenaBall;
@@ -773,9 +847,11 @@ async function fusionRoute(ctx) {
         store.items.splice(store.items.indexOf(item), 1);
         delete arena.BALLS[item.id];
         account.arenaBall = before;
+        find.undo();
     });
+    announceSecret(state, account, find.secret, d);
     d.recordAudit?.(state, { actor: account.username, action: 'arena.fuse', target: account.username, details: `${item.name}: ${parts.join(' + ')}` });
-    d.sendJson(ctx.response, 201, { hybrid: hybridView(item, account), eddies: cyber.eddies(account), xp: d.spendableXp ? d.spendableXp(account) : null });
+    d.sendJson(ctx.response, 201, { hybrid: hybridView(item, account), secret: find.secret, near: find.near, secrets: secretsView(state, account), eddies: cyber.eddies(account), xp: d.spendableXp ? d.spendableXp(account) : null });
     return true;
 }
 
@@ -813,6 +889,7 @@ async function upgradeRoute(ctx, match) {
     // Saved replays play the fight again from scratch, so the old version has to stay exactly as it was.
     const item = { ...buildHybrid({ owner: account, name: old.name, parts, icon: '' }), icon: old.icon, createdAt: old.createdAt };
     if (arena.BALLS[item.id]) throw httpError(409, 'Try that again.');
+    const find = applySecret(state, account, item, parts, d, old);
     const keep = hybridInUse(state, old.id);
     const at = store.items.indexOf(old);
     const wasEquipped = account.arenaBall === old.id;
@@ -827,9 +904,11 @@ async function upgradeRoute(ctx, match) {
         delete arena.BALLS[old.id];
         arena.ensureHybrids(state);
         if (wasEquipped) account.arenaBall = old.id;
+        find.undo();
     });
+    announceSecret(state, account, find.secret, d);
     d.recordAudit?.(state, { actor: account.username, action: 'arena.fuse', target: account.username, details: `${item.name}: added ${extra} (${parts.length} balls)` });
-    d.sendJson(ctx.response, 200, { hybrid: hybridView(item, account), replaced: old.id, eddies: cyber.eddies(account) });
+    d.sendJson(ctx.response, 200, { hybrid: hybridView(item, account), secret: find.secret, near: find.near, secrets: secretsView(state, account), replaced: old.id, eddies: cyber.eddies(account) });
     return true;
 }
 
@@ -891,6 +970,7 @@ async function handle(ctx) {
         [/^\/api\/colosseum\/tournaments\/([a-f0-9]{8})(?:\/(join|leave|start|cancel))?$/, tournamentRoute],
         [/^\/api\/colosseum\/tournaments\/([a-f0-9]{8})\/matches\/(\d{1,2})\/(\d{1,2})$/, matchRoute],
         [/^\/api\/colosseum\/fusion$/, fusionRoute],
+        [/^\/api\/colosseum\/fusion\/recipes$/, recipesRoute],
         [/^\/api\/colosseum\/fusion\/(hy-[a-f0-9]{6})$/, hybridRoute],
         [/^\/api\/colosseum\/fusion\/(hy-[a-f0-9]{6})\/add$/, upgradeRoute]
     ];

@@ -325,7 +325,7 @@ function passRelic(item, holder, ball, now) {
     Object.assign(item, { holder, ball: ball || null, since: now, defenses: 0, paidAt: now, seen: now, restUntil: 0 });
 }
 function relicSides(state, challenger, holder, d) {
-    const players = [arena.fighter(challenger, d), holder ? arena.fighter(holder, d) : { username: KEEPER, ball: keeperBall(), avatar: null, bot: true }];
+    const players = [arena.fighter(challenger, d, state), holder ? arena.fighter(holder, d, state) : { username: KEEPER, ball: keeperBall(), avatar: null, bot: true }];
     players[0].ball = relicBall(state, challenger);
     if (holder) players[1].ball = relicBall(state, holder);
     return { players, left: arena.sideFor(players[0]), right: holder ? arena.sideFor(players[1]) : { ...arena.sideFor(players[1]), members: [{ type: players[1].ball, ...KEEPER_STATS }] } };
@@ -343,7 +343,7 @@ async function relicFight(state, d, challenge) {
     const now = Date.now(), fights = arena.arenaMemory(state);
     const { players, left, right } = relicSides(state, challenger, holder, d);
     // A ghosted member gets a fight like anyone else, but it can't be won: nobody would see them holding it.
-    const { fight, fighters, armies } = arena.fightSides(left, right, { hazard: arena.currentHazard(state, now).id, favor: challenge.quiet ? 1 : null });
+    const { fight, fighters, armies } = arena.fightSides(left, right, { ...arena.stageFor(state, now), favor: challenge.quiet ? 1 : null });
     const won = fight.winner === 0 && !challenge.quiet;
     const length = Math.ceil((fight.frames.length / fight.fps) * 1000) + 2500;
     const battle = { id: newId(), players, squad: null, fighters, armies, winner: fight.winner, fight, at: now, endsAt: now + length, bounty: null, relic: true, practice: Boolean(challenge.quiet), channel: challenge.quiet ? null : 'general' };
