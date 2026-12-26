@@ -36,6 +36,7 @@ const nexus = require('./orbit-nexus.js');
 const colosseum = require('./orbit-colosseum.js');
 const tagteam = require('./orbit-tagteam.js');
 const ballStyle = require('./orbit-style.js');
+const builder = require('./orbit-builder.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -520,7 +521,7 @@ const STATIC_FILES = new Map();
 
 // Small files the PWA needs (service worker and icons), read once and cached.
 function readStaticFile(pathname) {
-    if (!/^\/(sw\.js|beat-worker\.js|fight-extras\.js|fonts\/permanent-marker\.woff2|icons\/orbit-(192|512|maskable-512)\.png)$/.test(pathname)) return null;
+    if (!/^\/(sw\.js|beat-worker\.js|fight-extras\.js|arena-builder\.js|fonts\/permanent-marker\.woff2|icons\/orbit-(192|512|maskable-512)\.png)$/.test(pathname)) return null;
     if (!STATIC_FILES.has(pathname)) {
         try {
             STATIC_FILES.set(pathname, fs.readFileSync(path.join(__dirname, 'public', pathname.slice(1))));
@@ -2030,6 +2031,8 @@ async function runScheduledWork(state, now = Date.now()) {
         if (state.nexusDeps) await playroom.tick(state, state.nexusDeps, now);
         // Ball eggs, the Relic, fading graffiti and body swap hour.
         if (state.nexusDeps) await wild.tick(state, state.nexusDeps, now);
+        // Tells everyone when a member's arena becomes the arena of the day.
+        if (state.nexusDeps) await builder.tick(state, state.nexusDeps, now);
     } catch (error) {
         console.error(`Scheduled work failed: ${error.message}`);
     } finally {
@@ -3784,6 +3787,10 @@ async function createChatServer({
             }
             sendJson(response, 405, { error: 'Method not allowed.' });
             return;
+        }
+        // Before /api/arena, which would take these too.
+        if (pathname.startsWith('/api/arenas')) {
+            if (await builder.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
         }
         if (pathname.startsWith('/api/arena')) {
             if (await arena.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;

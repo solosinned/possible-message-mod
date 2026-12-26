@@ -57,6 +57,7 @@ function replayView(state, item, d, viewer = null) {
         squad: item.battle.squad || null,
         winner: item.battle.winner,
         hazard: item.battle.hazard || null,
+        arena: item.battle.arena,
         tournament: item.battle.tournament || null,
         seconds: item.seconds || null,
         views: item.views || 0,
@@ -246,7 +247,7 @@ function tournamentView(state, t, d) {
         rules: t.rules || 'standard',
         status: t.status,
         host: name(t.host),
-        hazard: t.hazard ? { id: t.hazard, ...arena.HAZARDS[t.hazard] } : null,
+        hazard: t.hazard ? { id: t.hazard, ...arena.stageInfo(t.hazard, t.map) } : null,
         createdAt: t.createdAt,
         expiresAt: t.expiresAt,
         startedAt: t.startedAt || null,
@@ -298,7 +299,7 @@ function runMatch(state, d, t, roundIndex, matchIndex, now) {
     const players = [left, right].map(account => ({ ...arena.fighter(account, d, state), ball: tournamentBall(t, account) }));
     players.forEach((player, index) => { player.level = arena.ballLevel(store, userId([left, right][index]), player.ball); });
     const sides = [left, right].map((account, index) => arena.sideFor(players[index], arena.withChrome(account, players[index].ball, arena.levelBoost(players[index].level, players[index].ball))));
-    const { fight, fighters, armies } = arena.fightSides(sides[0], sides[1], { hazard: t.hazard });
+    const { fight, fighters, armies } = arena.fightSides(sides[0], sides[1], t.map ? { map: arena.fairMap(t.map) } : { hazard: t.hazard });
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
     const label = roundLabel(t, roundIndex);
     const battle = {
@@ -393,7 +394,9 @@ async function startTournament(state, d, t, now = Date.now()) {
     t.status = 'running';
     t.bracket = bracket;
     t.startedAt = now;
-    t.hazard = arena.currentHazard(state, now).id;
+    const stage = arena.currentHazard(state, now);
+    t.hazard = stage.id;
+    if (stage.map) t.map = stage.map; else delete t.map;
     t.rounds = [first];
     t.round = 0;
     let longest = 0;
@@ -402,7 +405,7 @@ async function startTournament(state, d, t, now = Date.now()) {
     await d.saveExtras(state);
     sendTournamentLive(state, d, t);
     scheduleNext(state, d, t);
-    const hazard = arena.HAZARDS[t.hazard];
+    const hazard = arena.stageInfo(t.hazard, t.map);
     d.postChannelMessage(state, t.channel || 'general', 'System',
         `🏆 The **${t.name}** tournament has begun! ${players.length} fighters, a **€$${(t.fee * t.entrants.length + (t.bonus || 0)).toLocaleString()}** prize pool${t.hazard !== 'calm' ? `, and today’s arena is **${hazard.icon} ${hazard.name}**` : ''}. Watch the bracket live.`,
         'system', { tournamentId: t.id }).catch(() => {});

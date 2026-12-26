@@ -11,6 +11,7 @@ const arena = require('./orbit-arena.js');
 const duo = require('./orbit-duo.js');
 const style = require('./orbit-style.js');
 const powers = require('./orbit-powers.js');
+const maps = require('./orbit-maps.js');
 
 const httpError = (status, message) => Object.assign(new Error(message), { statusCode: status });
 const userId = account => account.username.toLowerCase();
@@ -41,6 +42,7 @@ function lobbyView(state, lobby) {
         leader: state.accounts.get(lobby.leader)?.username || lobby.leader,
         invited: lobby.invited ? state.accounts.get(lobby.invited)?.username || null : null,
         seats,
+        arena: lobby.map?.name,
         // What each pair would pull off together, as soon as both seats are taken.
         combos: seats.map(side => (side[0] && side[1] ? duo.COMBOS[duo.comboFor(side[0].ball, side[1].ball, arena.BALLS)] : null))
             .map(combo => combo && { name: combo.name, icon: combo.icon, blurb: combo.blurb }),
@@ -92,8 +94,9 @@ async function createRoute(ctx) {
     }
     const channel = typeof body.channel === 'string' && d.getChannel(state, body.channel) && d.canAccessChannel(state, body.channel, userId(account)) ? body.channel : '';
     if (!bots && !channel) throw httpError(400, 'Open a channel first, so people can join from chat.');
+    const map = maps.pick(state, account, body.arena, { open: !bots });
     const lobby = {
-        id: crypto.randomBytes(6).toString('hex'), leader: userId(account), invited: partner ? userId(partner) : null, channel: bots ? '' : channel,
+        map, id: crypto.randomBytes(6).toString('hex'), leader: userId(account), invited: partner ? userId(partner) : null, channel: bots ? '' : channel,
         seats: [[{ id: userId(account) }, null], [null, null]], status: 'open', expires: Date.now() + LOBBY_MS, deps: d
     };
     lobbies(state).set(lobby.id, lobby);
@@ -106,7 +109,7 @@ async function createRoute(ctx) {
     lobby.timer.unref?.();
     publish(state, lobby);
     await d.postChannelMessage(state, channel, 'System',
-        partner ? `🤝 **${account.username}** and **${partner.username}** want a 2v2! Who’s going to take them on?` : `🤝 **${account.username}** wants a 2v2! Take a seat below.`,
+        partner ? `🤝 **${account.username}** and **${partner.username}** want a 2v2${map ? ` on **${map.name}**` : ''}! Who’s going to take them on?` : `🤝 **${account.username}** wants a 2v2${map ? ` on **${map.name}**` : ''}! Take a seat below.`,
         'system', { duoId: lobby.id }).catch(() => {});
     if (partner) d.liveSend(state, [userId(partner)], 'duoInvite', lobbyView(state, lobby));
     d.sendJson(ctx.response, 201, { lobby: lobbyView(state, lobby) });
@@ -208,8 +211,10 @@ async function launch(ctx, lobby) {
     if (book?.status === 'open') { book.status = 'locked'; d.liveSend(state, null, 'arenaBets', arena.betView(state, book)); }
     const people = accounts.flat().filter(Boolean), ids = people.map(userId);
     const fixed = book?.bets.find(bet => !ids.includes(bet.user) && powers.on(state.accounts.get(bet.user), 'bets'));
-    const hazard = arena.currentHazard(state, now).id;
-    const { fight, seed, sides: used, options } = arena.runFight(sides, { size: SIZE, maxSeconds: MAX_SECONDS, duo: true, ...(hazard !== 'calm' ? { hazard } : {}) }, fixed ? (fixed.side === 'from' ? 0 : 1) : null);
+    const stage = arena.stageFor(state, now, lobby.map);
+    if (stage.map && !lobby.bots) stage.map = arena.fairMap(stage.map);
+    if (stage.hazard === 'calm') delete stage.hazard;
+    const { fight, seed, sides: used, options } = arena.runFight(sides, { size: SIZE, maxSeconds: MAX_SECONDS, duo: true, ...stage }, fixed ? (fixed.side === 'from' ? 0 : 1) : null);
     // Enough to play the exact same fight again later without keeping every frame.
     Object.defineProperty(fight, 'recipe', { value: { sides: used, seed, options }, enumerable: false });
     const walkouts = accounts.map((side, team) => (side.some(Boolean) ? style.walkout(state, side.filter(Boolean), fighters[team], d, store.records) : null));

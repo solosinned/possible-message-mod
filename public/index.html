@@ -3479,6 +3479,8 @@
         .battle-stage { position: relative; width: calc(100% - 32px); max-width: max(220px, calc(100dvh - 276px)); margin: 0 auto; overflow: hidden; border-radius: 14px; aspect-ratio: 1; }
         .battle-hazard { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(8,10,18,.72); color: #f3f4f8; font-size: 12px; font-weight: 700; pointer-events: none; }
         .battle-hazard[hidden] { display: none; }
+        .battle-hazard.brief { animation: battle-hazard-out .5s 4.5s ease-in forwards; }
+        @keyframes battle-hazard-out { to { opacity: 0; visibility: hidden; } }
         .battle-crowd-layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
         .battle-crowd-layer span { position: absolute; font-size: 30px; line-height: 1; translate: -50% -50%; animation: crowd-throw 1.7s cubic-bezier(.2,.7,.3,1) forwards; }
         .battle-crowd-layer .tomato::after { content: ''; position: absolute; inset: -9px; z-index: -1; border-radius: 46% 54% 60% 40% / 52% 44% 56% 48%; background: radial-gradient(circle, rgba(214,40,40,.85) 30%, rgba(214,40,40,.45) 58%, transparent 72%); opacity: 0; animation: crowd-splat 1.4s ease-out .3s forwards; }
@@ -3810,6 +3812,15 @@
         .hazard-banner.hz-shrink { --hz-a: #8a6a0a; --hz-b: #2a2105; }
         .hazard-banner.hz-storm { --hz-a: #1f4fa8; --hz-b: #0c1733; }
         .hazard-banner.hz-bumpers { --hz-a: #a92a78; --hz-b: #1f4a66; }
+        .hazard-banner.hz-map { --hz-a: #3d4a68; --hz-b: #171d2c; }
+        .hazard-banner .arena-thumb { flex: none; width: 64px; height: 64px; }
+        .arena-thumb { display: block; border-radius: 10px; background: #0b0d14; }
+        .arena-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 12px 0 0; font-size: 14px; }
+        .arena-where select { flex: 1 1 200px; min-width: 0; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background-color: var(--sunken); color: var(--fg); font: inherit; }
+        .arena-challenge-map { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 4px 0 8px; text-align: left; }
+        .arena-challenge-map[hidden] { display: none; }
+        .arena-challenge-map .arena-thumb { width: 84px; height: 84px; }
+        .arena-challenge-map small { display: block; color: var(--muted); }
 
         /* Tournaments */
         .tourney-panel { display: grid; gap: 12px; }
@@ -6456,6 +6467,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         <div class="announcement-form">
             <h2 id="arena-challenge-title">You’ve been challenged!</h2>
             <div class="arena-challenge-vs" id="arena-challenge-vs"></div>
+            <div class="arena-challenge-map" id="arena-challenge-map" hidden></div>
             <p id="arena-challenge-body"></p>
             <div class="announcement-error" id="arena-challenge-error" role="alert"></div>
             <div class="announcement-buttons">
@@ -6476,6 +6488,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 <button type="button" role="tab" data-arena-tab="wanted" aria-selected="false">Wanted</button>
                 <button type="button" role="tab" data-arena-tab="fights" aria-selected="false">Fights</button>
                 <button type="button" role="tab" data-arena-tab="fusion" aria-selected="false">Fusion lab</button>
+                <button type="button" role="tab" data-arena-tab="build" aria-selected="false">Build</button>
                 <button type="button" role="tab" data-arena-tab="style" aria-selected="false">Style</button>
                 <button type="button" role="tab" data-arena-tab="eggs" aria-selected="false">Eggs</button>
                 <button type="button" role="tab" data-arena-tab="relic" aria-selected="false">The Relic</button>
@@ -21505,17 +21518,70 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             refresh();
             return wrap;
         }
+        // Which arena the fights you start happen in: today's, or one somebody built.
+        function arenaWhere(data) {
+            const label = el('label', 'arena-where', 'Arena'), select = document.createElement('select');
+            const maps = data.arenas || [];
+            if (!maps.some(map => map.id === arenaState.arenaPick)) arenaState.arenaPick = '';
+            select.append(new Option(`Today’s: ${data.hazard?.name || 'Calm arena'}`, ''));
+            for (const [title, list] of [['Yours', maps.filter(map => map.mine)], ['Built by members', maps.filter(map => !map.mine)]]) {
+                if (!list.length) continue;
+                const group = Object.assign(document.createElement('optgroup'), { label: title });
+                group.append(...list.map(map => new Option(map.mine ? map.name : `${map.name} by ${map.by}`, map.id)));
+                select.append(group);
+            }
+            select.value = arenaState.arenaPick;
+            select.addEventListener('change', () => { arenaState.arenaPick = select.value; });
+            label.id = 'arena-where';
+            label.append(select);
+            return label;
+        }
+        // The builder lives in a file of its own, fetched the first time someone opens it.
+        let builderLoad = null;
+        function renderBuildTab(body) {
+            if (window.OrbitBuilder) { window.OrbitBuilder.show(body, builderTools); return; }
+            body.replaceChildren(el('p', 'court-empty', 'Getting the tools out…'));
+            builderLoad ||= new Promise(resolve => {
+                const script = document.createElement('script');
+                script.src = '/arena-builder.js';
+                script.onload = () => resolve(Boolean(window.OrbitBuilder));
+                script.onerror = () => { builderLoad = null; script.remove(); resolve(false); };
+                document.head.append(script);
+            });
+            builderLoad.then(ready => {
+                if (arenaState.tab !== 'build') return;
+                if (ready) window.OrbitBuilder.show(body, builderTools);
+                else body.replaceChildren(el('p', 'court-empty', 'The builder couldn’t load. Close the Arena and open it again.'));
+            });
+        }
+        const builderTools = {
+            el, request, showToast, plusButton, paintArena, arenaThumb, drawBumper, drawArenaMap, hazardBanner,
+            get portalColors() { return PORTAL_COLORS; },
+            // Fight Orbit on it. `back` runs when the fight is closed.
+            async watch(battle, back) {
+                document.getElementById('arena-dialog').close();
+                battleView.back = back;
+                await openBattle(battle.id);
+            },
+            practice: arena => challengeMember('Orbit', null, '', false, { arena }),
+            open: () => openArena('build'),
+            fightOn(id) {
+                arenaState.arenaPick = id;
+                arenaState.tab = 'balls';
+                loadArena().then(() => document.getElementById('arena-where')?.scrollIntoView({ block: 'center' }));
+            }
+        };
         function duoForm() {
             const form = el('form', 'arena-challenge-form');
             const partner = Object.assign(document.createElement('input'), { type: 'text', placeholder: 'Partner’s username (optional)', maxLength: 40, autocomplete: 'off' });
             partner.setAttribute('aria-label', 'Partner’s username, optional');
             const go = el('button', 'btn primary', 'Start a 2v2');
             go.type = 'submit';
-            form.append(partner, go, plusButton('With bots', () => startDuo({ bots: true }), 'btn'));
+            form.append(partner, go, plusButton('With bots', () => startDuo({ bots: true, arena: arenaState.arenaPick }), 'btn'));
             form.addEventListener('submit', async event => {
                 event.preventDefault();
                 go.disabled = true;
-                try { await startDuo({ partner: partner.value }); } catch (error) { showToast(error.message); }
+                try { await startDuo({ partner: partner.value, arena: arenaState.arenaPick }); } catch (error) { showToast(error.message); }
                 go.disabled = false;
             });
             return form;
@@ -21792,6 +21858,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const body = document.getElementById('arena-body');
             document.querySelectorAll('[data-arena-tab]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.arenaTab === arenaState.tab)));
             if (!data) return;
+            if (arenaState.tab === 'build') { renderBuildTab(body); return; }
             const panel = document.createElement('div');
             if (arenaState.tab === 'balls') {
                 const record = el('div', 'arena-record');
@@ -21845,7 +21912,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     event.preventDefault();
                     go.disabled = true;
                     try {
-                        await challengeMember(input.value);
+                        await challengeMember(input.value, undefined, '', false, { arena: arenaState.arenaPick });
                         input.value = '';
                     } catch (error) {
                         showToast(error.message);
@@ -21857,7 +21924,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 botPick.setAttribute('aria-label', 'Orbit’s ball');
                 botPick.append(new Option('Orbit picks a random ball', ''), ...data.balls.map(ball => new Option(`Orbit uses ${ball.icon} ${ball.name}`, ball.id)));
                 const practiceGo = plusButton('Practice vs Orbit', async () => {
-                    await challengeMember('Orbit', null, botPick.value).catch(error => showToast(error.message));
+                    await challengeMember('Orbit', null, botPick.value, false, { arena: arenaState.arenaPick }).catch(error => showToast(error.message));
                 }, 'btn primary', 'play');
                 const nemesisGo = plusButton('☠️ Fight the Nemesis', async () => {
                     await challengeMember('Orbit', null, null, false, { nemesis: true }).catch(error => showToast(error.message));
@@ -21873,7 +21940,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 }
                 // Developers set the death song that plays during Solo the Sinner's final battle.
                 const deathSongs = appState.profile?.role === 'developer' ? [renderDeathSongTool(), renderDeathSongTool('wil')] : [];
-                panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), form,
+                panel.append(record, grid, el('h3', 'arena-section-title', 'Start a fight'), arenaWhere(data), form,
                     el('p', 'arena-note', 'Or type /challenge @name in chat, or right-click someone. They get 60 seconds to accept. Wanted members can’t say no.'),
                     el('p', 'arena-note', 'Up against someone with a dev ball? Type /challenge @name squad and up to 3 others can join you from chat. It’s 4 vs 1 in a bigger arena. Everyone in the squad gets 150 health and extra damage, but the dev ball hits 1.5x harder.'),
                     el('h3', 'arena-section-title', '2v2'), duoForm(),
@@ -22225,7 +22292,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             });
             const foot = el('div', 'duo-foot');
             const left = lobby.seats.flat().filter(seat => !seat).length;
-            foot.append(el('span', '', open ? `${left} seat${left === 1 ? '' : 's'} left. The two balls on a side share a combo move.`
+            foot.append(el('span', '', open ? `${left} seat${left === 1 ? '' : 's'} left${lobby.arena ? `, on ${lobby.arena}` : ''}. The two balls on a side share a combo move.`
                 : lobby.status === 'betting' ? 'Full! Place your bets, the fight starts in a few seconds.'
                     : lobby.status === 'started' ? 'The fight is on.' : lobby.status === 'expired' ? 'Not enough people sat down in time.' : 'This 2v2 was called off.'));
             if (open && leader) foot.append(plusButton('Fill with bots', () => duoAction(lobby.id, 'bots')));
@@ -22649,6 +22716,13 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const vs = document.getElementById('arena-challenge-vs');
             vs.replaceChildren(ballOrb(from.ball), el('b', '', 'VS'), ...(mine ? [ballOrb(mine)] : []));
             document.getElementById('arena-challenge-error').textContent = '';
+            const place = document.getElementById('arena-challenge-map'), map = challengeCurrent.arena;
+            place.hidden = !map;
+            if (map) {
+                const text = el('div');
+                text.append(el('small', '', 'Fighting on'), el('strong', '', map.name), el('small', '', `Built by ${map.by}`));
+                place.replaceChildren(arenaThumb(map, 168), text);
+            }
             const body = document.getElementById('arena-challenge-body');
             const yes = document.getElementById('arena-challenge-yes');
             const no = document.getElementById('arena-challenge-no');
@@ -23025,8 +23099,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             highlight.disabled = false;
             const hazardChip = document.getElementById('battle-hazard');
             const hazardId = battle.fight.hazard?.id;
-            hazardChip.hidden = !HAZARD_LOOK[hazardId];
-            hazardChip.textContent = HAZARD_LOOK[hazardId] || '';
+            hazardChip.textContent = hazardLabel(hazardId, battle.fight.hazard?.name);
+            hazardChip.hidden = !hazardChip.textContent;
+            // It would sit on top of whatever is built in that corner, so it only introduces the place.
+            hazardChip.classList.remove('brief');
+            void hazardChip.offsetWidth;
+            hazardChip.classList.toggle('brief', hazardId === 'map');
             document.getElementById('battle-title').textContent = battle.replay
                 ? battle.replayKind === 'replay' ? `🎬 ${battle.title}${battle.savedBy ? ` · saved by ${battle.savedBy}` : ''}`
                     : battle.replayKind === 'tournament' ? `🏆 ${battle.title}` : `⭐ Highlight · ${battle.title}`
@@ -23351,6 +23429,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         }
         document.getElementById('battle-replay').addEventListener('click', () => { if (battleView.battle) playBattle(); });
         document.getElementById('battle-close').addEventListener('click', () => document.getElementById('battle-viewer').close());
+        // A test fight from the arena builder goes back to the builder.
+        document.getElementById('battle-viewer').addEventListener('close', () => {
+            const back = battleView.back;
+            battleView.back = null;
+            back?.();
+        });
         document.getElementById('battle-viewer').addEventListener('close', () => {
             stopWalkout();
             cancelAnimationFrame(battleView.raf);
@@ -23368,13 +23452,21 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         });
         battleCanvasObserver.observe(document.getElementById('battle-canvas'));
         function battleFloor(size, pixels, hazard = null) {
-            const key = `${pixels}:${size}:${hazard ? `${hazard.id}:${(hazard.pools || []).join('|')}:${(hazard.bumpers || []).join('|')}` : ''}`;
+            const key = `${pixels}:${size}:${hazard ? `${hazard.id}:${hazard.cells || ''}:${(hazard.pools || []).join('|')}:${(hazard.bumpers || []).join('|')}:${(hazard.portals || []).join('|')}` : ''}`;
             if (battleCache.floor && battleCache.pixels === key) return battleCache.floor;
             const canvas = document.createElement('canvas');
             canvas.width = pixels;
             canvas.height = pixels;
             const ctx = canvas.getContext('2d');
             ctx.scale(pixels / size, pixels / size);
+            paintArena(ctx, size, hazard);
+            battleCache.floor = canvas;
+            battleCache.pixels = key;
+            battleCache.sprites.clear();
+            return canvas;
+        }
+        // The empty arena: floor, grid, whatever is built into it, and the edge.
+        function paintArena(ctx, size, hazard = null) {
             const floor = ctx.createRadialGradient(size / 2, size / 2, 20, size / 2, size / 2, size * 0.75);
             floor.addColorStop(0, '#1c2030');
             floor.addColorStop(1, '#0b0d14');
@@ -23383,7 +23475,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             ctx.strokeStyle = 'rgba(255,255,255,.05)';
             ctx.lineWidth = 1;
             ctx.beginPath();
-            for (let line = 30; line < size; line += 30) {
+            const step = hazard?.cells ? size / 12 : 30;
+            for (let line = step; line < size - 1; line += step) {
                 ctx.moveTo(line, 0); ctx.lineTo(line, size);
                 ctx.moveTo(0, line); ctx.lineTo(size, line);
             }
@@ -23392,9 +23485,15 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             ctx.strokeStyle = 'rgba(255,207,92,.45)';
             ctx.lineWidth = 3;
             ctx.strokeRect(1.5, 1.5, size - 3, size - 3);
-            battleCache.floor = canvas;
-            battleCache.pixels = key;
-            battleCache.sprites.clear();
+        }
+        // A small picture of an arena somebody built.
+        function arenaThumb(map, pixels = 220) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = pixels;
+            canvas.className = 'arena-thumb';
+            const ctx = canvas.getContext('2d');
+            ctx.scale(pixels / 360, pixels / 360);
+            paintArena(ctx, 360, { ...map, id: 'map' });
             return canvas;
         }
         // Soft round glows (fire, explosions) drawn once and stamped, instead of a new gradient every frame.
@@ -23427,9 +23526,95 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         // The still parts (lava pools, bumpers, tint) are baked into the cached floor; only the
         // moving bits are drawn each frame, and performance mode skips the decorative ones.
         const HAZARD_LOOK = { lava: '🌋 Lava floor', zerog: '🪐 Low gravity', shrink: '🧱 Closing walls', storm: '⛈️ Lightning storm', bumpers: '🎯 Pinball bumpers' };
+        const hazardLabel = (id, name) => (id === 'map' && name ? `🏗️ ${name}` : HAZARD_LOOK[id] || '');
         const hazardSeed = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+        function drawBumper(ctx, x, y, r) {
+            ctx.fillStyle = 'rgba(0,229,255,.12)';
+            ctx.beginPath(); ctx.arc(x, y, r + 10, 0, Math.PI * 2); ctx.fill();
+            const body = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, 1, x, y, r);
+            body.addColorStop(0, '#ffffff'); body.addColorStop(0.3, '#7df9ff'); body.addColorStop(1, '#0a4a8a');
+            ctx.fillStyle = body;
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ff3dd8'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = '#0a1830';
+            ctx.font = `800 ${Math.round(r * 1.05)}px system-ui, sans-serif`;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('★', x, y + 1);
+        }
+        const PORTAL_COLORS = ['90,209,255', '255,176,74'];
+        // An arena somebody built: squares of wall and lava, with bumpers and portals where four squares meet.
+        function drawArenaMap(ctx, size, map) {
+            const cell = size / 12;
+            const is = (column, row, mark) => column >= 0 && row >= 0 && column < 12 && row < 12 && map.cells[row * 12 + column] === mark;
+            // One path around every square with this mark: joined where they touch, rounded where they don't.
+            const outline = (mark, grow, round) => {
+                ctx.beginPath();
+                for (let index = 0; index < 144; index++) {
+                    if (map.cells[index] !== mark) continue;
+                    const column = index % 12, row = Math.floor(index / 12);
+                    const left = is(column - 1, row, mark), right = is(column + 1, row, mark), up = is(column, row - 1, mark), down = is(column, row + 1, mark);
+                    const x = column * cell - (left ? 0.5 : grow), y = row * cell - (up ? 0.5 : grow);
+                    const w = (column + 1) * cell + (right ? 0.5 : grow) - x, h = (row + 1) * cell + (down ? 0.5 : grow) - y;
+                    ctx.roundRect(x, y, w, h, [up || left ? 0 : round, up || right ? 0 : round, down || right ? 0 : round, down || left ? 0 : round]);
+                }
+            };
+            if (map.cells.includes('~')) {
+                ctx.fillStyle = 'rgba(255,90,20,.16)'; outline('~', 6, 12); ctx.fill();
+                ctx.fillStyle = '#4a0f06'; outline('~', 0, 9); ctx.fill();
+                ctx.save();
+                outline('~', -3, 7); ctx.clip();
+                ctx.fillStyle = '#d63a12'; ctx.fillRect(0, 0, size, size);
+                for (let index = 0; index < 144; index++) {
+                    if (map.cells[index] !== '~') continue;
+                    const x = (index % 12 + 0.5) * cell, y = (Math.floor(index / 12) + 0.5) * cell;
+                    const hot = ctx.createRadialGradient(x, y, 0, x, y, cell * 0.75);
+                    hot.addColorStop(0, '#ffd977'); hot.addColorStop(0.4, 'rgba(255,150,46,.85)'); hot.addColorStop(1, 'rgba(255,120,30,0)');
+                    ctx.fillStyle = hot; ctx.fillRect(x - cell, y - cell, cell * 2, cell * 2);
+                    ctx.fillStyle = 'rgba(70,14,5,.6)';
+                    for (let blob = 0; blob < 2; blob++) {
+                        const angle = hazardSeed(index + blob * 7) * Math.PI * 2, reach = (0.25 + hazardSeed(index * 3 + blob) * 0.3) * cell;
+                        ctx.beginPath(); ctx.ellipse(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, cell * 0.15, cell * 0.09, angle, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+                ctx.restore();
+            }
+            (map.portals || []).forEach(([a, b, c, d], pair) => {
+                const color = PORTAL_COLORS[pair % PORTAL_COLORS.length];
+                for (const [x, y] of [[a * cell, b * cell], [c * cell, d * cell]]) {
+                    const r = cell * 0.72, well = ctx.createRadialGradient(x, y, 1, x, y, r * 1.35);
+                    well.addColorStop(0, '#05060c'); well.addColorStop(0.45, `rgba(${color},.35)`); well.addColorStop(0.75, `rgba(${color},.75)`); well.addColorStop(1, `rgba(${color},0)`);
+                    ctx.fillStyle = well;
+                    ctx.beginPath(); ctx.arc(x, y, r * 1.35, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = `rgb(${color})`; ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+                }
+            });
+            if (map.cells.includes('#')) {
+                ctx.save();
+                ctx.translate(0, cell * 0.16);
+                ctx.fillStyle = 'rgba(0,0,0,.45)'; outline('#', 1, 6); ctx.fill();
+                ctx.restore();
+                ctx.fillStyle = '#0a0d16'; outline('#', 0, 6); ctx.fill();
+                ctx.save();
+                outline('#', -1.5, 5); ctx.clip();
+                ctx.fillStyle = '#5b6684'; ctx.fillRect(0, 0, size, size);
+                for (let index = 0; index < 144; index++) {
+                    if (map.cells[index] !== '#') continue;
+                    const column = index % 12, row = Math.floor(index / 12), x = column * cell, y = row * cell;
+                    if ((column + row) % 2) { ctx.fillStyle = 'rgba(255,255,255,.045)'; ctx.fillRect(x, y, cell, cell); }
+                    // Lit along the top, with the front face showing along the bottom.
+                    if (!is(column, row - 1, '#')) { ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(x, y, cell, 3.2); }
+                    if (!is(column, row + 1, '#')) { ctx.fillStyle = '#2f374d'; ctx.fillRect(x, y + cell * 0.72, cell, cell * 0.3); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x, y + cell * 0.72, cell, 1.2); }
+                }
+                ctx.restore();
+            }
+            for (const [x, y] of map.bumpers || []) drawBumper(ctx, x * cell, y * cell, cell * 17 / 30);
+        }
         function drawHazardFloor(ctx, size, hazard) {
-            if (hazard.id === 'lava') {
+            if (hazard.id === 'map') {
+                drawArenaMap(ctx, size, hazard);
+            } else if (hazard.id === 'lava') {
                 for (const [x, y, r] of hazard.pools || []) {
                     ctx.fillStyle = 'rgba(20,4,2,.85)';
                     ctx.beginPath(); ctx.arc(x, y, r + 7, 0, Math.PI * 2); ctx.fill();
@@ -23446,20 +23631,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     ctx.beginPath(); ctx.arc(x, y, r + 1, 0, Math.PI * 2); ctx.stroke();
                 }
             } else if (hazard.id === 'bumpers') {
-                for (const [x, y, r] of hazard.bumpers || []) {
-                    ctx.fillStyle = 'rgba(0,229,255,.12)';
-                    ctx.beginPath(); ctx.arc(x, y, r + 10, 0, Math.PI * 2); ctx.fill();
-                    const body = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, 1, x, y, r);
-                    body.addColorStop(0, '#ffffff'); body.addColorStop(0.3, '#7df9ff'); body.addColorStop(1, '#0a4a8a');
-                    ctx.fillStyle = body;
-                    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-                    ctx.strokeStyle = '#ff3dd8'; ctx.lineWidth = 3;
-                    ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.stroke();
-                    ctx.fillStyle = '#0a1830';
-                    ctx.font = `800 ${Math.round(r * 1.05)}px system-ui, sans-serif`;
-                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                    ctx.fillText('★', x, y + 1);
-                }
+                for (const [x, y, r] of hazard.bumpers || []) drawBumper(ctx, x, y, r);
             } else if (hazard.id === 'zerog') {
                 const tint = ctx.createRadialGradient(size / 2, size / 2, size * 0.2, size / 2, size / 2, size * 0.75);
                 tint.addColorStop(0, 'rgba(90,60,200,0)'); tint.addColorStop(1, 'rgba(90,60,200,.24)');
@@ -23493,7 +23665,27 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             return hazardStripes.pattern;
         }
         function drawHazardLive(ctx, size, hazard, inset, now, lite) {
-            if (hazard.id === 'lava' && !lite) {
+            if (hazard.id === 'map' && !lite) {
+                const cell = size / 12;
+                (hazard.portals || []).forEach(([a, b, c, d], pair) => {
+                    ctx.strokeStyle = `rgba(${PORTAL_COLORS[pair % PORTAL_COLORS.length]},.9)`;
+                    ctx.lineWidth = 2; ctx.lineCap = 'round';
+                    for (const [x, y, way] of [[a, b, 1], [c, d, -1]]) {
+                        for (let arm = 0; arm < 3; arm++) {
+                            const turn = way * now / 420 + arm * Math.PI * 2 / 3;
+                            ctx.beginPath(); ctx.arc(x * cell, y * cell, cell * (0.26 + arm * 0.13), turn, turn + 1.7); ctx.stroke();
+                        }
+                    }
+                    ctx.lineCap = 'butt';
+                });
+                if (hazard.cells.includes('~')) {
+                    const warm = glowSprite('rgba(255,230,150,.7)', 'rgba(255,110,30,.3)');
+                    for (let index = 0; index < 144; index++) {
+                        if (hazard.cells[index] !== '~') continue;
+                        stampGlow(ctx, warm, (index % 12 + 0.5) * cell, (Math.floor(index / 12) + 0.5) * cell, cell * 0.8, 0.22 + 0.2 * Math.sin(now / 420 + index * 1.7));
+                    }
+                }
+            } else if (hazard.id === 'lava' && !lite) {
                 (hazard.pools || []).forEach(([x, y, r], i) => {
                     const pulse = Math.sin(now / 380 + i * 2);
                     stampGlow(ctx, glowSprite('rgba(255,230,150,.7)', 'rgba(255,110,30,.3)'), x + Math.sin(now / 900 + i) * r * 0.15, y + Math.cos(now / 700 + i) * r * 0.15, r * (0.75 + 0.08 * pulse), 0.35 + 0.2 * pulse);
@@ -23520,7 +23712,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 ctx.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
             }
         }
-        // 90 storm warning, 91 lightning strike, 92 lava sizzle, 93 bumper flash.
+        // 90 storm warning, 91 lightning strike, 92 lava sizzle, 93 bumper flash, 95 someone going through a portal.
         function drawHazardObject(ctx, kind, x, y, extra, lite) {
             const life = Math.max(0, extra / 100);
             if (kind === 90) {
@@ -23549,6 +23741,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 const t = Math.min(1, life / 0.3);
                 ctx.strokeStyle = `rgba(125,249,255,${t})`; ctx.lineWidth = 3;
                 ctx.beginPath(); ctx.arc(x, y, 20 + (1 - t) * 18, 0, Math.PI * 2); ctx.stroke();
+            } else if (kind === 95) {
+                const t = Math.min(1, life / 0.4);
+                ctx.fillStyle = `rgba(255,255,255,${0.45 * t})`;
+                ctx.beginPath(); ctx.arc(x, y, 30 * t, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = `rgba(210,235,255,${t})`; ctx.lineWidth = 4 * t + 0.5;
+                ctx.beginPath(); ctx.arc(x, y, 18 + (1 - t) * 34, 0, Math.PI * 2); ctx.stroke();
             }
         }
 
@@ -23979,10 +24177,14 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const lerp = (a, b) => a + (b - a) * mix;
             const fighters = battleFighters(battle);
             const meta = battleView.meta || fighters.map((fighter, ball) => ({ type: fighter.ball, team: battleTeam(battle, ball), has: new Set(ballInfo(fighter.ball).abilities || [fighter.ball]), avatar: null }));
+            const far = battle.fight.hazard?.portals?.length ? size * 0.18 : 0;
             const balls = from.b.map((ball, i) => {
                 const next = to.b[i];
+                // Through a portal it's here, then there. Nothing in between.
+                const hop = far && Math.hypot(next[0] - ball[0], next[1] - ball[1]) > far;
+                const side = mix < 0.5 ? ball : next;
                 return {
-                    x: lerp(ball[0], next[0]), y: lerp(ball[1], next[1]), hp: ball[2], r: lerp(ball[3], next[3]),
+                    x: hop ? side[0] : lerp(ball[0], next[0]), y: hop ? side[1] : lerp(ball[1], next[1]), hp: ball[2], r: lerp(ball[3], next[3]),
                     angle: Math.abs(next[4] - ball[4]) > 300 ? next[4] / 100 : lerp(ball[4], next[4]) / 100,
                     flags: ball[5], more: ball[6] || 0, type: meta[i].type, team: meta[i].team, has: meta[i].has
                 };
@@ -24007,7 +24209,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     const points = [{ x: ball.x, y: ball.y, f: index + 1 }];
                     for (let back = 0; back < 14 && index - back >= 0; back++) {
                         const old = frames[index - back].b[i], last = points[points.length - 1];
-                        if (old[2] <= 0 || old[5] & 512 || Math.hypot(old[0] - last.x, old[1] - last.y) > 90) break;
+                        if (old[2] <= 0 || old[5] & 512 || Math.hypot(old[0] - last.x, old[1] - last.y) > (far || 90)) break;
                         points.push({ x: old[0], y: old[1], f: index - back });
                     }
                     ctx.save();
@@ -24043,7 +24245,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     if (fx) { ctx.save(); fx.drawObject(ctx, object, { now, lite: liteDraw, size }); ctx.restore(); }
                     continue;
                 }
-                if (kind >= 90 && kind <= 93) { drawHazardObject(ctx, kind, x, y, extra, liteDraw); continue; }
+                if ((kind >= 90 && kind <= 93) || kind === 95) { drawHazardObject(ctx, kind, x, y, extra, liteDraw); continue; }
                 if (kind >= 100) {
                     // Only things that belong to a fighter need it: its chain, or its mirror copy.
                     const owner = kind === 101 || kind === 109 ? balls[extra] : null;
@@ -25666,7 +25868,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             const text = el('div', 'hazard-text');
             const until = hazard.until ? ` Changes ${formatRelativeFuture(new Date(hazard.until).toISOString())}.` : '';
             text.append(el('strong', '', `${hazard.forced ? 'Arena event' : 'Today’s arena'}: ${hazard.name}`), el('small', '', `${hazard.blurb}${until}`));
-            box.append(el('span', 'hazard-icon', hazard.icon), text);
+            box.append(hazard.map ? arenaThumb(hazard.map, 128) : el('span', 'hazard-icon', hazard.icon), text);
             return box;
         }
         function renderReplayButton(id) {
@@ -29041,7 +29243,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 const info = el('div', 'highlight-info');
                 const meta = [`${winner} won`];
                 if (item.seconds) meta.push(fightClock(item.seconds));
-                if (HAZARD_LOOK[item.hazard]) meta.push(HAZARD_LOOK[item.hazard]);
+                if (hazardLabel(item.hazard, item.arena)) meta.push(hazardLabel(item.hazard, item.arena));
                 if (item.tournament) meta.push(`🏆 ${item.tournament.name}`);
                 if (tab !== 'featured') meta.push(`${item.views} view${item.views === 1 ? '' : 's'}`);
                 if (item.owner && tab !== 'mine') meta.push(`by ${item.owner}`);

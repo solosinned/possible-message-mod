@@ -17,6 +17,7 @@ const moreBalls = require('./orbit-balls.js');
 const fusions = require('./orbit-fusions.js');
 const duo = require('./orbit-duo.js');
 const styles = require('./orbit-style.js');
+const maps = require('./orbit-maps.js');
 
 const ARENA_SIZE = 360;
 const OVERSHIELD = 45;
@@ -170,9 +171,22 @@ function hazardStore(state) {
 function currentHazard(state, now = Date.now()) {
     const override = state?.extras?.plus ? hazardStore(state) : null;
     if (override && HAZARDS[override.id] && Number(override.until) > now) return { id: override.id, until: Number(override.until), forced: true };
-    const day = Math.floor(now / 86400000);
-    return { id: hazardOfDay(now), until: (day + 1) * 86400000, forced: false };
+    const until = (Math.floor(now / 86400000) + 1) * 86400000;
+    // Every other day it's one that members built and voted for (orbit-maps.js).
+    const map = maps.mapOfDay(state, now);
+    return map ? { id: 'map', map, until, forced: false } : { id: hazardOfDay(now), until, forced: false };
 }
+// Where a fight happens: the arena someone picked for it, or today's.
+function stageFor(state, now = Date.now(), chosen = null) {
+    if (chosen) return { map: chosen };
+    const { id, map } = currentHazard(state, now);
+    return map ? { map } : { hazard: id };
+}
+// Nobody should win because of which side of a lopsided map they started on.
+const fairMap = map => (crypto.randomInt(2) ? maps.mirrored(map) : map);
+const stageInfo = (id, map = null) => (id === 'map' && map
+    ? { name: map.name, icon: '🏗️', blurb: `Built by ${map.by}.`, map }
+    : HAZARDS[id]);
 function setHazardOverride(state, id, until) {
     if (!HAZARDS[id]) throw httpError(400, 'Pick one of the arena hazards.');
     const store = hazardStore(state);
@@ -182,7 +196,11 @@ function setHazardOverride(state, id, until) {
 }
 function hazardView(state, now = Date.now()) {
     const hazard = currentHazard(state, now);
-    return { id: hazard.id, until: hazard.until, forced: hazard.forced, ...HAZARDS[hazard.id] };
+    const info = stageInfo(hazard.id, hazard.map);
+    return {
+        id: hazard.id, until: hazard.until, forced: hazard.forced, ...info,
+        ...(hazard.map ? { blurb: `Built by ${hazard.map.by} and voted in by ${hazard.map.votes} members.` } : {})
+    };
 }
 
 // Hybrid balls: two to five ordinary balls fused in the Colosseum's fusion lab. Each keeps one
@@ -305,11 +323,12 @@ const TIMER_OWNER = { mines: 'sapper', shell: 'turtle', hook: 'grappler' };
 // A fighter's clocks all exist from the start, so the object keeps one fast shape.
 const freshTimers = () => { const timers = { gun: 0, poisonTick: 0, burnTick: 0 }; for (const key of TIMER_KEYS) timers[key] = 0; return timers; };
 
-function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong, deathSongs, hazard: hazardId = null, favor = null, duo: pairs = false } = {}) {
+function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong, deathSongs, hazard: hazardId = null, map = null, favor = null, duo: pairs = false } = {}) {
     const SIZE = ARENA_SIZE_OPTION;
     const random = seededRandom(seed);
     // The hazard gets its own random stream, so it never changes how the balls themselves roll.
-    const hazard = HAZARDS[hazardId] && hazardId !== 'calm' ? hazardId : null;
+    const hazard = map ? 'map' : HAZARDS[hazardId] && hazardId !== 'calm' ? hazardId : null;
+    const land = map ? maps.terrain(map, SIZE) : null;
     const hazardRandom = seededRandom((seed ^ 0x5bd1e995) >>> 0);
     const balls = [];
     sides.forEach((members, team) => {
@@ -319,10 +338,10 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             const has = abilitiesOf(type);
             const speed = (has.has('comet') ? 170 : has.has('plating') ? 165 : 210) * (member.speed || 1);
             const hp = member.hp || BALLS[type].hp || 80;
-            const y = members.length === 1 ? SIZE / 2 + (random() - 0.5) * 100 : ((slot + 0.5) / members.length) * SIZE;
+            const y = members.length === 1 ? SIZE / 2 + (random() - 0.5) * 100 : land ? maps.startY(slot, SIZE) : ((slot + 0.5) / members.length) * SIZE;
             balls.push({
                 index: balls.length, team, type, has, power: (member.power || 1) * (BALLS[type].fusedPower || 1), timers: freshTimers(), tickKeys: TIMER_KEYS.filter(key => has.has(TIMER_OWNER[key] || key)),
-                x: team === 0 ? 90 : SIZE - 90, y,
+                x: land ? maps.startX(team, SIZE) : team === 0 ? 90 : SIZE - 90, y,
                 vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed,
                 speed, r: members.length > 2 ? 26 : 30, hp, maxHp: hp,
                 angle: random() * Math.PI * 2, spin: 4.5 * (random() < 0.5 ? -1 : 1),
@@ -344,7 +363,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 grab: null, grabbing: null, grapple: null, dashBursts: 0, nextBurstAt: 0, brimUntil: 0, brimReady: 0,
                 wilSwords: null, wilSwordAngle: 0, wilSwordReady: {}, borderFx: null,
                 // Arena hazards: lava burns on a clock, and a bumper gives a quick burst of speed.
-                hazardReady: 0, bumpUntil: 0,
+                hazardReady: 0, bumpUntil: 0, portalFrom: null, portalReady: 0,
                 // Set when it bounces off a wall this step, and while a Frog is in the air.
                 walled: false, airUntil: 0, kit: null,
                 // Mid combo move in a 2v2 (orbit-duo.js moves it), and a secret fusion's clocks.
@@ -393,7 +412,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
     // Hazard layout: lava pools and bumpers sit away from where the balls start.
     const hazardBetween = (low, high) => low + hazardRandom() * (high - low);
     const pools = [];
-    const bumpers = [];
+    const bumpers = land ? land.bumpers : [];
     const storms = [];
     let stormNext = hazard === 'storm' ? 2.2 : Infinity;
     let inset = 0;
@@ -408,6 +427,50 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (bumpers.every(other => Math.hypot(other.x - bumper.x, other.y - bumper.y) > 80)) bumpers.push(bumper);
         }
     }
+    // Mid jump or mid combo a ball is above everything on the map. It gets put somewhere sensible when it lands.
+    const overhead = ball => ball.airUntil > time || ball.comboUntil > time;
+    // A map somebody built: burn them in lava, send them through portals.
+    const landStep = () => {
+        for (const ball of balls) {
+            if (!alive(ball) || overhead(ball)) continue;
+            if (time >= ball.hazardReady && land.burning(ball)) {
+                ball.hazardReady = time + 0.5;
+                if (damage(ball, 3, null, 'hazard') > 0) objects.push({ kind: 92, x: ball.x, y: ball.y + ball.r * 0.6, life: 0.45 });
+            }
+            // Having come out of one, a ball has to roll clear of it before it can go back in.
+            if (ball.portalFrom && time >= ball.portalReady && Math.hypot(ball.x - ball.portalFrom.x, ball.y - ball.portalFrom.y) > land.cell * 1.4) ball.portalFrom = null;
+            if (ball.portalFrom) continue;
+            const portal = land.portals.find(spot => Math.hypot(ball.x - spot.x, ball.y - spot.y) < land.cell * 0.75);
+            if (!portal) continue;
+            ball.x = portal.to.x;
+            ball.y = portal.to.y;
+            ball.portalFrom = portal.to;
+            ball.portalReady = time + 0.4;
+            for (const end of [portal, portal.to]) objects.push({ kind: 95, x: end.x, y: end.y, life: 0.4 });
+        }
+    };
+    // Shots that fly straight stop at a wall, homing ones slide along it. Beams, lobs and anything a dev ball throws go over.
+    const STOPPED = new Set([1, 14, 17, 24, 100, 113]);
+    const landShots = () => {
+        for (const object of objects) {
+            if (object.life <= 0 || object.vx === undefined || !land.inside(object.x, object.y)) continue;
+            if (STOPPED.has(object.kind)) {
+                if (!land.wall(object.x, object.y)) continue;
+                object.life = 0;
+                spark(object.x, object.y);
+            } else if (object.kind === 12) {
+                // A rocket goes off on its next step.
+                if (land.wall(object.x, object.y)) object.life = Math.min(object.life, STEP / 2);
+            } else if (object.kind === 4) {
+                if (!land.wall(object.x, object.y)) continue;
+                object.x -= object.vx * STEP * 1.5;
+                object.y -= object.vy * STEP * 1.5;
+                const flat = land.wall(object.x + object.vx * STEP * 2, object.y), tall = land.wall(object.x, object.y + object.vy * STEP * 2);
+                if (flat || !tall) object.vx *= -1;
+                if (tall || !flat) object.vy *= -1;
+            }
+        }
+    };
     const hazardStep = () => {
         if (!hazard) return;
         if (hazard === 'shrink') inset = time > 12 ? Math.min(SIZE * 0.22, (time - 12) * 3.2) : 0;
@@ -441,9 +504,11 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 }
             }
         }
-        if (hazard === 'bumpers') {
+        if (land) landStep();
+        if (bumpers.length) {
             for (const ball of balls) {
                 if (!alive(ball)) continue;
+                if (land && overhead(ball)) continue;
                 for (const bumper of bumpers) {
                     const dx = ball.x - bumper.x, dy = ball.y - bumper.y;
                     const distance = Math.hypot(dx, dy) || 0.01;
@@ -2002,6 +2067,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             if (ball.x > high) { ball.x = high; ball.vx = -Math.abs(ball.vx); ball.walled = true; }
             if (ball.y < low) { ball.y = low; ball.vy = Math.abs(ball.vy); ball.walled = true; }
             if (ball.y > high) { ball.y = high; ball.vy = -Math.abs(ball.vy); ball.walled = true; }
+            if (land && land.walls(ball)) ball.walled = true;
         }
 
         // The balls bump into each other. Teammates bounce off; enemies also hurt each other.
@@ -2899,6 +2965,11 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 object.life -= STEP;
             }
         }
+        if (land) {
+            landShots();
+            // Hooks, gusts and shoves happen after the balls have moved, so the walls get the last word.
+            for (const ball of balls) if (alive(ball) && !overhead(ball)) land.walls(ball);
+        }
         for (let index = objects.length - 1; index >= 0; index--) {
             if (objects[index].life <= 0 && objects[index].kind !== 2) objects.splice(index, 1);
             else if (objects[index].kind === 2 && objects[index].fuse <= 0) objects.splice(index, 1);
@@ -3013,7 +3084,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         copied: kit?.copied.length ? kit.copied : undefined,
         // Which combo move each side of a 2v2 has.
         combos: duoKit ? duoKit.combos : undefined,
-        hazard: hazard ? {
+        hazard: land ? { id: hazard, name: map.name, by: map.by, cells: map.cells, bumpers: map.bumpers, portals: map.portals } : hazard ? {
             id: hazard,
             pools: pools.map(pool => [Math.round(pool.x), Math.round(pool.y), Math.round(pool.r)]),
             bumpers: bumpers.map(bumper => [Math.round(bumper.x), Math.round(bumper.y), bumper.r])
@@ -3090,6 +3161,7 @@ function battleSummary(battle) {
         boss: battle.boss || null,
         deathSong: battle.deathSong || null,
         hazard: battle.fight?.hazard?.id || null,
+        arena: battle.fight?.hazard?.name,
         tournament: battle.tournament || null,
         relic: battle.relic || undefined,
         at: battle.at,
@@ -3336,18 +3408,20 @@ function runFight(sides, options, favor = null) {
         if (favor === null || fight.winner === favor || push.invincible) return { fight, seed, sides: used, options: rules };
     }
 }
-function fightSides(left, right, { size, maxSeconds, deathSong, deathSongs, hazard, favor = null } = {}) {
+function fightSides(left, right, { size, maxSeconds, deathSong, deathSongs, hazard, map, favor = null } = {}) {
     const army = left.army || right.army;
     const options = { size: size || (army ? RAID_ARENA : ARENA_SIZE), maxSeconds: maxSeconds || (army ? RAID_MAX_SECONDS : MAX_SECONDS), deathSong, deathSongs };
     // Raids and armies keep their own rules; everything else can take today's hazard.
     if (hazard && hazard !== 'calm' && !army) options.hazard = hazard;
+    // Built arenas have room for two a side.
+    if (map && !army && left.members.length <= 2 && right.members.length <= 2) options.map = map;
     const { fight, seed, sides, options: used } = runFight([left.members, right.members], options, favor);
     // Enough to replay the exact same fight later without keeping every frame.
     Object.defineProperty(fight, 'recipe', { value: { sides, seed, options: used }, enumerable: false });
     return { fight, fighters: [...left.fighters, ...right.fighters], armies: army ? [left.army, right.army] : null };
 }
 
-async function startBattle(ctx, challenger, target, channelId, squad = null, squadRulesFor = null, betId = null) {
+async function startBattle(ctx, challenger, target, channelId, squad = null, squadRulesFor = null, betId = null, chosenMap = null) {
     const { state, deps: d } = ctx;
     const memory = arenaMemory(state);
     const now = Date.now();
@@ -3381,11 +3455,12 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
         book.status = 'locked';
         d.liveSend(state, null, 'arenaBets', betView(state, book));
     }
-    const hazard = cyberpsycho ? null : currentHazard(state, now).id;
+    const stage = cyberpsycho ? {} : stageFor(state, now, chosenMap);
+    if (stage.map) stage.map = fairMap(stage.map);
     // The "your bets win" power never touches a fight that person is in.
     const fixed = book?.bets.find(bet => powers.on(state.accounts.get(bet.user), 'bets') && ![...team, target].some(member => userId(member) === bet.user));
     const favor = fixed ? (fixed.side === 'from' ? 0 : 1) : null;
-    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds, deathSongs, hazard, favor } : { deathSongs, hazard, favor });
+    const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds, deathSongs, ...stage, favor } : { deathSongs, ...stage, favor });
     // In a plain one on one, both of them walk out first. Everything timed to the end of the fight waits for that.
     const walkouts = squadFighters || cyberpsycho ? null : [challenger, target].map((account, index) => styles.walkout(state, [account], [players[index]], d, store.records));
     const duration = Math.ceil((fight.frames.length / fight.fps) * 1000) + (walkouts ? walkouts.length * styles.WALKOUT_MS : 0);
@@ -3488,13 +3563,13 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
 
 // Practice fights against the Orbit bot: instant, private, and nothing is at stake.
 const BOT_NAME = 'Orbit';
-function practiceBattle(ctx, account, botBall, force = false, nemesis = false) {
+function practiceBattle(ctx, account, botBall, force = false, nemesis = false, map = null) {
     const { state, deps: d } = ctx;
     const memory = arenaMemory(state);
     const ids = Object.keys(BALLS).filter(id => !BALLS[id].devOnly && !BALLS[id].hidden);
     const ball = nemesis ? 'nemesis' : (canUseBall(account, botBall) ? botBall : ids[crypto.randomInt(ids.length)]);
     const players = [fighter(account, d, state), { username: nemesis ? 'NEMESIS' : BOT_NAME, ball, avatar: null, bot: true }];
-    const cyberpsycho = !nemesis && ball !== 'general' && (force || rollCyberpsycho(account));
+    const cyberpsycho = !nemesis && !map && ball !== 'general' && (force || rollCyberpsycho(account));
     let left, right, fightOpts;
     if (nemesis) {
         // An unkillable bot that hits hard: you take your normal ball + chrome in and try to last.
@@ -3512,7 +3587,7 @@ function practiceBattle(ctx, account, botBall, force = false, nemesis = false) {
         left = sideFor(players[0], withChrome(account, players[0].ball));
         right = sideFor(players[1]);
         // Practice fights get today's arena hazard too; nemesis and cyberpsycho keep their own rules.
-        fightOpts = { hazard: currentHazard(ctx.state).id };
+        fightOpts = stageFor(ctx.state, Date.now(), map);
     }
     const { fight, fighters, armies } = fightSides(left, right, fightOpts);
     const now = Date.now();
@@ -3722,7 +3797,7 @@ async function challengeRoute(ctx) {
     if (wanted === BOT_NAME.toLowerCase() && !state.accounts.has(wanted)) {
         // Developers can force a cyberpsycho practice bout to try it out.
         const canForce = ['developer', 'owner', 'coowner'].includes(account.role);
-        const battle = practiceBattle(ctx, account, body.botBall, canForce && Boolean(body.cyberpsycho), Boolean(body.nemesis));
+        const battle = practiceBattle(ctx, account, body.botBall, canForce && Boolean(body.cyberpsycho), Boolean(body.nemesis), body.nemesis ? null : maps.pick(state, account, body.arena, { open: false }));
         d.sendJson(ctx.response, 200, { battle: battleSummary(battle), practice: true });
         return true;
     }
@@ -3737,10 +3812,12 @@ async function challengeRoute(ctx) {
     const channelId = typeof body.channel === 'string' && d.getChannel(state, body.channel) && d.canAccessChannel(state, body.channel, userId(account))
         ? body.channel : '';
     const usingDevBall = BALLS[ballOf(target)].devOnly;
+    // Squads have their own arena, sized for them.
+    const map = body.squad ? null : maps.pick(state, account, body.arena);
     if (body.squad && !usingDevBall) throw httpError(400, `Squads can only take on someone using a developer ball, and ${target.username} isn’t.`);
     // Wanted members can't run from a challenge.
     if (!body.squad && openBounty(state, userId(target))) {
-        const battle = await startBattle(ctx, account, target, channelId);
+        const battle = await startBattle(ctx, account, target, channelId, null, null, null, map);
         d.sendJson(ctx.response, 200, { battle: battleSummary(battle) });
         return true;
     }
@@ -3756,7 +3833,8 @@ async function challengeRoute(ctx) {
         expires: Date.now() + CHALLENGE_MS,
         opens: Date.now() + ANSWER_WAIT_MS,
         squad: body.squad ? [userId(account)] : null,
-        rules: squadRules(ballOf(target))
+        rules: squadRules(ballOf(target)),
+        map
     };
     memory.challenges.set(challenge.id, challenge);
     d.liveSend(state, [userId(target)], 'arenaChallenge', challengeView(state, challenge, d));
@@ -3768,7 +3846,7 @@ async function challengeRoute(ctx) {
         const refundTimer = setTimeout(() => refundBets(state, d, book, `${target.username} never answered.`).catch(() => {}), CHALLENGE_MS + 3000);
         refundTimer.unref?.();
         await d.postChannelMessage(state, channelId, 'System',
-            `⚔️ **${account.username}** (${BALLS[ballOf(account)].name}) challenged **${target.username}** (${BALLS[ballOf(target)].name})! Place your bets! They can answer in ${ANSWER_WAIT_MS / 1000} seconds.`,
+            `⚔️ **${account.username}** (${BALLS[ballOf(account)].name}) challenged **${target.username}** (${BALLS[ballOf(target)].name})${map ? ` on **${map.name}**` : ''}! Place your bets! They can answer in ${ANSWER_WAIT_MS / 1000} seconds.`,
             'system', { betId: book.id }).catch(() => {});
     }
     if (challenge.squad) {
@@ -3800,6 +3878,7 @@ function challengeView(state, challenge, d) {
         opensIn: Math.max(0, challenge.opens - Date.now()),
         squad: challenge.squad ? challenge.squad.map(id => state.accounts.get(id)?.username).filter(Boolean) : null,
         wanted: Boolean(openBounty(state, challenge.to)),
+        arena: challenge.map || undefined,
         rules: challenge.squad ? { size: challenge.rules.size, hp: challenge.rules.hp, power: challenge.rules.power } : undefined
     };
 }
@@ -3885,7 +3964,7 @@ async function answerRoute(ctx, match) {
     }
     checkFighter(state, account, 'You’re');
     checkFighter(state, challenger, `${challenger.username} is`);
-    const battle = await startBattle(ctx, challenger, account, challenge.channel, null, null, challenge.id);
+    const battle = await startBattle(ctx, challenger, account, challenge.channel, null, null, challenge.id, challenge.map);
     d.sendJson(ctx.response, 200, { battle: battleSummary(battle) });
     return true;
 }
@@ -4158,6 +4237,7 @@ async function overviewRoute(ctx) {
         leaders,
         canPlaceBounties: account.role === 'developer',
         hazard: hazardView(state),
+        arenas: maps.choices(state, account),
         access: account.role === 'developer' ? accessList(state) : undefined,
         fusers: account.role === 'developer' ? fuserList(state) : undefined
     });
@@ -4275,6 +4355,10 @@ module.exports = {
     HAZARDS,
     HAZARD_IDS,
     currentHazard,
+    stageFor,
+    fairMap,
+    stageInfo,
+    practiceBattle,
     hazardView,
     setHazardOverride,
     HYBRID_HP,
