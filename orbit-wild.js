@@ -325,7 +325,7 @@ function passRelic(item, holder, ball, now) {
     Object.assign(item, { holder, ball: ball || null, since: now, defenses: 0, paidAt: now, seen: now, restUntil: 0 });
 }
 function relicSides(state, challenger, holder, d) {
-    const players = [arena.fighter(challenger, d), holder ? arena.fighter(holder, d) : { username: KEEPER, ball: keeperBall(), avatar: null, bot: true }];
+    const players = [arena.fighter(challenger, d, state), holder ? arena.fighter(holder, d, state) : { username: KEEPER, ball: keeperBall(), avatar: null, bot: true }];
     players[0].ball = relicBall(state, challenger);
     if (holder) players[1].ball = relicBall(state, holder);
     return { players, left: arena.sideFor(players[0]), right: holder ? arena.sideFor(players[1]) : { ...arena.sideFor(players[1]), members: [{ type: players[1].ball, ...KEEPER_STATS }] } };

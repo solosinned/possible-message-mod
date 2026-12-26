@@ -34,6 +34,8 @@ const powers = require('./orbit-powers.js');
 const mirrors = require('./orbit-mirrors.js');
 const nexus = require('./orbit-nexus.js');
 const colosseum = require('./orbit-colosseum.js');
+const tagteam = require('./orbit-tagteam.js');
+const ballStyle = require('./orbit-style.js');
 const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -518,7 +520,7 @@ const STATIC_FILES = new Map();
 
 // Small files the PWA needs (service worker and icons), read once and cached.
 function readStaticFile(pathname) {
-    if (!/^\/(sw\.js|beat-worker\.js|fonts\/permanent-marker\.woff2|icons\/orbit-(192|512|maskable-512)\.png)$/.test(pathname)) return null;
+    if (!/^\/(sw\.js|beat-worker\.js|fight-extras\.js|fonts\/permanent-marker\.woff2|icons\/orbit-(192|512|maskable-512)\.png)$/.test(pathname)) return null;
     if (!STATIC_FILES.has(pathname)) {
         try {
             STATIC_FILES.set(pathname, fs.readFileSync(path.join(__dirname, 'public', pathname.slice(1))));
@@ -3819,6 +3821,12 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/colosseum')) {
             if (await colosseum.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname.startsWith('/api/duos')) {
+            if (await tagteam.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname.startsWith('/api/style')) {
+            if (await ballStyle.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
         }
         if (pathname.startsWith('/api/secrets')) {
             if (await secrets.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.arenaDeps })) return;

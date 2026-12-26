@@ -14,6 +14,9 @@ const crypto = require('node:crypto');
 const features = require('./features.js');
 const powers = require('./orbit-powers.js');
 const moreBalls = require('./orbit-balls.js');
+const fusions = require('./orbit-fusions.js');
+const duo = require('./orbit-duo.js');
+const styles = require('./orbit-style.js');
 
 const ARENA_SIZE = 360;
 const OVERSHIELD = 45;
@@ -207,7 +210,9 @@ function hybridBall(item) {
     const list = names.length < 2 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
     return {
         name: item.name, icon: item.icon, color: item.color, contact: item.contact, hp: item.hp || HYBRID_HP, fusedPower: item.power || 1,
-        hidden: true, hybridOf: item.owner, hybrid: parts, retired: Boolean(item.retired), devOnly: dev || undefined, abilities: [...new Set(parts.flatMap(id => [...abilitiesOf(id)]))], egg: item.egg || undefined,
+        hidden: true, hybridOf: item.owner, hybrid: parts, retired: Boolean(item.retired), devOnly: dev || undefined, abilities: [...new Set([...parts.flatMap(id => [...abilitiesOf(id)]), ...(fusions.SECRETS[item.secret] ? [fusions.SECRETS[item.secret].ability] : [])])], egg: item.egg || undefined,
+        // A secret fusion: it has an ability on top of the ones its balls brought (orbit-fusions.js).
+        secret: fusions.SECRETS[item.secret] ? item.secret : undefined,
         blurb: item.egg
             ? `Hatched from an egg made by ${item.egg.parents.join(' and ')}. It has the ${list} ${names.length < 2 ? 'trait' : 'traits'}.`
             : dev ? `A dev hybrid fused from ${list} by ${item.ownerName || item.owner}. It fights with everything they can do.`
@@ -300,7 +305,7 @@ const TIMER_OWNER = { mines: 'sapper', shell: 'turtle', hook: 'grappler' };
 // A fighter's clocks all exist from the start, so the object keeps one fast shape.
 const freshTimers = () => { const timers = { gun: 0, poisonTick: 0, burnTick: 0 }; for (const key of TIMER_KEYS) timers[key] = 0; return timers; };
 
-function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong, deathSongs, hazard: hazardId = null, favor = null } = {}) {
+function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SIZE_OPTION = ARENA_SIZE, maxSeconds = MAX_SECONDS, deathSong, deathSongs, hazard: hazardId = null, favor = null, duo: pairs = false } = {}) {
     const SIZE = ARENA_SIZE_OPTION;
     const random = seededRandom(seed);
     // The hazard gets its own random stream, so it never changes how the balls themselves roll.
@@ -342,6 +347,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 hazardReady: 0, bumpUntil: 0,
                 // Set when it bounces off a wall this step, and while a Frog is in the air.
                 walled: false, airUntil: 0, kit: null,
+                // Mid combo move in a 2v2 (orbit-duo.js moves it), and a secret fusion's clocks.
+                comboUntil: 0, secret: null,
                 // The Nemesis practice bot: can't be hurt, just there to be survived.
                 invincible: Boolean(member.invincible),
                 // Raid enemies wait off the field and come in one at a time.
@@ -356,6 +363,9 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
     let time = 0;
     let winner = null;
     let kit = null; // what the newer balls do (orbit-balls.js), if any are in this fight
+    let secretKit = null; // what secret fusions do (orbit-fusions.js), same idea
+    let duoKit = null; // combo moves, in a 2v2 (orbit-duo.js)
+    const kitOf = kind => (kind >= 140 ? duoKit : kind >= 120 ? secretKit : kit);
     // A death-phase rebirth (Solo the Sinner, Wil): armed when that ball is in the fight and has a death song set.
     const deathKit = ball => ball.has.has('deathphase') || ball.has.has('unyielding');
     const songFor = ball => (deathSongs && deathSongs[ball.type]) || (ball.has.has('deathphase') ? deathSong : null);
@@ -503,6 +513,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         // Raid weapons deal exactly the damage they roll.
         amount *= (['bullet', 'bayonet'].includes(kind) ? 1 : 1.3) * (source ? source.power : 1);
         if (kit) { amount = kit.before(target, amount, source, kind); if (amount <= 0) return 0; }
+        if (duoKit) amount = duoKit.before(target, amount);
         if (source?.has.has('timestop') && source.timeStopUntil > time) amount *= 1.5;
         // Solo the Sinner's Hex of Envy: a hexed fighter's hits land 40% softer.
         if (source?.hexedUntil > time) amount *= 0.6;
@@ -588,6 +599,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         if (target.has.has('crescendo') && sinPhase(target) === 2 && amount > 0) target.rage = Math.min(24, target.rage + 1);
         addHit(target, amount);
         if (kit) kit.after(target, amount, source, kind);
+        if (duoKit) duoKit.after(target, amount, source, kind);
         // Eclipse cheats death once: dropping low rewinds it to 60% health.
         if (target.has.has('rewind') && !target.rewound && target.hp < target.maxHp * 0.3) {
             target.rewound = true;
@@ -684,7 +696,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                     | (phaseNo(ball) << 23) | (ball.bloodShield > 0 ? 67108864 : 0) | (ball.hasteUntil > time ? 134217728 : 0)
                     | (ball.rootedUntil > time ? 268435456 : 0) | (ball.has.has('enraged') && wilPhaseOf(ball) >= 3 ? 536870912 : 0)
             ]; const more = kit ? kit.flags(ball) : 0; if (more) row.push(more); return row; }),
-            o: objects.map(object => object.kind >= 100 ? kit.encode(object) : object.kind === 6 || object.kind === 11 || object.kind === 19 || object.kind === 28 || object.kind === 33 || object.kind === 34 || object.kind === 54 || object.kind === 64 || object.kind === 65 || object.kind === 73 || object.kind === 74 || object.kind === 75
+            o: objects.map(object => object.kind >= 100 ? kitOf(object.kind).encode(object) : object.kind === 6 || object.kind === 11 || object.kind === 19 || object.kind === 28 || object.kind === 33 || object.kind === 34 || object.kind === 54 || object.kind === 64 || object.kind === 65 || object.kind === 73 || object.kind === 74 || object.kind === 75
                 ? [object.kind, Math.round(object.x), Math.round(object.y), Math.round(object.x2), Math.round(object.y2)]
                 : object.kind === 94
                 ? [94, Math.round(object.x), Math.round(object.y), Math.round(Math.max(0, object.life) * 100), object.band]
@@ -705,6 +717,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         };
         if (mark) frame.d = mark;
         if (inset > 0) frame.w = Math.round(inset * 10) / 10;
+        if (duoKit) frame.m = duoKit.meters();
         frames.push(frame);
         hits = [];
         for (const ball of balls) ball.flash = false;
@@ -731,18 +744,24 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             relearn: ball => { ball.tickKeys = TIMER_KEYS.filter(key => ball.has.has(TIMER_OWNER[key] || key)); }
         });
     }
+    const parts = { STEP, SIZE, BALLS, balls, objects, random, damage, enemiesOf, alive, spark, time: () => time, inset: () => inset };
+    if (balls.some(ball => [...ball.has].some(ability => fusions.ABILITIES.has(ability)))) secretKit = fusions.createKit(parts);
+    if (pairs) duoKit = duo.createKit(parts);
     bringInNext();
     record();
     for (let step = 1; time < maxSeconds; step++) {
         time += STEP;
+        if (duoKit) duoKit.step();
         for (const ball of balls) {
             if (!alive(ball)) continue;
             const enemy = nearestEnemy(ball);
             if (!enemy) break;
+            if (ball.comboUntil > time) continue; // busy with a combo move
             const timers = ball.timers;
             const tickKeys = ball.tickKeys;
             for (let k = 0; k < tickKeys.length; k++) { const key = tickKeys[k]; timers[key] = (timers[key] || 0) + STEP; }
             if (kit) kit.step(ball, enemy);
+            if (secretKit) secretKit.step(ball, enemy);
             const has = ball.has;
             if (has.has('blade')) ball.angle += ball.spin * STEP;
             else if (has.has('guardian')) ball.angle += 2 * STEP;
@@ -1956,7 +1975,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
             const slowed = balls.some(other => other.team !== ball.team && other.reflexUntil > time && alive(other));
             // Singularity's event horizon drags on anyone close to it.
             const dragged = balls.some(other => other.team !== ball.team && other.has.has('horizon') && alive(other) && Math.hypot(other.x - ball.x, other.y - ball.y) < 90 + ball.r);
-            if (ball.stunnedUntil > time || ball.rootedUntil > time || ball.airUntil > time) continue;
+            if (ball.stunnedUntil > time || ball.rootedUntil > time || ball.airUntil > time || ball.comboUntil > time) continue;
             // Solo the Sinner, phase I: sinhaste keeps it a step quicker even before its later frenzies.
             const soloHaste = sinPhase(ball) === 3 ? 1.45 : sinPhase(ball) === 2 ? 1.2 : (sinPhase(ball) === 1 && ball.has.has('sinhaste') ? 1.12 : 1);
             const speed = ball.speed * (ball.frozenUntil > time ? 0.45 : 1) * (ball.dashUntil > time ? 2.3 : 1)
@@ -1997,7 +2016,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
                 const a = balls[i];
                 const b = balls[j];
                 if (!alive(a) || !alive(b)) continue;
-                if (a.grabbing === b || b.grabbing === a || a.airUntil > time || b.airUntil > time) continue;
+                if (a.grabbing === b || b.grabbing === a || a.airUntil > time || b.airUntil > time || a.comboUntil > time || b.comboUntil > time) continue;
                 const dx = b.x - a.x;
                 const dy = b.y - a.y;
                 const distance = Math.hypot(dx, dy) || 0.01;
@@ -2251,7 +2270,7 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         for (const object of objects) {
             const owner = object.owner === undefined ? null : balls[object.owner];
             if (object.kind >= 100) {
-                kit.move(object, owner);
+                kitOf(object.kind).move(object, owner);
             } else if (object.kind === 1) {
                 object.x += object.vx * STEP;
                 object.y += object.vy * STEP;
@@ -2992,6 +3011,8 @@ function simulateFight(sides, seed = crypto.randomInt(2 ** 31), { size: ARENA_SI
         deathType,
         // What each Parrot copied, so the viewer can draw it.
         copied: kit?.copied.length ? kit.copied : undefined,
+        // Which combo move each side of a 2v2 has.
+        combos: duoKit ? duoKit.combos : undefined,
         hazard: hazard ? {
             id: hazard,
             pools: pools.map(pool => [Math.round(pool.x), Math.round(pool.y), Math.round(pool.r)]),
@@ -3047,8 +3068,9 @@ function ballOf(account) {
     return canUseBall(account, account.arenaBall) ? account.arenaBall : DEFAULT_BALL;
 }
 
-function fighter(account, deps) {
-    return { username: account.username, ball: ballOf(account), avatar: deps.mediaUrl(account, 'avatar') };
+function fighter(account, deps, state = null) {
+    const worn = state ? styles.look(state, account) : undefined;
+    return { username: account.username, ball: ballOf(account), avatar: deps.mediaUrl(account, 'avatar'), ...(worn ? { style: worn } : {}) };
 }
 
 function battleSummary(battle) {
@@ -3056,7 +3078,8 @@ function battleSummary(battle) {
         id: battle.id,
         players: battle.players,
         squad: battle.squad || null,
-        fighters: battle.raid || battle.armies || battle.squad || battle.cyberpsycho || battle.nemesis ? battle.fighters : undefined,
+        fighters: battle.raid || battle.armies || battle.squad || battle.cyberpsycho || battle.nemesis || battle.duo ? battle.fighters : undefined,
+        duo: battle.duo || undefined,
         armies: battle.armies || null,
         raid: battle.raid || null,
         cyberpsycho: battle.cyberpsycho || false,
@@ -3149,15 +3172,21 @@ function countBallWin(store, id, ball) {
 // Odds come from each fighter's record and lock in when you bet.
 const MIN_BET = 10;
 const MAX_BET = 500;
-function oddsFor(store, fromId, toId) {
-    const rate = id => {
-        const stats = store.records[id] || {};
-        return ((Number(stats.wins) || 0) + 1) / ((Number(stats.wins) || 0) + (Number(stats.losses) || 0) + 2);
-    };
-    const a = rate(fromId);
-    const b = rate(toId);
+const winRate = (store, id) => {
+    const stats = store.records[id] || {};
+    return ((Number(stats.wins) || 0) + 1) / ((Number(stats.wins) || 0) + (Number(stats.losses) || 0) + 2);
+};
+function priceSides(a, b) {
     const price = chance => Math.max(1.1, Math.min(5, Math.round((0.95 / chance) * 100) / 100));
     return { from: price(a / (a + b)), to: price(b / (a + b)) };
+}
+// A pair's chances are the average of the two of them.
+const teamOdds = (store, left, right) => priceSides(...[left, right].map(side => side.reduce((sum, id) => sum + winRate(store, id), 0) / side.length));
+function oddsFor(store, fromId, toId) {
+    const rate = id => winRate(store, id);
+    const a = rate(fromId);
+    const b = rate(toId);
+    return priceSides(a, b);
 }
 function betBook(state, id) {
     return arenaMemory(state).bets.get(id) || null;
@@ -3168,8 +3197,9 @@ function betView(state, book, viewerId) {
     const mine = book.bets.find(bet => bet.user === viewerId);
     return {
         id: book.id,
-        from: state.accounts.get(book.from)?.username || book.from,
-        to: state.accounts.get(book.to)?.username || book.to,
+        from: book.names?.from || state.accounts.get(book.from)?.username || book.from,
+        to: book.names?.to || state.accounts.get(book.to)?.username || book.to,
+        members: book.members?.map(id => state.accounts.get(id)?.username || id),
         odds: book.odds,
         totals: { from: total('from'), to: total('to') },
         count: book.bets.length,
@@ -3227,7 +3257,7 @@ async function betRoute(ctx, match) {
     }
     if (request.method !== 'POST') return false;
     if (book.status !== 'open') throw httpError(409, 'Bets are closed. The fight already started.');
-    if (id === book.from || id === book.to) throw httpError(400, 'You can’t bet on your own fight.');
+    if (id === book.from || id === book.to || book.members?.includes(id)) throw httpError(400, 'You can’t bet on your own fight.');
     if (book.bets.some(bet => bet.user === id)) throw httpError(409, 'You already bet on this fight.');
     if (d.accountIsMuted(account)) throw httpError(403, 'You can’t bet while muted.');
     const body = await d.readJson(request);
@@ -3324,8 +3354,8 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
     const store = bountyStore(state);
     const bounty = openBounty(state, userId(target));
     const team = squad?.length ? squad : [challenger];
-    const players = [fighter(challenger, d), fighter(target, d)];
-    const squadFighters = squad?.length ? team.map(member => fighter(member, d)) : null;
+    const players = [fighter(challenger, d, state), fighter(target, d, state)];
+    const squadFighters = squad?.length ? team.map(member => fighter(member, d, state)) : null;
     const rules = squadRulesFor || squadRules(players[1].ball);
     // Ball levels from past wins.
     players[0].level = ballLevel(store, userId(challenger), players[0].ball);
@@ -3356,10 +3386,13 @@ async function startBattle(ctx, challenger, target, channelId, squad = null, squ
     const fixed = book?.bets.find(bet => powers.on(state.accounts.get(bet.user), 'bets') && ![...team, target].some(member => userId(member) === bet.user));
     const favor = fixed ? (fixed.side === 'from' ? 0 : 1) : null;
     const { fight, fighters, armies } = fightSides(left, right, squadFighters ? { size: rules.arena, maxSeconds: rules.maxSeconds, deathSongs, hazard, favor } : { deathSongs, hazard, favor });
-    const duration = Math.ceil((fight.frames.length / fight.fps) * 1000);
+    // In a plain one on one, both of them walk out first. Everything timed to the end of the fight waits for that.
+    const walkouts = squadFighters || cyberpsycho ? null : [challenger, target].map((account, index) => styles.walkout(state, [account], [players[index]], d, store.records));
+    const duration = Math.ceil((fight.frames.length / fight.fps) * 1000) + (walkouts ? walkouts.length * styles.WALKOUT_MS : 0);
     const battle = {
         id: crypto.randomBytes(6).toString('hex'),
         players,
+        walkouts,
         squad: squadFighters,
         fighters,
         armies,
@@ -3460,7 +3493,7 @@ function practiceBattle(ctx, account, botBall, force = false, nemesis = false) {
     const memory = arenaMemory(state);
     const ids = Object.keys(BALLS).filter(id => !BALLS[id].devOnly && !BALLS[id].hidden);
     const ball = nemesis ? 'nemesis' : (canUseBall(account, botBall) ? botBall : ids[crypto.randomInt(ids.length)]);
-    const players = [fighter(account, d), { username: nemesis ? 'NEMESIS' : BOT_NAME, ball, avatar: null, bot: true }];
+    const players = [fighter(account, d, state), { username: nemesis ? 'NEMESIS' : BOT_NAME, ball, avatar: null, bot: true }];
     const cyberpsycho = !nemesis && ball !== 'general' && (force || rollCyberpsycho(account));
     let left, right, fightOpts;
     if (nemesis) {
@@ -3635,7 +3668,7 @@ async function bossRoute(ctx, match) {
     if (wait > 0 && !unlimitedAttacks(account)) throw httpError(429, `You can attack again in ${Math.ceil(wait / 60000)} min.`);
     checkFighter(state, account, 'You’re');
     const memory = arenaMemory(state);
-    const players = [fighter(account, d), { username: boss.name, ball: 'behemoth', avatar: null, bot: true }];
+    const players = [fighter(account, d, state), { username: boss.name, ball: 'behemoth', avatar: null, bot: true }];
     players[0].level = ballLevel(bountyStore(state), id, players[0].ball);
     const startHp = Math.min(BOSS_FIGHT_HP, Math.max(1, Math.round(boss.hp)));
     const { fight, fighters, armies } = fightSides(
@@ -3864,7 +3897,7 @@ async function battleRoute(ctx, match) {
     if (!battle) throw httpError(404, 'That fight is too old to watch.');
     // Who has this fight open, so the crowd can throw things at each other's screens.
     if (ctx.account) (battle.crowd ||= new Map()).set(userId(ctx.account), { last: 0, thrown: 0 });
-    const build = () => JSON.stringify({ battle: { ...battleSummary(battle), fight: battle.fight, balls: roster(null, true, new Set((battle.fighters || battle.players).map(player => player.ball))) } });
+    const build = () => JSON.stringify({ battle: { ...battleSummary(battle), walkouts: battle.walkouts || undefined, fight: battle.fight, balls: roster(null, true, new Set((battle.fighters || battle.players).map(player => player.ball))) } });
     // Everyone watching gets the same replay, so it's built and compressed once.
     if (d.sendSharedJson) d.sendSharedJson(ctx.response, battle, build);
     else d.sendJson(ctx.response, 200, JSON.parse(build()));
@@ -3940,7 +3973,7 @@ async function launchRaid(ctx, lobby) {
     if (!party.length) return null;
     const enemies = 4 + crypto.randomInt(7);
     const generalHp = 80 + crypto.randomInt(41);
-    const partyFighters = party.map(account => ({ ...fighter(account, d), ball: 'musketeer' }));
+    const partyFighters = party.map(account => ({ ...fighter(account, d, state), ball: 'musketeer' }));
     const general = { username: GENERAL_NAME, ball: 'general', avatar: null, bot: true };
     const fight = simulateFight([
         partyFighters.map(() => ({ type: 'musketeer', hp: RAID_PLAYER_HP })),
@@ -4226,6 +4259,13 @@ async function handle(ctx) {
 
 module.exports = {
     settleBets,
+    refundBets,
+    betView,
+    teamOdds,
+    record,
+    countBallWin,
+    chipBoss,
+    checkFighter,
     runFight,
     arenaMemory,
     battleSummary,
