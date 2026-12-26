@@ -7,7 +7,8 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { Readable } = require('node:stream');
+const { Readable, pipeline } = require('node:stream');
+const { pipeline: pipelineDone } = require('node:stream/promises');
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const PENDING_TTL_MS = 60 * 60 * 1000;
@@ -144,7 +145,8 @@ class DiskBackend {
             response.end();
             return true;
         }
-        fs.createReadStream(this.filePath(meta.id), { start, end }).on('error', () => response.destroy()).pipe(response);
+        // pipeline (not pipe) closes the file when someone skips around in a video or leaves.
+        pipeline(fs.createReadStream(this.filePath(meta.id), { start, end }), response, () => {});
         return true;
     }
 }
@@ -216,8 +218,146 @@ class SupabaseBackend {
             response.end();
             return true;
         }
-        Readable.fromWeb(upstream.body).on('error', () => response.destroy()).pipe(response);
+        pipeline(Readable.fromWeb(upstream.body), response, () => {});
         return true;
+    }
+
+    // Saves the whole file to disk. Returns the status Supabase answered with.
+    async download(id, filePath) {
+        const upstream = await this.fetch(`${this.base}/object/authenticated/${BUCKET}/${id}`, { headers: this.headers() });
+        if (upstream.status !== 200 || !upstream.body) {
+            upstream.body?.cancel?.().catch(() => {});
+            return upstream.status;
+        }
+        await pipelineDone(Readable.fromWeb(upstream.body), fs.createWriteStream(filePath, { mode: 0o600 }));
+        const expected = Number(upstream.headers.get('content-length'));
+        if (expected && !upstream.headers.get('content-encoding') && (await fs.promises.stat(filePath)).size !== expected) {
+            throw new Error('the download was cut off');
+        }
+        return 200;
+    }
+}
+
+// Keeps files on the server's own disk once they've been fetched. Supabase only allows so much
+// downloading a month, and every person who opened a video used to download it from there again.
+class CachedBackend {
+    constructor(remote, directory, { maxBytes = 512 * 1024 * 1024 } = {}) {
+        this.remote = remote;
+        this.disk = new DiskBackend(directory);
+        this.maxBytes = maxBytes;
+        // File ID to its size, least recently used first.
+        this.files = new Map();
+        this.total = 0;
+        this.fetching = new Map();
+        this.ready = null;
+    }
+
+    // Picks up what an earlier run left behind, and never plans to fill more than half the free space.
+    start() {
+        this.ready ||= (async () => {
+            const { directory } = this.disk;
+            await fs.promises.mkdir(directory, { recursive: true, mode: 0o700 });
+            const found = [];
+            for (const name of await fs.promises.readdir(directory)) {
+                const file = path.join(directory, name);
+                if (UPLOAD_ID_PATTERN.test(name)) found.push({ name, ...await fs.promises.stat(file).then(({ size, mtimeMs }) => ({ size, mtimeMs })) });
+                else if (name.endsWith('.part')) await fs.promises.rm(file, { force: true });
+            }
+            for (const { name, size } of found.sort((a, b) => a.mtimeMs - b.mtimeMs)) this.remember(name, size);
+            const { bavail, bsize } = await fs.promises.statfs(directory);
+            this.maxBytes = Math.min(this.maxBytes, Math.floor((bavail * bsize + this.total) / 2));
+            await this.trim();
+        })().catch(error => {
+            this.ready = null;
+            throw error;
+        });
+        return this.ready;
+    }
+
+    remember(id, size) {
+        this.total += size - (this.files.get(id) || 0);
+        this.files.delete(id);
+        this.files.set(id, size);
+    }
+
+    async forget(id) {
+        this.total -= this.files.get(id) || 0;
+        this.files.delete(id);
+        await this.disk.remove(id);
+    }
+
+    async trim() {
+        for (const id of this.files.keys()) {
+            if (this.total <= this.maxBytes) return;
+            await this.forget(id);
+        }
+    }
+
+    // Writes under a temporary name first, so a half-finished file is never served.
+    async keep(id, write) {
+        await this.start();
+        const part = `${this.disk.filePath(id)}.part`;
+        try {
+            const status = await write(part);
+            if (status !== 200) return status;
+            const { size } = await fs.promises.stat(part);
+            await fs.promises.rename(part, this.disk.filePath(id));
+            this.remember(id, size);
+            await this.trim();
+            return 200;
+        } catch (error) {
+            await fs.promises.rm(part, { force: true }).catch(() => {});
+            if (error.code === 'ENOSPC') {
+                // Something else needs the room: make do with half of what's kept now.
+                this.maxBytes = Math.floor(this.total / 2);
+                await this.trim();
+            }
+            throw error;
+        }
+    }
+
+    async put(id, bytes, type) {
+        await this.remote.put(id, bytes, type);
+        await this.keep(id, async part => {
+            await fs.promises.writeFile(part, bytes, { mode: 0o600 });
+            return 200;
+        }).catch(() => {});
+    }
+
+    async remove(id) {
+        await this.fetching.get(id)?.catch(() => {});
+        await this.forget(id).catch(() => {});
+        await this.remote.remove(id);
+    }
+
+    async serve(request, response, meta, download) {
+        const { id } = meta;
+        let status = 0;
+        try {
+            await this.start();
+            if (!this.files.has(id) && !(meta.size > this.maxBytes)) {
+                // However many people open it at once, it's fetched once.
+                if (!this.fetching.has(id)) {
+                    this.fetching.set(id, this.keep(id, part => this.remote.download(id, part)).finally(() => this.fetching.delete(id)));
+                }
+                status = await this.fetching.get(id);
+            }
+            if (this.files.has(id)) {
+                this.remember(id, this.files.get(id));
+                if (await this.disk.serve(request, response, meta, download)) return true;
+                await this.forget(id);
+            }
+        } catch (error) {
+            console.error(`Could not keep a file on this disk: ${error.message}`);
+        }
+        if (status === 404 || status === 400) return false;
+        if (status && status !== 200) {
+            response.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+            response.end('File storage is unavailable.');
+            return true;
+        }
+        // The disk is full or broken, or the file is bigger than the space for it: pass it straight through.
+        return this.remote.serve(request, response, meta, download);
     }
 }
 
@@ -242,8 +382,11 @@ class UploadStore {
         this.pending = new Map();
     }
 
-    static create({ supabaseUrl, supabaseKey, directory, fetchImpl }) {
-        if (supabaseUrl && supabaseKey) return new UploadStore(new SupabaseBackend(supabaseUrl, supabaseKey, fetchImpl));
+    static create({ supabaseUrl, supabaseKey, directory, fetchImpl, cacheDirectory = null, cacheMaxBytes }) {
+        if (supabaseUrl && supabaseKey) {
+            const remote = new SupabaseBackend(supabaseUrl, supabaseKey, fetchImpl);
+            return new UploadStore(cacheDirectory ? new CachedBackend(remote, cacheDirectory, { maxBytes: cacheMaxBytes }) : remote);
+        }
         return new UploadStore(new DiskBackend(directory));
     }
 

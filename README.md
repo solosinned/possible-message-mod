@@ -45,6 +45,8 @@ To create the `solosinned` developer account automatically when the account stor
 
 Railway containers do not keep files between deployments unless the service has a persistent volume. In the Railway service settings, add a volume and mount it at `/data`. Orbit automatically saves `users.json` in the mounted volume using Railway's `RAILWAY_VOLUME_MOUNT_PATH`. You can instead set `USER_STORE_PATH` to an absolute file path inside your mounted volume.
 
+**With Supabase, add the volume too.** Without one, every deploy and restart downloads the whole database from Supabase again, pictures and songs included, and that counts toward the plan's monthly egress. With a volume, Orbit keeps a copy in `orbit-database-copy.ndjson` and downloads only the rows that changed since; Supabase stays the real store, and a missing or damaged copy just means one full download. Files sent in chat are kept in `orbit-file-cache` (up to 512 MB), so each is downloaded from Supabase once instead of on every view. The copy holds private messages, so treat the volume like the database. It relies on the `updated_at` trigger in `supabase/schema.sql`.
+
 The latest 200 channel messages and direct-message history per conversation are saved in `users.json.messages.json` beside the account store. On Railway, keep this file on the same `/data` volume as the account file. The chat can load older messages from the channel history control. Sign-ins are saved too (as `session:*` rows in Supabase, or `users.json.sessions.json` beside the account store), so a restart or deploy doesn't sign anyone out. Only a hash of each sign-in token is stored. Typing indicators and voice rooms are temporary and reset when the server restarts.
 
 ## Community features
@@ -138,6 +140,7 @@ Setup:
 | `SUPABASE_PUBLISHABLE_KEY` | unset | Supabase publishable key used for Auth requests |
 | `SUPABASE_SECRET_KEY` | unset | Server-only Supabase key used to access the private Postgres state table |
 | `SUPABASE_AUTH_REDIRECT_URL` | `https://esakura.lol/` | Allowed redirect target for Supabase password-recovery emails |
+| `ORBIT_CACHE_DIR` | `RAILWAY_VOLUME_MOUNT_PATH` when set | Folder that survives restarts, for the database copy and chat file cache |
 | `SUPABASE_IMPORT_JSON` | `false` | Import local JSON data into Supabase on the first startup only |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving the site over HTTPS |
 | `VOICE_ICE_SERVERS` | Cloudflare STUN | Optional JSON array of WebRTC ICE server objects; configure TURN credentials as deployment secrets for networks that need a relay |

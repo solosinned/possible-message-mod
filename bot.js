@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { promisify } = require('node:util');
 const { createSupabaseClients, SupabaseStore } = require('./supabase-store.js');
+const { LocalCopy } = require('./local-copy.js');
 const features = require('./features.js');
 const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
@@ -543,6 +544,11 @@ const CHANNELS = [
     { id: ORBIT_VORTEX_CHANNEL_ID, name: 'vortex-global', topic: 'Live chat shared with Vortex. Connect Vortex to join in.' },
     { id: crime.JAIL_CHANNEL_ID, name: 'jail', topic: 'Prisoners can only talk here. Pay a friend’s bail, or try a jailbreak from the Prison window.' }
 ];
+
+// A disk that keeps its files between updates, when there is one.
+function cacheVolume(environment = process.env) {
+    return environment.ORBIT_CACHE_DIR || environment.RAILWAY_VOLUME_MOUNT_PATH || null;
+}
 
 function getUserStorePath(environment = process.env) {
     const dataDirectory = environment.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, 'data');
@@ -2844,11 +2850,16 @@ async function createChatServer({
     state.uploads = UploadStore.create({
         supabaseUrl: state.supabaseClients ? process.env.SUPABASE_URL : null,
         supabaseKey: state.supabaseClients ? process.env.SUPABASE_SECRET_KEY : null,
-        directory: userStorePath ? `${userStorePath}.uploads` : path.join(require('node:os').tmpdir(), 'orbit-uploads')
+        directory: userStorePath ? `${userStorePath}.uploads` : path.join(require('node:os').tmpdir(), 'orbit-uploads'),
+        // On the volume it also survives updates; without one it still saves every repeat view until the next.
+        cacheDirectory: path.join(cacheVolume() || require('node:os').tmpdir(), 'orbit-file-cache')
     });
     let importingJson = false;
     if (state.supabaseClients) {
-        state.supabaseStore = new SupabaseStore(state.supabaseClients.admin);
+        state.supabaseStore = new SupabaseStore(state.supabaseClients.admin, { localCopy: LocalCopy.create() });
+        if (!cacheVolume() && process.env.RAILWAY_ENVIRONMENT) {
+            console.warn('This service has no Railway volume, so every restart downloads the whole database from Supabase. Add one at /data to fix that.');
+        }
         await state.supabaseStore.load();
         importingJson = !state.supabaseStore.hasState && process.env.SUPABASE_IMPORT_JSON === 'true';
         if (importingJson) {
@@ -7575,9 +7586,22 @@ async function createChatServer({
     });
 }
 
+// Railway starts a crashed server again at once, and every start reads the database. A server that
+// can't start would download it over and over, so it waits first: longest when the database did
+// load, because then only a new version (which replaces this one anyway) can fix it.
+async function pauseBeforeRestart(state, error) {
+    if (state.supabaseStore) {
+        const seconds = state.supabaseStore.snapshot && !state.supabaseStore.localCopy ? 600 : 30;
+        console.error(`${error.message}\nOrbit could not start. Trying again in ${seconds} seconds.`);
+        await new Promise(resolve => setTimeout(resolve, seconds * 1000));
+        process.exit(1);
+    }
+    throw error;
+}
+
 async function main() {
     const state = createChatState();
-    const server = await createChatServer({ state });
+    const server = await createChatServer({ state }).catch(error => pauseBeforeRestart(state, error));
     const address = server.address();
     const listeningHost = address && typeof address === 'object' ? address.address : resolveHost();
     const listeningPort = address && typeof address === 'object' ? address.port : resolvePort();
