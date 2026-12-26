@@ -22978,7 +22978,11 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             });
             battleView.taunts = window.OrbitFight ? fightTaunts(battle) : [];
             // The winner's victory pose gets a moment before the result covers the arena.
-            battleView.posing = Boolean(window.OrbitFight) && !prefersReducedMotion.matches && battleView.meta.some((meta, ball) => meta.team === battle.winner && meta.style?.pose && battleView.downAt[ball] === Infinity);
+            // When both sides drop at once, whoever on the winning side lasted longest gets up for it.
+            const won = battleView.meta.map((meta, ball) => ball).filter(ball => battleView.meta[ball].team === battle.winner);
+            const lasted = Math.max(...won.map(ball => battleView.downAt[ball]));
+            battleView.posers = won.filter(ball => battleView.downAt[ball] === lasted).slice(0, 4);
+            battleView.posing = Boolean(window.OrbitFight) && !prefersReducedMotion.matches && battleView.posers.some(ball => battleView.meta[ball].style?.pose);
             // Solo the Sinner's last stand: find the frozen cinematic frames, and arm the death song.
             battleView.death = null;
             battleView.songStarted = false;
@@ -24014,7 +24018,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             // Victory pose: the winner takes the middle of the arena once it's over.
             const posing = new Set();
             if (fx && battleView.posing && afterEnd > 0) {
-                const standing = balls.map((ball, i) => i).filter(i => meta[i].team === battle.winner && balls[i].hp > 0);
+                const standing = battleView.posers;
                 const come = 1 - (1 - Math.min(1, afterEnd / 0.55)) ** 3;
                 ctx.fillStyle = `rgba(4,5,12,${0.5 * come})`;
                 ctx.fillRect(0, 0, size, size);
@@ -25596,7 +25600,11 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     if (hat && ball.hp > 0 && !(ball.flags & 512) && !posing.has(i)) fx.drawHat(ctx, hat, ball.x, ball.y, ball.r, now, Math.max(-0.3, Math.min(0.3, (from.b[i][0] - to.b[i][0]) * 0.022)));
                 });
                 for (const { ball, text, at } of battleView.taunts || []) if (position >= at && position < at + 26 && balls[ball].hp > 0 && !posing.size) fx.bubble(ctx, text, balls[ball].x, balls[ball].y - balls[ball].r * 1.5, size, (position - at) / 26);
-                for (const i of posing) if (meta[i].style?.taunt && afterEnd > 0.5 && afterEnd < 2.4) fx.bubble(ctx, meta[i].style.taunt, balls[i].x, balls[i].y - balls[i].r * 1.9 * fx.poseMove(meta[i].style.pose, afterEnd).scale, size, (afterEnd - 0.5) / 1.9);
+                // Teammates take turns, so their bubbles don't cover each other.
+                [...posing].filter(i => meta[i].style?.taunt).forEach((i, turn) => {
+                    const t = (afterEnd - 0.4 - turn * 1.6) / 1.6;
+                    if (t > 0 && t < 1) fx.bubble(ctx, meta[i].style.taunt, balls[i].x, balls[i].y - balls[i].r * 1.9 * fx.poseMove(meta[i].style.pose, afterEnd).scale, size, t);
+                });
                 if (!posing.size) fx.drawCallouts(ctx, from.o, { size, pairs: battle.duo ? [battleSideName(battle, 0), battleSideName(battle, 1)] : [] });
             }
 
