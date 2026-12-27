@@ -113,6 +113,11 @@ async function openDatabase({ file, admin, backups, verify }) {
             await moveIn(database, admin);
         }
         await verify(database);
+        const logins = await admin.logins?.();
+        if (logins) {
+            database.saveLogins(logins);
+            console.log(`Copied ${logins.length} sign-ins, so everyone keeps their password.`);
+        }
         if (!moved) {
             const { error } = await admin.from('orbit_state').upsert([{ id: MARKER_ID, data: { at: new Date().toISOString() } }], { onConflict: 'id' });
             if (error) throw failure(error);

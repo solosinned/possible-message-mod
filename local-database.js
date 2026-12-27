@@ -79,6 +79,7 @@ class LocalDatabase {
             pragma busy_timeout = 5000;
             create table if not exists meta (key text primary key, value text not null);
             create table if not exists state (id text primary key, stamp text, size integer not null, big text, data text not null);
+            create table if not exists logins (id text primary key, hash text not null);
             create table if not exists backup_objects (backup text not null, name text not null, primary key (backup, name));
         `);
     }
@@ -126,6 +127,15 @@ class LocalDatabase {
 
     set(key, value) {
         this.sql('insert into meta values (?, ?) on conflict (key) do update set value = excluded.value').run(key, JSON.stringify(value));
+    }
+
+    saveLogins(rows) {
+        const save = this.sql('insert into logins values (?, ?) on conflict (id) do update set hash = excluded.hash');
+        this.transaction(() => rows.forEach(({ id, hash }) => save.run(id, hash)));
+    }
+
+    login(id) {
+        return this.sql('select hash from logins where id = ?').get(id)?.hash || null;
     }
 
     // True once everything is here and this is the real copy.

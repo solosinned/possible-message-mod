@@ -7,6 +7,8 @@ const { promisify } = require('node:util');
 const { createSupabaseClients, SupabaseStore } = require('./supabase-store.js');
 const { openDatabase, hasMoved } = require('./database-move.js');
 const { Backups } = require('./database-backup.js');
+const { PostgresSource } = require('./postgres-source.js');
+const logins = require('./orbit-logins.js');
 const features = require('./features.js');
 const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
@@ -558,10 +560,11 @@ async function openStore(state) {
     const volume = dataVolume();
     if (volume) {
         state.backups = new Backups(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY);
+        const source = process.env.SUPABASE_DB_URL ? new PostgresSource(process.env.SUPABASE_DB_URL) : null;
         try {
             state.database = await openDatabase({
                 file: path.join(volume, 'orbit.db'),
-                admin,
+                admin: source || admin,
                 backups: state.backups,
                 verify: database => new SupabaseStore(database).load()
             });
@@ -569,6 +572,8 @@ async function openStore(state) {
         } catch (error) {
             if (!error.canStay) throw error;
             console.error(`Could not move the data to this disk, so it stays in Supabase for now: ${error.message}`);
+        } finally {
+            await source?.close();
         }
     } else if (process.env.ORBIT_DATABASE !== 'supabase' && await hasMoved(admin)) {
         throw new Error('This site’s data is on its Railway volume, and that volume isn’t attached. What’s in Supabase is an old copy.');
@@ -3310,6 +3315,9 @@ async function createChatServer({
                             email_confirm: true,
                             user_metadata: { username }
                         });
+                        if (logins.isUnavailable(error)) {
+                            return { status: 503, error: 'New accounts can’t be made right now. Please try again later.' };
+                        }
                         if (error) {
                             const duplicate = /already registered|already exists/i.test(error.message);
                             return {
@@ -3434,10 +3442,16 @@ async function createChatServer({
                         email: account.email,
                         password
                     });
-                    if (error || data.user?.id !== account.authUserId) {
+                    const known = logins.isUnavailable(error) ? await logins.check(state, account.authUserId, password) : null;
+                    if (known === null && logins.isUnavailable(error)) {
+                        sendJson(response, 503, { error: 'Signing in isn’t working right now. Please try again later.' });
+                        return;
+                    }
+                    if (!known && (error || data.user?.id !== account.authUserId)) {
                         sendJson(response, 401, { error: 'Username/email or password is incorrect.' });
                         return;
                     }
+                    if (!known) void logins.remember(state, account.authUserId, password);
                     if (account.banned) {
                         state.authAttempts.delete(key);
                         sendJson(response, 403, bannedLoginResponse(state, account));
@@ -3551,6 +3565,7 @@ async function createChatServer({
                     { password }
                 );
                 if (updateError) throw new Error(`Could not update password: ${updateError.message}`);
+                await logins.remember(state, data.user.id, password);
                 state.authAttempts.delete(resetKey);
                 sendJson(response, 200, { message: 'Your password has been updated. Sign in with your new password.' });
             } catch (error) {
@@ -5005,6 +5020,7 @@ async function createChatServer({
                             }
                             const { error: updateError } = await state.supabaseClients.admin.auth.admin.updateUserById(target.authUserId, { password });
                             if (updateError) throw new Error(`Could not reset the password: ${updateError.message}`);
+                            await logins.remember(state, target.authUserId, password);
                         } else {
                             await updateAccountFields(state, target, await hashPassword(password), userStorePath);
                         }

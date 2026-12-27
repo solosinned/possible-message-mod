@@ -10,6 +10,9 @@ const { LocalDatabase } = require('../local-database.js');
 const { openDatabase, hasMoved, MARKER_ID } = require('../database-move.js');
 const { Backups } = require('../database-backup.js');
 const { SupabaseStore } = require('../supabase-store.js');
+const { PostgresSource } = require('../postgres-source.js');
+const logins = require('../orbit-logins.js');
+const { createChatState, createChatServer } = require('../bot.js');
 
 // Stands in for Supabase: the one table, stamped when rows change, and file storage.
 function fakeSupabase() {
@@ -197,4 +200,64 @@ test('when the backup is too big, the biggest songs stay out and everything else
     assert.ok(!restored.snapshot.accounts.find(account => account.username === 'member4').music);
     assert.ok(restored.snapshot.accounts.find(account => account.username === 'member2').music);
     assert.equal(fake.files.has('latest.json'), true);
+});
+
+test('people can sign in with their own password while Supabase cannot check it', async t => {
+    const { directory, fake, open } = setup(t);
+    // What the direct database connection adds: everyone's password hash.
+    const state = { database: null };
+    fake.admin.logins = async () => [{ id: 'auth-1', hash: require('bcryptjs').hashSync('correct horse', 4) }];
+    state.database = await open();
+    assert.equal(await logins.check(state, 'auth-1', 'correct horse'), true);
+    assert.equal(await logins.check(state, 'auth-1', 'wrong'), false);
+    assert.equal(await logins.check(state, 'auth-2', 'correct horse'), null, 'nothing to check against');
+    state.database.close();
+    // The rest runs the whole server, on an empty site.
+    fake.rows.clear();
+    fs.rmSync(path.join(directory, 'orbit.db'));
+
+    const previous = { ...process.env };
+    t.after(() => { process.env = previous; });
+    Object.assign(process.env, { RAILWAY_VOLUME_MOUNT_PATH: directory, SUPABASE_URL: 'http://127.0.0.1:9', SUPABASE_SECRET_KEY: 'x' });
+    let answer = null;
+    const passwords = new Map([['ann@example.com', 'first password']]);
+    const clients = {
+        admin: { from: fake.admin.from, auth: { admin: {
+            createUser: async ({ email, password }) => answer ? { data: {}, error: answer } : (passwords.set(email, password), { data: { user: { id: `id-${email}`, identities: [1] } }, error: null }),
+            updateUserById: async (id, { password }) => (passwords.set(id.slice(3), password), { error: null })
+        } } },
+        auth: { auth: { signInWithPassword: async ({ email, password }) => answer ? { data: {}, error: answer }
+            : passwords.get(email) === password ? { data: { user: { id: `id-${email}` } }, error: null } : { data: {}, error: { name: 'AuthApiError', status: 400, message: 'Invalid login credentials' } } } }
+    };
+    const chat = createChatState();
+    const server = await createChatServer({ host: '127.0.0.1', port: 0, state: chat, supabaseClients: clients });
+    t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
+    const post = async (url, body) => {
+        const response = await fetch(`http://127.0.0.1:${server.address().port}${url}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        return { status: response.status, ...await response.json() };
+    };
+    const signIn = password => post('/api/auth/login', { identifier: 'Ann', password });
+    assert.equal((await post('/api/auth/register', { username: 'Ann', email: 'ann@example.com', password: 'first password' })).status, 201);
+
+    answer = { name: 'AuthApiError', status: 402, message: 'restricted' };
+    assert.equal((await signIn('first password')).status, 503, 'never signed in since the move, so it says to wait instead of “wrong password”');
+    answer = null;
+    assert.equal((await signIn('first password')).status, 200);
+    while (!chat.database.login('id-ann@example.com')) await new Promise(resolve => setTimeout(resolve, 10));
+    for (const blocked of [{ name: 'AuthApiError', status: 402 }, { name: 'AuthUnknownError' }, { name: 'AuthRetryableFetchError', status: 0 }]) {
+        answer = { message: 'restricted', ...blocked };
+        assert.equal((await signIn('first password')).status, 200);
+        assert.equal((await signIn('second password')).status, 401);
+    }
+    const signUp = await post('/api/auth/register', { username: 'Ben', email: 'ben@example.com', password: 'some password' });
+    assert.equal(signUp.status, 503);
+    assert.doesNotMatch(signUp.error, /restricted/);
+    answer = null;
+    assert.equal((await signIn('second password')).status, 401, 'when Supabase answers, its word is final');
+});
+
+test('a bad connection string is explained without repeating it', () => {
+    for (const text of ['postgresql://postgres.abc:[YOUR-PASSWORD]@host:5432/postgres', 'secret-thing', 'postgresql://postgres:pa#ss/w@host:5432/postgres']) {
+        assert.throws(() => new PostgresSource(text), error => /complete connection string/.test(error.message) && !error.message.includes('pa#ss') && !error.message.includes('secret-thing'));
+    }
 });
