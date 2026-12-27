@@ -1700,6 +1700,7 @@
         .settings-card .analytics-note { margin: -4px 0 2px; }
         .settings-card .admin-controls { justify-content: flex-start; }
         .settings-live { position: absolute; top: 14px; right: 14px; }
+        .backup-card + .backup-card { margin-top: 12px; }
         .backup-card { max-width: 560px; }
         a.btn { text-decoration: none; }
         a.btn[data-icon]::before { width: 14px; height: 14px; }
@@ -20786,6 +20787,16 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             actions.append(link('Full backup', true, true), link('Without images and audio', false, false));
             card.append(actions, el('p', 'analytics-note', 'The full backup can be large if members upload lots of images.'));
             view.append(card);
+            request('/api/community/backup/daily').then(({ onDisk, last }) => {
+                if (!onDisk) return;
+                const daily = el('section', 'settings-card backup-card');
+                daily.append(el('h3', '', 'Daily backup'));
+                daily.append(el('p', 'analytics-note', last?.at
+                    ? `Last one: ${new Date(last.at).toLocaleString()}, ${last.rows.toLocaleString()} items.${last.left ? ` The ${last.left} biggest pictures and songs didn’t fit.` : ''}`
+                    : 'The first one runs a few minutes after the site starts.'));
+                if (last?.error) daily.append(el('p', 'analytics-note', `The latest try failed: ${last.error} It tries again every hour.`));
+                view.append(daily);
+            }).catch(() => {});
         }
 
         // ==== Invites, rewards, roles, groups, rich chat, safety, live updates ====

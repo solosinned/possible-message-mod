@@ -5,7 +5,8 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { promisify } = require('node:util');
 const { createSupabaseClients, SupabaseStore } = require('./supabase-store.js');
-const { LocalCopy } = require('./local-copy.js');
+const { openDatabase, hasMoved } = require('./database-move.js');
+const { Backups } = require('./database-backup.js');
 const features = require('./features.js');
 const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
@@ -38,7 +39,7 @@ const colosseum = require('./orbit-colosseum.js');
 const tagteam = require('./orbit-tagteam.js');
 const ballStyle = require('./orbit-style.js');
 const builder = require('./orbit-builder.js');
-const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
+const { UploadStore, UPLOAD_ID_PATTERN, MAX_BACKED_UP_BYTES } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
 const vortexSdk = require('@vortex-chat/sdk');
@@ -545,9 +546,51 @@ const CHANNELS = [
     { id: crime.JAIL_CHANNEL_ID, name: 'jail', topic: 'Prisoners can only talk here. Pay a friend’s bail, or try a jailbreak from the Prison window.' }
 ];
 
-// A disk that keeps its files between updates, when there is one.
-function cacheVolume(environment = process.env) {
-    return environment.ORBIT_CACHE_DIR || environment.RAILWAY_VOLUME_MOUNT_PATH || null;
+// A disk that keeps its files between updates, when there is one. With it, everything but logins
+// lives there. ORBIT_DATABASE=supabase goes back to keeping the data in Supabase.
+function dataVolume(environment = process.env) {
+    return environment.ORBIT_DATABASE === 'supabase' ? null : environment.RAILWAY_VOLUME_MOUNT_PATH || null;
+}
+
+// Decides where the data is: on this disk (moving it there the first time), or in Supabase.
+async function openStore(state) {
+    const { admin } = state.supabaseClients;
+    const volume = dataVolume();
+    if (volume) {
+        state.backups = new Backups(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY);
+        try {
+            state.database = await openDatabase({
+                file: path.join(volume, 'orbit.db'),
+                admin,
+                backups: state.backups,
+                verify: database => new SupabaseStore(database).load()
+            });
+            return new SupabaseStore(state.database);
+        } catch (error) {
+            if (!error.canStay) throw error;
+            console.error(`Could not move the data to this disk, so it stays in Supabase for now: ${error.message}`);
+        }
+    } else if (process.env.ORBIT_DATABASE !== 'supabase' && await hasMoved(admin)) {
+        throw new Error('This site’s data is on its Railway volume, and that volume isn’t attached. What’s in Supabase is an old copy.');
+    }
+    return new SupabaseStore(admin);
+}
+
+// Copies over chat files that are still only in Supabase, and makes the daily backup.
+async function lookAfterDisk(state) {
+    if (!state.database || state.closing) return;
+    const { backend } = state.uploads;
+    if (!state.database.get('files-copied') && !state.copyingFiles) {
+        state.copyingFiles = backend.copyAll()
+            .then(() => state.database.set('files-copied', true))
+            .catch(error => console.error(`Some chat files are still to be copied: ${error.message}`))
+            .finally(() => { state.copyingFiles = null; });
+    }
+    await state.copyingFiles;
+    await state.backups.tick(state.database, {
+        chatFileBytes: Math.min(backend.total, MAX_BACKED_UP_BYTES),
+        first: () => backend.backUpMissing()
+    });
 }
 
 function getUserStorePath(environment = process.env) {
@@ -2851,13 +2894,14 @@ async function createChatServer({
         supabaseUrl: state.supabaseClients ? process.env.SUPABASE_URL : null,
         supabaseKey: state.supabaseClients ? process.env.SUPABASE_SECRET_KEY : null,
         directory: userStorePath ? `${userStorePath}.uploads` : path.join(require('node:os').tmpdir(), 'orbit-uploads'),
-        // On the volume it also survives updates; without one it still saves every repeat view until the next.
-        cacheDirectory: path.join(cacheVolume() || require('node:os').tmpdir(), 'orbit-file-cache')
+        // On a volume files stay for good; without one, this still saves every repeat view until the next restart.
+        cacheDirectory: dataVolume() ? path.join(dataVolume(), 'orbit-files') : path.join(require('node:os').tmpdir(), 'orbit-file-cache'),
+        permanent: Boolean(dataVolume())
     });
     let importingJson = false;
     if (state.supabaseClients) {
-        state.supabaseStore = new SupabaseStore(state.supabaseClients.admin, { localCopy: LocalCopy.create() });
-        if (!cacheVolume() && process.env.RAILWAY_ENVIRONMENT) {
+        state.supabaseStore = await openStore(state);
+        if (!dataVolume() && process.env.RAILWAY_ENVIRONMENT) {
             console.warn('This service has no Railway volume, so every restart downloads the whole database from Supabase. Add one at /data to fix that.');
         }
         await state.supabaseStore.load();
@@ -3059,7 +3103,7 @@ async function createChatServer({
             delete account.salt;
             delete account.passwordHash;
         }
-        state.supabaseStore = new SupabaseStore(state.supabaseClients.admin);
+        state.supabaseStore = new SupabaseStore(state.database || state.supabaseClients.admin);
         state.supabaseStore.hasState = false;
         state.supabaseStore.snapshot = {};
         state.userStorePath = null;
@@ -4516,6 +4560,14 @@ async function createChatServer({
                 } catch (error) {
                     sendJson(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'The appeal could not be updated.' });
                 }
+                return;
+            }
+            if (request.method === 'GET' && pathname === '/api/community/backup/daily') {
+                if (signedInAccount.role !== 'developer') {
+                    sendJson(response, 403, { error: 'Only developers can see backups.' });
+                    return;
+                }
+                sendJson(response, 200, { onDisk: Boolean(state.database), last: state.database?.get('backup') || null });
                 return;
             }
             if (request.method === 'GET' && pathname === '/api/community/backup') {
@@ -7553,6 +7605,11 @@ async function createChatServer({
         void runScheduledWork(state);
     }, 20000);
     state.schedulerTimer.unref();
+    if (state.database) {
+        const look = () => void lookAfterDisk(state).catch(error => console.error(`Looking after the disk failed: ${error.message}`));
+        state.diskTimers = [setTimeout(look, 60 * 1000), setInterval(look, 10 * 60 * 1000)];
+        state.diskTimers.forEach(timer => timer.unref());
+    }
     // Live streams never end on their own, so close them before the server waits on them.
     const closeServer = server.close.bind(server);
     server.close = callback => {
@@ -7571,7 +7628,9 @@ async function createChatServer({
         plus.shutdown(state);
         clearInterval(state.activityTimer);
         clearInterval(state.schedulerTimer);
+        state.diskTimers?.forEach(clearTimeout);
         state.vortexBridge.stop();
+        state.database?.close();
     });
     server.once('listening', () => {
         state.vortexBridge.start().catch(error => console.error(`[vortex-bridge] startup failed: ${error.message}`));
@@ -7590,8 +7649,8 @@ async function createChatServer({
 // can't start would download it over and over, so it waits first: longest when the database did
 // load, because then only a new version (which replaces this one anyway) can fix it.
 async function pauseBeforeRestart(state, error) {
-    if (state.supabaseStore) {
-        const seconds = state.supabaseStore.snapshot && !state.supabaseStore.localCopy ? 600 : 30;
+    if (state.supabaseClients) {
+        const seconds = state.supabaseStore?.snapshot && !state.database ? 600 : 30;
         console.error(`${error.message}\nOrbit could not start. Trying again in ${seconds} seconds.`);
         await new Promise(resolve => setTimeout(resolve, seconds * 1000));
         process.exit(1);

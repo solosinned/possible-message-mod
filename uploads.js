@@ -14,6 +14,9 @@ const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const PENDING_TTL_MS = 60 * 60 * 1000;
 const BUCKET = 'orbit-files';
 const UPLOAD_ID_PATTERN = /^[a-f0-9]{24}$/;
+// Uploads stop before the disk is full, and Supabase's free gigabyte is shared with the daily backup.
+const KEEP_FREE_BYTES = 400 * 1024 * 1024;
+const MAX_BACKED_UP_BYTES = 500 * 1024 * 1024;
 
 // Only these sniffed types are shown inline; everything else downloads.
 function sniffType(bytes) {
@@ -193,6 +196,21 @@ class SupabaseBackend {
         if (!response.ok) throw new Error(`Could not store the file (${response.status}).`);
     }
 
+    async list() {
+        const ids = [];
+        while (true) {
+            const response = await this.fetch(`${this.base}/object/list/${BUCKET}`, {
+                method: 'POST',
+                headers: this.headers({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ prefix: '', limit: 1000, offset: ids.length, sortBy: { column: 'name', order: 'asc' } })
+            });
+            if (!response.ok) throw new Error(`Could not list the files (${response.status}).`);
+            const page = await response.json();
+            if (!page.length) return ids.filter(id => UPLOAD_ID_PATTERN.test(id));
+            ids.push(...page.map(file => file.name));
+        }
+    }
+
     async remove(id) {
         await this.fetch(`${this.base}/object/${BUCKET}/${id}`, { method: 'DELETE', headers: this.headers() }).catch(() => {});
     }
@@ -240,11 +258,14 @@ class SupabaseBackend {
 
 // Keeps files on the server's own disk once they've been fetched. Supabase only allows so much
 // downloading a month, and every person who opened a video used to download it from there again.
+// `permanent` is for a disk that survives updates: files live there for good, with no limit, and
+// Supabase only gets a copy as a backup.
 class CachedBackend {
-    constructor(remote, directory, { maxBytes = 512 * 1024 * 1024 } = {}) {
+    constructor(remote, directory, { maxBytes = 512 * 1024 * 1024, permanent = false } = {}) {
         this.remote = remote;
+        this.permanent = permanent;
         this.disk = new DiskBackend(directory);
-        this.maxBytes = maxBytes;
+        this.maxBytes = permanent ? Infinity : maxBytes;
         // File ID to its size, least recently used first.
         this.files = new Map();
         this.total = 0;
@@ -264,14 +285,41 @@ class CachedBackend {
                 else if (name.endsWith('.part')) await fs.promises.rm(file, { force: true });
             }
             for (const { name, size } of found.sort((a, b) => a.mtimeMs - b.mtimeMs)) this.remember(name, size);
-            const { bavail, bsize } = await fs.promises.statfs(directory);
-            this.maxBytes = Math.min(this.maxBytes, Math.floor((bavail * bsize + this.total) / 2));
+            if (this.permanent) return;
+            this.maxBytes = Math.min(this.maxBytes, Math.floor((await this.freeBytes() + this.total) / 2));
             await this.trim();
         })().catch(error => {
             this.ready = null;
             throw error;
         });
         return this.ready;
+    }
+
+    async freeBytes() {
+        const { bavail, bsize } = await fs.promises.statfs(this.disk.directory);
+        return bavail * bsize;
+    }
+
+    // Brings over whatever is still only in Supabase, one file at a time. Until then, serve() fetches them as they're opened.
+    async copyAll() {
+        await this.start();
+        for (const id of await this.remote.list()) {
+            if (this.files.has(id) || this.fetching.has(id)) continue;
+            const status = await this.keep(id, part => this.remote.download(id, part));
+            if (status !== 200 && status !== 400 && status !== 404) throw new Error(`Could not copy a file (${status}).`);
+        }
+    }
+
+    // Files sent while Supabase was unavailable have no backup copy yet.
+    async backUpMissing() {
+        const there = new Set(await this.remote.list());
+        let room = MAX_BACKED_UP_BYTES;
+        for (const [id, size] of this.files) if (there.has(id)) room -= size;
+        for (const [id, size] of [...this.files]) {
+            if (there.has(id) || size > room || !this.files.has(id)) continue;
+            await this.remote.put(id, await fs.promises.readFile(this.disk.filePath(id)), 'application/octet-stream');
+            room -= size;
+        }
     }
 
     remember(id, size) {
@@ -307,7 +355,7 @@ class CachedBackend {
             return 200;
         } catch (error) {
             await fs.promises.rm(part, { force: true }).catch(() => {});
-            if (error.code === 'ENOSPC') {
+            if (error.code === 'ENOSPC' && !this.permanent) {
                 // Something else needs the room: make do with half of what's kept now.
                 this.maxBytes = Math.floor(this.total / 2);
                 await this.trim();
@@ -317,11 +365,24 @@ class CachedBackend {
     }
 
     async put(id, bytes, type) {
-        await this.remote.put(id, bytes, type);
-        await this.keep(id, async part => {
+        const toDisk = () => this.keep(id, async part => {
             await fs.promises.writeFile(part, bytes, { mode: 0o600 });
             return 200;
-        }).catch(() => {});
+        });
+        if (!this.permanent) {
+            await this.remote.put(id, bytes, type);
+            await toDisk().catch(() => {});
+            return;
+        }
+        await this.start();
+        // The database is on the same disk and can't be allowed to run out of room.
+        if (await this.freeBytes() - bytes.length < KEEP_FREE_BYTES) {
+            throw Object.assign(new Error('File storage is full right now.'), { statusCode: 507 });
+        }
+        await toDisk();
+        if (this.total <= MAX_BACKED_UP_BYTES) {
+            this.remote.put(id, bytes, type).catch(error => console.error(`Could not back up a chat file: ${error.message}`));
+        }
     }
 
     async remove(id) {
@@ -382,10 +443,10 @@ class UploadStore {
         this.pending = new Map();
     }
 
-    static create({ supabaseUrl, supabaseKey, directory, fetchImpl, cacheDirectory = null, cacheMaxBytes }) {
+    static create({ supabaseUrl, supabaseKey, directory, fetchImpl, cacheDirectory = null, cacheMaxBytes, permanent = false }) {
         if (supabaseUrl && supabaseKey) {
             const remote = new SupabaseBackend(supabaseUrl, supabaseKey, fetchImpl);
-            return new UploadStore(cacheDirectory ? new CachedBackend(remote, cacheDirectory, { maxBytes: cacheMaxBytes }) : remote);
+            return new UploadStore(cacheDirectory ? new CachedBackend(remote, cacheDirectory, { maxBytes: cacheMaxBytes, permanent }) : remote);
         }
         return new UploadStore(new DiskBackend(directory));
     }
@@ -458,4 +519,4 @@ class UploadStore {
     }
 }
 
-module.exports = { UploadStore, MAX_UPLOAD_BYTES, MAX_SOUND_BYTES, sniffAudio, UPLOAD_ID_PATTERN, sniffType, cleanFileName, parseRange };
+module.exports = { UploadStore, MAX_BACKED_UP_BYTES, MAX_UPLOAD_BYTES, MAX_SOUND_BYTES, sniffAudio, UPLOAD_ID_PATTERN, sniffType, cleanFileName, parseRange };

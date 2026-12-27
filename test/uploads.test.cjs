@@ -137,3 +137,43 @@ test('Supabase files are downloaded once, then served from this disk', async t =
     assert.ok((await view(ids[1])).body.equals(bytes), 'a file bigger than the space is passed straight through');
     assert.deepEqual(fs.readdirSync(directory), []);
 });
+
+test('with a volume, chat files live on the disk and Supabase only gets a copy', async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-files-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    t.mock.method(console, 'error', () => {});
+    const files = new Map(['a', 'b', 'c'].map(letter => [letter.repeat(24), Buffer.from(`old ${letter}`)]));
+    let blocked = false;
+    let downloads = 0;
+    const store = UploadStore.create({
+        supabaseUrl: 'https://project.supabase.co', supabaseKey: 'service-key', cacheDirectory: directory, cacheMaxBytes: 1, permanent: true,
+        fetchImpl: async (url, options = {}) => {
+            if (blocked) return new Response('{}', { status: 402 });
+            const id = url.split('/').pop();
+            if (url.includes('/object/list/')) return Response.json([...files.keys(), '.emptyFolderPlaceholder'].slice(JSON.parse(options.body).offset).map(name => ({ name })));
+            if (options.method === 'POST') { files.set(id, options.body && Buffer.from(options.body)); return new Response('{}'); }
+            if (options.method === 'DELETE') { files.delete(id); return new Response('{}'); }
+            downloads += 1;
+            return files.has(id) ? new Response(files.get(id)) : new Response('{}', { status: 404 });
+        }
+    });
+    await store.backend.copyAll();
+    await store.backend.copyAll();
+    assert.equal(downloads, 3, 'each file is copied once');
+    assert.equal(fs.readdirSync(directory).length, 3);
+
+    const upload = Object.assign(Readable.from([Buffer.from('new file')]), { headers: { 'x-file-name': 'note.txt' } });
+    const meta = await store.accept(upload, 'alice');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(String(files.get(meta.id)), 'new file', 'new files are backed up');
+    blocked = true;
+    const offline = await store.accept(Object.assign(Readable.from([Buffer.from('still works')]), { headers: {} }), 'alice');
+    assert.equal(String(fs.readFileSync(path.join(directory, offline.id))), 'still works', 'Supabase being blocked doesn’t stop anyone');
+
+    blocked = false;
+    await store.backend.backUpMissing();
+    assert.equal(String(files.get(offline.id)), 'still works', 'and its backup copy is made later');
+
+    store.backend.freeBytes = async () => 100 * 1024 * 1024;
+    await assert.rejects(store.accept(Object.assign(Readable.from([Buffer.from('x')]), { headers: {} }), 'alice'), { statusCode: 507 });
+});
