@@ -257,12 +257,20 @@ function awardMessageXp(account, now = Date.now()) {
     return addXp(account, crypto.randomInt(XP_MIN, XP_MAX + 1), now);
 }
 
+// While the site was down nobody could keep a streak going, so days in this window never break one.
+// Set by orbit-comeback.js: { from, to } as day keys.
+let streakPause = null;
+function setStreakPause(pause) { streakPause = pause; }
+function streakHeld(lastDay, today) {
+    return Boolean(streakPause && lastDay && lastDay >= streakPause.from && lastDay < today && today <= streakPause.to);
+}
+
 function updateStreak(account, now = Date.now()) {
     ensureProgress(account);
     const today = dayKey(now, account.timezone || 'UTC');
     const streak = account.streak;
     if (streak.lastDay === today) return false;
-    streak.count = streak.lastDay === previousDayKey(today) ? streak.count + 1 : 1;
+    streak.count = streak.lastDay === previousDayKey(today) || streakHeld(streak.lastDay, today) ? streak.count + 1 : 1;
     streak.best = Math.max(streak.best || 0, streak.count);
     streak.lastDay = today;
     return true;
@@ -272,7 +280,7 @@ function currentStreak(account, now = Date.now()) {
     const streak = account.streak;
     if (!streak?.lastDay) return 0;
     const today = dayKey(now, account.timezone || 'UTC');
-    return streak.lastDay === today || streak.lastDay === previousDayKey(today) ? streak.count : 0;
+    return streak.lastDay === today || streak.lastDay === previousDayKey(today) || streakHeld(streak.lastDay, today) ? streak.count : 0;
 }
 
 function progressSummary(account, now = Date.now()) {
@@ -559,6 +567,8 @@ function analyticsSummary(extras, accounts, channelNames, now = Date.now(), days
 }
 
 module.exports = {
+    setStreakPause,
+    streakHeld,
     XP_COOLDOWN_MS,
     TRIVIA_WIN_XP,
     TRIVIA_DURATION_MS,

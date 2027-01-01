@@ -2906,6 +2906,7 @@
         .cos-badge-santa::after { content: "🎅"; }
         .cos-badge-reindeer::after { content: "🦌"; }
         .cos-badge-advent::after { content: "🌟"; }
+        .cos-badge-survivor::after { content: "🔌"; }
 
         .shop-holiday { margin: 4px 0 8px; padding: 16px; border: 1px solid rgb(217 67 79 / .35); border-radius: var(--r-md, 10px); background: linear-gradient(160deg, rgb(217 67 79 / .1), rgb(63 174 106 / .08)); }
         .shop-holiday .plus-section-title { margin-top: 0; }
@@ -3981,7 +3982,12 @@
         .swap-pairs { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
         /* Only downloaded when there's graffiti to show. */
         @font-face { font-family: 'Orbit Marker'; src: url('/fonts/permanent-marker.woff2') format('woff2'); font-display: swap; }
-        .profile-graffiti { display: grid; gap: 8px; margin-top: 16px; }
+        .profile-graffiti, .profile-souvenirs { display: grid; gap: 8px; margin-top: 16px; }
+        .profile-souvenirs[hidden] { display: none; }
+        .souvenir-row { display: flex; flex-wrap: wrap; gap: 6px; }
+        .souvenir { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 8px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--sunken); font-size: var(--t-md); }
+        .souvenir.rare { border-color: #5b8ff0; } .souvenir.legendary { border-color: #e2a93b; }
+        .souvenir i { font-style: normal; font-size: 16px; line-height: 1; }
         .profile-graffiti p { margin: 0; }
         .graffiti-allow { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--fg-3); font-size: var(--t-xs); cursor: pointer; }
         .profile-graffiti .tag-pink, .graffiti-wall .tag-pink { --spray: #ff4fa3; } .profile-graffiti .tag-cyan, .graffiti-wall .tag-cyan { --spray: #38d9f5; } .profile-graffiti .tag-lime, .graffiti-wall .tag-lime { --spray: #a5ee3a; }
@@ -5893,9 +5899,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     <button id="onboarding-open" type="button" data-icon="compass">Getting started</button>
                     <button id="backup-link-open-chat" type="button" data-icon="link">Generate cache-busted link</button>
                     <button id="leaderboard-open" type="button" data-icon="trophy">Leaderboard</button>
+                    <button id="comeback-open" type="button" data-icon="zap" hidden>Back Online <span class="you-badge" id="comeback-badge" hidden></span></button>
                     <button id="events-open" type="button" data-icon="zap">Events</button>
                     <button id="clubs-open" type="button" data-icon="users">Clubs</button>
                     <button id="arena-open" type="button" data-icon="shield">Arena &amp; bounties</button>
+                    <button id="races-open" type="button" data-icon="flag">Ball races <span class="you-badge" id="races-badge" hidden>New</span></button>
+                    <button id="trips-open" type="button" data-icon="compass">Ball trips <span class="you-badge" id="trips-badge" hidden></span></button>
                     <button id="swap-open" type="button" data-icon="users">Body swap</button>
                     <button id="heist-open" type="button" data-icon="lock">The Vault</button>
                     <button id="mystery-open" type="button" data-icon="users">Hollow Night</button>
@@ -7312,7 +7321,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
     <dialog class="feature-dialog holiday-dialog" id="holiday-dialog" aria-labelledby="holiday-dialog-title">
         <div class="feature-dialog-content">
             <header class="feature-dialog-header">
-                <div><h2 id="holiday-dialog-title">🎄 Holiday events</h2><p>Advent calendar, Secret Santa and snowball fights, until January 6.</p></div>
+                <div><h2 id="holiday-dialog-title">🎄 Holiday events</h2><p>Advent calendar, Secret Santa and snowball fights, until <span class="holiday-last">January 6</span>.</p></div>
                 <button class="feature-dialog-close" data-close-dialog="holiday-dialog" type="button">Close</button>
             </header>
             <div class="segmented" role="tablist" aria-label="Holiday events">
@@ -7513,7 +7522,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     <button type="button" data-snow="on" aria-pressed="true">Snow on</button>
                     <button type="button" data-snow="off" aria-pressed="false">Snow off</button>
                 </div>
-                <small class="volume-note">Auto turns on the festive colors, lights and snow from December 1 to January 6.</small>
+                <small class="volume-note">Auto turns on the festive colors, lights and snow from December 1 to <span class="holiday-last">January 6</span>.</small>
             </fieldset>
             <fieldset class="appearance-group">
                 <legend>Performance mode</legend>
@@ -9008,6 +9017,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             if (message.swapRound && message.channelId && !message.deleted) content.append(renderSwapJoin(message));
             if (message.betId && message.channelId && !message.deleted) content.append(renderBetBox(message.betId));
             if (message.duoId && message.channelId && !message.deleted) content.append(renderDuoCard(message.duoId));
+            if (message.raceId && message.channelId && !message.deleted) content.append(renderRaceCard(message.raceId));
             if (message.raidId && message.channelId && !message.deleted) content.append(renderRaidJoin(message.raidId));
             if (message.heistId && message.channelId && !message.deleted) content.append(renderHeistJoin(message.heistId));
             if (message.mysteryId && message.channelId && !message.deleted) content.append(renderMysteryJoin(message.mysteryId));
@@ -16701,6 +16711,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 fragment.append(kudos);
             }
             if (profile.anthem) fragment.append(renderAnthem(profile));
+            fragment.append(renderSouvenirs(profile, ownProfile));
             fragment.append(renderGraffiti(profile, ownProfile));
             fragment.append(renderGuestbook(profile, ownProfile));
             appendPlusProfile(fragment, profile);
@@ -18906,9 +18917,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             holidaySnow.set(holidayOn && appearance.snow !== false);
             applyChatPicture();
         }
+        // The holidays got an extra week in January 2027, because the site was down over Christmas.
+        function holidayLast(date = new Date()) { return (date.getMonth() === 11 ? date.getFullYear() + 1 : date.getFullYear()) === 2027 ? 13 : 6; }
+        document.querySelectorAll('.holiday-last').forEach(text => { text.textContent = `January ${holidayLast()}`; });
         function inHolidaySeason(date = new Date()) {
             const month = date.getMonth();
-            return month === 11 || (month === 0 && date.getDate() <= 6);
+            return month === 11 || (month === 0 && date.getDate() <= holidayLast(date));
         }
         // Snowfall that costs almost nothing: a few flake tiles are drawn once, then the
         // browser slides them down with CSS transforms on the graphics card. No JavaScript
@@ -21768,12 +21782,13 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             canvas.setAttribute('aria-label', 'Preview of your ball');
             stage.append(canvas);
             const label = el('div', 'style-pick-name');
-            if (pick) label.append(el('strong', '', pick.name), el('span', '', pick.owned ? (data.wearing[pick.kind] === pick.id ? (pick.kind === 'entrance' ? 'Using it' : 'Wearing it') : 'Yours') : eddiesText(pick.price)));
+            if (pick) label.append(el('strong', '', pick.name), el('span', '', pick.owned ? (data.wearing[pick.kind] === pick.id ? (pick.kind === 'entrance' ? 'Using it' : 'Wearing it') : 'Yours') : pick.price === null ? 'Can’t be bought' : eddiesText(pick.price)));
             else label.append(el('strong', '', 'Your look'));
             stage.append(label);
             if (pick) {
                 const worn = data.wearing[pick.kind] === pick.id;
-                if (!pick.owned) stage.append(plusButton(pick.price ? `Buy for ${eddiesText(pick.price)}` : 'Get it for free', async () => { await save('/api/style/buy', { key: pick.key }); showToast(`${pick.name} is yours, and you’re wearing it.`); }, 'btn primary'));
+                if (!pick.owned && pick.price === null) stage.append(el('p', 'style-wallet', `Can’t be bought. ${pick.from}.`));
+                if (!pick.owned) { if (pick.price !== null) stage.append(plusButton(pick.price ? `Buy for ${eddiesText(pick.price)}` : 'Get it for free', async () => { await save('/api/style/buy', { key: pick.key }); showToast(`${pick.name} is yours, and you’re wearing it.`); }, 'btn primary')); }
                 else if (!worn) stage.append(plusButton(pick.kind === 'entrance' ? 'Use this walkout' : 'Wear it', () => save('/api/style/wear', { kind: pick.kind, id: pick.id }), 'btn primary'));
                 else if (pick.kind !== 'entrance') stage.append(plusButton('Take it off', async () => { styleState.pick = null; await save('/api/style/wear', { kind: pick.kind, id: null }); }, 'btn'));
             }
@@ -21793,7 +21808,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 card.type = 'button';
                 card.setAttribute('aria-pressed', String(styleState.pick === item.key));
                 if (item.kind === 'taunt') card.append(el('span', 'style-quote', item.name), el('small', '', worn ? 'Wearing' : item.owned ? 'Yours' : eddiesText(item.price)));
-                else card.append(styleThumb(item), el('span', '', item.name), el('small', '', worn ? (item.kind === 'entrance' ? 'Using' : 'Wearing') : item.owned ? 'Yours' : eddiesText(item.price)));
+                else card.append(styleThumb(item), el('span', '', item.name), el('small', '', worn ? (item.kind === 'entrance' ? 'Using' : 'Wearing') : item.owned ? 'Yours' : item.price === null ? 'Earned only' : eddiesText(item.price)));
                 card.addEventListener('click', () => {
                     styleState.pick = item.key;
                     styleState.poseAt = performance.now();
@@ -23937,6 +23952,12 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 ctx.strokeStyle = `rgba(${RING_COLORS[c] || RING_COLORS[0]},${life * 0.9})`;
                 ctx.lineWidth = 1 + 5 * life;
                 ctx.beginPath(); ctx.arc(x, y, Math.max(4, b * (0.35 + 0.65 * grow)), 0, Math.PI * 2); ctx.stroke();
+            } else if (kind === 114) {
+                // Lights out. Everything but the fighters disappears, and they get a little pool of light each.
+                const gone = Math.min(1, (200 - a) / 14, a / 22);
+                const span = ctx.canvas.width / (ctx.getTransform().a || 1);
+                ctx.fillStyle = `rgba(3,4,14,${0.86 * Math.max(0, gone)})`;
+                ctx.fillRect(-20, -20, span + 40, span + 40);
             } else if (kind === 113) {
                 const life = Math.max(0, c / 28);
                 ctx.strokeStyle = `rgba(255,90,90,${0.4 * life})`; ctx.lineWidth = 9 * life;
@@ -29607,7 +29628,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 if (holidayItems.length) {
                     const section = el('section', 'shop-holiday');
                     section.append(el('h3', 'plus-section-title', '🎄 Holiday shop'),
-                        el('p', 'shop-holiday-note', 'Only sold until January 6. Anything you buy is yours to keep.'));
+                        el('p', 'shop-holiday-note', `Only sold until January ${holidayLast()}. Anything you buy is yours to keep.`));
                     const grid = el('div', 'shop-grid');
                     grid.append(...holidayItems.map(card));
                     section.append(grid);
@@ -36349,6 +36370,10 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             on('sketchRooms', data => paintPlayBadges({ sketchRooms: data.open }));
             on('tables', tablesLive);
             on('parlor', parlorLive);
+            on('comeback', comebackLive);
+            on('trip', tripLive);
+            on('race', race => window.OrbitBack?.raceLive(race));
+            on('raceResult', data => loadBackOnline().then(back => back.raceResult(data)).catch(() => {}));
             on('pet', petLive);
             on('soundReaction', data => {
                 const key = `${data.id}:${data.sound}`;
@@ -36987,6 +37012,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 applySidebar();
                 paintSavedButtons();
                 kitById('decoder-badge').hidden = data.decoder.done;
+                paintBackBadges({ comeback: data.comeback, trip: data.trip });
+                offerCrate(data.comeback);
                 for (const reminder of data.reminders) if (reminder.due) showDueReminder(reminder);
                 paintReminderBadge();
             } catch (error) {
@@ -37004,6 +37031,8 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             paintReminderBadge();
             resetPlay();
             resetParlor();
+            window.OrbitBack?.reset();
+            paintBackBadges({ comeback: null, trip: null });
             takePowers(null);
         }
 
@@ -40091,6 +40120,132 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             kitById('parlor-dialog').close();
             insertIntoComposer(text);
         }
+        // ---- Back Online, ball races and ball trips -----------------------------------------
+        // The screens live in /back-online.js, fetched the first time any of them is needed.
+        let backLoad = null, tripTimer = null, crateOffered = null;
+        function loadBackOnline() {
+            if (window.OrbitBack) return Promise.resolve(window.OrbitBack);
+            backLoad ||= new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = '/back-online.js';
+                script.onload = () => { window.OrbitBack.start(backTools); resolve(window.OrbitBack); };
+                script.onerror = () => { backLoad = null; script.remove(); reject(new Error('That couldn’t load. Check your connection and try again.')); };
+                document.head.append(script);
+            });
+            return backLoad;
+        }
+        const backTools = {
+            el, request, showToast, kitButton, keepAtBottom,
+            loadStyles: () => loadFightExtras(),
+            closeDrawer: () => setChannelDrawer(false),
+            me: () => appState.user?.name.toLowerCase() || '',
+            channel: () => currentChatChannel(),
+            channelName: () => channelDetails[currentChatChannel()]?.name || currentChatChannel(),
+            // Your ball the way it looks in fights.
+            myBall: () => ({ ...ballInfo(arenaState.data?.ball || 'blade'), avatar: appState.profile?.avatar }),
+            mySprite: () => battleSprite(arenaState.data?.ball || 'blade', 0, 1.5, appState.profile?.avatar),
+            async useBall(ball) {
+                await request('/api/arena/ball', { method: 'POST', body: JSON.stringify({ ball }) });
+                arenaState.data = null;
+            },
+            changed: news => paintBackBadges(news),
+            // The breaker going over, then the hum of everything starting up.
+            hum() {
+                try {
+                    arenaAudio ||= new (window.AudioContext || window.webkitAudioContext)();
+                    const at = arenaAudio.currentTime + 0.02;
+                    const tone = (type, from, to, start, long, loud) => {
+                        const osc = arenaAudio.createOscillator(), gain = arenaAudio.createGain();
+                        osc.type = type;
+                        osc.frequency.setValueAtTime(from, at + start);
+                        osc.frequency.exponentialRampToValueAtTime(to, at + start + long);
+                        gain.gain.setValueAtTime(0.0001, at + start);
+                        gain.gain.exponentialRampToValueAtTime(loud, at + start + long * 0.15);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, at + start + long);
+                        osc.connect(gain).connect(arenaAudio.destination);
+                        osc.start(at + start);
+                        osc.stop(at + start + long + 0.05);
+                    };
+                    tone('square', 160, 50, 0, 0.12, 0.22);
+                    tone('triangle', 55, 220, 0.25, 1.1, 0.16);
+                    [523, 659, 784].forEach((note, n) => tone('sine', note, note, 0.95 + n * 0.09, 0.9, 0.07));
+                } catch {}
+            }
+        };
+        function paintBackBadges(news) {
+            if (news.comeback !== undefined) {
+                const now = news.comeback, waiting = now ? Number(Boolean(now.crate)) + Number(Boolean(now.gift)) + (Number(now.grid) || 0) : 0;
+                kitById('comeback-open').hidden = !now || (!now.running && !waiting);
+                kitById('comeback-badge').hidden = !waiting;
+                kitById('comeback-badge').textContent = waiting;
+            }
+            if (news.trip !== undefined) {
+                clearTimeout(tripTimer);
+                const away = news.trip;
+                kitById('trips-badge').hidden = away === null;
+                kitById('trips-badge').textContent = away === 0 ? 'Back' : 'Away';
+                if (away) tripTimer = setTimeout(() => paintBackBadges({ trip: 0 }), Math.min(away, 2 ** 31 - 1));
+            }
+        }
+        // Once per visit, and never on top of something else that's open.
+        function offerCrate(now) {
+            const who = appState.user?.name;
+            if (!now?.crate || crateOffered === who) return;
+            const open = document.querySelector('dialog[open]');
+            if (open) { open.addEventListener('close', () => setTimeout(() => offerCrate(now), 500), { once: true }); return; }
+            crateOffered = who;
+            setTimeout(() => {
+                if (appState.user?.name !== who) return;
+                if (document.querySelector('dialog[open]')) { crateOffered = null; offerCrate(now); return; }
+                loadBackOnline().then(back => back.openCrate()).catch(() => {});
+            }, 900);
+        }
+        const openBackOnline = screen => loadBackOnline().then(back => back[screen]()).catch(error => showToast(error.message));
+        kitById('comeback-open').addEventListener('click', () => openBackOnline('openBack'));
+        kitById('trips-open').addEventListener('click', () => openBackOnline('openTrips'));
+        kitById('races-open').addEventListener('click', () => {
+            try { localStorage.setItem('orbit-races-seen', '1'); } catch { /* The badge just comes back. */ }
+            kitById('races-badge').hidden = true;
+            openBackOnline('openRaces');
+        });
+        try { kitById('races-badge').hidden = localStorage.getItem('orbit-races-seen') === '1'; } catch { /* Stays hidden. */ }
+        function renderRaceCard(id) {
+            const card = el('div', 'race-card');
+            card.dataset.raceId = id;
+            card.append(el('p', 'back-note', 'Loading the race…'));
+            loadBackOnline().then(back => keepAtBottom(() => back.fillCard(card))).catch(() => { card.hidden = true; });
+            return card;
+        }
+        // Ball-trip souvenirs on a profile. Nothing shows until they've found one.
+        function renderSouvenirs(profile, ownProfile) {
+            const section = el('section', 'profile-souvenirs');
+            section.hidden = true;
+            request(`/api/trips/shelf/${encodeURIComponent(profile.username)}`).then(({ shelf }) => {
+                if (!shelf.found) return;
+                const head = el('div', 'profile-kudos-head'), row = el('div', 'souvenir-row');
+                head.append(el('span', 'profile-section-label', 'Souvenirs'), el('span', 'profile-muted', `${shelf.found} of ${shelf.total}`));
+                for (const item of shelf.best) {
+                    const chip = el('span', `souvenir ${item.rarity}`);
+                    chip.append(el('i', '', item.icon), document.createTextNode(item.name));
+                    row.append(chip);
+                }
+                section.replaceChildren(head, row);
+                if (ownProfile) section.append(plusButton('Ball trips', () => { document.getElementById('profile-dialog').close(); openBackOnline('openTrips'); }, 'btn'));
+                section.hidden = false;
+            }).catch(() => {});
+            return section;
+        }
+        function comebackLive(data) {
+            if (data.kind === 'started') { showToast('🔌 We’re back online. There’s a crate waiting for you.'); void loadKit(); }
+            else if (data.kind === 'lit') { showToast(`💡 ${data.name} ${data.id === 'city' ? 'is fully lit!' : 'has power again!'}`); void loadKit(); }
+            window.OrbitBack?.backLive(data);
+        }
+        function tripLive(data) {
+            paintBackBadges({ trip: 0 });
+            showToast(`${data.ball?.icon || '🧳'} Your ball is back from ${data.place}. Go and see what it found!`);
+            window.OrbitBack?.tripLive();
+        }
+
         kitById('parlor-open').addEventListener('click', () => {
             const racing = parlor.raceOpenUntil > Date.now();
             openParlor(racing ? 'race' : parlor.tab);
@@ -40781,6 +40936,9 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 feature('This or That', 'gamepad', 'this or that vote question daily', () => openParlor('vote')),
                 feature('Minefield', 'gamepad', 'minefield mines daily puzzle', () => openParlor('field')),
                 feature('Type race', 'keyboard', 'type race typing speed wpm', () => openParlor('race')),
+                feature('Ball races', 'flag', 'ball race marble racing bet track', () => openBackOnline('openRaces')),
+                feature('Ball trips', 'compass', 'ball trips souvenirs adventure expedition', () => openBackOnline('openTrips')),
+                ...(kitById('comeback-open').hidden ? [] : [feature('Back Online', 'zap', 'back online comeback crate gift grid power outage', () => openBackOnline('openBack'))]),
                 feature(document.body.classList.contains('focus-mode') ? 'Leave focus mode' : 'Focus mode', 'focus', 'focus mode zen hide sidebars', () => toggleFocusMode())
             ];
         }

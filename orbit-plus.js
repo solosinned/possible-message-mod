@@ -213,6 +213,8 @@ const SHOP_ITEMS = [
     { id: 'name-counterfeit', slot: 'nameColor', exclusive: true, market: true, name: 'Counterfeit name', description: 'Fake gold with a crooked shine.', cost: 2600 },
     { id: 'effect-static', slot: 'nameEffect', exclusive: true, market: true, name: 'Static', description: 'Your name glitches like a bad signal.', cost: 5000 },
     // Earned, never sold: open every door of the advent calendar.
+    // From the comeback crate (orbit-comeback.js).
+    { id: 'badge-survivor', slot: 'nameBadge', exclusive: true, name: 'Survivor badge', description: 'A 🔌 for being here before the outage.', cost: 0 },
     { id: 'badge-advent', slot: 'nameBadge', exclusive: true, name: 'Advent star', description: 'A 🌟 for opening all 25 advent doors.', cost: 0 },
 
     // Avatar decorations (animated art around your picture). The rest stay free in the profile editor.
@@ -516,11 +518,13 @@ function spendableXp(account) {
     return Math.max(0, Math.floor((Number(account.xp) || 0) - (Number(account.spentXp) || 0)));
 }
 
-// Holiday items are sold from December 1 to January 6 (UTC).
+// Holiday items are sold from December 1 to January 6 (UTC). January 2027 got an extra week, because
+// the site was down for the last part of the holidays.
+const lastHoliday = year => (year === 2027 ? 13 : 6);
 function inHolidaySeason(now = Date.now()) {
     const date = new Date(now);
     const month = date.getUTCMonth();
-    return month === 11 || (month === 0 && date.getUTCDate() <= 6);
+    return month === 11 || (month === 0 && date.getUTCDate() <= lastHoliday(date.getUTCFullYear()));
 }
 
 function itemOnSale(item, now = Date.now()) {
@@ -546,7 +550,7 @@ function buyItem(account, itemId) {
     if (!item) throw httpError(404, 'That item isn’t in the shop.');
     if (account.owned.includes(item.id)) throw httpError(409, 'You already own that.');
     if (item.exclusive) throw httpError(400, 'That one can’t be bought. It has to be earned.');
-    if (!itemOnSale(item)) throw httpError(400, 'That holiday item is only sold from December 1 to January 6.');
+    if (!itemOnSale(item)) throw httpError(400, `That holiday item is only sold from December 1 to January ${lastHoliday(new Date().getUTCFullYear())}.`);
     if (spendableXp(account) < item.cost) throw httpError(400, `You need ${item.cost - spendableXp(account)} more XP for that.`);
     if (!hasUnlimitedXp(account)) account.spentXp = (Number(account.spentXp) || 0) + item.cost;
     account.owned = [...account.owned, item.id];
@@ -576,7 +580,7 @@ function dailyStatus(account, now = Date.now()) {
     const today = features.dayKey(now, account.timezone || 'UTC');
     const yesterday = features.previousDayKey(today);
     const claimed = account.daily.lastDay === today;
-    const continuing = claimed || account.daily.lastDay === yesterday;
+    const continuing = claimed || account.daily.lastDay === yesterday || features.streakHeld(account.daily.lastDay, today);
     const streak = continuing ? account.daily.streak || 0 : 0;
     const nextStreak = claimed ? streak : streak + 1;
     return {
@@ -1379,7 +1383,7 @@ async function handlePublic(ctx) {
         response.end(MANIFEST);
         return true;
     }
-    if (request.method === 'GET' && (pathname === '/sw.js' || pathname === '/beat-worker.js' || pathname === '/fight-extras.js' || pathname === '/arena-builder.js' || pathname === '/fonts/permanent-marker.woff2' || /^\/icons\/orbit-(192|512|maskable-512)\.png$/.test(pathname))) {
+    if (request.method === 'GET' && (pathname === '/sw.js' || pathname === '/beat-worker.js' || pathname === '/fight-extras.js' || pathname === '/arena-builder.js' || pathname === '/back-online.js' || pathname === '/fonts/permanent-marker.woff2' || /^\/icons\/orbit-(192|512|maskable-512)\.png$/.test(pathname))) {
         const file = deps.staticFile(pathname);
         if (!file) return false;
         response.writeHead(200, {
@@ -2387,6 +2391,7 @@ function auditRoute(ctx) {
 }
 
 module.exports = {
+    lastHoliday,
     quietNow,
     previewText,
     allMemberCustomRoles,

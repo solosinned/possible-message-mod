@@ -38,7 +38,9 @@ async function join(baseUrl, username) {
 const texts = async (who, channel = 'general') => (await who.get(`/api/messages?channel=${channel}&after=0`)).json.messages;
 
 test('there are twenty new ordinary balls and every one of them can fight', () => {
-    assert.equal(balls.IDS.length, 20);
+    // The Outage ball only comes from the comeback crate, so it isn't an ordinary one.
+    assert.deepEqual(balls.IDS.filter(id => arena.BALLS[id].exclusive), ['outage']);
+    assert.equal(balls.IDS.filter(id => !arena.BALLS[id].exclusive).length, 20);
     assert.equal(arena.NORMAL_BALLS().length, 38);
     for (const id of balls.IDS) {
         const fight = arena.simulateBattle(id, 'blade', 42);

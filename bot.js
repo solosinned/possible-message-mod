@@ -41,6 +41,9 @@ const colosseum = require('./orbit-colosseum.js');
 const tagteam = require('./orbit-tagteam.js');
 const ballStyle = require('./orbit-style.js');
 const builder = require('./orbit-builder.js');
+const comeback = require('./orbit-comeback.js');
+const ballRaces = require('./orbit-races.js');
+const trips = require('./orbit-trips.js');
 const { UploadStore, UPLOAD_ID_PATTERN, MAX_BACKED_UP_BYTES } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
@@ -525,7 +528,7 @@ const STATIC_FILES = new Map();
 
 // Small files the PWA needs (service worker and icons), read once and cached.
 function readStaticFile(pathname) {
-    if (!/^\/(sw\.js|beat-worker\.js|fight-extras\.js|arena-builder\.js|fonts\/permanent-marker\.woff2|icons\/orbit-(192|512|maskable-512)\.png)$/.test(pathname)) return null;
+    if (!/^\/(sw\.js|beat-worker\.js|fight-extras\.js|arena-builder\.js|back-online\.js|fonts\/permanent-marker\.woff2|icons\/orbit-(192|512|maskable-512)\.png)$/.test(pathname)) return null;
     if (!STATIC_FILES.has(pathname)) {
         try {
             STATIC_FILES.set(pathname, fs.readFileSync(path.join(__dirname, 'public', pathname.slice(1))));
@@ -2121,6 +2124,8 @@ async function runScheduledWork(state, now = Date.now()) {
         }
 
         if (extrasChanged || state.extrasDirty) await saveExtras(state);
+        // Starts the comeback event and puts right what the outage broke, before anything below can act on it.
+        if (state.nexusDeps) await comeback.tick(state, state.nexusDeps, now).catch(error => console.error(`Comeback event failed: ${error.message}`));
         // Overdue loans and the black market's opening hours.
         await crime.tick(state, now);
         // Roulette turn timeouts and stale-table cleanup.
@@ -2136,6 +2141,9 @@ async function runScheduledWork(state, now = Date.now()) {
         if (state.nexusDeps) await wild.tick(state, state.nexusDeps, now);
         // Tells everyone when a member's arena becomes the arena of the day.
         if (state.nexusDeps) await builder.tick(state, state.nexusDeps, now);
+        // Balls back from a trip, and bets from a race that a restart cut short.
+        if (state.nexusDeps) await trips.tick(state, state.nexusDeps, now);
+        if (state.nexusDeps) await ballRaces.tick(state, state.nexusDeps, now);
     } catch (error) {
         console.error(`Scheduled work failed: ${error.message}`);
     } finally {
@@ -3026,7 +3034,10 @@ async function createChatServer({
             state.clubIndexVersion = null;
         }
     };
-    state.arenaDeps = { ...state.funDeps, mediaUrl, sendSharedJson, isFixer: account => OWNER_TOOL_ROLES.has(account.role), addTurf: nexus.addTurf };
+    state.arenaDeps = { ...state.funDeps, mediaUrl, sendSharedJson, isFixer: account => OWNER_TOOL_ROLES.has(account.role), 
+        // Most of what earns turf also puts power in the comeback grid. Fights are counted in the arena itself.
+        addTurf: (current, who, source, extra) => { if (source !== 'fight') comeback.power(current, who, source); return nexus.addTurf(current, who, source, extra); },
+        gridPower: comeback.power };
     state.nexusDeps = {
         ...state.arenaDeps,
         mysteryRoles: mystery.pickableRoles,
@@ -3079,6 +3090,8 @@ async function createChatServer({
     };
     serverEvents.resume(state, state.funDeps);
     calendar.attach(state, state.funDeps);
+    // Streaks have to be safe before the first visitor, so this can't wait for the timer.
+    comeback.begin(state);
     // Make sure today's events exist from the first request, not 20s later.
     try { calendar.tick(state); } catch (error) { console.error(`Events calendar init failed: ${error.message}`); }
     state.clubDeps = {
@@ -3941,6 +3954,15 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/wild/')) {
             if (await wild.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname.startsWith('/api/comeback')) {
+            if (await comeback.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname.startsWith('/api/races')) {
+            if (await ballRaces.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname.startsWith('/api/trips')) {
+            if (await trips.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
         }
         if (pathname.startsWith('/api/nexus/')) {
             if (await nexus.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
@@ -7576,6 +7598,7 @@ async function createChatServer({
                     fun.afterChannelMessage(state, currentAccount, message, channel);
                     calendar.recordMessage(state, currentAccount, now);
                     wild.onMessage(state, currentAccount, now);
+                    if (!accountIsGhosted(currentAccount)) comeback.power(state, currentAccount, 'chat', now);
                     nexus.recordMessage(state, currentAccount, now);
                 }
                 sendJson(response, 201, {
