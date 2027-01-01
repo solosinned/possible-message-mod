@@ -1,0 +1,27 @@
+{
+  "enabledPlugins": {
+    "engineering-skills@claude-code-skills": true,
+    "engineering-advanced-skills@claude-code-skills": true,
+    "product-skills@claude-code-skills": true,
+    "marketing-skills@claude-code-skills": true,
+    "ra-qm-skills@claude-code-skills": true,
+    "pm-skills@claude-code-skills": true,
+    "c-level-skills@claude-code-skills": true,
+    "c-level-agents@claude-code-skills": true,
+    "business-growth-skills@claude-code-skills": true,
+    "finance-skills@claude-code-skills": true,
+    "business-operations-skills@claude-code-skills": true,
+    "commercial-skills@claude-code-skills": true,
+    "compliance-os@claude-code-skills": true,
+    "research-ops-skills@claude-code-skills": true,
+    "markdown-html-skills@claude-code-skills": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-code-skills": {
+      "source": {
+        "source": "github",
+        "repo": "alirezarezvani/claude-skills"
+      }
+    }
+  }
+}
