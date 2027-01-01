@@ -12,6 +12,7 @@ const features = require('./features.js');
 const cyber = require('./orbit-cyber.js');
 const plus = require('./orbit-plus.js');
 const comeback = require('./orbit-comeback.js');
+const ads = require('./orbit-ads.js');
 const trips = require('./orbit-trips.js');
 const powers = require('./orbit-powers.js');
 const swap = require('./orbit-swap.js');
@@ -119,7 +120,8 @@ async function overviewRoute(ctx) {
         ...(powers.owns(account) ? { powers: powers.view(account, d.mysteryRoles?.() || []) } : {}),
         decoder: { done: account.decoder?.day === dayKey(Date.now()) && Boolean(account.decoder.done) },
         comeback: comeback.waiting(state, account),
-        trip: trips.waiting(state, account)
+        trip: trips.waiting(state, account),
+        banner: ads.view(state, account)
     });
 }
 

@@ -916,6 +916,16 @@
         .workspace-name { display: flex; align-items: center; justify-content: space-between; height: 56px; flex: 0 0 auto; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: var(--t-base); font-weight: 600; }
         .workspace-name span:last-child { display: grid; color: var(--fg-3); }
         .channel-groups { flex: 1; overflow-y: auto; padding: 16px 8px; }
+        .ad-slot { flex: none; padding: 8px 0 12px; }
+        .channels > .ad-slot { border-top: 1px solid var(--line); }
+        .channel-groups > .ad-slot { margin-top: 20px; }
+        .ad-slot-head { display: flex; align-items: center; justify-content: space-between; width: 160px; margin: 0 auto 6px; color: var(--fg-3); font-size: var(--t-xs); }
+        .ad-slot-head button { padding: 2px 0; border: 0; color: inherit; background: none; font: inherit; text-decoration: underline; }
+        .ad-slot-head button:hover { color: var(--fg); }
+        .ad-slot iframe { display: block; margin: 0 auto; border: 0; background: var(--sunken); }
+        #admin-view-banner .settings-card + .settings-card { margin-top: 12px; }
+        #admin-view-banner .segmented { justify-self: start; }
+        .banner-code { min-height: 150px; font-family: var(--mono, ui-monospace, monospace); font-size: 12px; line-height: 1.5; }
         /* holiday decorations: lights under the server name, hat on the logo, snow */
         html.holiday .workspace-name { position: relative; }
         html.holiday .workspace-name::before, html.holiday .workspace-name::after { position: absolute; left: 0; right: 0; bottom: -9px; height: 16px; z-index: 2; pointer-events: none; background-repeat: repeat-x; background-size: 56px 16px; content: ""; }
@@ -7106,6 +7116,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                         <button type="button" role="tab" data-admin-tab="calls" data-icon="phone" aria-selected="false" data-dev-only>Live calls <span class="admin-tab-count" id="calls-count" hidden></span></button>
                         <button type="button" role="tab" data-admin-tab="dms" data-icon="chat" aria-selected="false" data-dev-only>Messages</button>
                         <button type="button" role="tab" data-admin-tab="announcements" data-icon="bell" aria-selected="false" data-dev-only>Announcements</button>
+                        <button type="button" role="tab" data-admin-tab="banner" data-icon="image" aria-selected="false" data-dev-only>Banner ad</button>
                         <button type="button" role="tab" data-admin-tab="backup" data-icon="download" aria-selected="false" data-dev-only>Backup</button>
                     </nav>
                     <div class="admin-powers" id="admin-powers" hidden></div>
@@ -7117,6 +7128,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                     <div class="admin-panel-view" id="admin-view-safety" role="tabpanel" hidden></div>
                     <div class="admin-panel-view" id="admin-view-audit" role="tabpanel" hidden></div>
                     <div class="admin-panel-view" id="admin-view-announcements" role="tabpanel" hidden></div>
+                    <div class="admin-panel-view" id="admin-view-banner" role="tabpanel" hidden></div>
                     <div class="admin-panel-view" id="admin-view-backup" role="tabpanel" hidden></div>
                     <div class="admin-panel-view" id="admin-view-calls" role="tabpanel" hidden></div>
                     <div class="admin-panel-view" id="admin-view-dms" role="tabpanel" hidden></div>
@@ -11600,6 +11612,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
         function setChannelDrawer(open) {
             document.querySelector('.channels').classList.toggle('mobile-open', open);
             document.getElementById('channels-open').setAttribute('aria-expanded', String(open));
+            if (open) placeBanner();
         }
         document.getElementById('channels-open').addEventListener('click', event => {
             event.stopPropagation();
@@ -20138,7 +20151,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             for (const view of document.querySelectorAll('.admin-panel-view')) {
                 view.hidden = view.id !== `admin-view-${tab}`;
             }
-            const loaders = { analytics: loadAnalytics, appeals: loadAppeals, community: loadCommunitySettings, safety: loadSafetySettings, audit: loadAuditLog, announcements: loadScheduledAnnouncements, backup: renderBackup, calls: loadDevCalls, dms: loadDevDms };
+            const loaders = { analytics: loadAnalytics, appeals: loadAppeals, community: loadCommunitySettings, safety: loadSafetySettings, audit: loadAuditLog, announcements: loadScheduledAnnouncements, banner: loadBannerSettings, backup: renderBackup, calls: loadDevCalls, dms: loadDevDms };
             loaders[tab]?.();
         }
         document.getElementById('admin-tabs').addEventListener('click', event => {
@@ -20811,6 +20824,129 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 if (last?.error) daily.append(el('p', 'analytics-note', `The latest try failed: ${last.error} It tries again every hour.`));
                 view.append(daily);
             }).catch(() => {});
+        }
+
+        // ---- Banner ad -----------------------------------------------------------
+        // The ad's code never runs in this page. It gets a sandboxed page of its own (orbit-ads.js),
+        // and all this page does is make room for it and close the gap when no ad turns up.
+        const banner = { info: null, slot: null, frame: null, result: '', timer: null };
+        const BANNER_RESULTS = {
+            shown: 'An ad loaded in the sidebar.',
+            empty: 'The code ran, but no ad came back. New banners can take a while to get their first ads.',
+            broken: 'The ad code stopped with an error inside the locked frame, so it may not work with the lock on.',
+            blocked: 'The ad code didn’t load. An ad blocker or your network stopped it.'
+        };
+        function dropBanner() {
+            clearTimeout(banner.timer);
+            banner.slot?.remove();
+            banner.slot = banner.frame = null;
+        }
+        function takeBanner(info, changed = false) {
+            // One ad a visit: hearing the same thing again never loads another.
+            if (info && !changed && JSON.stringify(info) === JSON.stringify(banner.info)) return;
+            dropBanner();
+            banner.info = info || null;
+            banner.result = '';
+            paintBannerResult();
+            // Chat comes first: the ad waits until everything else has loaded.
+            if (info) banner.timer = setTimeout(placeBanner, info.test ? 300 : 4000);
+        }
+        function placeBanner() {
+            const { info } = banner, side = document.querySelector('.channels');
+            if (!info || banner.slot || !side.getClientRects().length) return; // on phones it waits for the menu to open
+            if (!info.test && document.documentElement.classList.contains('perf-lite')) return;
+            const slot = el('section', 'ad-slot'), head = el('div', 'ad-slot-head'), frame = el('iframe');
+            slot.setAttribute('aria-label', 'Advertisement');
+            head.append(el('span', '', info.test ? 'Ad · only you see this' : 'Ad'));
+            if (!info.test) {
+                const report = el('button', '', 'Report');
+                report.type = 'button';
+                report.title = 'Report this ad and hide it for today';
+                report.addEventListener('click', async () => {
+                    report.disabled = true;
+                    try { await request('/api/banner/report', { method: 'POST', body: '{}' }); takeBanner(null); showToast('Thanks. That ad is reported and hidden for today.'); }
+                    catch (error) { report.disabled = false; showToast(error.message); }
+                });
+                head.append(report);
+            }
+            frame.width = info.width;
+            frame.height = info.height;
+            frame.title = 'Advertisement';
+            frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
+            frame.src = '/ad-frame';
+            slot.append(head, frame);
+            Object.assign(banner, { slot, frame });
+            // Some ad blockers stop the whole frame, and then nothing ever reports back.
+            banner.timer = setTimeout(() => bannerResult('blocked'), 20000);
+            // A tall window has room for it under the channels. Otherwise it goes at the end of the list.
+            if (window.innerHeight >= 820 && !side.classList.contains('mobile-open')) side.querySelector('.channel-groups').after(slot);
+            else side.querySelector('.channel-groups').append(slot);
+        }
+        window.addEventListener('message', event => {
+            if (!banner.frame || event.source !== banner.frame.contentWindow) return;
+            const word = event.data?.orbitAd;
+            if (typeof word !== 'string' || !Object.hasOwn(BANNER_RESULTS, word)) return;
+            bannerResult(word);
+        });
+        function bannerResult(word) {
+            clearTimeout(banner.timer);
+            banner.result = word;
+            paintBannerResult();
+            if (word !== 'shown') dropBanner();
+        }
+        async function bannerLive(data) {
+            if (data.kind === 'report') { showToast(`${data.by} reported the banner ad.`); return; }
+            try { takeBanner((await request('/api/banner')).banner, true); } catch { /* It sorts itself out on the next visit. */ }
+        }
+        function paintBannerResult() {
+            const line = document.getElementById('banner-result');
+            if (line) line.textContent = banner.info ? BANNER_RESULTS[banner.result] || 'Waiting for an ad…' : '';
+        }
+        async function loadBannerSettings() {
+            const view = document.getElementById('admin-view-banner');
+            if (!view.childElementCount) view.replaceChildren(el('div', 'admin-empty', 'Loading…'));
+            try { renderBannerSettings(await request('/api/banner/settings')); }
+            catch (error) { view.replaceChildren(el('div', 'admin-empty', error.message)); }
+        }
+        function renderBannerSettings(data) {
+            const view = document.getElementById('admin-view-banner');
+            const change = async (path, body) => {
+                try { renderBannerSettings(await request(`/api/banner/${path}`, { method: 'POST', body: JSON.stringify(body) })); return true; }
+                catch (error) { showToast(error.message); return false; }
+            };
+            const who = el('section', 'settings-card'), options = el('div', 'segmented');
+            who.append(el('h3', '', 'Who sees the banner'));
+            for (const [mode, label] of [['off', 'Nobody'], ['me', 'Only me'], ['all', 'Everyone']]) {
+                const button = el('button', '', label);
+                button.type = 'button';
+                button.disabled = mode !== 'off' && !data.code;
+                button.setAttribute('aria-pressed', String(data.mode === mode));
+                button.addEventListener('click', () => {
+                    if (data.mode === mode) return;
+                    if (mode === 'all' && !confirm('Show the banner to everyone? Only do this once the ad company has confirmed that adult and gambling ads are off.')) return;
+                    void change('mode', { mode });
+                });
+                options.append(button);
+            }
+            const result = el('p', 'analytics-note');
+            result.id = 'banner-result';
+            result.setAttribute('role', 'status');
+            who.append(options, result, el('p', 'analytics-note', 'It sits under the channel list, or at the end of it on small screens. People in performance mode don’t get it, so it can’t slow them down.'));
+            if (data.reports) who.append(el('p', 'analytics-note', `${data.reports} report${data.reports === 1 ? '' : 's'} in the last 7 days.`));
+            const card = el('section', 'settings-card'), input = el('textarea', 'field banner-code'), actions = el('div', 'admin-controls');
+            card.append(el('h3', '', 'Banner code'), el('p', 'analytics-note', data.code ? `In use: ${data.code.width}x${data.code.height} from ${data.code.host}. Paste new code to replace it.` : 'Paste the whole code for a 160x300 banner.'));
+            input.placeholder = 'atOptions = {…';
+            input.setAttribute('aria-label', 'Banner code');
+            input.spellcheck = false;
+            const button = plusButton('Save and test', async () => {
+                button.disabled = true;
+                if (await change('code', { code: input.value })) showToast('Saved. Only you can see the banner for now.');
+                button.disabled = false;
+            }, 'btn primary');
+            actions.append(button);
+            card.append(input, actions, el('p', 'analytics-note', 'The ad runs in a locked frame. It can’t see chat or accounts, and it can’t move the page somewhere else.'));
+            view.replaceChildren(who, card);
+            paintBannerResult();
         }
 
         // ==== Invites, rewards, roles, groups, rich chat, safety, live updates ====
@@ -36372,6 +36508,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             on('parlor', parlorLive);
             on('comeback', comebackLive);
             on('trip', tripLive);
+            on('banner', bannerLive);
             on('race', race => window.OrbitBack?.raceLive(race));
             on('raceResult', data => loadBackOnline().then(back => back.raceResult(data)).catch(() => {}));
             on('pet', petLive);
@@ -37014,6 +37151,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
                 kitById('decoder-badge').hidden = data.decoder.done;
                 paintBackBadges({ comeback: data.comeback, trip: data.trip });
                 offerCrate(data.comeback);
+                takeBanner(data.banner);
                 for (const reminder of data.reminders) if (reminder.due) showDueReminder(reminder);
                 paintReminderBadge();
             } catch (error) {
@@ -37033,6 +37171,7 @@ html:where(.chat-picture)[data-ui-theme="terminal"] :where(.message-scroll) .mes
             resetParlor();
             window.OrbitBack?.reset();
             paintBackBadges({ comeback: null, trip: null });
+            takeBanner(null);
             takePowers(null);
         }
 

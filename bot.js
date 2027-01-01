@@ -42,6 +42,7 @@ const tagteam = require('./orbit-tagteam.js');
 const ballStyle = require('./orbit-style.js');
 const builder = require('./orbit-builder.js');
 const comeback = require('./orbit-comeback.js');
+const ads = require('./orbit-ads.js');
 const ballRaces = require('./orbit-races.js');
 const trips = require('./orbit-trips.js');
 const { UploadStore, UPLOAD_ID_PATTERN, MAX_BACKED_UP_BYTES } = require('./uploads.js');
@@ -3145,7 +3146,7 @@ async function createChatServer({
             response.end(request.method === 'HEAD' ? undefined : mirrors.notFoundPage());
             return;
         }
-        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; img-src 'self' data: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'");
 
         if (request.method === 'GET' && pathname === '/') {
             const deviceCookie = alts.ensureDeviceCookie(request);
@@ -3201,6 +3202,7 @@ async function createChatServer({
             response.setHeader('Cache-Control', 'no-store');
         }
 
+        if (ads.serveFrame({ request, response, pathname, state })) return;
         if (await plus.handlePublic({ request, response, pathname, state, deps: plusDeps })) return;
 
         const sessionId = readSessionId(request);
@@ -3957,6 +3959,9 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/comeback')) {
             if (await comeback.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname.startsWith('/api/banner')) {
+            if (await ads.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
         }
         if (pathname.startsWith('/api/races')) {
             if (await ballRaces.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
