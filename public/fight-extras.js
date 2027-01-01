@@ -123,6 +123,19 @@
     };
     // These follow the path as one line instead of dropping things along it.
     const RIBBONS = {
+        // A bad signal: torn strips of picture that never sit still.
+        static(ctx, points, r, now) {
+            points.forEach((p, n) => {
+                if (!n || n % 2) return;
+                const k = n / points.length, tear = Math.floor(now / 70) + Math.floor(p.f);
+                for (let band = 0; band < 5; band++) {
+                    const off = (noise(tear + band * 7.7) - 0.5) * r * 1.9, tall = r * 0.3, wide = r * (0.5 + 0.9 * noise(tear * 1.3 + band));
+                    const y = p.y + (band - 2.5) * r * 0.36, shade = noise(tear * 2.1 + band);
+                    ctx.fillStyle = shade > 0.86 ? `rgba(255,46,126,${0.85 * (1 - k)})` : shade > 0.72 ? `rgba(60,235,255,${0.85 * (1 - k)})` : `rgba(${Math.round(150 + 100 * shade)},${Math.round(155 + 100 * shade)},${Math.round(170 + 85 * shade)},${0.55 * (1 - k)})`;
+                    ctx.fillRect(p.x + off - wide / 2, y, wide, tall * (0.35 + 0.6 * shade));
+                }
+            });
+        },
         neon(ctx, points, r) {
             for (const [color, width, alpha] of [['0,240,255', r * 0.85, 0.16], ['255,40,200', r * 0.42, 0.4], ['255,255,255', r * 0.14, 0.95]]) segments(ctx, points, k => `rgba(${color},${alpha * (1 - k)})`, k => width * (1 - k * 0.75));
         },
@@ -255,6 +268,35 @@
                 glow(ctx, 15, -27, 7, `rgba(255,120,60,${0.5 + 0.3 * Math.sin(now / 130)})`, 'rgba(255,80,40,0)');
                 ctx.restore();
             }
+        },
+        hardhat(ctx, now) {
+            const paint = ctx.createLinearGradient(-24, -20, 24, 8); paint.addColorStop(0, '#ffe27a'); paint.addColorStop(0.5, '#ffc21a'); paint.addColorStop(1, '#c98a00');
+            ctx.fillStyle = paint; ctx.beginPath(); ctx.moveTo(-25, 6); ctx.bezierCurveTo(-25, -25, 25, -25, 25, 6); ctx.closePath(); ctx.fill();
+            // The ridges over the top, then the brim.
+            ctx.fillStyle = '#ffd84d'; ctx.beginPath(); ctx.moveTo(-5, 5); ctx.bezierCurveTo(-6, -24, 6, -24, 5, 5); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = 'rgba(120,76,0,.45)'; ctx.lineWidth = 1.4;
+            for (const side of [-1, 1]) { ctx.beginPath(); ctx.moveTo(side * 5, 5); ctx.quadraticCurveTo(side * 6.5, -14, side * 2.5, -16.5); ctx.stroke(); ctx.beginPath(); ctx.moveTo(side * 15, 5); ctx.quadraticCurveTo(side * 16, -9, side * 9, -15); ctx.stroke(); }
+            ctx.fillStyle = '#e0a100'; ctx.beginPath(); ctx.ellipse(3, 6, 31, 4.6, 0, 0, TAU); ctx.fill();
+            ctx.fillStyle = '#ffce38'; ctx.beginPath(); ctx.ellipse(3, 4.8, 31, 3.6, 0, 0, TAU); ctx.fill();
+            // A lamp on the front, in case the power goes again.
+            const lit = 0.75 + 0.25 * Math.sin(now / 240);
+            glow(ctx, 0, -5, 20, `rgba(255,250,210,${0.6 * lit})`, 'rgba(255,240,160,0)');
+            ctx.fillStyle = '#3a3d47'; ctx.beginPath(); ctx.roundRect(-6.5, -11, 13, 11, 3); ctx.fill();
+            ctx.fillStyle = '#fffbe0'; circle(ctx, 0, -5.5, 3.9); ctx.fill();
+        },
+        astronaut(ctx, now) {
+            // Glass all the way round, so it's drawn over the ball instead of on top of it.
+            const y = 28.5, big = 39;
+            ctx.fillStyle = '#d7dce6'; ctx.beginPath(); ctx.roundRect(-25, y + 29, 50, 11, 5); ctx.fill();
+            ctx.fillStyle = '#8f98aa'; ctx.fillRect(-25, y + 34, 50, 2.4);
+            ctx.fillStyle = 'rgba(150,200,255,.13)'; circle(ctx, 0, y, big); ctx.fill();
+            ctx.strokeStyle = '#eef2f9'; ctx.lineWidth = 4.4; circle(ctx, 0, y, big); ctx.stroke();
+            ctx.strokeStyle = 'rgba(120,132,156,.8)'; ctx.lineWidth = 1.3; circle(ctx, 0, y, big - 3); ctx.stroke();
+            for (const side of [-1, 1]) { ctx.fillStyle = '#c3cad8'; ctx.beginPath(); ctx.roundRect(side * big - 4, y - 8, 8, 16, 3); ctx.fill(); ctx.fillStyle = side > 0 ? '#ff5d5d' : '#4d8dff'; ctx.fillRect(side * big - 4, y - 2, 8, 4); }
+            ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, y, big - 9, Math.PI * 1.12, Math.PI * 1.42); ctx.stroke();
+            ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, y, big - 9, Math.PI * 1.5, Math.PI * 1.55); ctx.stroke();
+            ctx.strokeStyle = '#c3cad8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(24, y - 31); ctx.lineTo(30, y - 45); ctx.stroke();
+            ctx.fillStyle = Math.floor(now / 500) % 2 ? '#ff5d5d' : '#7d2a2a'; circle(ctx, 30, y - 46, 2.8); ctx.fill();
         },
         crown(ctx, now) {
             const paint = ctx.createLinearGradient(-20, -20, 20, 6); paint.addColorStop(0, '#fff0a8'); paint.addColorStop(0.45, '#f3bd2f'); paint.addColorStop(1, '#a86f0c');
@@ -685,6 +727,37 @@
                 }
             },
             front(ctx, t, s) { if (t < 1.4) return; const colors = ['#ffd35c', '#ff5a6e', '#6fd3ff', '#fff']; for (let n = 0; n < (s.lite ? 18 : 52); n++) { const go = clamp((t - 1.4 - noise(n) * 0.9) / 2.4); if (!go || go === 1) continue; ctx.save(); ctx.translate(s.size * noise(n * 3) + Math.sin(t * 3 + n) * 12, s.size * (-0.05 + go * 1.05)); ctx.rotate(t * 4 + n); ctx.scale(1, Math.cos(t * 7 + n)); ctx.fillStyle = colors[n % 4]; ctx.fillRect(-3.4, -2, 6.8, 4); ctx.restore(); } }
+        }
+    };
+    // Power on: a dead hall, the sound of a breaker, and the city behind them comes back floor by floor.
+    ENTRANCES.poweron = {
+        ball: (t, s) => ({ x: s.size / 2, y: s.size * 0.52, scale: t < 1.1 ? 1 : 1 + 0.12 * Math.max(0, 1 - (t - 1.1) * 3), alpha: t < 1.1 ? (noise(Math.floor(t * 16)) > 0.8 ? 0.5 : 0.1) : 1 }),
+        shake: t => (t > 1.08 && t < 1.35 ? 9 * (1.35 - t) / 0.27 : 0),
+        back(ctx, t, s) {
+            const ground = s.size * 0.66;
+            for (let n = 0; n < 15; n++) {
+                const wide = s.size * (0.05 + 0.04 * noise(n + 3)), x = (n / 14) * s.size * 1.06 - s.size * 0.05, tall = s.size * (0.16 + 0.4 * noise(n * 5 + 1) * (0.55 + 0.45 * Math.abs(n - 7) / 7));
+                ctx.fillStyle = `rgb(${14 + n % 3 * 3},${17 + n % 3 * 3},${34 + n % 3 * 5})`; ctx.fillRect(x, ground - tall, wide, tall);
+                // Windows light from the bottom up, each tower a beat after the one before.
+                const on = t - 1.15 - Math.abs(n - 7) * 0.09, rows = Math.floor(tall / (s.size * 0.032));
+                for (let row = 0; row < rows; row++) for (let col = 0; col < 3; col++) {
+                    if (on < row * 0.045 || noise(n * 31 + row * 7 + col) < 0.28) continue;
+                    ctx.fillStyle = ['rgba(255,214,120,.95)', 'rgba(255,236,180,.95)', 'rgba(130,220,255,.9)'][Math.floor(noise(n + row + col * 9) * 3)];
+                    ctx.fillRect(x + wide * (0.16 + col * 0.27), ground - s.size * 0.022 - row * s.size * 0.032, wide * 0.16, s.size * 0.015);
+                }
+            }
+            if (t > 1.1) glow(ctx, s.size / 2, ground, s.size * 0.62, `rgba(255,206,110,${0.34 * clamp((t - 1.1) * 2)})`, 'rgba(255,180,60,0)');
+            ctx.fillStyle = '#07080f'; ctx.fillRect(0, ground, s.size, s.size * 0.02);
+            if (t > 1.1) { ctx.fillStyle = `rgba(255,214,120,${0.9 * clamp((t - 1.1) * 4)})`; ctx.fillRect(0, ground, s.size, 2); }
+        },
+        front(ctx, t, s) {
+            if (t < 1.1) {
+                // Sparks off a dead cable while everyone waits.
+                for (let n = 0; n < (s.lite ? 5 : 12); n++) { const go = (t * 2.4 + noise(n)) % 1; ctx.fillStyle = `rgba(255,226,120,${1 - go})`; circle(ctx, s.size * 0.24 + (noise(n + 4) - 0.5) * s.size * 0.16 * go, s.size * (0.12 + 0.4 * go * go), 1.7); ctx.fill(); }
+                return;
+            }
+            if (t < 1.4) { ctx.fillStyle = `rgba(255,244,210,${0.95 * (1 - (t - 1.1) / 0.3)})`; ctx.fillRect(0, 0, s.size, s.size); }
+            if (t < 2.1) for (let n = 0; n < 5; n++) { const a = n / 5 * TAU + Math.floor(t * 18), k = 1 - (t - 1.1); ctx.strokeStyle = `rgba(255,232,140,${k})`; ctx.lineWidth = 2; bolt(ctx, s.size / 2 + Math.cos(a) * s.size * 0.13, s.size * 0.52 + Math.sin(a) * s.size * 0.13, s.size / 2 + Math.cos(a) * s.size * 0.27, s.size * 0.52 + Math.sin(a) * s.size * 0.27, 20, n + Math.floor(t * 20), 6); ctx.stroke(); }
         }
     };
     function fogBank(ctx, t, s, seed, thick) {

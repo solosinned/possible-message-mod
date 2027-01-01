@@ -5,6 +5,10 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { promisify } = require('node:util');
 const { createSupabaseClients, SupabaseStore } = require('./supabase-store.js');
+const { openDatabase, hasMoved } = require('./database-move.js');
+const { Backups } = require('./database-backup.js');
+const { PostgresSource } = require('./postgres-source.js');
+const logins = require('./orbit-logins.js');
 const features = require('./features.js');
 const { VortexBridge } = require('./vortex-bridge.js');
 const plus = require('./orbit-plus.js');
@@ -37,7 +41,10 @@ const colosseum = require('./orbit-colosseum.js');
 const tagteam = require('./orbit-tagteam.js');
 const ballStyle = require('./orbit-style.js');
 const builder = require('./orbit-builder.js');
-const { UploadStore, UPLOAD_ID_PATTERN } = require('./uploads.js');
+const comeback = require('./orbit-comeback.js');
+const ballRaces = require('./orbit-races.js');
+const trips = require('./orbit-trips.js');
+const { UploadStore, UPLOAD_ID_PATTERN, MAX_BACKED_UP_BYTES } = require('./uploads.js');
 const { LastfmTracker, validLastfmUsername } = require('./lastfm.js');
 const { AudiusSearch, validTrackId: validAudiusId, streamUrl: audiusStreamUrl } = require('./audius.js');
 const vortexSdk = require('@vortex-chat/sdk');
@@ -521,7 +528,7 @@ const STATIC_FILES = new Map();
 
 // Small files the PWA needs (service worker and icons), read once and cached.
 function readStaticFile(pathname) {
-    if (!/^\/(sw\.js|beat-worker\.js|fight-extras\.js|arena-builder\.js|fonts\/permanent-marker\.woff2|icons\/orbit-(192|512|maskable-512)\.png)$/.test(pathname)) return null;
+    if (!/^\/(sw\.js|beat-worker\.js|fight-extras\.js|arena-builder\.js|back-online\.js|fonts\/permanent-marker\.woff2|icons\/orbit-(192|512|maskable-512)\.png)$/.test(pathname)) return null;
     if (!STATIC_FILES.has(pathname)) {
         try {
             STATIC_FILES.set(pathname, fs.readFileSync(path.join(__dirname, 'public', pathname.slice(1))));
@@ -543,6 +550,56 @@ const CHANNELS = [
     { id: ORBIT_VORTEX_CHANNEL_ID, name: 'vortex-global', topic: 'Live chat shared with Vortex. Connect Vortex to join in.' },
     { id: crime.JAIL_CHANNEL_ID, name: 'jail', topic: 'Prisoners can only talk here. Pay a friend’s bail, or try a jailbreak from the Prison window.' }
 ];
+
+// A disk that keeps its files between updates, when there is one. With it, everything but logins
+// lives there. ORBIT_DATABASE=supabase goes back to keeping the data in Supabase.
+function dataVolume(environment = process.env) {
+    return environment.ORBIT_DATABASE === 'supabase' ? null : environment.RAILWAY_VOLUME_MOUNT_PATH || null;
+}
+
+// Decides where the data is: on this disk (moving it there the first time), or in Supabase.
+async function openStore(state) {
+    const { admin } = state.supabaseClients;
+    const volume = dataVolume();
+    if (volume) {
+        state.backups = new Backups(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY);
+        const source = process.env.SUPABASE_DB_URL ? new PostgresSource(process.env.SUPABASE_DB_URL) : null;
+        try {
+            state.database = await openDatabase({
+                file: path.join(volume, 'orbit.db'),
+                admin: source || admin,
+                backups: state.backups,
+                verify: database => new SupabaseStore(database).load()
+            });
+            return new SupabaseStore(state.database);
+        } catch (error) {
+            if (!error.canStay) throw error;
+            console.error(`Could not move the data to this disk, so it stays in Supabase for now: ${error.message}`);
+        } finally {
+            await source?.close();
+        }
+    } else if (process.env.ORBIT_DATABASE !== 'supabase' && await hasMoved(admin)) {
+        throw new Error('This site’s data is on its Railway volume, and that volume isn’t attached. What’s in Supabase is an old copy.');
+    }
+    return new SupabaseStore(admin);
+}
+
+// Copies over chat files that are still only in Supabase, and makes the daily backup.
+async function lookAfterDisk(state) {
+    if (!state.database || state.closing) return;
+    const { backend } = state.uploads;
+    if (!state.database.get('files-copied') && !state.copyingFiles) {
+        state.copyingFiles = backend.copyAll()
+            .then(() => state.database.set('files-copied', true))
+            .catch(error => console.error(`Some chat files are still to be copied: ${error.message}`))
+            .finally(() => { state.copyingFiles = null; });
+    }
+    await state.copyingFiles;
+    await state.backups.tick(state.database, {
+        chatFileBytes: Math.min(backend.total, MAX_BACKED_UP_BYTES),
+        first: () => backend.backUpMissing()
+    });
+}
 
 function getUserStorePath(environment = process.env) {
     const dataDirectory = environment.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, 'data');
@@ -1473,6 +1530,55 @@ function scheduleActivitySave(state) {
     state.activitySaveTimer.unref?.();
 }
 
+// What's unread in each channel this member can see.
+function unreadChannels(state, account) {
+    const userId = account.username.toLowerCase();
+    return [...CHANNELS, ...state.privateChannels.values()]
+        .filter(channel => canAccessChannel(state, channel.id, userId))
+        .map(channel => {
+            const afterId = Number(account.channelReadIds?.[channel.id] || 0);
+            // Messages are in id order, so only walk back from the end to what you've read
+            // (at most UNREAD_SCAN_LIMIT), instead of scanning the whole history every time.
+            const history = state.messages.get(channel.id) || [];
+            const unread = [];
+            for (let index = history.length - 1, scanned = 0; index >= 0 && scanned < UNREAD_SCAN_LIMIT; index -= 1, scanned += 1) {
+                const message = history[index];
+                if (message.id <= afterId) break;
+                if (message.author.toLowerCase() !== userId && !message.deleted
+                    && (!message.recipientUserId || message.recipientUserId === userId)
+                    && !isBlockedByViewer(state, userId, message)) unread.push(message);
+            }
+            unread.reverse();
+            const mentioned = unread.filter(message =>
+                plus.mentionsAccount(state.extras, message.content, account)
+                || String(message.replyTo?.author || '').toLowerCase() === userId);
+            return {
+                id: channel.id,
+                count: unread.length,
+                mentions: mentioned.length,
+                firstMessageId: unread[0]?.id || 0,
+                firstMentionId: mentioned[0]?.id || 0,
+                readId: afterId,
+                muted: account.mutedChannels?.[channel.id] === true,
+                notify: features.NOTIFY_LEVELS.has(account.channelNotify?.[channel.id])
+                    ? account.channelNotify[channel.id] : 'default'
+            };
+        });
+}
+
+// Who this member can see typing in a channel. Staff see real names during a body swap.
+function typingNames(state, account, channelId) {
+    const channelTyping = state.typing.get(channelId);
+    if (!channelTyping?.size) return [];
+    const now = Date.now(), viewer = account.username.toLowerCase();
+    for (const [userId, expiresAt] of channelTyping) if (expiresAt <= now) channelTyping.delete(userId);
+    return [...channelTyping.keys()]
+        .filter(userId => userId !== viewer && !account.blockedUsers.includes(userId))
+        .map(userId => STAFF_ROLES.has(account.role) ? state.accounts.get(userId)?.username
+            : swap.typingName(state, userId, isPublicChatChannel(state, getChannel(state, channelId))))
+        .filter(Boolean);
+}
+
 async function markMessageCount(state, account, message = null) {
     account.messageCount += 1;
     const unlocked = message ? plus.progressAfterMessage(state, account, message) : [];
@@ -2018,6 +2124,8 @@ async function runScheduledWork(state, now = Date.now()) {
         }
 
         if (extrasChanged || state.extrasDirty) await saveExtras(state);
+        // Starts the comeback event and puts right what the outage broke, before anything below can act on it.
+        if (state.nexusDeps) await comeback.tick(state, state.nexusDeps, now).catch(error => console.error(`Comeback event failed: ${error.message}`));
         // Overdue loans and the black market's opening hours.
         await crime.tick(state, now);
         // Roulette turn timeouts and stale-table cleanup.
@@ -2033,6 +2141,9 @@ async function runScheduledWork(state, now = Date.now()) {
         if (state.nexusDeps) await wild.tick(state, state.nexusDeps, now);
         // Tells everyone when a member's arena becomes the arena of the day.
         if (state.nexusDeps) await builder.tick(state, state.nexusDeps, now);
+        // Balls back from a trip, and bets from a race that a restart cut short.
+        if (state.nexusDeps) await trips.tick(state, state.nexusDeps, now);
+        if (state.nexusDeps) await ballRaces.tick(state, state.nexusDeps, now);
     } catch (error) {
         console.error(`Scheduled work failed: ${error.message}`);
     } finally {
@@ -2795,11 +2906,17 @@ async function createChatServer({
     state.uploads = UploadStore.create({
         supabaseUrl: state.supabaseClients ? process.env.SUPABASE_URL : null,
         supabaseKey: state.supabaseClients ? process.env.SUPABASE_SECRET_KEY : null,
-        directory: userStorePath ? `${userStorePath}.uploads` : path.join(require('node:os').tmpdir(), 'orbit-uploads')
+        directory: userStorePath ? `${userStorePath}.uploads` : path.join(require('node:os').tmpdir(), 'orbit-uploads'),
+        // On a volume files stay for good; without one, this still saves every repeat view until the next restart.
+        cacheDirectory: dataVolume() ? path.join(dataVolume(), 'orbit-files') : path.join(require('node:os').tmpdir(), 'orbit-file-cache'),
+        permanent: Boolean(dataVolume())
     });
     let importingJson = false;
     if (state.supabaseClients) {
-        state.supabaseStore = new SupabaseStore(state.supabaseClients.admin);
+        state.supabaseStore = await openStore(state);
+        if (!dataVolume() && process.env.RAILWAY_ENVIRONMENT) {
+            console.warn('This service has no Railway volume, so every restart downloads the whole database from Supabase. Add one at /data to fix that.');
+        }
         await state.supabaseStore.load();
         importingJson = !state.supabaseStore.hasState && process.env.SUPABASE_IMPORT_JSON === 'true';
         if (importingJson) {
@@ -2917,7 +3034,10 @@ async function createChatServer({
             state.clubIndexVersion = null;
         }
     };
-    state.arenaDeps = { ...state.funDeps, mediaUrl, sendSharedJson, isFixer: account => OWNER_TOOL_ROLES.has(account.role), addTurf: nexus.addTurf };
+    state.arenaDeps = { ...state.funDeps, mediaUrl, sendSharedJson, isFixer: account => OWNER_TOOL_ROLES.has(account.role), 
+        // Most of what earns turf also puts power in the comeback grid. Fights are counted in the arena itself.
+        addTurf: (current, who, source, extra) => { if (source !== 'fight') comeback.power(current, who, source); return nexus.addTurf(current, who, source, extra); },
+        gridPower: comeback.power };
     state.nexusDeps = {
         ...state.arenaDeps,
         mysteryRoles: mystery.pickableRoles,
@@ -2970,6 +3090,8 @@ async function createChatServer({
     };
     serverEvents.resume(state, state.funDeps);
     calendar.attach(state, state.funDeps);
+    // Streaks have to be safe before the first visitor, so this can't wait for the timer.
+    comeback.begin(state);
     // Make sure today's events exist from the first request, not 20s later.
     try { calendar.tick(state); } catch (error) { console.error(`Events calendar init failed: ${error.message}`); }
     state.clubDeps = {
@@ -2999,7 +3121,7 @@ async function createChatServer({
             delete account.salt;
             delete account.passwordHash;
         }
-        state.supabaseStore = new SupabaseStore(state.supabaseClients.admin);
+        state.supabaseStore = new SupabaseStore(state.database || state.supabaseClients.admin);
         state.supabaseStore.hasState = false;
         state.supabaseStore.snapshot = {};
         state.userStorePath = null;
@@ -3206,6 +3328,9 @@ async function createChatServer({
                             email_confirm: true,
                             user_metadata: { username }
                         });
+                        if (logins.isUnavailable(error)) {
+                            return { status: 503, error: 'New accounts can’t be made right now. Please try again later.' };
+                        }
                         if (error) {
                             const duplicate = /already registered|already exists/i.test(error.message);
                             return {
@@ -3330,10 +3455,16 @@ async function createChatServer({
                         email: account.email,
                         password
                     });
-                    if (error || data.user?.id !== account.authUserId) {
+                    const known = logins.isUnavailable(error) ? await logins.check(state, account.authUserId, password) : null;
+                    if (known === null && logins.isUnavailable(error)) {
+                        sendJson(response, 503, { error: 'Signing in isn’t working right now. Please try again later.' });
+                        return;
+                    }
+                    if (!known && (error || data.user?.id !== account.authUserId)) {
                         sendJson(response, 401, { error: 'Username/email or password is incorrect.' });
                         return;
                     }
+                    if (!known) void logins.remember(state, account.authUserId, password);
                     if (account.banned) {
                         state.authAttempts.delete(key);
                         sendJson(response, 403, bannedLoginResponse(state, account));
@@ -3447,6 +3578,7 @@ async function createChatServer({
                     { password }
                 );
                 if (updateError) throw new Error(`Could not update password: ${updateError.message}`);
+                await logins.remember(state, data.user.id, password);
                 state.authAttempts.delete(resetKey);
                 sendJson(response, 200, { message: 'Your password has been updated. Sign in with your new password.' });
             } catch (error) {
@@ -3822,6 +3954,15 @@ async function createChatServer({
         }
         if (pathname.startsWith('/api/wild/')) {
             if (await wild.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname.startsWith('/api/comeback')) {
+            if (await comeback.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname.startsWith('/api/races')) {
+            if (await ballRaces.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
+        }
+        if (pathname.startsWith('/api/trips')) {
+            if (await trips.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
         }
         if (pathname.startsWith('/api/nexus/')) {
             if (await nexus.handle({ request, response, pathname, state, session, account: signedInAccount, deps: state.nexusDeps })) return;
@@ -4458,6 +4599,14 @@ async function createChatServer({
                 }
                 return;
             }
+            if (request.method === 'GET' && pathname === '/api/community/backup/daily') {
+                if (signedInAccount.role !== 'developer') {
+                    sendJson(response, 403, { error: 'Only developers can see backups.' });
+                    return;
+                }
+                sendJson(response, 200, { onDisk: Boolean(state.database), last: state.database?.get('backup') || null });
+                return;
+            }
             if (request.method === 'GET' && pathname === '/api/community/backup') {
                 if (signedInAccount.role !== 'developer') {
                     sendJson(response, 403, { error: 'Only developers can download backups.' });
@@ -4893,6 +5042,7 @@ async function createChatServer({
                             }
                             const { error: updateError } = await state.supabaseClients.admin.auth.admin.updateUserById(target.authUserId, { password });
                             if (updateError) throw new Error(`Could not reset the password: ${updateError.message}`);
+                            await logins.remember(state, target.authUserId, password);
                         } else {
                             await updateAccountFields(state, target, await hashPassword(password), userStorePath);
                         }
@@ -6230,38 +6380,7 @@ async function createChatServer({
         }
 
         if (request.method === 'GET' && pathname === '/api/unread') {
-            const channels = [...CHANNELS, ...state.privateChannels.values()]
-                .filter(channel => canAccessChannel(state, channel.id, session.userId))
-                .map(channel => {
-                    const afterId = Number(signedInAccount.channelReadIds?.[channel.id] || 0);
-                    // Messages are in id order, so only walk back from the end to what you've read
-                    // (at most UNREAD_SCAN_LIMIT), instead of scanning the whole history every time.
-                    const history = state.messages.get(channel.id) || [];
-                    const unread = [];
-                    for (let index = history.length - 1, scanned = 0; index >= 0 && scanned < UNREAD_SCAN_LIMIT; index -= 1, scanned += 1) {
-                        const message = history[index];
-                        if (message.id <= afterId) break;
-                        if (message.author.toLowerCase() !== session.userId && !message.deleted
-                            && (!message.recipientUserId || message.recipientUserId === session.userId)
-                            && !isBlockedByViewer(state, session.userId, message)) unread.push(message);
-                    }
-                    unread.reverse();
-                    const mentioned = unread.filter(message =>
-                        plus.mentionsAccount(state.extras, message.content, signedInAccount)
-                        || String(message.replyTo?.author || '').toLowerCase() === session.userId);
-                    return {
-                        id: channel.id,
-                        count: unread.length,
-                        mentions: mentioned.length,
-                        firstMessageId: unread[0]?.id || 0,
-                        firstMentionId: mentioned[0]?.id || 0,
-                        readId: afterId,
-                        muted: signedInAccount.mutedChannels?.[channel.id] === true,
-                        notify: features.NOTIFY_LEVELS.has(signedInAccount.channelNotify?.[channel.id])
-                            ? signedInAccount.channelNotify[channel.id] : 'default'
-                    };
-                });
-            sendJson(response, 200, { channels });
+            sendJson(response, 200, { channels: unreadChannels(state, signedInAccount) });
             return;
         }
 
@@ -6280,15 +6399,17 @@ async function createChatServer({
                     sendJson(response, 400, { error: 'Channel read position is invalid.' });
                     return;
                 }
-                const nextReadIds = {
-                    ...(signedInAccount.channelReadIds || {}),
-                    [channelId]: Math.max(
-                        Number(signedInAccount.channelReadIds?.[channelId]) || 0,
-                        requestedId
-                    )
-                };
-                await updateAccountFields(state, signedInAccount, { channelReadIds: nextReadIds }, userStorePath);
-                sendJson(response, 200, { readId: nextReadIds[channelId] });
+                const previousId = Number(signedInAccount.channelReadIds?.[channelId]) || 0;
+                const readId = Math.max(previousId, requestedId);
+                // Everyone in a channel reads every message, so these are saved together a few seconds later.
+                // One save each held up everything else that saves (games, shops, profiles) after every message.
+                if (readId !== previousId) {
+                    signedInAccount.channelReadIds = { ...(signedInAccount.channelReadIds || {}), [channelId]: readId };
+                    state.activityDirty = true;
+                    state.activityDirtyAccounts.add(session.userId);
+                    scheduleActivitySave(state);
+                }
+                sendJson(response, 200, { readId, channels: unreadChannels(state, signedInAccount) });
             } catch (error) {
                 console.error(`Could not save channel read position: ${error.message}`);
                 sendJson(response, error.statusCode || 500, {
@@ -6671,17 +6792,7 @@ async function createChatServer({
                 sendJson(response, 404, { error: 'Channel not found.' });
                 return;
             }
-            const now = Date.now();
-            for (const [userId, expiresAt] of channelTyping) {
-                if (expiresAt <= now || userId === session.userId) channelTyping.delete(userId);
-            }
-            sendJson(response, 200, {
-                users: [...channelTyping.keys()]
-                    .filter(userId => !signedInAccount.blockedUsers.includes(userId))
-                    .map(userId => STAFF_ROLES.has(signedInAccount.role) ? state.accounts.get(userId)?.username
-                        : swap.typingName(state, userId, isPublicChatChannel(state, getChannel(state, channelId))))
-                    .filter(Boolean)
-            });
+            sendJson(response, 200, { users: typingNames(state, signedInAccount, channelId) });
             return;
         }
 
@@ -6704,8 +6815,11 @@ async function createChatServer({
                     channelTyping.set(session.userId, Date.now() + TYPING_TTL_MS);
                 } else channelTyping.delete(session.userId);
                 if (wasTyping !== channelTyping.has(session.userId)) {
-                    plus.liveSend(state, (plus.channelAudience(state, body.channel) || [...state.live.clients.keys()])
-                        .filter(id => id !== session.userId), 'typing', { channel: body.channel });
+                    // The names go along with it, so nobody has to ask for them.
+                    for (const id of new Set(plus.channelAudience(state, body.channel) || [...state.live.clients.keys()])) {
+                        const viewer = id !== session.userId && state.live.clients.has(id) && state.accounts.get(id);
+                        if (viewer) plus.liveSend(state, [id], 'typing', { channel: body.channel, users: typingNames(state, viewer, body.channel) });
+                    }
                 }
                 sendJson(response, 200, { typing: body.typing });
             } catch (error) {
@@ -7232,7 +7346,8 @@ async function createChatServer({
                 hasMore: beforeValue > 0
                     ? allMessages.some(message => message.id < (messages[0]?.id || beforeValue))
                     : afterValue === 0 && !beforeValue && allMessages.length > messages.length,
-                revision: (state.messageRevisions.get(channel.id) || 1) - 1
+                revision: (state.messageRevisions.get(channel.id) || 1) - 1,
+                typing: typingNames(state, signedInAccount, channel.id)
             });
             return;
         }
@@ -7483,6 +7598,7 @@ async function createChatServer({
                     fun.afterChannelMessage(state, currentAccount, message, channel);
                     calendar.recordMessage(state, currentAccount, now);
                     wild.onMessage(state, currentAccount, now);
+                    if (!accountIsGhosted(currentAccount)) comeback.power(state, currentAccount, 'chat', now);
                     nexus.recordMessage(state, currentAccount, now);
                 }
                 sendJson(response, 201, {
@@ -7528,6 +7644,11 @@ async function createChatServer({
         void runScheduledWork(state);
     }, 20000);
     state.schedulerTimer.unref();
+    if (state.database) {
+        const look = () => void lookAfterDisk(state).catch(error => console.error(`Looking after the disk failed: ${error.message}`));
+        state.diskTimers = [setTimeout(look, 60 * 1000), setInterval(look, 10 * 60 * 1000)];
+        state.diskTimers.forEach(timer => timer.unref());
+    }
     // Live streams never end on their own, so close them before the server waits on them.
     const closeServer = server.close.bind(server);
     server.close = callback => {
@@ -7546,7 +7667,9 @@ async function createChatServer({
         plus.shutdown(state);
         clearInterval(state.activityTimer);
         clearInterval(state.schedulerTimer);
+        state.diskTimers?.forEach(clearTimeout);
         state.vortexBridge.stop();
+        state.database?.close();
     });
     server.once('listening', () => {
         state.vortexBridge.start().catch(error => console.error(`[vortex-bridge] startup failed: ${error.message}`));
@@ -7561,9 +7684,22 @@ async function createChatServer({
     });
 }
 
+// Railway starts a crashed server again at once, and every start reads the database. A server that
+// can't start would download it over and over, so it waits first: longest when the database did
+// load, because then only a new version (which replaces this one anyway) can fix it.
+async function pauseBeforeRestart(state, error) {
+    if (state.supabaseClients) {
+        const seconds = state.supabaseStore?.snapshot && !state.database ? 600 : 30;
+        console.error(`${error.message}\nOrbit could not start. Trying again in ${seconds} seconds.`);
+        await new Promise(resolve => setTimeout(resolve, seconds * 1000));
+        process.exit(1);
+    }
+    throw error;
+}
+
 async function main() {
     const state = createChatState();
-    const server = await createChatServer({ state });
+    const server = await createChatServer({ state }).catch(error => pauseBeforeRestart(state, error));
     const address = server.address();
     const listeningHost = address && typeof address === 'object' ? address.address : resolveHost();
     const listeningPort = address && typeof address === 'object' ? address.port : resolvePort();

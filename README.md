@@ -45,6 +45,24 @@ To create the `solosinned` developer account automatically when the account stor
 
 Railway containers do not keep files between deployments unless the service has a persistent volume. In the Railway service settings, add a volume and mount it at `/data`. Orbit automatically saves `users.json` in the mounted volume using Railway's `RAILWAY_VOLUME_MOUNT_PATH`. You can instead set `USER_STORE_PATH` to an absolute file path inside your mounted volume.
 
+**With Supabase and a volume, everything except logins lives on the volume.** Supabase allows a limited amount of downloading a month, and a site that keeps its data there downloads all of it at every restart. The first time Orbit starts with a volume attached, it copies the whole `orbit_state` table into `orbit.db` on the volume, checks it, and uses that from then on. If anything goes wrong it carries on with Supabase and tries again at the next start. Supabase still handles sign-in, sign-up and password resets.
+
+- **If the project is over its limits**, Supabase's API refuses everything, but the database still answers. Set `SUPABASE_DB_URL` to the connection string from Supabase's Connect button (Session pooler) and the copy goes straight through the database. It also brings everyone's password hashes, so people can sign in while Supabase can't check passwords. Remove the variable once the move is done.
+- **Chat files** are copied to `orbit-files` in the background, and new ones are saved there. Supabase Storage keeps a copy of them, up to 500 MB. Uploads stop when less than 400 MB is free on the volume.
+- **Daily backups** go to the private `orbit-backups` bucket in Supabase Storage, and the last three are kept. The Backup page in Developer tools shows when the last one ran. If they don't fit in the free gigabyte, the biggest pictures and songs are left out.
+- **If the volume is lost**, attach a new, empty one: Orbit restores the latest backup by itself. If the volume is only detached, Orbit refuses to start rather than use the old copy in Supabase.
+- **The old copy** stays in the `orbit_state` table. Once you're happy with the move, free the space by running this in Supabase's SQL editor. It keeps the note that says the data moved:
+
+  ```sql
+  begin;
+  create temp table note on commit drop as select * from public.orbit_state where id = 'meta:moved-to-disk';
+  truncate public.orbit_state;
+  insert into public.orbit_state select * from note;
+  commit;
+  ```
+
+- `ORBIT_DATABASE=supabase` goes back to keeping the data in Supabase, starting from that old copy. Nothing posted since the move is in it.
+
 The latest 200 channel messages and direct-message history per conversation are saved in `users.json.messages.json` beside the account store. On Railway, keep this file on the same `/data` volume as the account file. The chat can load older messages from the channel history control. Sign-ins are saved too (as `session:*` rows in Supabase, or `users.json.sessions.json` beside the account store), so a restart or deploy doesn't sign anyone out. Only a hash of each sign-in token is stored. Typing indicators and voice rooms are temporary and reset when the server restarts.
 
 ## Community features
@@ -138,6 +156,8 @@ Setup:
 | `SUPABASE_PUBLISHABLE_KEY` | unset | Supabase publishable key used for Auth requests |
 | `SUPABASE_SECRET_KEY` | unset | Server-only Supabase key used to access the private Postgres state table |
 | `SUPABASE_AUTH_REDIRECT_URL` | `https://esakura.lol/` | Allowed redirect target for Supabase password-recovery emails |
+| `SUPABASE_DB_URL` | unset | Database connection string, only for moving to a volume while Supabase's API is blocked |
+| `ORBIT_DATABASE` | unset | `supabase` keeps the data in Supabase even when there is a Railway volume |
 | `SUPABASE_IMPORT_JSON` | `false` | Import local JSON data into Supabase on the first startup only |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving the site over HTTPS |
 | `VOICE_ICE_SERVERS` | Cloudflare STUN | Optional JSON array of WebRTC ICE server objects; configure TURN credentials as deployment secrets for networks that need a relay |

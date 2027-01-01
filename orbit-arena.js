@@ -212,7 +212,7 @@ const HYBRID_HP = 64;
 const MAX_FUSED = 5;
 // More abilities hit harder, so each extra ball fused in costs a little health and punch.
 const FUSED_STATS = { 1: { hp: 92, power: 1 }, 2: { hp: HYBRID_HP, power: 1 }, 3: { hp: 59, power: 0.85 }, 4: { hp: 56, power: 0.77 }, 5: { hp: 52, power: 0.71 } };
-const NORMAL_BALLS = () => Object.keys(BALLS).filter(id => !BALLS[id].devOnly && !BALLS[id].hidden && !BALLS[id].abilities);
+const NORMAL_BALLS = () => Object.keys(BALLS).filter(id => !BALLS[id].devOnly && !BALLS[id].hidden && !BALLS[id].exclusive && !BALLS[id].abilities);
 const hybridParts = item => (Array.isArray(item.parts) && item.parts.length ? item.parts : [item.a, item.b]);
 function hybridStore(state) {
     const plus = state.extras.plus;
@@ -263,6 +263,8 @@ function canUseBall(account, id) {
         return !BALLS[id].devOnly || (canFuseDev(account) && BALLS[id].hybrid.every(part => canUseBall(account, part)));
     }
     if (!BALLS[id] || BALLS[id].hidden) return false;
+    // Given out once and never sold, so it's kept with the balls this member was handed.
+    if (BALLS[id].exclusive) return ['developer', 'codev'].includes(account?.role) || (Array.isArray(account?.devBalls) && account.devBalls.includes(id));
     if (!BALLS[id].devOnly || account?.role === 'developer' || account?.role === 'codev') return true;
     return Array.isArray(account?.devBalls) && account.devBalls.includes(id);
 }
@@ -283,7 +285,7 @@ function roster(account = null, all = false, include = null) {
     return Object.entries(BALLS)
         .filter(([id, ball]) => ball.hybridOf
             ? (all === 'hybrids' || include?.has(id) || (!ball.retired && account && canUseBall(account, id)))
-            : all || (!ball.hidden && (!ball.devOnly || canUseBall(account, id))))
+            : all || (!ball.hidden && ((!ball.devOnly && !ball.exclusive) || canUseBall(account, id))))
         .map(([id, ball]) => ({ id, ...ball, abilities: [...abilitiesOf(id)], hp: ball.hp || 80, granted: Boolean(ball.devOnly && !ball.hybridOf && account && !['developer', 'codev'].includes(account.role)) }));
 }
 
@@ -3732,7 +3734,10 @@ async function rewardBoss(state, d) {
 // Real fights between members chip a little off the boss too.
 async function chipBoss(state, d, ids) {
     let killed = false;
-    for (const id of ids) killed = hurtBoss(state, id, BOSS_FIGHT_CHIP) || killed;
+    for (const id of ids) {
+        killed = hurtBoss(state, id, BOSS_FIGHT_CHIP) || killed;
+        d.gridPower?.(state, id, 'fight');
+    }
     if (killed) await rewardBoss(state, d);
 }
 

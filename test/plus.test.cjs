@@ -829,7 +829,7 @@ test('live events stream message, DM and typing pings', async t => {
     await alice.post('/api/dms', { recipient: 'Bob', content: 'psst' });
     await waitFor(/event: dm\ndata: {"from":"Alice"}/);
     await alice.post('/api/typing', { channel: 'general', typing: true });
-    await waitFor(/event: typing\ndata: {"channel":"general"}/);
+    await waitFor(/event: typing\ndata: {"channel":"general","users":\["Alice"\]}/);
     assert.equal((await fetch(`${baseUrl}/api/live`)).status, 401);
 });
 

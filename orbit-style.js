@@ -36,6 +36,7 @@ const CATALOG = Object.fromEntries([
     item('trail', 'rainbow', 'Rainbow', 3000),
     item('trail', 'lightning', 'Lightning', 3500),
     item('trail', 'cash', 'Eddies', 5000),
+    item('trail', 'static', 'Static', null, { from: 'The comeback crate' }),
     item('hat', 'party', 'Party hat', 500),
     item('hat', 'propeller', 'Propeller cap', 800),
     item('hat', 'headphones', 'Headphones', 1000),
@@ -48,6 +49,9 @@ const CATALOG = Object.fromEntries([
     item('hat', 'halo', 'Halo', 3000),
     item('hat', 'horns', 'Horns', 3000),
     item('hat', 'crown', 'Crown', 6000),
+    // No price: these only come from somewhere, and `from` says where.
+    item('hat', 'hardhat', 'Hard hat', null, { from: 'The last Back Online gift' }),
+    item('hat', 'astronaut', 'Space helmet', null, { from: 'Finding every souvenir on ball trips' }),
     item('pose', 'spin', 'Victory spin', 500),
     item('pose', 'bounce', 'Big bounce', 600),
     item('pose', 'dance', 'Shuffle', 1000),
@@ -72,7 +76,8 @@ const CATALOG = Object.fromEntries([
     item('entrance', 'thunder', 'Thunder', 3000),
     item('entrance', 'glitch', 'Glitch', 3500),
     item('entrance', 'meteor', 'Meteor', 4000),
-    item('entrance', 'royal', 'Royal', 5000)
+    item('entrance', 'royal', 'Royal', 5000),
+    item('entrance', 'poweron', 'Power on', null, { from: 'Lighting up the whole city' })
 ]);
 
 function styleStore(state) {
@@ -85,6 +90,14 @@ function styleOf(state, id) {
     return plainObject(saved) ? saved : {};
 }
 const owns = (saved, key) => CATALOG[key]?.price === 0 || (Array.isArray(saved.owned) && saved.owned.includes(key));
+// Styles can also be handed out (the comeback event, ball trips). The caller saves.
+const has = (state, account, key) => owns(styleOf(state, userId(account)), key);
+function grant(state, account, key) {
+    const store = styleStore(state), id = userId(account), saved = styleOf(state, id);
+    if (!Object.hasOwn(CATALOG, key) || owns(saved, key)) return false;
+    store[id] = { ...saved, owned: [...(Array.isArray(saved.owned) ? saved.owned : []), key] };
+    return true;
+}
 const wearing = (saved, kind) => (saved[kind] && owns(saved, `${kind}:${saved[kind]}`) ? saved[kind] : null);
 
 // What a fighter has on, for the people watching. Nothing at all when they wear nothing.
@@ -166,6 +179,7 @@ async function buyRoute(ctx) {
     const key = String(body.key || '');
     const entry = Object.hasOwn(CATALOG, key) ? CATALOG[key] : null;
     if (!entry) throw httpError(404, 'That isn’t in the shop.');
+    if (entry.price === null && account.role !== 'developer') throw httpError(403, `${entry.name} can’t be bought. It comes from: ${entry.from}.`);
     if (owns(styleOf(state, userId(account)), key)) throw httpError(409, `You already have ${entry.name}.`);
     const price = account.role === 'developer' ? 0 : entry.price;
     if (cyber.eddies(account) < price) throw httpError(400, `${entry.name} costs €$${price.toLocaleString()}. You have €$${cyber.eddies(account).toLocaleString()}.`);
@@ -227,4 +241,4 @@ async function handle(ctx) {
     return true;
 }
 
-module.exports = { CATALOG, KINDS, WALKOUT_MS, look, walkout, handle };
+module.exports = { CATALOG, KINDS, WALKOUT_MS, look, walkout, has, grant, handle };

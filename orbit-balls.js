@@ -8,7 +8,7 @@
 // Kinds of object they add to a fight (the viewer draws each one):
 //   100 quill/seed/spark   101 wrecking ball   102 sniper aim   103 firework shell
 //   104 bee   105 web strand   106 lava blob   107 lava puddle   108 tornado   109 mirror copy
-//   110 wall saw   111 sunflower   112 ring (landing, crash, rebirth)   113 sniper shot
+//   110 wall saw   111 sunflower   112 ring (landing, crash, rebirth)   113 sniper shot   114 lights out
 
 const BALLS = {
     spider: { name: 'Spider', icon: '🕷️', color: '#6b4e71', contact: 6, blurb: 'Strings a web between every wall it bounces off. Enemies that touch a strand get stuck and hurt.' },
@@ -30,10 +30,13 @@ const BALLS = {
     buzzsaw: { name: 'Buzzsaw', icon: '🪚', color: '#9aa3ab', contact: 6, blurb: 'Sends saw blades racing around the walls. Stay off the edges.' },
     firework: { name: 'Firework', icon: '🎆', color: '#5a3fc0', contact: 4, blurb: 'Fires rockets that burst into a ring of sparks.' },
     sunflower: { name: 'Sunflower', icon: '🌻', color: '#d6a400', contact: 5, blurb: 'Plants sunflowers that shoot seeds at the enemy until they wilt.' },
-    bull: { name: 'Bull', icon: '🐂', color: '#7a4a2b', contact: 6, blurb: 'Paws the ground, then charges. If it misses, it hits the wall and dizzies itself.' }
+    bull: { name: 'Bull', icon: '🐂', color: '#7a4a2b', contact: 6, blurb: 'Paws the ground, then charges. If it misses, it hits the wall and dizzies itself.' },
+    // From the comeback crate (orbit-comeback.js). It can't be bought, hatched or fused.
+    outage: { name: 'Outage', icon: '🔌', color: '#3b3f8f', contact: 6.5, exclusive: true, blurb: 'Cuts the power every few seconds. In the dark it’s faster, hard to hurt, and its next bump lands like a power surge.' }
 };
 const IDS = Object.keys(BALLS);
 const NEW = new Set(IDS);
+const OUTAGE_SECONDS = 2;
 
 // Used by the engine to set up a fight that has at least one of these balls in it.
 function createKit(api) {
@@ -184,6 +187,16 @@ function createKit(api) {
                 kit.jump = { x: ball.x, y: ball.y, tx: clampTo(enemy.x + enemy.vx * lead), ty: clampTo(enemy.y + enemy.vy * lead), age: 0, flight: 0.62 };
             }
         }
+        if (has.has('outage')) {
+            if (kit.dark > 0) {
+                kit.dark = Math.max(0, kit.dark - STEP);
+                rush *= 1.5;
+            } else if (every(ball, 'outage', 3.2)) {
+                kit.dark = OUTAGE_SECONDS;
+                kit.cut = { kind: 114, owner: ball.index, x: ball.x, y: ball.y, life: OUTAGE_SECONDS };
+                objects.push(kit.cut);
+            }
+        }
         if (has.has('shark')) {
             const weakest = Math.min(...enemiesOf(ball).map(other => other.hp / other.maxHp));
             kit.blood = 1 - weakest;
@@ -235,6 +248,7 @@ function createKit(api) {
     // Changes a hit before it lands. Returns the new amount (0 means it did nothing).
     const before = (target, amount, source, kind) => {
         if (target.airUntil > time()) return 0;
+        if (target.kit?.dark > 0) amount *= 0.45;
         if (!source || source === target || !source.kit) return amount;
         const kit = source.kit;
         if (source.has.has('shark')) amount *= 1 + 0.65 * (kit.blood || 0);
@@ -243,6 +257,14 @@ function createKit(api) {
             amount += kit.charge * 3.3 * source.power;
             if (kit.charge >= 3) ring(target.x, target.y, 30 + kit.charge * 5, 1);
             kit.charge = 0;
+        }
+        // Found someone in the dark: everything it was holding goes into one hit, and the lights come back.
+        if (kit.dark > 0) {
+            amount = amount * 1.6 + 7.5 * source.power;
+            kit.dark = 0;
+            if (kit.cut) kit.cut.life = Math.min(kit.cut.life, 0.25);
+            ring(target.x, target.y, 62, 6);
+            away(source, target, 0.22);
         }
         if (source.has.has('drummer')) {
             kit.beat = (kit.beat + 1) % 3;
@@ -453,12 +475,12 @@ function createKit(api) {
     };
 
     // Extra things the viewer needs to draw a fighter: 1 airborne, 2 pawing, 4 charging, 8 just reborn,
-    // then its Eight Ball charge, drum beat and bees.
+    // then its Eight Ball charge, drum beat, bees, and whether it has the lights off.
     const flags = ball => {
         const kit = ball.kit;
         return (ball.airUntil > time() ? 1 : 0) | (kit.wind > 0 ? 2 : 0) | (kit.run > 0 ? 4 : 0)
             | (kit.reborn && time() - kit.rebornAt < 0.8 ? 8 : 0) | (kit.charge << 4)
-            | (ball.has.has('drummer') ? kit.beat << 8 : 0) | (ball.has.has('hive') ? kit.bees << 10 : 0);
+            | (ball.has.has('drummer') ? kit.beat << 8 : 0) | (ball.has.has('hive') ? kit.bees << 10 : 0) | (kit.dark > 0 ? 4096 : 0);
     };
 
     return { step, before, after, move, encode, flags, copied };

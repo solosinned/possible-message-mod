@@ -1,7 +1,7 @@
 'use strict';
 
 // ---- Holiday events ------------------------------------------------------------------
-// Running from December 1 to January 6 (UTC):
+// Running from December 1 to January 6 (UTC), or January 13 in 2027, when the site was down for a while:
 // - Advent calendar: open one door a day (missed doors can be opened later) for XP.
 //   Opening all 25 unlocks the Advent star badge, which can't be bought.
 // - Secret Santa: sign up until December 19. On December 20 everyone is matched with
@@ -11,6 +11,7 @@
 const crypto = require('node:crypto');
 const features = require('./features.js');
 const powers = require('./orbit-powers.js');
+const { lastHoliday } = require('./orbit-plus.js');
 
 const SANTA_MATCH_DAY = 20;
 const SANTA_REVEAL_DAY = 25;
@@ -46,7 +47,7 @@ function seasonOf(now = Date.now()) {
     const month = date.getUTCMonth();
     const day = date.getUTCDate();
     if (month === 11) return { active: true, year: date.getUTCFullYear(), december: day };
-    if (month === 0 && day <= 6) return { active: true, year: date.getUTCFullYear() - 1, december: 32 };
+    if (month === 0 && day <= lastHoliday(date.getUTCFullYear())) return { active: true, year: date.getUTCFullYear() - 1, december: 32 };
     return { active: false, year: month === 0 ? date.getUTCFullYear() - 1 : date.getUTCFullYear(), december: 0 };
 }
 
@@ -76,7 +77,7 @@ function save(state) {
 
 function requireSeason(now = Date.now()) {
     const season = seasonOf(now);
-    if (!season.active) throw httpError(409, 'The holiday events run from December 1 to January 6.');
+    if (!season.active) throw httpError(409, `The holiday events run from December 1 to January ${lastHoliday(new Date(now).getUTCFullYear())}.`);
     return season;
 }
 
